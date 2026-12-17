@@ -265,6 +265,14 @@ How the presentation uses these facilities [draft; suggestions forwarded by the 
   `interfaceVol`, so turning the notifications down never silences the campaign speech. The sound table is the
   registry's `sound` records, file references resolve through the virtual file system, and the menu tracks and the
   battle record are data (`audio/music.xml`).
+  - **A change of mod set** [implemented, issue #3] (the remake's own: the original has one sound table for its whole
+    run): `AudioService.Use` / `Release` make the next set's `SoundSystem` with `SoundSystem.Handover`. Every sound of the
+    set that goes stops at once, except the music channels still heard: they move to the new music player as outgoing
+    tracks (sound id −1, only fading out) and finish the usual fade there, so the next set's first track cross-fades in
+    over them. A carried channel holds its Godot player and stream and nothing of the old set (its table entry is
+    forgotten, `GodotSoundOutput.Reset`); a stream keeps playing after its set's archives and cache entries go, because
+    `LoadFromBuffer` copies the file into Godot's memory and the unload disposes no asset. A stream of a type a mod's
+    loader made would hold the mod's assembly, so `GodotSoundOutput.OutlivesSet` stops such a channel at the change.
   - **Channels** [implemented, sadk-remake bed9379]: the original's interface player never stops its channels
     (`UiSoundPlayer::PruneChannels` S 0056f550 only drops ended ones from its list); FMOD frees a channel when its
     sound ends. Godot does not, so the output keeps its own channel table (`MixerChannels`) and frees ended channels

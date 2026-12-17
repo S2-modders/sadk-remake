@@ -24,9 +24,16 @@ AU = `../sim/audio.md`, PV = `../sim/players-victory.md`, RR = `../remake-render
   milliseconds at the default zoom; nothing scales with the map's size, only with what is in view.
 - **Loading**: a match loads in a few seconds after the first start (the conversion is cached, [assets.md](assets.md)
   §4); nothing is read from disk during play except streamed music and voices.
-- **Cores while loading**: the presentation's parallel loops (terrain normals and bakes, shore field, ground occlusion,
-  street lays) take every core but two, at least one (`Sadk.Presentation.Rendering.ParallelWork`), so the main thread and
-  Godot's audio mixing thread are scheduled while a map loads.
+- **Cores while loading**: the loading work takes every core but two, at least one, all of it together: the
+  presentation's parallel loops (terrain normals and bakes, shore field, ground occlusion, street lays) and the world's
+  build run on one limited scheduler (`Sadk.Presentation.Rendering.ParallelWork`, a `ConcurrentExclusiveSchedulerPair`'s
+  concurrent side), so loops that overlap share the budget and the main thread and Godot's audio mixing thread keep two
+  cores. A loop's caller outside the scheduler (the main thread, a `Task.Run` worker) waits and does not take part; the
+  world's build holds one slot while it runs and runs with `HideScheduler`, so what it starts (Roslyn compiling a map's
+  C# script, which it waits for) goes to the thread pool and cannot wait for its own slot. The cost, measured with
+  simulated work on 4 cores: about 45 % of the unlimited loops' throughput while the build holds one of the two slots,
+  main-thread loops up to 432 ms; with one slot (2 or 3 cores) every loop waits for the build to end (known-bugs.md,
+  issue #3).
 
 ## 2. Measuring [draft]
 

@@ -50,6 +50,8 @@ public sealed class AudioTests
         public bool IsPlaying(int channel) => Channels.TryGetValue(channel, out var c) && !c.Ended;
         public bool IsFresh(int channel) => Channels.TryGetValue(channel, out var c) && c.Fresh && !c.Ended;
         public void Stop(int channel) { if (Channels.Remove(channel)) Stopped.Add(channel); }
+        public Func<int, bool>? Outlives;
+        public bool OutlivesSet(int channel) => IsPlaying(channel) && (Outlives?.Invoke(channel) ?? true);
         public float Duration(int entry) => Durations.GetValueOrDefault(entry, 60f);
         public Vector3 ListenerPosition { get; set; }
         public void SetListener(Vector3 position, Vector3 forward, Vector3 up) => ListenerPosition = position;
@@ -374,6 +376,59 @@ public sealed class AudioTests
         sys.StopMusic();
         sys.Update(1f);
         Assert.Empty(output.Channels);
+    }
+
+    [Fact]
+    public void TheMusicFadesOutAcrossAChangeOfModSet()
+    {
+        // the remake's own (SoundSystem.Handover, issue #3): a change of mod set stops every sound but the music, which fades
+        // out under the next set's first track as any change of track does
+        var (sys, output) = System(Rec(1, "a", SoundType.Music, 255), Rec(2, "click", SoundType.Gui, is3D: false));
+        sys.PlayMusicGroup(1);
+        int a = output.Channels.Keys.Single();
+        sys.Update(1f);
+        Assert.Equal(1f, output.Channels[a].Gain, 5);
+        sys.PlayUiSound(2);
+        int click = output.Channels.Keys.Single(k => k != a);
+
+        var next = sys.Handover(new SoundLibrary(new[] { Rec(5, "b", SoundType.Music, 200) }, reference => reference), new Random(1));
+        // the interface sound stopped, the music plays on in the next system, as an outgoing track of nothing in its table
+        Assert.Contains(click, output.Stopped);
+        Assert.DoesNotContain(a, output.Stopped);
+        Assert.Empty(sys.Music.Channels);
+        var held = Assert.Single(next.Music.Channels);
+        Assert.Equal((a, -1, true), (held.Channel, held.SoundId, held.Outgoing));
+        Assert.Equal(-1, next.Music.CurrentSoundId);
+
+        // the next set's first track has the same entry index (0): a channel of its own, not the old set's file
+        next.PlayMusicGroup(5);
+        int b = output.Channels.Keys.Single(k => k != a);
+        next.Update(0.5f);
+        Assert.Equal((127 / 255f, 128 / 255f), (output.Channels[a].Gain, output.Channels[b].Gain));
+        next.Update(0.6f);
+        // silent: the old track's channel stops (S 0056f1f0)
+        Assert.Contains(a, output.Stopped);
+        next.Update(1f);
+        Assert.Equal(200 / 255f, output.Channels[b].Gain, 5);
+    }
+
+    [Fact]
+    public void MusicThatMayNotOutliveItsModSetStopsAtTheChange()
+    {
+        // a stream of a type a mod's loader made would hold the mod's assembly (GodotSoundOutput.OutlivesSet); a track still
+        // silent has nothing to fade
+        var (sys, output) = System(Rec(1, "a", SoundType.Music, 255), Rec(2, "b", SoundType.Music, 255));
+        sys.PlayMusicGroup(1);
+        int a = output.Channels.Keys.Single();
+        sys.Update(1f);
+        sys.PlayMusicGroup(2);
+        int b = output.Channels.Keys.Single(k => k != a);
+        output.Outlives = channel => channel != a;
+
+        var next = sys.Handover(new SoundLibrary(), new Random(1));
+        Assert.Contains(a, output.Stopped);
+        Assert.Contains(b, output.Stopped);
+        Assert.Empty(next.Music.Channels);
     }
 
     [Fact]

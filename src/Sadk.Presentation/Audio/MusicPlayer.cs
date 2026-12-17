@@ -27,6 +27,12 @@ public sealed class MusicPlayer
         public int SoundId { get; init; }
         public float Target { get; internal set; }
         public float Current { get; internal set; }
+
+        /// <summary>
+        /// A track of the mod set before (the remake's own, <see cref="SoundSystem.Handover"/>): it only fades out, its
+        /// <see cref="SoundId"/> is −1 (the old set's sound ids mean nothing in this one) and nothing makes it current again.
+        /// </summary>
+        public bool Outgoing { get; init; }
     }
 
     /// <summary>
@@ -81,8 +87,8 @@ public sealed class MusicPlayer
     /// </summary>
     void UpdateChannelVolume(MusicChannel c, float dt)
     {
-        int volume = owner.Library.RecordOfEntry(c.SoundId)?.Volume ?? 0;
-        c.Target = AudioMath.MusicTarget(c.SoundId == CurrentSoundId, volume, owner.Ducked);
+        int volume = c.Outgoing ? 0 : owner.Library.RecordOfEntry(c.SoundId)?.Volume ?? 0;
+        c.Target = AudioMath.MusicTarget(!c.Outgoing && c.SoundId == CurrentSoundId, volume, owner.Ducked);
         c.Current = AudioMath.Ramp(c.Current, c.Target, AudioMath.MusicRamp, dt);
         output.SetGain(c.Channel, AudioMath.MusicGain(c.Current));
     }
@@ -100,6 +106,34 @@ public sealed class MusicPlayer
         foreach (var c in channels.Values) output.Stop(c.Channel);
         channels.Clear();
         CurrentSoundId = -1;
+    }
+
+    /// <summary>
+    /// The mod set changes (<see cref="SoundSystem.Handover"/>): the channels still heard and allowed to outlive the set
+    /// (<see cref="ISoundOutput.OutlivesSet"/>) leave this player as outgoing tracks at the volume they had; every other channel
+    /// stops. No track is current afterwards.
+    /// </summary>
+    internal List<MusicChannel> Detach()
+    {
+        var leaving = new List<MusicChannel>();
+        foreach (var c in channels.Values)
+        {
+            if (AudioMath.Trunc(c.Current) > 0 && output.IsPlaying(c.Channel) && output.OutlivesSet(c.Channel))
+                leaving.Add(new MusicChannel { Channel = c.Channel, SoundId = -1, Current = c.Current, Outgoing = true });
+            else output.Stop(c.Channel);
+        }
+        channels.Clear();
+        CurrentSoundId = -1;
+        return leaving;
+    }
+
+    /// <summary>
+    /// The outgoing tracks of the set before (<see cref="Detach"/>) fade out here, as every track that is not the current one
+    /// does (<see cref="Update"/>), and stop when silent.
+    /// </summary>
+    internal void Adopt(IEnumerable<MusicChannel> outgoing)
+    {
+        foreach (var c in outgoing) channels[c.Channel] = c;
     }
 }
 

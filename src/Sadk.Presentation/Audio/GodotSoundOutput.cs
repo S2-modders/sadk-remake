@@ -44,7 +44,8 @@ public sealed partial class GodotSoundOutput : Node, ISoundOutput
     sealed class Channel
     {
         public required Node Player { get; init; }
-        public int Entry { get; init; } = -1;
+        // the library's entry; −1 for a voice, and for a music channel carried into the next mod set (Reset)
+        public int Entry { get; set; } = -1;
         public bool Positional { get; init; }
         public float MinDistance { get; init; } = 1f;
         public float MaxDistance { get; init; } = 1e9f;
@@ -286,11 +287,31 @@ public sealed partial class GodotSoundOutput : Node, ISoundOutput
     public float Duration(int entry) => entry >= 0 && entry < Library.Entries.Count && Stream(entry) is { } s ? (float)s.GetLength() : 0f;
 
     /// <summary>
-    /// Every channel stops and the loaded streams are forgotten (the mod set changes: its files may go).
+    /// A channel may play on into the next mod set when it plays a stream of Godot's own types (<see cref="AudioStreamOggVorbis"/>
+    /// and the like, the file's data in Godot's memory since <c>LoadFromBuffer</c>, <see cref="Sadk.Presentation.Assets.GodotLoaders"/>): the set's
+    /// archives, cache entries and records may go while it plays. A stream of a type a mod's loader made (a class of the mod's
+    /// assembly) would hold that assembly, which must unload with its set: such a channel stops.
     /// </summary>
-    public void Reset()
+    public bool OutlivesSet(int channel) =>
+        channels.IsPlaying(channel) && channels.TryGet(channel, out var c) && PlayerStream(c) is { } s && s.GetType().Assembly == typeof(AudioStream).Assembly;
+
+    static AudioStream? PlayerStream(Channel c) => c.Player switch
     {
-        foreach (var (id, _) in channels.All.ToList()) Stop(id);
+        AudioStreamPlayer p => p.Stream,
+        AudioStreamPlayer3D p => p.Stream,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The mod set changes: every channel but <paramref name="keep"/> stops (the music the sound system hands over,
+    /// <see cref="SoundSystem.Handover"/>) and the loaded streams are forgotten, as the set's files may go. A kept channel holds
+    /// its player and stream and nothing else: its entry of the old table is forgotten too.
+    /// </summary>
+    public void Reset(IReadOnlyCollection<int> keep)
+    {
+        foreach (var (id, c) in channels.All.ToList())
+            if (keep.Contains(id)) c.Entry = -1;
+            else Stop(id);
         streams.Clear();
         oneShots.Clear();
     }

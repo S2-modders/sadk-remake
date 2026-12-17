@@ -65,6 +65,12 @@ public interface ISoundOutput
     float Duration(int entry);
 
     /// <summary>
+    /// The mod set changes (the remake's own, <see cref="SoundSystem.Handover"/>): whether the channel may play on into the next
+    /// set, its file holding nothing of the set that goes. A music channel that may fades out; one that may not stops at once.
+    /// </summary>
+    bool OutlivesSet(int channel) => IsPlaying(channel);
+
+    /// <summary>
     /// The listener's position (<c>SoundManager +0x30</c>), the last one set.
     /// </summary>
     Vector3 ListenerPosition { get; }

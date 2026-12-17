@@ -259,6 +259,24 @@ public sealed class SoundSystem : IEffectSounds
     }
 
     /// <summary>
+    /// The sound system of the next mod set (the remake's own: the original has one table for its whole run). Everything of
+    /// this one stops as in <see cref="StopAll"/>, except the music channels still heard: they move to the new system's music
+    /// player as outgoing tracks and finish their fade there (<see cref="MusicPlayer.Detach"/>, <see cref="MusicPlayer.Adopt"/>),
+    /// so the new set's first track cross-fades in over them as any change of track does. The new system starts with this
+    /// one's game speed; what moves holds a channel handle and a volume, nothing of this set's table.
+    /// </summary>
+    /// <param name="library">the next set's sound table</param>
+    /// <param name="random">the next system's draws (this one's when null)</param>
+    public SoundSystem Handover(SoundLibrary library, Random? random = null)
+    {
+        var outgoing = Music.Detach();
+        StopAll();
+        var next = new SoundSystem(library, output, random ?? this.random) { GameSpeed = GameSpeed };
+        next.Music.Adopt(outgoing);
+        return next;
+    }
+
+    /// <summary>
     /// Everything stops (the mod set unloads, <c>Sound_Shutdown</c> S 0056a830): effects, emitters, music, interface sounds,
     /// voice; the playlist is reset.
     /// </summary>

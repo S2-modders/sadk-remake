@@ -127,7 +127,8 @@ public sealed partial class AudioService : Node, IEffectSounds
     }
 
     /// <summary>
-    /// The sounds of a loaded mod set: its registry's records, its files, its music tables. What played before stops.
+    /// The sounds of a loaded mod set: its registry's records, its files, its music tables. What played before stops, except the
+    /// music, which fades out as the new set's first track fades in (<see cref="SoundSystem.Handover"/>).
     /// </summary>
     public void Use(VirtualFileSystem vfs, AssetCache assets, Sadk.Engine.Registry.Registry registry, PresentationDocuments? documents)
     {
@@ -142,7 +143,8 @@ public sealed partial class AudioService : Node, IEffectSounds
     }
 
     /// <summary>
-    /// No sounds (the mod set unloads): everything stops, the files are let go.
+    /// No sounds (the mod set unloads): everything stops and the files are let go, except the music channels, which finish their
+    /// fade (<see cref="SoundSystem.Handover"/>; their streams are Godot's own and hold nothing of the set).
     /// </summary>
     public void Release()
     {
@@ -150,16 +152,18 @@ public sealed partial class AudioService : Node, IEffectSounds
         Replace(new SoundLibrary(), null);
     }
 
+    // the sounds of the set before stop, but its music fades out under the next set's (SoundSystem.Handover): a change of
+    // mode that loads another set (the map editor's test match with the map's own mods) does not cut the music
     void Replace(SoundLibrary library, AssetCache? assets)
     {
-        var speed = System.GameSpeed;
-        System.StopAll();
-        output.Reset();
+        var next = System.Handover(library);
+        output.Reset(next.Music.Channels.Select(c => c.Channel).ToList());
         output.Library = library;
         output.Assets = assets;
         names.Clear();
         unknown.Clear();
-        System = new SoundSystem(library, output) { GameSpeed = speed };
+        if (Trace && next.Music.Channels.Count > 0) GD.Print($"audio: the mod set changes, {next.Music.Channels.Count} music channels fade out");
+        System = next;
         System.Started += (player, id, entry) =>
         {
             if (!Trace) return;

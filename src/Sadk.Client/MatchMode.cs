@@ -343,9 +343,10 @@ public sealed partial class MatchView : Node3D
         CharacterLibrary.Of(rc);
         yield return LoadStages.BuildingConfigs;
         // BuildWorld S 00784d40 under "Loading rest": the map script and the world, built on a worker thread while the panel
-        // is drawn (Close waits for it when the match is left meanwhile)
+        // is drawn (Close waits for it when the match is left meanwhile), within the loading work's budget of threads
+        // (ParallelWork: one slot while it runs, its own tasks on the thread pool)
         yield return LoadStages.Rest;
-        var building = Task.Run(create);
+        var building = ParallelWork.Run(create);
         worldBuild = building;
         yield return LoadStep.Await(building);
         if (TakeWorld(building, mapPath) is not { } built) yield break;
