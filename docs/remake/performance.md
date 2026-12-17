@@ -24,6 +24,9 @@ AU = `../sim/audio.md`, PV = `../sim/players-victory.md`, RR = `../remake-render
   milliseconds at the default zoom; nothing scales with the map's size, only with what is in view.
 - **Loading**: a match loads in a few seconds after the first start (the conversion is cached, [assets.md](assets.md)
   §4); nothing is read from disk during play except streamed music and voices.
+- **Cores while loading**: the presentation's parallel loops (terrain normals and bakes, shore field, ground occlusion,
+  street lays) take every core but two, at least one (`Sadk.Presentation.Rendering.ParallelWork`), so the main thread and
+  Godot's audio mixing thread are scheduled while a map loads.
 
 ## 2. Measuring [draft]
 
