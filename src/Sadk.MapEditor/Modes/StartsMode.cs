@@ -211,6 +211,8 @@ public sealed class StartsMode : EditorMode
     void Fill()
     {
         if (title is null || number is null || colour is null || kind is null || level is null || tribe is null) return;
+        // the tool's panel was closed (the editor is being left): its controls are freed, nothing is left to fill
+        if (!GodotObject.IsInstanceValid(title)) return;
         filling = true;
         var starts = Context.Edit.StartPositions;
         bool any = selected >= 0 && selected < starts.Count;
@@ -220,7 +222,8 @@ public sealed class StartsMode : EditorMode
         number.Clear();
         for (int k = 0; k < starts.Count; k++) number.AddItem($"{k + 1}", k);
         number.Disabled = colour.Disabled = kind.Disabled = !any;
-        var slot = any ? Context.Edit.PlayerSlots[selected] : null;
+        // a start beyond the map's seats has no slot to set
+        var slot = any && selected < Context.Edit.PlayerSlots.Count ? Context.Edit.PlayerSlots[selected] : null;
         // the difficulty counts for a computer, the tribe for any player the map has
         level.Disabled = slot is not { Kind: SlotKind.Computer };
         tribe.Disabled = slot is null || slot.Kind == SlotKind.Closed;

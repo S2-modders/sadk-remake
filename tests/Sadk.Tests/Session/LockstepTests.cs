@@ -339,6 +339,33 @@ public sealed class LockstepTests
     }
 
     [Fact]
+    public void AHostDropsAPlayerWhoNeverLoadsTheMatchAndStartsWithTheRest()
+    {
+        var clock = new ManualClock();
+        var hub = new LoopbackHub();
+        var host = new Peer("host", NetSession.Host(hub.Host(), Catalog.Commands, Options("host", clock) with { StartWaitSeconds = 20 }, Setup(2), Array.Empty<(string, string)>()));
+        var client = new Peer("c1", NetSession.Join(hub.Join(), Catalog.Commands, Options("c1", clock)));
+        var all = new[] { host, client };
+        PumpUntil(all, () => client.Session.LocalSlot >= 0 && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
+        Assert.True(host.Session.StartLoading());
+        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
+        // the host's world is built; the player's game never comes to the match, its connection lives
+        Build(host);
+        for (int i = 0; i < 50; i++) foreach (var p in all) p.Session.Pump();
+        Assert.Equal(NetSessionState.GameStarting, host.Session.State);
+        clock.Now += 19;
+        for (int i = 0; i < 50; i++) foreach (var p in all) p.Session.Pump();
+        Assert.Equal(NetSessionState.GameStarting, host.Session.State);
+        Assert.DoesNotContain(host.Session.Notices, n => n.Kind == SessionNoticeKind.StallTimeout);
+        clock.Now += 2;
+        PumpUntil(all, () => host.Session.State == NetSessionState.GameRunning);
+        Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.StallTimeout && n.Slot == 1 && n.Text.Contains("c1"));
+        Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.Left && n.Slot == 1);
+        Run(new[] { host }, 20);
+        Assert.True(host.World!.Tick >= 20);
+    }
+
+    [Fact]
     public void AnInducedDesyncIsDetectedWithTheSystemNamed()
     {
         var (_, host, clients) = Start(1);

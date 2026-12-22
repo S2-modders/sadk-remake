@@ -171,6 +171,12 @@ A player who lacks the room's map or a mod of its match set gets it from the hos
 
 ## 5. Keeping a match alive
 
+**The start does not wait for ever.** The original starts a match only when every human slot has reported its world
+loaded (`AreAllSlotsLoaded` S 00413500), so a player whose connection lives while its game never comes to the match holds
+the host's game. The remake's host waits `NetSessionOptions.StartWaitSeconds` (180; null: for ever) from the moment its own
+world is built, then drops the players who have not loaded, each with a notice, and starts with the rest
+(`NetSession.PumpStartWait`; `LockstepTests.AHostDropsAPlayerWhoNeverLoadsTheMatchAndStartsWithTheRest`).
+
 One move carries the remake's additions: **the host sends its world as a save** at a tick where it holds, with its tick counters,
 its check of the net tick and the merged packages still to run there, on the file channel (packed with Brotli; about 0.4 MB
 for a two-player map at the start). The player loads it (`World.Load` with its own seats, `SaveGame.Seats`, so its view and the

@@ -21,7 +21,7 @@ public sealed class MapCodeOverlay : Overlay
     public override object? Open(Intent intent)
     {
         var question = entry.Question;
-        var box = EngineBox.Make("!engine.mapcode.title", Text(question));
+        var box = EngineBox.Make(FromRoom(question) ? "!engine.mapcode.titleroom" : "!engine.mapcode.title", Text(question));
         Button Add(string text, MapAnswer? answer)
         {
             var b = UiFonts.Button(text);
@@ -56,8 +56,12 @@ public sealed class MapCodeOverlay : Overlay
         if (question is null) return "";
         var brought = question.Set.Code.Select(m => Locale.Format("!engine.mapcode.mod", m.Manifest.Title, m.Manifest.Version))
             .Concat(question.Map.Scripts.Select(s => Locale.Format("!engine.mapcode.script", System.IO.Path.GetFileName(s.Name))));
+        if (FromRoom(question)) return Locale.Format("!engine.mapcode.textroom", string.Join("\n", brought));
         return Locale.Format(question.CodeRequired ? "!engine.mapcode.textmatch" : "!engine.mapcode.text", question.Map.Name, string.Join("\n", brought));
     }
+
+    // the code is the host's mods of a room, not the map's: the map brings none itself, and the game is one with others
+    static bool FromRoom(MapDecision? question) => question is { CodeRequired: true, Map.Any: false };
 }
 
 /// <summary>

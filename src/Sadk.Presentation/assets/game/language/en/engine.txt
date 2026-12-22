@@ -309,6 +309,8 @@
 !engine.mapcode.title	This map brings its own code
 !engine.mapcode.text	"{0}" brings:\n\n{1}\n\nLoading it runs code from the map's author on your computer, with everything the game may do. Load it only if you trust where the map comes from. Without it the map may not work as its author intended.
 !engine.mapcode.textmatch	"{0}" brings:\n\n{1}\n\nLoading it runs code from the map's author on your computer, with everything the game may do. Load it only if you trust where the map comes from. In a game with other players everyone runs it: without it you cannot take part.
+!engine.mapcode.titleroom	This game brings its own code
+!engine.mapcode.textroom	The host plays with:\n\n{0}\n\nLoading them runs code from these mods' authors on your computer, with everything the game may do. Load them only if you trust the host and where the mods come from. In a game with other players everyone runs them: without them you cannot take part.
 !engine.mapcode.mod	Mod {0} {1}
 !engine.mapcode.script	Script {0}
 !engine.mapcode.allow	Load the code

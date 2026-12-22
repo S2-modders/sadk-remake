@@ -315,8 +315,12 @@ public sealed partial class InfoOverlayPanel : Control
                     }
                     break;
             }
-            var p = camera.UnprojectPosition(e.Anchor);
-            bool show = layers[e.Category] && InfoMapRules.OnScreen(p, viewport, !camera.IsPositionBehind(e.Anchor));
+            // an anchor in the camera's own plane (a first-person camera standing in the building it belongs to) has no
+            // point on the screen: Godot's projection divides by its depth and reports an error for 0. It counts as behind
+            var eye = camera.GlobalTransform;
+            bool ahead = (e.Anchor - eye.Origin).Dot(-eye.Basis.Z) > 1e-4f && !camera.IsPositionBehind(e.Anchor);
+            var p = ahead ? camera.UnprojectPosition(e.Anchor) : default;
+            bool show = layers[e.Category] && InfoMapRules.OnScreen(p, viewport, ahead);
             // [known] Overlay::SetWorldPosition S 0063d870 (disassembly 0063d9b2..0063da40): placed every frame, centred on its anchor; a
             // hidden overlay with no fade running ([+0x13c] == 0) and an enabled layer (OverlayPanel::IsLayerEnabled S 0061fae0)
             // fades in from 0

@@ -236,6 +236,14 @@ public sealed record NetSessionOptions
     public double? StallTimeoutSeconds { get; init; }
 
     /// <summary>
+    /// Real seconds a host whose own world is built waits for the players who have not loaded theirs before it drops them
+    /// and starts the match with the rest (docs/remake/multiplayer.md §5). The original waits for ever
+    /// (<c>AreAllSlotsLoaded</c> S 00413500 is its only way on), which holds the host's game for as long as a player's
+    /// connection lives while its game never comes to the match. Null: wait for ever.
+    /// </summary>
+    public double? StartWaitSeconds { get; init; } = 180;
+
+    /// <summary>
     /// Real seconds a leaver waits for the host's confirmation (manager +0x3b0, 3.0).
     /// </summary>
     public double LeaveTimeoutSeconds { get; init; } = 3.0;
@@ -585,6 +593,7 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
             double now = clock();
             if (leaveRequested && !leaveCompleted && now >= leaveDeadline) leaveCompleted = true;
             if (IsHost && state == NetSessionState.GameStarting && description.AreAllSlotsLoaded()) BroadcastStartGame();
+            else if (IsHost && state == NetSessionState.GameStarting) PumpStartWait(now);
             if (state == NetSessionState.GameRunning)
             {
                 PumpRunning(now);

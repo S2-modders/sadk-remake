@@ -309,6 +309,8 @@
 !engine.mapcode.title	Diese Karte bringt eigenen Code mit
 !engine.mapcode.text	„{0}“ bringt mit:\n\n{1}\n\nBeim Laden läuft Code des Kartenautors auf deinem Computer und darf alles, was das Spiel darf. Lade ihn nur, wenn du der Quelle der Karte vertraust. Ohne ihn funktioniert die Karte vielleicht nicht so, wie ihr Autor es vorsah.
 !engine.mapcode.textmatch	„{0}“ bringt mit:\n\n{1}\n\nBeim Laden läuft Code des Kartenautors auf deinem Computer und darf alles, was das Spiel darf. Lade ihn nur, wenn du der Quelle der Karte vertraust. In einem Spiel mit anderen läuft er bei allen: Ohne ihn kannst du nicht mitspielen.
+!engine.mapcode.titleroom	Dieses Spiel bringt eigenen Code mit
+!engine.mapcode.textroom	Der Host spielt mit:\n\n{0}\n\nBeim Laden läuft Code der Autoren dieser Mods auf deinem Computer und darf alles, was das Spiel darf. Lade sie nur, wenn du dem Host und der Quelle der Mods vertraust. In einem Spiel mit anderen laufen sie bei allen: Ohne sie kannst du nicht mitspielen.
 !engine.mapcode.mod	Mod {0} {1}
 !engine.mapcode.script	Skript {0}
 !engine.mapcode.allow	Code laden

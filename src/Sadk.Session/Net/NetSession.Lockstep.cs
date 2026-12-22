@@ -406,6 +406,30 @@ public sealed partial class NetSession
         }
     }
 
+    // when the host's own world was built while players still load theirs; -1 before
+    double startWaitSince = -1;
+
+    /// <summary>
+    /// The host's wait for the start (<see cref="NetSessionOptions.StartWaitSeconds"/>): from the moment its own world is
+    /// built, the players who have not reported theirs loaded within the time are dropped, each with a notice, and the
+    /// match starts with the rest.
+    /// </summary>
+    void PumpStartWait(double now)
+    {
+        if (!worldReady || options.StartWaitSeconds is not { } wait) return;
+        if (startWaitSince < 0) { startWaitSince = now; return; }
+        if (now - startWaitSince <= wait) return;
+        startWaitSince = now;
+        for (int i = 0; i < description.Slots.Length; i++)
+        {
+            var slot = description.Slots[i];
+            if (slot.Kind != SlotKindNet.Human || slot.State != SlotState.Occupied || slot.ReadyState == 2) continue;
+            if (slot.PlayerId == NetIds.None || slot.PlayerId == NetIds.Host) continue;
+            Notice(SessionNoticeKind.StallTimeout, $"{slot.Name} did not load the match within {wait} s: dropped", i);
+            link.Disconnect(slot.PlayerId);
+        }
+    }
+
     /// <summary>
     /// The running match's part of <c>Process_MainLoop</c> S 00410f70: the host's ping and net tick length check every ping
     /// period, and the stall timeout.
