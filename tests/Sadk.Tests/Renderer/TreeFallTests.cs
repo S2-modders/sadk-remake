@@ -41,14 +41,17 @@ public sealed class TreeFallTests
             speed *= 1.2f;
             Assert.Equal(angle, fall.Angle);
             Assert.Equal(before, fall.Previous);
-            angles.Add(fall.Drawn);
+            angles.Add(fall.DrawnAt(1f));
+            // a frame within the tick draws between the tick before's angle and this tick's
+            Assert.Equal(before, fall.DrawnAt(0f));
+            if (!fall.Fallen) Assert.Equal(before + (angle - before) * 0.25f, fall.DrawnAt(0.25f), 6);
             Assert.True(ticks < 100);
         }
         // 24 ticks (2.4 s at the shipped speed); it lies at the angle of the 23rd, about 81.6°
         Assert.Equal(24, ticks);
         Assert.True(fall.Angle >= MathF.PI / 2 && fall.Previous < MathF.PI / 2);
-        Assert.Equal(fall.Previous, fall.Drawn);
-        Assert.Equal(1.4235f, fall.Drawn, 3);
+        Assert.Equal(fall.Previous, fall.DrawnAt(0.5f));
+        Assert.Equal(1.4235f, fall.DrawnAt(1f), 3);
         Assert.False(fall.Tick(10f));
     }
 
@@ -61,13 +64,13 @@ public sealed class TreeFallTests
         // the axis in the model space, the direction turned back by the placement
         Assert.True((placed.Basis * fall.Axis).IsEqualApprox(Vector3.Right));
         while (!fall.Fallen) fall.Tick(10f);
-        var t = fall.Transform;
+        var t = fall.TransformAt(1f);
         Assert.Equal(placed.Origin, t.Origin);
         // the top leans to Godot's +z, across the line along x, never along it
         var top = t.Basis * Vector3.Up;
         Assert.Equal(0f, top.X, 5);
         Assert.True(top.Z > 0.98f, top.ToString());
-        Assert.Equal(MathF.Cos(fall.Drawn), top.Y, 5);
+        Assert.Equal(MathF.Cos(fall.DrawnAt(1f)), top.Y, 5);
     }
 
     [Fact]

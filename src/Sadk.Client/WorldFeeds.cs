@@ -26,6 +26,8 @@ public sealed class WorldFeeds : IDisposable
     // the living map's presentation: growing and disappearing deposits, the animals
     readonly AnimalFeed animals = new();
     DepositGrowth? growth;
+    // the map objects layer the falling trees turn on per frame
+    ObjectLayer? fallLayer;
     MapChangeRelay? mapChanges;
     RouteBuoyFires? buoyFires;
     EntrancePasses? doors;
@@ -152,7 +154,7 @@ public sealed class WorldFeeds : IDisposable
             TakeBuildings = buildingLayer is not null ? buildingLayer.AddSource : null,
             TakeStreets = streetLayer is not null ? streetLayer.AddSource : null,
             BuildingTick = buildingLayer is not null ? buildingLayer.LogicTick : null,
-            DepositObjects = objectLayer is not null ? () => deposits.Update(objectLayer, map) : null,
+            DepositObjects = objectLayer is not null ? () => deposits.Update(objectLayer, map) : null, Objects = objectLayer,
         }, connect);
     }
 
@@ -179,6 +181,7 @@ public sealed class WorldFeeds : IDisposable
         takeStreets = parts.TakeStreets;
         buildingTick = parts.BuildingTick;
         depositObjects = parts.DepositObjects;
+        fallLayer = parts.Objects;
         if (parts.MapChanges is { } relay) mapChanges = relay;
         entries.Clear();
         entries.AddRange(
@@ -417,11 +420,14 @@ public sealed class WorldFeeds : IDisposable
     public void Flush() => mapChanges?.Flush();
 
     /// <summary>
-    /// A frame: the hulls on the slipway rise within the tick, as the poses move (<c>Ship::UpdateVisuals</c> S 006a5cc0).
+    /// A frame: the hulls on the slipway rise within the tick, as the poses move (<c>Ship::UpdateVisuals</c> S 006a5cc0),
+    /// and the falling trees turn within it (<c>TreeInstance::UpdateAnimation</c> S 006dcb10).
     /// </summary>
     public void Frame()
     {
-        if (ships is not null && characters?.Clock?.Invoke() is { } shipClock) ships.Frame(shipClock.Tick, shipClock.Alpha);
+        if (characters?.Clock?.Invoke() is not { } clock) return;
+        ships?.Frame(clock.Tick, clock.Alpha);
+        if (!standing && fallLayer is not null) growth?.Frame(fallLayer, clock.Alpha);
     }
 
     /// <summary>
@@ -496,6 +502,9 @@ public sealed record FeedParts
 
     /// <summary>The followed deposits' objects set after a frame's records (<see cref="DepositGrowth.Update"/>).</summary>
     public Action? DepositObjects { get; init; }
+
+    /// <summary>The map objects layer, on which the falling trees turn per frame.</summary>
+    public ObjectLayer? Objects { get; init; }
 
     /// <summary>The logic tick's length in seconds.</summary>
     public float TickSeconds { get; init; }

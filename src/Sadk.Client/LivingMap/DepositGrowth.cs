@@ -18,8 +18,8 @@ namespace Core.Game.Rendering.LivingMap;
 /// <item><description>growth (<c>TreeInstance::UpdateAnimation</c> S 006dcb10, <c>WheatInstance::UpdateAnimation</c> S 006dc590):
 /// the model axes scaled by <c>min(1, w·g)</c> across and <c>min(1, h·g)</c> up, with the factors of the element type in
 /// <c>visuals/map-objects.xml</c> (<see cref="MapObjectVisuals.GrowthOf"/>), from its growth;</description></item>
-/// <item><description>the fall (<see cref="StartFalling"/>, <see cref="Tick"/>): turned in its model space about the fall
-/// axis by the fall angle (<c>TreeInstance::UpdateAnimation</c> state 3);</description></item>
+/// <item><description>the fall (<see cref="StartFalling"/>, <see cref="Tick"/>, <see cref="Frame"/>): turned in its model space about the fall
+/// axis by the fall angle, faded between two ticks per frame (<c>TreeInstance::UpdateAnimation</c> state 3);</description></item>
 /// <item><description>removal (<c>MapObjLayer::AnimateMeshesAndLevelFades</c> S 0068d160): lowered by
 /// <c>depletedTicks / 20</c> of its model's height, so it sinks into the ground over its last 20 updates (the 20 is the
 /// executable's removal update, <see cref="RemovalTicks"/> the match's); a fallen tree sinks lying (the original lowers the
@@ -259,11 +259,31 @@ public sealed class DepositGrowth
             followed.Remove(id);
             courses.Remove(id);
         }
+        SetFalls(layer, 1f, falling: false);
+    }
+
+    /// <summary>
+    /// A frame: the falling trees turn within the tick, at the frame's fraction of it (<c>TreeInstance::UpdateAnimation</c>
+    /// S 006dcb10 runs per frame and fades the angle between two ticks, <see cref="TreeFall.DrawnAt"/>).
+    /// </summary>
+    public void Frame(ObjectLayer layer, float fraction)
+    {
+        if (falls.Count > 0) SetFalls(layer, fraction, falling: true);
+    }
+
+    // the felled trees' objects: the falling ones at the fraction (every frame), or the fallen ones that changed (the last
+    // step, the sink)
+    void SetFalls(ObjectLayer layer, float fraction, bool falling)
+    {
         foreach (var (id, fall) in falls)
         {
-            if (!fall.Dirty) continue;
-            fall.Dirty = false;
-            var t = fall.Tree.Transform;
+            if (fall.Tree.Fallen == falling) continue;
+            if (!falling)
+            {
+                if (!fall.Dirty) continue;
+                fall.Dirty = false;
+            }
+            var t = fall.Tree.TransformAt(fraction);
             if (sinks.TryGetValue(id, out float sink) && sink > 0) t = new Transform3D(t.Basis, t.Origin - new Vector3(0, sink, 0));
             layer.UpdateObject(new ObjectId(id.Value), t);
         }
@@ -285,7 +305,7 @@ public sealed class DepositWorkObjects(DepositGrowth growth, ObjectLayer layer, 
 /// <summary>
 /// A felled tree (<c>S2CG::TreeInstance</c> states 3 and 4; rendering.md §3.12) [presentation only]: the transform it stood
 /// with (its base matrix), the fall axis in its model space (<c>+0xf8</c>, Godot's axes), the angular speed (<c>+0xe4</c>)
-/// and the angle of the tick before and of this tick (<c>+0xd4</c>, <c>+0xd8</c>).
+/// and the angle of the tick before and of this tick (<c>+0xd4</c>, <c>+0xd8</c>), between which a frame draws.
 /// </summary>
 public struct TreeFall
 {
@@ -347,17 +367,21 @@ public struct TreeFall
     }
 
     /// <summary>
-    /// The angle drawn: this tick's while falling; fallen, the matrix is no longer set (<c>UpdateAnimation</c> S 006dcb10
-    /// state 4), so it lies at the angle it was last drawn with, the tick before's [inferred: the last frame of state 3 is
-    /// drawn at the end of its tick].
+    /// The angle drawn at a fraction of the tick (0 its start, 1 its end): while falling the fade from the angle of the
+    /// tick before to this tick's (<c>UpdateAnimation</c> S 006dcb10 state 3 reads it through
+    /// <c>ai::render::FloatFade::Evaluate</c> S 0068d080, a linear fade from <c>+0xd4</c> to <c>+0xd8</c> that
+    /// <c>UpdateFalling</c> starts anew every tick) [inferred: that the fade's time <c>+0xdc</c> is the tick's end, so the
+    /// angle arrives with the next tick and does not run ahead of it]; fallen, the matrix is no longer set (state 4), so
+    /// it lies at the angle it was last drawn with, the tick before's.
     /// </summary>
-    public readonly float Drawn => Fallen ? Previous : Angle;
+    public readonly float DrawnAt(float fraction) =>
+        Fallen ? Previous : Previous + (Angle - Previous) * Math.Clamp(fraction, 0f, 1f);
 
     /// <summary>
     /// <c>UpdateAnimation</c> S 006dcb10 state 3: <c>RotationAxis(axis, angle) · base</c>, the model turned before its
-    /// placement.
+    /// placement, at a fraction of the tick (<see cref="DrawnAt"/>).
     /// </summary>
-    public readonly Transform3D Transform => new(Placed.Basis * Turn(Axis, Drawn), Placed.Origin);
+    public readonly Transform3D TransformAt(float fraction) => new(Placed.Basis * Turn(Axis, DrawnAt(fraction)), Placed.Origin);
 
     /// <summary>
     /// The turn of a fall in the model space (<c>Matrix44::RotationAxis</c> S 006e8fa0 as written, the axis taken as it is),

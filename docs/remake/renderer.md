@@ -1764,7 +1764,8 @@ original's spheres with two additions, stored in `world/environment.xml` and ble
   (as one out of view) and stays out of a render's held batches. No kind is named in the layer: the test is the caller's
   [implemented].
 - **Kinds by the element's `type`** instead of names in code: `mapobject.tree` (growth scale `(min(1, 3g), g,
-  min(1, 3g))`, sway while being felled, fall, fallen; changes faded at 10 per second), `mapobject.stone` (a new
+  min(1, 3g))`, sway while being felled, fall, fallen; changes faded at 10 per second: the fall angle is drawn per frame
+  between two ticks' angles, `TreeFall.DrawnAt`), `mapobject.stone` (a new
   stage is a removal plus an addition with new draws, RE §3.11), `mapobject.wheat` (growth on Y), `mapobject.gate`
   (a fire emitter at the box centre on its first visible frame), `mapobject.routebuoy` (bobbing in the vertex shader;
   `Buoy_Fire` while one of the route's assigned ships is a live ship, `RouteBuoy::Tick` S 006dbd10, from the tick records'
@@ -2837,7 +2838,9 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      gives the streets parallax occlusion, the relief's own shadow toward the sun and darkened hollows
      (`streets/street.gdshader`). [measured 2026-12-22, pictures of one town] on the streets it shows clearly with the
      camera at the ground and not from the default camera; on the grass it shows nowhere. It costs up to 34 texture
-     reads a street pixel, so it stays off unless the player sets it. [TODO] its cost in frame time is not measured.
+     reads a street pixel, so it stays off unless the player sets it. [measured 2026-12-22 on the game PC (RTX 4080 SUPER, 1600x900, a late town, two
+     alternating runs each)] the main view's GPU time: the original light 1.5 ms, Godot's light with the material maps
+     1.6 ms (and 110 MB more video memory), with the relief at 0.12 2.6 ms.
    CHORD gives usable roughness and building normals for new assets (2026-10-15), set aside for now.
    `tools/PbrPrototype` (outside `Sadk.sln`, ships nothing; its README) is where the generators were tried: its
    comparison page, and its mode `PBR_MOD=<folder>`, which writes the same maps as a data-only mod.
