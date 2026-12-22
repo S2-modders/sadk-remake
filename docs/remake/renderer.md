@@ -2811,12 +2811,13 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      the water, the additive objects and the buildings' ground decals keep their own light and switch the ambient light
      off themselves. The plain objects keep a small `light()` that puts the kind's factor (a tree's vertex colour) on
      the direct light.
-   - *The light's values* (`EnvironmentRig.ApplyLightModel`). The original adds its light in gamma space: a lit pixel
-     gets `lin(ambient + light)`, a shadowed one `lin(ambient + light × shadow)`. Godot adds linear light, so its
-     ambient light is the original's value in shadow and its sun the rest up to the lit value, with fully dark
-     shadows: a surface facing the sun is as bright as in the original, in and out of shadow. A surface turned away
-     gets the shadow's light, where the original gave it the ambient colour alone. The buildings' light map is the
-     occlusion (`AO`).
+   - *The light's values* (`EnvironmentRig.ApplyLightModel`). The original adds its light in gamma space: a pixel
+     facing the sun gets `lin(ambient + light)`, a shadowed one `lin(ambient + light × shadow)`, one turned away from
+     the sun `lin(ambient)`. Godot adds linear light, so its ambient light is the original's ambient alone, its sun the
+     rest up to the lit value, and the sun's shadow opacity what leaves a shadowed surface facing the sun at the
+     original's value (one opacity for the three channels, by their mean): all three are as bright as in the original.
+     The buildings' light map is the occlusion (`AO`). A change of the light model or the relief depth in the options
+     shows at once: the ground is made again, the streets' and the houses' materials get or lose their maps.
    - *Material maps.* A texture's material maps are pictures beside it in the file system, its name with a suffix
      before the extension (`RenderContext.MaterialMapPath`, `Sadk.Formats` `MaterialMaps`): `<name>.normal` (the
      normal's x and y in red and green, y along +v, z rebuilt), `<name>.surface` (the roughness in red, the occlusion

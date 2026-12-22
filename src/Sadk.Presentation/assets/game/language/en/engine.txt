@@ -60,7 +60,7 @@
 !engine.graphics.Light.model	Light model
 !engine.graphics.Light.model.tip	Original: the game's own light, as the original computes it. Godot: the engine's light, which also reads the material maps beside the textures (surface direction, roughness, occlusion).
 !engine.graphics.Light.relief	Relief depth
-!engine.graphics.Light.relief.tip	With the Godot light: how deep the streets' and the ground's height maps reach. Visible only with the camera close to the ground; 0 is off.
+!engine.graphics.Light.relief.tip	With the Godot light: how deep the streets' and the ground's height maps reach (parallax occlusion). Very heavy on the graphics card, far more than any other setting here, and visible only with the camera close to the ground: meant for screenshots, not for playing. 0 is off.
 !engine.graphics.Light.perPixel	Per-pixel light
 !engine.graphics.Light.perPixel.tip	The original lights objects per vertex.
 !engine.graphics.Foliage.blended	Blended foliage (original)
@@ -187,6 +187,7 @@
 !engine.window.screen	Screen
 !engine.window.screen.auto	Where the system puts it
 !engine.window.vsync	V-Sync
+!engine.window.vsync.tip	On: one picture per refresh of the screen, no tearing, and the graphics card draws no pictures you never see; the choice for most. Adaptive: as On, but when the frame rate falls below the screen's it tears instead of stuttering. Mailbox: no tearing and the shortest delay, but the graphics card runs at full load. Off: no waiting at all, tearing and full load unless the frame limit holds it; for measuring.
 !engine.window.maxFps	Frame limit
 !engine.window.maxFps.tip	The most pictures per second; the original has no limit.
 !engine.window.maxFps.0	None (original)

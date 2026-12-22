@@ -37,6 +37,15 @@ public sealed class NetworkMatchBridge
         get { lock (sync) return pending?.Session.Description.MapName; }
     }
 
+    /// <summary>
+    /// What the staged match's room needs of a joined player (the host's mods among it), null when none waits or this
+    /// side hosts it: the match's mode asks for the set the room was joined with (<see cref="RoomEntry.UseOf"/>).
+    /// </summary>
+    public RoomNeeds? JoinedNeeds
+    {
+        get { lock (sync) return pending is { Session.IsHost: false } p ? p.Session.Description.Needs : null; }
+    }
+
     /// <summary>Takes ownership of the staged network match if one is waiting.</summary>
     public bool TryTake(out ActiveNetworkMatch? active)
     {

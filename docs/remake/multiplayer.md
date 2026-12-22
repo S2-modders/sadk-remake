@@ -164,6 +164,10 @@ A player who lacks the room's map or a mod of its match set gets it from the hos
 4. A mod whose manifest says `Transfer="forbidden"` is not sent: the player is told the mod's name. A mod with code, and a map with
    a C# script, asks the player first (`MapGate`'s question, map-editor.md §6.3); who declines does not join.
 5. Then the player joins again by itself (up to three rounds), and the gates compare once more.
+6. The match's mode asks for the set the room was joined with: the map's use with the room's mods
+   (`MatchMode.MapOf` with `NetworkMatchBridge.JoinedNeeds`, as `RoomEntry.UseOf` gave it at the join). Asked for the map
+   alone, the gate would take the loaded set for another map's and give the player's own back, and the match would start
+   without the room's mods and without its session.
 
 ## 5. Keeping a match alive
 

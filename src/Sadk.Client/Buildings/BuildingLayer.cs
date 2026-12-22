@@ -404,6 +404,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
     public void ApplySettings()
     {
         if (renderer is null || map is null) return;
+        visuals?.ApplySettings();
         if (renderer.Settings.BuildingLod != settingLod) LodMode = settingLod = renderer.Settings.BuildingLod;
         if (Math.Clamp(renderer.Settings.ObjectDetails, 0, 1) != objectDetails) ObjectDetails = renderer.Settings.ObjectDetails;
         // BuildingRenderer::RenderWithExternalEffect S 006a0cc0 draws the frames, the ruins, the houses with their animated parts

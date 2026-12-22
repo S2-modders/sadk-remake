@@ -96,8 +96,13 @@ public sealed class MatchMode : Mode<MatchParams>, IMapMode
         var p = IntentParams.Create<MatchParams>(args);
         var map = p.Load is { Length: > 0 } save ? SaveGame.ReadStart(MatchView.SaveFile(save)).Setup?.Map?.Path
             : p.Map ?? networkMatch.Map ?? ctx.Vfs.Enumerate(AssetKinds.Map).FirstOrDefault()?.Path;
-        // a match with other players: everyone runs the map's code
-        return map is null ? null : new MapUse(map, RunsScript: true, CodeRequired: networkMatch.Map is not null);
+        if (map is null) return null;
+        // a match with other players: everyone runs the map's code. A joined player's set holds the host's mods too, as
+        // the room was entered with (RoomEntry.UseOf): without them here the gate takes the set for another map's and
+        // gives the player's own back, and the match starts without the room's mods and without its session
+        return p.Load is { Length: > 0 } || networkMatch.Map is null
+            ? new MapUse(map, RunsScript: true, CodeRequired: networkMatch.Map is not null)
+            : Lobby.RoomEntry.UseOf(map, networkMatch.JoinedNeeds);
     }
 
     protected override object? Enter(MatchParams p)

@@ -60,7 +60,7 @@
 !engine.graphics.Light.model	Lichtmodell
 !engine.graphics.Light.model.tip	Original: das eigene Licht des Spiels, wie es das Original berechnet. Godot: das Licht der Engine, das auch die Materialkarten neben den Texturen liest (Oberflächenrichtung, Rauheit, Verdeckung).
 !engine.graphics.Light.relief	Relieftiefe
-!engine.graphics.Light.relief.tip	Mit dem Godot-Licht: wie tief die Höhenkarten der Straßen und des Bodens reichen. Nur sichtbar, wenn die Kamera nah am Boden ist; 0 schaltet es aus.
+!engine.graphics.Light.relief.tip	Mit dem Godot-Licht: wie tief die Höhenkarten der Straßen und des Bodens reichen (Parallax Occlusion). Belastet die Grafikkarte sehr stark, weit mehr als jede andere Einstellung hier, und ist nur sichtbar, wenn die Kamera nah am Boden ist: für Bildschirmfotos gedacht, nicht zum Spielen. 0 schaltet es aus.
 !engine.graphics.Light.perPixel	Licht pro Pixel
 !engine.graphics.Light.perPixel.tip	Das Original beleuchtet Objekte pro Eckpunkt.
 !engine.graphics.Foliage.blended	Laub überblendet (Original)
@@ -187,6 +187,7 @@
 !engine.window.screen	Bildschirm
 !engine.window.screen.auto	Wo das System es hinlegt
 !engine.window.vsync	V-Sync
+!engine.window.vsync.tip	An: ein Bild pro Bildwiederholung des Bildschirms, kein Zerreißen, und die Grafikkarte zeichnet keine Bilder, die man nie sieht; für die meisten die richtige Wahl. Adaptiv: wie An, aber wenn die Bildrate unter die des Bildschirms fällt, zerreißt das Bild, statt zu ruckeln. Mailbox: kein Zerreißen und die kürzeste Verzögerung, aber die Grafikkarte läuft unter Volllast. Aus: gar kein Warten, Zerreißen und Volllast, sofern die Bildbegrenzung sie nicht hält; zum Messen.
 !engine.window.maxFps	Bildratenbegrenzung
 !engine.window.maxFps.tip	Höchstens so viele Bilder pro Sekunde; das Original begrenzt nicht.
 !engine.window.maxFps.0	Keine (Original)

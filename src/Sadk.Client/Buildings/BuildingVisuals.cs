@@ -461,11 +461,7 @@ public sealed class BuildingVisuals
                 var lightPath = p.Material.Texture(SadkTextureUsage.SelfIllumination)?.Path;
                 var light = lightPath is null ? null : rc.Texture(lightPath);
                 if (light is null) Report($"{name}: {file}: material {p.Material.Name} has no light map: drawn without one");
-                // the texture's material map, read under Godot's light (a change of the light model takes a new match)
-                bool godot = rc.Settings.LightModel == LightModel.Godot;
-                var material = (Normal: godot ? rc.MaterialMap(diffuse, MaterialMaps.NormalSuffix) : null,
-                    Surface: godot ? rc.MaterialMap(diffuse, MaterialMaps.SurfaceSuffix) : null);
-                if (HouseMaterial(looks.HouseShader, tex, light, material, unitScale) is not { } w || HouseMaterial(looks.CutShader, tex, light, material, unitScale) is not { } c)
+                if (HouseMaterial(looks.HouseShader, tex, light, diffuse, unitScale) is not { } w || HouseMaterial(looks.CutShader, tex, light, diffuse, unitScale) is not { } c)
                     return null;
                 whole.Add(w);
                 cut.Add(c);
@@ -613,20 +609,44 @@ public sealed class BuildingVisuals
     static Mesh.ArrayFormat CustomFormat(Mesh.ArrayCustomFormat f) =>
         (Mesh.ArrayFormat)((long)f << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 
-    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, (Texture2D? Normal, Texture2D? Surface) material, float unitScale)
+    // the house materials with their texture's reference, and the light model their material maps were set for
+    readonly List<(ShaderMaterial Material, string Texture)> houseMaterials = new();
+    LightModel houseLight;
+
+    /// <summary>
+    /// Another light model (<see cref="RenderSettings.LightModel"/>): the house materials' maps follow at once.
+    /// </summary>
+    public void ApplySettings()
+    {
+        if (rc.Settings.LightModel == houseLight) return;
+        houseLight = rc.Settings.LightModel;
+        foreach (var (m, texture) in houseMaterials) ApplyMaterialMaps(m, texture);
+    }
+
+    // the material maps beside a house's texture, read under Godot's light (RenderContext.MaterialMap): the normal map
+    // switches the path on, a missing surface map reads as rough and open
+    void ApplyMaterialMaps(ShaderMaterial mat, string texture)
+    {
+        bool godot = rc.Settings.LightModel == LightModel.Godot;
+        var normal = godot ? rc.MaterialMap(texture, MaterialMaps.NormalSuffix) : null;
+        var surface = godot ? rc.MaterialMap(texture, MaterialMaps.SurfaceSuffix) : null;
+        if (normal is not null) mat.SetShaderParameter("material_normal_tex", normal);
+        if (surface is not null) mat.SetShaderParameter("material_surface_tex", surface);
+        mat.SetShaderParameter("has_material", normal is not null);
+    }
+
+    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, string texture, float unitScale)
     {
         if (Shader(shaderPath) is not { } shader) return null;
-        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{material.Normal?.GetRid()}|{material.Surface?.GetRid()}|{unitScale}", () =>
+        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{unitScale}", () =>
         {
             var mat = new ShaderMaterial { Shader = shader };
             mat.SetShaderParameter("diffuse_tex", diffuse);
             if (light is not null) mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light_map", light is not null);
-            // the material maps beside the texture (Godot's light): the normal map switches the path on, a missing surface
-            // map reads as rough and open
-            if (material.Normal is not null) mat.SetShaderParameter("material_normal_tex", material.Normal);
-            if (material.Surface is not null) mat.SetShaderParameter("material_surface_tex", material.Surface);
-            mat.SetShaderParameter("has_material", material.Normal is not null);
+            houseLight = rc.Settings.LightModel;
+            houseMaterials.Add((mat, texture));
+            ApplyMaterialMaps(mat, texture);
             if (ColorMap is not null) mat.SetShaderParameter("color_map", ColorMap);
             mat.SetShaderParameter("has_color_map", ColorMap is not null);
             mat.SetShaderParameter("normal_scale", unitScale);

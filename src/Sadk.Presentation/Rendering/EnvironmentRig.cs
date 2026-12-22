@@ -209,8 +209,8 @@ public sealed partial class EnvironmentRig : Node3D
 
     /// <summary>
     /// What Godot's light gets of the frame's light (docs/remake/renderer.md §25 item 5): with the light model
-    /// <see cref="LightModel.Godot"/> the environment's ambient light is the original's light in shadow and the sun the rest
-    /// up to its lit value; with the game's own light the sun is white (no shader reads it) and the ambient light black, as
+    /// <see cref="LightModel.Godot"/> the environment's ambient light is the original's ambient light, the sun the rest up to
+    /// its lit value and the sun's shadows as dark as the original's; with the game's own light the sun is white (no shader reads it) and the ambient light black, as
     /// the game's <c>light()</c> adds both itself.
     /// </summary>
     void ApplyLightModel()
@@ -227,23 +227,26 @@ public sealed partial class EnvironmentRig : Node3D
                 if (sun.ShadowOpacity != 1) sun.ShadowOpacity = 1;
                 continue;
             }
-            // the original adds its light in gamma space: lit = lin(ambient + direct), in shadow lin(ambient + direct · shadow).
-            // Godot adds linear light, so it gets the two the original's sum comes to: the ambient light is the original's light
-            // in shadow, the sun the rest up to the lit value, its shadows fully dark. A surface facing the sun is then lit as
-            // in the original, in and out of shadow; one turned away gets the shadow's light, where the original gave it the
-            // ambient colour alone
+            // the original adds its light in gamma space: a surface facing the sun is lin(ambient + direct), in shadow
+            // lin(ambient + direct · shadow), and one turned away from the sun lin(ambient). Godot adds linear light, so it
+            // gets the three the original's sums come to: the ambient light is the original's ambient alone, the sun the
+            // rest up to the lit value, and its shadows take as much of the sun as leaves the original's shadowed value
+            // (one opacity for the three channels, by their mean). All three surfaces are then lit as in the original
             static float Lin(float v) => MathF.Pow(MathF.Max(v, 0), 2.2f);
             Vector3 a = l.Ambient, d = new(MathF.Min(l.LightColor.X, 1), MathF.Min(l.LightColor.Y, 1), MathF.Min(l.LightColor.Z, 1));
+            var away = new Vector3(Lin(a.X), Lin(a.Y), Lin(a.Z));
             var shade = new Vector3(Lin(a.X + d.X * l.Shadow), Lin(a.Y + d.Y * l.Shadow), Lin(a.Z + d.Z * l.Shadow));
             var lit = new Vector3(Lin(a.X + d.X), Lin(a.Y + d.Y), Lin(a.Z + d.Z));
-            var direct = new Vector3(MathF.Max(lit.X - shade.X, 0), MathF.Max(lit.Y - shade.Y, 0), MathF.Max(lit.Z - shade.Z, 0));
+            var direct = new Vector3(MathF.Max(lit.X - away.X, 0), MathF.Max(lit.Y - away.Y, 0), MathF.Max(lit.Z - away.Z, 0));
+            float sum = direct.X + direct.Y + direct.Z;
+            float opacity = sum > 0 ? Math.Clamp(1f - (shade.X - away.X + shade.Y - away.Y + shade.Z - away.Z) / sum, 0f, 1f) : 1f;
             float energy = MathF.Max(1, MathF.Max(direct.X, MathF.Max(direct.Y, direct.Z)));
             var colour = new Color(direct.X / energy, direct.Y / energy, direct.Z / energy).LinearToSrgb();
-            float ambientEnergy = MathF.Max(1, MathF.Max(shade.X, MathF.Max(shade.Y, shade.Z)));
-            var ambient = new Color(shade.X / ambientEnergy, shade.Y / ambientEnergy, shade.Z / ambientEnergy).LinearToSrgb();
+            float ambientEnergy = MathF.Max(1, MathF.Max(away.X, MathF.Max(away.Y, away.Z)));
+            var ambient = new Color(away.X / ambientEnergy, away.Y / ambientEnergy, away.Z / ambientEnergy).LinearToSrgb();
             if (sun.LightColor != colour) sun.LightColor = colour;
             if (sun.LightEnergy != energy) sun.LightEnergy = energy;
-            if (sun.ShadowOpacity != 1) sun.ShadowOpacity = 1;
+            if (sun.ShadowOpacity != opacity) sun.ShadowOpacity = opacity;
             if (env.AmbientLightColor != ambient) env.AmbientLightColor = ambient;
             if (env.AmbientLightEnergy != ambientEnergy) env.AmbientLightEnergy = ambientEnergy;
         }

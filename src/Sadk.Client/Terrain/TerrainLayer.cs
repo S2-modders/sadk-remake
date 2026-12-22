@@ -135,6 +135,8 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     TerrainDetail detail;
     // the original's ground detail the levels' distances follow (RenderSettings.GroundDetail, its option cGroundDetail)
     float groundDetail = 1;
+    // the light model and relief depth the pattern table was made for (its material and height maps)
+    (Sadk.Presentation.Rendering.LightModel Model, float Relief) lightLook;
     TerrainLodMode lod;
     readonly List<string> log = new();
 
@@ -233,6 +235,7 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
         detail = renderer.Settings.TerrainDetail;
         groundDetail = renderer.Settings.GroundDetail;
         lod = renderer.Settings.TerrainLod;
+        lightLook = (renderer.Settings.LightModel, renderer.Settings.MaterialRelief);
         var rc = renderer.Context;
         types = TerrainTypes.Read(rc.Document(TerrainTypes.Path));
         foreach (var p in types.Problems) Note(p);
@@ -511,13 +514,15 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
 
     /// <summary>
     /// A new reflection mode swaps the shaders of the terrain types that have variants for it (types.xml); a new terrain
-    /// detail, level mode or ground detail makes the terrain again; a new shadow quality level decides whether the opaque runs
+    /// detail, level mode, ground detail, light model or relief depth (the pattern table holds the material and height maps
+    /// by them) makes the terrain again; a new shadow quality level decides whether the opaque runs
     /// cast shadows.
     /// </summary>
     public void ApplySettings()
     {
         if (renderer is null || root is null || map is null) return;
-        if (renderer.Settings.TerrainDetail != detail || renderer.Settings.TerrainLod != lod || renderer.Settings.GroundDetail != groundDetail)
+        if (renderer.Settings.TerrainDetail != detail || renderer.Settings.TerrainLod != lod || renderer.Settings.GroundDetail != groundDetail
+            || (renderer.Settings.LightModel, renderer.Settings.MaterialRelief) != lightLook)
         {
             var (r, m) = (renderer, map);
             Clear();

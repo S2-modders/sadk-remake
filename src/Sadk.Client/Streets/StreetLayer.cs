@@ -156,6 +156,9 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     readonly ShaderMaterial?[] materials = new ShaderMaterial?[4];
     // the strips of looks with textures of their own, by their textures and set; the street shader they are made with
     readonly Dictionary<(string? Texture, string? Normal, bool Paved), ShaderMaterial?> ownMaterials = new();
+    // every street material with its texture, and the light settings their material maps were set for
+    readonly List<(ShaderMaterial Material, string? Texture)> mapped = new();
+    (Sadk.Presentation.Rendering.LightModel Model, float Relief) lightLook;
     Shader? stripShader;
     // the looks of the shown map's street kinds (visuals/streets.xml), by street number
     StreetLookTable? looks;
@@ -371,22 +374,8 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         m.SetShaderParameter("has_normal", n is not null);
         if (n is not null) m.SetShaderParameter("normal_tex", n);
         else log.Add($"street normal map {normal ?? "(none)"} missing: drawn flat");
-        // Godot's light: the surface map and the height map beside the texture (RenderContext.MaterialMap)
-        if (rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot)
-        {
-            if (rc.MaterialMap(texture, Sadk.Formats.Images.Materials.MaterialMaps.SurfaceSuffix) is { } surface)
-            {
-                m.SetShaderParameter("material_surface_tex", surface);
-                m.SetShaderParameter("has_material", true);
-            }
-            if (rc.Settings.MaterialRelief > 0
-                && rc.MaterialMap(texture, Sadk.Formats.Images.Materials.MaterialMaps.HeightSuffix) is { } height)
-            {
-                m.SetShaderParameter("height_tex", height);
-                m.SetShaderParameter("has_height", true);
-                m.SetShaderParameter("relief", rc.Settings.MaterialRelief);
-            }
-        }
+        mapped.Add((m, texture));
+        ApplyMaterialMaps(rc, m, texture);
         return m;
     }
 
@@ -468,6 +457,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
             Root = null;
         }
         Array.Clear(materials);
+        mapped.Clear();
         ownMaterials.Clear();
         stripShader = null;
         looks = null;
@@ -530,11 +520,18 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     /// <summary>
     /// The door paths follow their buildings' hidden state; another terrain surface or chain of levels (the terrain detail's
     /// <see cref="MapGeometry.HeightMode"/> and <see cref="MapGeometry.Lod"/>, which the terrain layer sets before this layer's
-    /// turn) lays every street, crossing and door path on it again; another crossing look (<see cref="RenderSettings.StreetCrossings"/>) draws each crossing whose
+    /// turn) lays every street, crossing and door path on it again; another light model or relief depth
+    /// (<see cref="RenderSettings.LightModel"/>, <see cref="RenderSettings.MaterialRelief"/>) sets the materials' maps again; another crossing look (<see cref="RenderSettings.StreetCrossings"/>) draws each crossing whose
     /// kind it changes again: kind 1 when promoted, or with paved crossings when one of its streets is upgraded.
     /// </summary>
     public void ApplySettings()
     {
+        if (renderer is not null && (renderer.Settings.LightModel, renderer.Settings.MaterialRelief) is var light && light != lightLook)
+        {
+            // another light model or relief depth: the materials' maps follow at once
+            lightLook = light;
+            foreach (var (m, texture) in mapped) ApplyMaterialMaps(renderer.Context, m, texture);
+        }
         if (renderer?.Settings.StreetCrossings is { } look && look != nodes.Look)
         {
             changedKinds.Clear();
@@ -705,6 +702,21 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     StreetLook LookOf(StreetType type) => looks?.Of(type) ?? PlainStrip;
 
     static readonly StreetLook PlainStrip = new("");
+
+    // Godot's light: the surface map and the height map beside a material's texture (RenderContext.MaterialMap), by the
+    // settings as they are now; under the original light and without relief the shader reads neither
+    static void ApplyMaterialMaps(Sadk.Presentation.Rendering.RenderContext rc, ShaderMaterial m, string? texture)
+    {
+        bool godot = rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot;
+        var surface = godot ? rc.MaterialMap(texture, Sadk.Formats.Images.Materials.MaterialMaps.SurfaceSuffix) : null;
+        var height = godot && rc.Settings.MaterialRelief > 0
+            ? rc.MaterialMap(texture, Sadk.Formats.Images.Materials.MaterialMaps.HeightSuffix) : null;
+        if (surface is not null) m.SetShaderParameter("material_surface_tex", surface);
+        m.SetShaderParameter("has_material", surface is not null);
+        if (height is not null) m.SetShaderParameter("height_tex", height);
+        m.SetShaderParameter("has_height", height is not null);
+        m.SetShaderParameter("relief", height is not null ? rc.Settings.MaterialRelief : 0f);
+    }
 
     // a look's strip material: the set's, or one of its own textures over the set's place in the pass order
     ShaderMaterial? StripMaterial(StreetLook look)
