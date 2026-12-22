@@ -1,8 +1,9 @@
-// A surface's material map under Godot's light (the light model setting, SADK_GODOT_LIGHT; docs/remake/renderer.md §25 item 5):
-// one picture beside a texture, <name>.pbr.<ext> (RenderContext.MaterialMap), sampled with the texture's own coordinates:
-//     R, G   the normal's x and y in the texture's own frame (x along +u, y along +v), z is worked out
-//     B      the roughness
-//     A      the occlusion (1 open)
+// A surface's material maps under Godot's light (the light model setting, SADK_GODOT_LIGHT; docs/remake/renderer.md §25 item 5):
+// pictures beside a texture (RenderContext.MaterialMap; the conversion generates them, a mod may bring its own), sampled
+// with the texture's own coordinates:
+//     <name>.normal    R, G   the normal's x and y in the texture's own frame (x along +u, y along +v), z is worked out
+//     <name>.surface   R      the roughness,   G   the occlusion (1 open)
+//     <name>.height    R      a tiling texture's height (1 the top)
 // The frame is taken from the pixel's derivatives, so a mesh needs no tangents.
 #ifndef SADK_MATERIAL
 #define SADK_MATERIAL

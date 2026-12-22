@@ -2816,31 +2816,31 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      shadows: a surface facing the sun is as bright as in the original, in and out of shadow. A surface turned away
      gets the shadow's light, where the original gave it the ambient colour alone. The buildings' light map is the
      occlusion (`AO`).
-   - *Material maps.* A texture's material map is the picture `<name>.pbr.<ext>` beside it in the file system (a mod's
-     or a generated one; `RenderContext.MaterialMapPath`): the normal's x and y in red and green (y along +v),
-     the roughness in blue, the occlusion in alpha (`shaders/sadk/material.gdshaderinc`). The buildings bend their
-     normal by it with a frame from the pixel's derivatives (no tangents in the meshes), the ground's patterns carry
-     theirs in the pattern table's sixth column and keep their own normal map where they have one (a ploughed field's
-     ridges are only there), the streets read roughness and occlusion. The specular strength of
-     such a surface is 0.08: the original's textures carry their highlights painted in, and Godot's default lays a
-     grey sheen over them. [TODO] the map objects and the characters read none.
-   - *Relief* (`RenderSettings.MaterialRelief`, `<Light relief>`, default 0 = off). A height map `<name>.height.<ext>`
-     beside a texture (white the top) is the depth map of a ground pattern that names none (item 3's parallax) and
+   - *Material maps.* A texture's material maps are pictures beside it in the file system, its name with a suffix
+     before the extension (`RenderContext.MaterialMapPath`, `Sadk.Formats` `MaterialMaps`): `<name>.normal` (the
+     normal's x and y in red and green, y along +v, z rebuilt), `<name>.surface` (the roughness in red, the occlusion
+     in green) and, for a tiling texture, `<name>.height` (white the top); `shaders/sadk/material.gdshaderinc`. The
+     conversion generates them on the player's machine (the job kind `material`, assets.md §6.2) from the texture
+     alone: the picture's light taken out, heights from difference-of-Gaussian bands of its luminance, the normals
+     (Scharr) and a fast occlusion from the heights, the roughness from the colour, every parameter relative to the
+     picture's width (`Sadk.Formats/Images/Materials/Generators.cs`, vectorised on `Vector<float>`). A mod's own map
+     under the same name lies over a generated one. The buildings bend their normal by the map with a frame from the
+     pixel's derivatives (no tangents in the meshes), the ground's patterns carry theirs in the pattern table's sixth
+     column and keep their own normal map where they have one (a ploughed field's ridges are only there), the streets
+     keep their normal map and read the surface map. The specular strength of such a surface is 0.08: the original's
+     textures carry their highlights painted in, and Godot's default lays a grey sheen over them. The maps are
+     pictures, not game logic: they need not be the same on every processor. [TODO] the map objects, the animals, the
+     ships and the characters have their maps generated and read none yet; the occlusion is too dark on some textures
+     and the roughness nearly white on most; baked shadows in a texture become false depth.
+   - *Relief* (`RenderSettings.MaterialRelief`, `<Light relief>`, default 0 = off). A tiling texture's height map
+     (`<name>.height`) is the depth map of a ground pattern that names none (item 3's parallax) and
      gives the streets parallax occlusion, the relief's own shadow toward the sun and darkened hollows
      (`streets/street.gdshader`). [measured 2026-12-22, pictures of one town] on the streets it shows clearly with the
      camera at the ground and not from the default camera; on the grass it shows nowhere. It costs up to 34 texture
      reads a street pixel, so it stays off unless the player sets it. [TODO] its cost in frame time is not measured.
-   CHORD gives usable roughness and building normals for new assets (2026-10-15), set aside for now. [prototype] `tools/PbrPrototype` (outside `Sadk.sln`, ships
-   nothing; its README) generates the maps on the player's machine from a single picture of the converted data: base
-   colour by de-lighting, height from difference-of-Gaussian bands of the luminance, normals (Scharr, OpenGL sense as
-   Godot), a fast AO and roughness; every parameter relative to the image's width, tileable, vectorised on
-   `Vector<float>` (a 1024² ground texture in 43 ms on the game PC). The maps are textures, not game logic, so they need
-   not be identical across processors. [TODO] AO too dark on some textures, roughness nearly white on most; masks, so
-   baked shadows do not become false depth; the comparison against the remake's own normal maps (`ReliefMaps`, item 3)
-   in the running game. Its mode `PBR_MOD=<folder>` writes the material maps of the buildings' and the tiling ground
-   and street textures (and the latter's height maps) as a data-only mod, `pbr.generated`; the maps derive from the
-   player's own installation and are not part of the repository or a release. [TODO] a conversion job kind that
-   writes them for every texture on the player's machine.
+   CHORD gives usable roughness and building normals for new assets (2026-10-15), set aside for now.
+   `tools/PbrPrototype` (outside `Sadk.sln`, ships nothing; its README) is where the generators were tried: its
+   comparison page, and its mode `PBR_MOD=<folder>`, which writes the same maps as a data-only mod.
 6. **The interface**: scaling with the window (content scale), the original's hover look of the menu entries
    (Head_Garamond in capitals), backgrounds for the shell and mods screens.
 7. **Refined water**: colour by depth, foam from a CPU-baked shore-distance field and a tunable Schlick fresnel, as the

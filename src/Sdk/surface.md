@@ -898,8 +898,8 @@ them).
   `game/language/*/dialogs.txt`, `game/language/crashmsg.ini`, `game/settings/properties_filterlist.ini`,
   `game/settings/network`, `lobby/config/LobbySettings`, `game/language/*/fonts/Kopie`, `game/map/Presentation.s2m`,
   `game/map/X_MediterranDemo.s2m`
-- `engine.conversionKinds` (`ConversionKinds.Registry`: `ConversionKind`, since 0.4): `map`, `font`, `texture`, `image`,
-  `model`, `sound`, `text`, `effect`, `npc`, `xml`, `copy`, `lua`, `selfcheck`
+- `engine.conversionKinds` (`ConversionKinds.Registry`: `ConversionKind`, since 0.4): `map`, `font`, `texture`,
+  `material`, `image`, `model`, `sound`, `text`, `effect`, `npc`, `xml`, `copy`, `lua`, `selfcheck`
 - `engine.layoutFonts` (`UiLayoutFonts.Registry`: `UiLayoutFont`, since 0.4): `Head_Garamond`, `Chapter_Garamond`,
   `Subline_Garamond`, `Body_Arial`, `Mini_Silk`, `small_no_alias_white`
 - `engine.lobbyCameraPresets` (`LobbyCameraPresets.Registry`: `LobbyCameraPreset`, since 0.4): `0`, `1`, `2`

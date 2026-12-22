@@ -355,6 +355,17 @@ everything the original's look depends on; engine-native forms only in the dispo
 
 ### 6.2 Textures [draft]
 
+- **Material maps** (the job kind `material`, `Sadk.Convert/Jobs/MaterialJob.cs`; docs/remake/renderer.md §25 item 5):
+  generated beside a texture of the game's world, read by the renderer under its light model Godot.
+  `<name>.normal.dds` and `<name>.surface.dds` are BC5 (two channels: the normal's x and y; roughness and occlusion),
+  `<name>.height.dds` is BC4 (one channel), each with its full chain, at most 1024 texels an edge. Tiling textures,
+  which also get the height map, are the pictures the settings bind as a ground pattern's texture and as the streets'
+  and crossings' textures; the others are the textures under `game/buildings/`, `game/map/objects/`, `game/animals/`,
+  `game/ships/`, `game/items/` and `game/character/`, less the buildings' light maps (`<name>_L.dds`), the colour-index
+  maps and the bound normal maps. A texture under 64 texels, a cube map and a file that is no DDS get none. The job
+  claims no file: it depends on its texture, which stays the texture job's. [measured 2026-12-22, the German retail
+  installation, a 6-core machine capped at 15 W] 411 textures, 906 files, 401 MB, 2 min 22 s.
+
 - Compressed textures stay compressed: BC1, BC2 and BC3 are GPU formats on every renderer; BC7 and BC5 are decompressed by Godot on upload where the GL driver lacks them.
 - **BC1 with one-bit alpha** loses its alpha on Godot's Vulkan path (Vulkan uploads it as RGB) [viewer]. The
   converter re-encodes these to BC7 (decision 7), every level from the BC1 decode, with an own encoder

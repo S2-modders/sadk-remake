@@ -566,8 +566,8 @@ public sealed class RenderSettings : SettingsSection
     public LightModel LightModel { get; set; } = LightModel.Original;
 
     /// <summary>
-    /// The depth, in world units, of the relief a ground texture's height map gives (the picture <c>&lt;name&gt;.height.&lt;ext&gt;</c>
-    /// beside it) on the ground, where the pattern names no depth map of its own, and on the streets; 0, the default, draws them
+    /// The depth, in world units, of the relief a tiling texture's height map gives (the picture <c>&lt;name&gt;.height.&lt;ext&gt;</c>
+    /// beside it, which the conversion generates) on the ground, where the pattern names no depth map of its own, and on the streets; 0, the default, draws them
     /// flat: the relief shows only with the camera close to the ground and costs up to 34 texture reads a street pixel. Read
     /// with <see cref="LightModel.Godot"/>.
     /// </summary>

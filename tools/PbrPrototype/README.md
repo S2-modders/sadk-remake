@@ -8,12 +8,15 @@ lives outside `Sadk.sln` and ships with nothing.
 
 | Project | What |
 |---|---|
-| `Pbr.Core` | Portable SIMD on `System.Numerics.Vector<T>` (`Simd.cs`; no platform intrinsics), images as 32-bit float planes, DDS (BCnEncoder.Net) and PNG/JPEG/BMP (StbImageSharp) reading, PNG writing; filters (Gaussian: exact up to sigma 4, three box passes above; Lanczos-3; Scharr); the generators: de-lighting, height from difference-of-Gaussian bands, normals, fast AO, roughness |
+| `Pbr.Core` | File reading and writing for the prototype: DDS (BCnEncoder.Net) and PNG/JPEG/BMP (StbImageSharp) reading, PNG writing; filters (Gaussian: exact up to sigma 4, three box passes above; Lanczos-3; Scharr); the generators: de-lighting, height from difference-of-Gaussian bands, normals, fast AO, roughness |
 | `Pbr.Upscale` | **Abandoned.** `PthReader` (a `.pth` read by a restricted unpickler), `EsrganOnnx` (the old ESRGAN RRDBNet as an ONNX graph written in code), `Upscaler` (tiled ONNX Runtime runner) |
 | `Pbr.Proto` | The command line runner and its modes (below) |
 | `viewer/` | `ui.html`, `bake.html`: the abandoned upscaler's viewers |
 
-## The generators (`Pbr.Core/Generators.cs`, version 1)
+## The generators (`src/Sadk.Formats/Images/Materials/Generators.cs`, version 1)
+
+The generators, the filters, the float image and the portable SIMD helpers (`Simd.cs`, on `System.Numerics.Vector<T>`,
+no platform intrinsics) live in `Sadk.Formats`, where the conversion uses them; the prototype references them.
 
 All parameters are relative to the image's width, so the same defaults give the same look at any resolution; with
 "tileable" every filter wraps at the edges.
@@ -62,10 +65,12 @@ ground) with their generated maps, a relightable before/after (the texture with 
 local web server. `PBR_TUNE=1` measures the box blur against the exact one and the normals' tilt at 1× and 4×.
 
 `PBR_MOD=<mod folder>` writes a data-only mod (`pbr.generated`) with the material maps the game reads under its light
-model Godot (docs/remake/renderer.md §25 item 5): for every building texture and every tiling ground and street texture
-`<name>.pbr.png` (normal x and y, roughness, occlusion), for the tiling ones also `<name>.height.png`. `PBR_MOD_MAX`
-caps the size (1024), `PBR_MOD_ONLY=<part of a name>` narrows the set. Run the game with `--mod-dir=<mod folder>` and
-`--enable=pbr.generated`. The maps derive from the original's textures: keep them on the machine that made them.
+model Godot (docs/remake/renderer.md §25 item 5), through the game's own generator (`Sadk.Formats` `MaterialMaps`): for
+every building texture and every tiling ground and street texture `<name>.normal.dds` and `<name>.surface.dds`, for
+the tiling ones also `<name>.height.dds`. The first-start conversion writes the same maps for the whole installation
+(the job kind `material`); the mode is for trying changed generators without converting again, as a mod's maps lie
+over the converted ones. `PBR_MOD_ONLY=<part of a name>` narrows the set. Run the game with `--mod-dir=<mod folder>`
+and `--enable=pbr.generated`. The maps derive from the original's textures: keep them on the machine that made them.
 
 ## Abandoned: AI upscaling
 

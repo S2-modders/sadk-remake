@@ -10,4 +10,7 @@
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Sadk.Formats\Sadk.Formats.csproj" />
+  </ItemGroup>
 </Project>

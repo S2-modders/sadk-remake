@@ -1,6 +1,7 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Pbr.Core;
+using Sadk.Formats.Images.Materials;
 
 namespace Pbr.Upscale;
 

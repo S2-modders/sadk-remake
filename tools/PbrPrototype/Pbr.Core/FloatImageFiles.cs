@@ -1,34 +1,14 @@
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared.ImageFiles;
+using Sadk.Formats.Images.Materials;
 using StbImageSharp;
 using StbImageWriteSharp;
 
 namespace Pbr.Core;
 
-/// <summary>An image as 32-bit float planes, 0..1 per channel, straight (never premultiplied) alpha.</summary>
-public sealed class FloatImage
+/// <summary>Reading and writing a <see cref="FloatImage"/> for the prototype: DDS and the common picture formats in, PNG out.</summary>
+public static class FloatImageFiles
 {
-    public int Width { get; }
-    public int Height { get; }
-    public int Channels { get; }
-    /// <summary>Base colour and emissive are sRGB; every other map is linear.</summary>
-    public bool Srgb { get; set; }
-    public float[][] Planes { get; }
-
-    public FloatImage(int width, int height, int channels, bool srgb = false)
-    {
-        Width = width; Height = height; Channels = channels; Srgb = srgb;
-        Planes = new float[channels][];
-        for (int c = 0; c < channels; c++) Planes[c] = new float[width * height];
-    }
-
-    public static FloatImage Plane(int w, int h, float fill = 0)
-    {
-        var img = new FloatImage(w, h, 1);
-        if (fill != 0) Array.Fill(img.Planes[0], fill);
-        return img;
-    }
-
     public static FloatImage Load(string path)
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();
@@ -61,41 +41,32 @@ public sealed class FloatImage
     }
 
     /// <summary>Writes an 8-bit PNG. One channel is written as grey, three or four as RGB(A).</summary>
-    public void SavePng(string path)
+    public static void SavePng(this FloatImage image, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using var fs = File.Create(path);
-        WritePng(fs);
+        WritePng(image, fs);
     }
 
-    public byte[] EncodePng()
+    public static byte[] EncodePng(this FloatImage image)
     {
         using var ms = new MemoryStream();
-        WritePng(ms);
+        WritePng(image, ms);
         return ms.ToArray();
     }
 
-    void WritePng(Stream fs)
+    static void WritePng(FloatImage image, Stream fs)
     {
-        int n = Width * Height;
+        int n = image.Width * image.Height;
         var data = new byte[n * 4];
         for (int i = 0; i < n; i++)
         {
             for (int c = 0; c < 3; c++)
-                data[i * 4 + c] = ToByte(Planes[Channels == 1 ? 0 : Math.Min(c, Channels - 1)][i]);
-            data[i * 4 + 3] = Channels == 4 ? ToByte(Planes[3][i]) : (byte)255;
+                data[i * 4 + c] = ToByte(image.Planes[image.Channels == 1 ? 0 : Math.Min(c, image.Channels - 1)][i]);
+            data[i * 4 + 3] = image.Channels == 4 ? ToByte(image.Planes[3][i]) : (byte)255;
         }
-        new ImageWriter().WritePng(data, Width, Height, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, fs);
+        new ImageWriter().WritePng(data, image.Width, image.Height, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, fs);
     }
 
     static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
-
-    public FloatImage Crop(int x0, int y0, int w, int h)
-    {
-        var o = new FloatImage(w, h, Channels, Srgb);
-        for (int c = 0; c < Channels; c++)
-            for (int y = 0; y < h; y++)
-                Array.Copy(Planes[c], (y0 + y) * Width + x0, o.Planes[c], y * w, w);
-        return o;
-    }
 }

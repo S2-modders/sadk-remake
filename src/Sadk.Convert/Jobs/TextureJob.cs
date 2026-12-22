@@ -42,14 +42,14 @@ sealed class TextureJob : ConversionJob
     /// <summary>
     /// The settings files that name normal maps; the others read as absent.
     /// </summary>
-    static readonly string[] NormalMapSettings = { "graphics.xml", "terrain_static_data.xml" };
+    internal static readonly string[] NormalMapSettings = { "graphics.xml", "terrain_static_data.xml" };
 
     /// <summary>
     /// The textures the settings bind as normal maps, by logical path, and how the shaders read them: the terrain hands
     /// a pattern's map to Godot's <c>NORMAL_MAP</c> (z rebuilt), the street shader reads the stored z unless the map is
     /// BC5, the water shader reads its maps raw. A texture bound in several places takes the strictest use.
     /// </summary>
-    static Dictionary<string, NormalMapUse> NormalMaps(Installation install)
+    internal static Dictionary<string, NormalMapUse> NormalMaps(Installation install)
     {
         var settings = GameSettings.Load(name =>
             NormalMapSettings.Contains(name) && install.Get("game/settings/" + name) is { } f ? GameSettings.ParseXml(install.Read(f.Path)) : null);

@@ -1,3 +1,4 @@
+using Sadk.Formats.Images.Materials;
 using Godot;
 using Sadk.Engine.Assets;
 using Sadk.Formats.Gltf;
@@ -461,7 +462,9 @@ public sealed class BuildingVisuals
                 var light = lightPath is null ? null : rc.Texture(lightPath);
                 if (light is null) Report($"{name}: {file}: material {p.Material.Name} has no light map: drawn without one");
                 // the texture's material map, read under Godot's light (a change of the light model takes a new match)
-                var material = rc.Settings.LightModel == LightModel.Godot ? rc.MaterialMap(diffuse) : null;
+                bool godot = rc.Settings.LightModel == LightModel.Godot;
+                var material = (Normal: godot ? rc.MaterialMap(diffuse, MaterialMaps.NormalSuffix) : null,
+                    Surface: godot ? rc.MaterialMap(diffuse, MaterialMaps.SurfaceSuffix) : null);
                 if (HouseMaterial(looks.HouseShader, tex, light, material, unitScale) is not { } w || HouseMaterial(looks.CutShader, tex, light, material, unitScale) is not { } c)
                     return null;
                 whole.Add(w);
@@ -610,17 +613,20 @@ public sealed class BuildingVisuals
     static Mesh.ArrayFormat CustomFormat(Mesh.ArrayCustomFormat f) =>
         (Mesh.ArrayFormat)((long)f << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 
-    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, Texture2D? material, float unitScale)
+    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, (Texture2D? Normal, Texture2D? Surface) material, float unitScale)
     {
         if (Shader(shaderPath) is not { } shader) return null;
-        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{material?.GetRid()}|{unitScale}", () =>
+        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{material.Normal?.GetRid()}|{material.Surface?.GetRid()}|{unitScale}", () =>
         {
             var mat = new ShaderMaterial { Shader = shader };
             mat.SetShaderParameter("diffuse_tex", diffuse);
             if (light is not null) mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light_map", light is not null);
-            if (material is not null) mat.SetShaderParameter("material_tex", material);
-            mat.SetShaderParameter("has_material", material is not null);
+            // the material maps beside the texture (Godot's light): the normal map switches the path on, a missing surface
+            // map reads as rough and open
+            if (material.Normal is not null) mat.SetShaderParameter("material_normal_tex", material.Normal);
+            if (material.Surface is not null) mat.SetShaderParameter("material_surface_tex", material.Surface);
+            mat.SetShaderParameter("has_material", material.Normal is not null);
             if (ColorMap is not null) mat.SetShaderParameter("color_map", ColorMap);
             mat.SetShaderParameter("has_color_map", ColorMap is not null);
             mat.SetShaderParameter("normal_scale", unitScale);

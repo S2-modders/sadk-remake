@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using Pbr.Core;
+using Sadk.Formats.Images.Materials;
 using Sadk.Formats.Images;
 using Pbr.Upscale;
 using Microsoft.ML.OnnxRuntime;
@@ -13,16 +14,16 @@ string outDir = args.Length > 1 ? args[1] : Path.GetFullPath("out");
 
 if (Environment.GetEnvironmentVariable("PBR_MOD") is string modDir)
 {
-    // The material maps of the buildings' and the ground's textures as a data-only mod (README "The material mod"): for each
-    // picture one PNG beside its logical path, <name>.pbr.png: R, G the normal's x and y (the y along +v, as the pictures are
-    // read), B the roughness, A the occlusion. The game reads them with the light model Godot (renderer.md §25 item 5).
+    // The material maps of the buildings' and the ground's textures as a data-only mod (README): beside each picture's
+    // logical path the maps the conversion's material job writes (Sadk.Formats MaterialMaps: <name>.normal.dds,
+    // <name>.surface.dds, for a tiling picture <name>.height.dds). The game reads them with the light model Godot
+    // (renderer.md §25 item 5).
     var sets = new (string Folder, bool Wrap, Func<string, bool> Take)[]
     {
         ("buildings", false, n => !n.EndsWith("_L", StringComparison.OrdinalIgnoreCase)),
         (Path.Combine("map", "textures"), true, n => !n.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
             && !n.Contains("normal", StringComparison.OrdinalIgnoreCase) && !n.Contains("mask", StringComparison.OrdinalIgnoreCase)),
     };
-    int max = int.TryParse(Environment.GetEnvironmentVariable("PBR_MOD_MAX"), out int m) ? m : 1024;
     string only = Environment.GetEnvironmentVariable("PBR_MOD_ONLY") ?? "";
     var watch = Stopwatch.StartNew();
     int made = 0;
@@ -36,14 +37,14 @@ if (Environment.GetEnvironmentVariable("PBR_MOD") is string modDir)
             string name = Path.GetFileNameWithoutExtension(file);
             if (!take(name) || only != "" && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
             FloatImage src;
-            try { src = FloatImage.Load(file); }
+            try { src = FloatImageFiles.Load(file); }
             catch (Exception e) { Console.WriteLine($"{name}: {e.Message}"); continue; }
             if (src.Width < 64 || src.Height < 64) continue;
-            if (src.Width > max || src.Height > max) src = Filters.ResizeLanczos(src, Math.Min(src.Width, max), Math.Min(src.Height, max), wrap);
-            var (map, height) = MaterialMap(src, wrap);
-            map.SavePng(Path.Combine(to, name + ".pbr.png"));
-            // a tiling picture's height (white the top) for the ground's parallax, <name>.height.png
-            if (wrap) Rgb(height).SavePng(Path.Combine(to, name + ".height.png"));
+            // the game's own generator and formats (Sadk.Formats MaterialMaps): what the conversion's material job writes
+            var maps = MaterialMaps.Generate(ToRgba(src), wrap);
+            File.WriteAllBytes(Path.Combine(to, name + MaterialMaps.NormalSuffix + ".dds"), maps.Normal);
+            File.WriteAllBytes(Path.Combine(to, name + MaterialMaps.SurfaceSuffix + ".dds"), maps.Surface);
+            if (maps.Height is { } height) File.WriteAllBytes(Path.Combine(to, name + MaterialMaps.HeightSuffix + ".dds"), height);
             made++;
         }
     }
@@ -65,7 +66,7 @@ if (Environment.GetEnvironmentVariable("PBR_BENCH") is string refDir)
 {
     // Per-stage timings (best of 3) on a 512² building atlas, a 1024² ground texture and the same tiled to 4096², and the
     // maps compared with a saved reference (PBR_BENCH_SAVE=1 saves them): the largest difference in 8-bit steps.
-    var rock = FloatImage.Load(Path.Combine(data, "map", "textures", "z_rock_00.dds"));
+    var rock = FloatImageFiles.Load(Path.Combine(data, "map", "textures", "z_rock_00.dds"));
     var big = new FloatImage(rock.Width * 4, rock.Height * 4, rock.Channels, rock.Srgb);
     for (int c = 0; c < rock.Channels; c++)
         for (int y = 0; y < big.Height; y++)
@@ -75,7 +76,7 @@ if (Environment.GetEnvironmentVariable("PBR_BENCH") is string refDir)
             for (int k = 1; k < 4; k++) Array.Copy(big.Planes[c], y * big.Width, big.Planes[c], y * big.Width + k * rock.Width, rock.Width);
     var cases = new (string Name, FloatImage Img, bool Wrap)[]
     {
-        ("bakery512", FloatImage.Load(Path.Combine(data, "buildings", "PB_B_Bakery01.dds")), false),
+        ("bakery512", FloatImageFiles.Load(Path.Combine(data, "buildings", "PB_B_Bakery01.dds")), false),
         ("rock1024", rock, true),
         ("rock4096", big, true),
     };
@@ -122,8 +123,8 @@ if (Environment.GetEnvironmentVariable("PBR_MONTAGE") is string montSpec)
     string mname = a[0]; int mx = int.Parse(a[1]), my = int.Parse(a[2]), mw = int.Parse(a[3]), mh = int.Parse(a[4]);
     string bake = Path.Combine(outDir, Environment.GetEnvironmentVariable("PBR_BAKE_SET") == "textures" ? "texbake" : Path.Combine("ui", "bake"));
     var slugs = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(bake, "models.json"))).RootElement.EnumerateArray().Select(e => e.GetProperty("slug").GetString()!).ToList();
-    var panels = new List<FloatImage> { Filters.ResizeNearest(FloatImage.Load(Path.Combine(bake, "orig", mname + ".png")).Crop(mx, my, mw, mh), mw * 4, mh * 4) };
-    panels.AddRange(slugs.Select(sl => FloatImage.Load(Path.Combine(bake, sl, mname + "_x4.png")).Crop(mx * 4, my * 4, mw * 4, mh * 4)));
+    var panels = new List<FloatImage> { Filters.ResizeNearest(FloatImageFiles.Load(Path.Combine(bake, "orig", mname + ".png")).Crop(mx, my, mw, mh), mw * 4, mh * 4) };
+    panels.AddRange(slugs.Select(sl => FloatImageFiles.Load(Path.Combine(bake, sl, mname + "_x4.png")).Crop(mx * 4, my * 4, mw * 4, mh * 4)));
     int pw = mw * 4, ph = mh * 4, gap = 6, rows = (panels.Count + 1) / 2;
     var grid = new FloatImage(2 * pw + gap, rows * (ph + gap), 3);
     for (int k = 0; k < panels.Count; k++)
@@ -149,8 +150,8 @@ if (Environment.GetEnvironmentVariable("PBR_BAKE") is string bakeSpec)
     // PBR_BAKE_SET=textures: the demo textures (their originals as the first comparison loaded them), tileable ones wrap-padded.
     bool texSet = Environment.GetEnvironmentVariable("PBR_BAKE_SET") == "textures";
     if (texSet) names = ["bakery", "stone_wall", "door", "rock_ground", "pavement_ground"];
-    var imgs = names.Select(n => (Name: n, Img: texSet ? FloatImage.Load(Path.Combine(outDir, n, "original.png"))
-        : FloatImage.Load(Directory.GetFiles(gfx, n + ".*").First()))).ToList();
+    var imgs = names.Select(n => (Name: n, Img: texSet ? FloatImageFiles.Load(Path.Combine(outDir, n, "original.png"))
+        : FloatImageFiles.Load(Directory.GetFiles(gfx, n + ".*").First()))).ToList();
     string bakeOut = Path.Combine(outDir, texSet ? "texbake" : Path.Combine("ui", "bake"));
     foreach (var (n, img) in imgs) img.SavePng(Path.Combine(bakeOut, "orig", n + ".png"));
     var specs = bakeSpec.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(e => e.Split('=', 3)).ToList();
@@ -205,7 +206,7 @@ if (Environment.GetEnvironmentVariable("PBR_UI_MODEL") is string uiModel)
         var prefixes = only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         files = files.Where(f => prefixes.Any(p => Path.GetFileName(f).StartsWith(p, StringComparison.OrdinalIgnoreCase))).ToList();
     }
-    var imgs = files.Select(f => (File: f, Img: FloatImage.Load(f))).ToList();
+    var imgs = files.Select(f => (File: f, Img: FloatImageFiles.Load(f))).ToList();
     double totalPx = imgs.Sum(i => (double)i.Img.Width * i.Img.Height), donePx = 0;
     string uiOut = Path.Combine(outDir, "ui");
     Directory.CreateDirectory(uiOut);
@@ -237,7 +238,7 @@ if (Environment.GetEnvironmentVariable("PBR_UI_MODEL") is string uiModel)
 if (Environment.GetEnvironmentVariable("PBR_TUNE") is not null)
 {
     // Blur accuracy and speed.
-    var probe = Filters.Luminance(FloatImage.Load(Path.Combine(outDir, "bakery", "original.png")));
+    var probe = Filters.Luminance(FloatImageFiles.Load(Path.Combine(outDir, "bakery", "original.png")));
     foreach (float sg in new[] { 6f, 12f, 36f })
     {
         var ex = Filters.ExactGaussian(probe, 512, 512, sg, true); var bx = Filters.BoxGaussian(probe, 512, 512, sg, true);
@@ -258,8 +259,8 @@ if (Environment.GetEnvironmentVariable("PBR_TUNE") is not null)
     foreach (var name in new[] { "bakery", "stone_wall", "door", "rock_ground", "pavement_ground" })
     {
         bool wrap = name.EndsWith("_ground");
-        var one = FloatImage.Load(Path.Combine(outDir, name, "original.png"));
-        var four = FloatImage.Load(Path.Combine(outDir, name, "x4", "original.png"));
+        var one = FloatImageFiles.Load(Path.Combine(outDir, name, "original.png"));
+        var four = FloatImageFiles.Load(Path.Combine(outDir, name, "x4", "original.png"));
         var b1 = Generators.Delight(one, new(), wrap); var b4 = Generators.Delight(four, new(), wrap);
         var line = new List<string>();
         foreach (float f in fines)
@@ -288,7 +289,7 @@ var done = new List<(string, string, string, long)>();
 foreach (var t in textures)
 {
     var sw = Stopwatch.StartNew();
-    var src = FloatImage.Load(Path.Combine(data, t.Path));
+    var src = FloatImageFiles.Load(Path.Combine(data, t.Path));
     if (t.Name == "door") src = src.Crop(384, 0, 256, 256); // the sheet is mostly empty; the door is its interesting part
     string dir = Path.Combine(outDir, t.Name);
     src.SavePng(Path.Combine(dir, "original.png"));
@@ -314,7 +315,7 @@ foreach (var t in textures)
     }
     if (t.GivenNormal is not null)
     {
-        var given = FloatImage.Load(Path.Combine(data, t.GivenNormal));
+        var given = FloatImageFiles.Load(Path.Combine(data, t.GivenNormal));
         given.Srgb = false;
         if (given.Width != src.Width) given = Filters.ResizeLanczos(given, src.Width, src.Height, t.Wrap);
         given.SavePng(Path.Combine(dir, "given_normal.png"));
@@ -334,10 +335,10 @@ foreach (var t in textures)
     ("icon_soldier", @"gfx\uiElements0.dds", 176, 508, 64, 88),
 ];
 foreach (var a in new[] { @"gfx\uiBuildings0.dds", @"gfx\uiGame.dds", @"gfx\uiElements0.dds" })
-    FloatImage.Load(Path.Combine(data, a)).SavePng(Path.Combine(outDir, "_atlas", Path.GetFileNameWithoutExtension(a) + ".png"));
+    FloatImageFiles.Load(Path.Combine(data, a)).SavePng(Path.Combine(outDir, "_atlas", Path.GetFileNameWithoutExtension(a) + ".png"));
 foreach (var ic in icons)
 {
-    var img = FloatImage.Load(Path.Combine(data, ic.Path));
+    var img = FloatImageFiles.Load(Path.Combine(data, ic.Path));
     if (ic.W > 0) img = img.Crop(ic.X, ic.Y, ic.W, ic.H);
     string dir = Path.Combine(outDir, ic.Name);
     img.SavePng(Path.Combine(dir, "original.png"));
@@ -373,7 +374,7 @@ foreach (var m in modelSpecs)
     foreach (var ic in icons)
     {
         string dir = Path.Combine(outDir, ic.Name);
-        var img = FloatImage.Load(Path.Combine(dir, "original.png"));
+        var img = FloatImageFiles.Load(Path.Combine(dir, "original.png"));
         sw.Restart();
         var ai = gpu.Upscale(img);
         ai.SavePng(Path.Combine(dir, $"ai4x_{slug}.png"));
@@ -383,7 +384,7 @@ foreach (var m in modelSpecs)
     // Textures: the door (clamped edges) and the pavement ground (tileable, wrap-padded).
     foreach (var (name, file, wrap, crop) in new[] { ("door", "door/original.png", false, 96), ("pavement_ground", "pavement_ground/original.png", true, 128) })
     {
-        var img = Rgb(FloatImage.Load(Path.Combine(outDir, file)));
+        var img = Rgb(FloatImageFiles.Load(Path.Combine(outDir, file)));
         sw.Restart();
         var ai = gpu.Upscale(img, wrap);
         long gms = sw.ElapsedMilliseconds;
@@ -405,7 +406,7 @@ foreach (var m in modelSpecs)
     if (first)
     {
         // Tiled vs single pass on the door, and a CPU run.
-        var door = Rgb(FloatImage.Load(Path.Combine(outDir, "door/original.png")));
+        var door = Rgb(FloatImageFiles.Load(Path.Combine(outDir, "door/original.png")));
         gpu.TileSize = 512; var single = gpu.Upscale(door);
         gpu.TileSize = 96; var tiled = gpu.Upscale(door);
         float maxDiff = 0, meanDiff = 0;
@@ -416,9 +417,9 @@ foreach (var m in modelSpecs)
             }
         Console.WriteLine($"tiled (96 px, 32 overlap) vs single pass: max {maxDiff * 255:F1} / mean {meanDiff / (3 * single.Planes[0].Length) * 255:F3} 8-bit steps");
         using var cpu = new Upscaler(onnx);
-        var probe = FloatImage.Load(Path.Combine(outDir, "icon_building", "original.png"));
+        var probe = FloatImageFiles.Load(Path.Combine(outDir, "icon_building", "original.png"));
         sw.Restart(); var cpuOut = cpu.Upscale(probe);
-        float cg = 0; var gpuOut = FloatImage.Load(Path.Combine(outDir, "icon_building", $"ai4x_{slug}.png"));
+        float cg = 0; var gpuOut = FloatImageFiles.Load(Path.Combine(outDir, "icon_building", $"ai4x_{slug}.png"));
         for (int i = 0; i < cpuOut.Planes[0].Length; i++) cg = Math.Max(cg, Math.Abs(cpuOut.Planes[0][i] - gpuOut.Planes[0][i]));
         Console.WriteLine($"CPU: icon_building in {sw.ElapsedMilliseconds} ms, max difference to GPU {cg * 255:F1} 8-bit steps");
     }
@@ -433,7 +434,7 @@ foreach (var m in modelSpecs)
         foreach (var t in textures)
         {
             string dir = Path.Combine(outDir, t.Name);
-            var src = FloatImage.Load(Path.Combine(dir, "original.png"));
+            var src = FloatImageFiles.Load(Path.Combine(dir, "original.png"));
             sw.Restart();
             var up = gpu.Upscale(src, t.Wrap);
             long ums = sw.ElapsedMilliseconds; sw.Restart();
@@ -452,10 +453,10 @@ foreach (var m in modelSpecs)
             string cdir = Path.Combine(outDir, "chain_" + t.Name);
             foreach (var map in new[] { "original", "base", "height", "normal", "ao", "roughness" })
             {
-                var one = FloatImage.Load(Path.Combine(dir, map + ".png"));
+                var one = FloatImageFiles.Load(Path.Combine(dir, map + ".png"));
                 if (map != "original" && map != "base") one.Srgb = false;
                 Filters.ResizeLanczos(one.Crop(cx, cy, cs, cs), cs * 4, cs * 4).SavePng(Path.Combine(cdir, "before_" + map + ".png"));
-                FloatImage.Load(Path.Combine(x4, map + ".png")).Crop(cx * 4, cy * 4, cs * 4, cs * 4).SavePng(Path.Combine(cdir, "after_" + map + ".png"));
+                FloatImageFiles.Load(Path.Combine(x4, map + ".png")).Crop(cx * 4, cy * 4, cs * 4, cs * 4).SavePng(Path.Combine(cdir, "after_" + map + ".png"));
             }
             chained.Add(("chain_" + t.Name, Label(t.Name), $"{src.Width}×{src.Height} → {up.Width}×{up.Height}: upscale {ums} ms (GPU), maps {gms} ms (CPU); crop {cs}×{cs} at {cx},{cy}"));
             Console.WriteLine($"chain {t.Name}: {src.Width}x{src.Height} -> {up.Width}x{up.Height}, upscale {ums} ms, maps {gms} ms");
@@ -468,26 +469,6 @@ Report.Build(outDir, done, icons.Select(i => (i.Name, Label(i.Name), i.W > 0 ? $
 Console.WriteLine(Path.Combine(outDir, "comparison.html"));
 
 // One picture's material map: R, G the normal (x, and y along +v), B the roughness, A the occlusion.
-static (FloatImage Map, FloatImage Height) MaterialMap(FloatImage src, bool wrap)
-{
-    var colour = Generators.Delight(src, new Generators.DelightParams(), wrap);
-    var height = Generators.Height(colour, new Generators.HeightParams(), wrap);
-    var normal = Generators.Normal(height, new Generators.NormalParams(Strength: 4f, DirectX: true), wrap);
-    var ao = Generators.AmbientOcclusion(height, new Generators.AoParams(K: 3f), wrap);
-    var rough = Generators.Roughness(colour, new Generators.RoughnessParams(R0: 0.62f, A: 0.9f, B: 0.6f), wrap);
-    var o = new FloatImage(src.Width, src.Height, 4);
-    int n = src.Width * src.Height;
-    for (int i = 0; i < n; i++)
-    {
-        o.Planes[0][i] = normal.Planes[0][i];
-        o.Planes[1][i] = normal.Planes[1][i];
-        o.Planes[2][i] = Math.Clamp(rough.Planes[0][i], 0.3f, 0.95f);
-        // never fully dark: the picture's own shading is still in the colour
-        o.Planes[3][i] = 0.45f + 0.55f * ao.Planes[0][i];
-    }
-    return (o, height);
-}
-
 static FloatImage Rgb(FloatImage f)
 {
     var o = new FloatImage(f.Width, f.Height, 3, f.Srgb);

@@ -37,11 +37,12 @@ uniform float depth_bias = 0.1;
 // STREET_COLOR_MODIFIER: the preview tints (RenderStreetUnderConstruction); white for built streets
 uniform vec4 color_modifier = vec4(1.0);
 #ifdef SADK_GODOT_LIGHT
-// Godot's light (the light model setting): the texture's material map and height map (sadk/material.gdshaderinc). The
+// Godot's light (the light model setting): the texture's surface map and height map (sadk/material.gdshaderinc; the
+// street's own normal map stays). The
 // height gives the strip a relief of `relief` world units: the eye's ray is followed into it (parallax occlusion), the
 // sun's ray out of it (the relief's own shadow), and the hollows are darkened
 #include "vfs://shaders/sadk/material.gdshaderinc"
-uniform sampler2D material_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D material_surface_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D height_tex : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform bool has_material = false;
 uniform bool has_height = false;
@@ -140,10 +141,10 @@ void fragment() {
 	AO = hollow;
 	AO_LIGHT_AFFECT = SADK_MATERIAL_AO_LIGHT;
 	if (has_material) {
-		vec4 m = textureGrad(material_tex, uv, dx, dy);
-		ROUGHNESS = m.b;
+		vec2 surface = textureGrad(material_surface_tex, uv, dx, dy).rg;
+		ROUGHNESS = surface.r;
 		SPECULAR = SADK_MATERIAL_SPECULAR;
-		AO *= m.a;
+		AO *= surface.g;
 	}
 #endif
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, v_world);

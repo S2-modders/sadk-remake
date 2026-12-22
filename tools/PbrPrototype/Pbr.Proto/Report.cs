@@ -1,5 +1,6 @@
 using System.Text;
 using Pbr.Core;
+using Sadk.Formats.Images.Materials;
 
 /// <summary>Builds one self-contained HTML page (images inline) comparing before and after.</summary>
 static class Report
@@ -8,7 +9,7 @@ static class Report
 
     static string Uri(string file)
     {
-        var img = FloatImage.Load(file);
+        var img = FloatImageFiles.Load(file);
         if (img.Width > WebMax || img.Height > WebMax)
         {
             int s = Math.Max(img.Width, img.Height) / WebMax;

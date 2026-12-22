@@ -65,12 +65,12 @@ void fragment() {
 		emission = emission * (1.0 - a) + e * a;
 		vec3 layer_normal = layer.pictures.z >= 0 ? nm.rgb : vec3(0.5, 0.5, 1.0);
 #ifdef SADK_GODOT_LIGHT
-		ivec2 material = tg_material(pattern);
-		vec4 m = material.x >= 0 ? tg_picture(material, uv) : vec4(0.5, 0.5, 1.0, 1.0);
+		ivec4 material = tg_material(pattern);
 		// a pattern's own normal map stays (a ploughed field's ridges are only there); the material's serves one without
-		if (material.x >= 0 && layer.pictures.z < 0) layer_normal = vec3(m.rg, 1.0);
-		rough = rough * (1.0 - a) + m.b * a;
-		occlusion = occlusion * (1.0 - a) + m.a * a;
+		if (material.x >= 0 && layer.pictures.z < 0) layer_normal = vec3(tg_picture(material.xy, uv).rg, 1.0);
+		vec2 surface = material.z >= 0 ? tg_picture(material.zw, uv).rg : vec2(1.0);
+		rough = rough * (1.0 - a) + surface.r * a;
+		occlusion = occlusion * (1.0 - a) + surface.g * a;
 #endif
 		normal_map = normal_map * (1.0 - a) + layer_normal * a;
 		mask_spec = mask_spec * (1.0 - a) + nm.a * a;

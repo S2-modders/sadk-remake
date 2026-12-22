@@ -120,8 +120,9 @@ TerrainLayer tg_layer(int pattern) {
 	vec4 t3 = texelFetch(sadk_tg_patterns, ivec2(3, pattern), 0);
 	return TerrainLayer(ivec4(floor(t0 + 0.5)), ivec4(floor(t1 + 0.5)), t2, t3);
 }
-// the material map beside the pattern's picture (sadk/material.gdshaderinc; array -1: none), read under Godot's light
-ivec2 tg_material(int pattern) { return ivec2(floor(texelFetch(sadk_tg_patterns, ivec2(5, pattern), 0).xy + 0.5)); }
+// the material maps beside the pattern's picture (sadk/material.gdshaderinc), read under Godot's light: the normal map's
+// array and layer in x and y, the surface map's in z and w (array -1: none)
+ivec4 tg_material(int pattern) { return ivec4(floor(texelFetch(sadk_tg_patterns, ivec2(5, pattern), 0) + 0.5)); }
 // the transition mask's half texel (u, v)
 vec2 tg_mask_half(int pattern) { return texelFetch(sadk_tg_patterns, ivec2(4, pattern), 0).xy; }
 

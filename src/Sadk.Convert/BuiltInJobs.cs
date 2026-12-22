@@ -19,6 +19,8 @@ static class BuiltInJobs
         // .dds; 2: BC1 with alpha → BC7 (was BC3), uncompressed normal maps → BC5 where the rules allow
         // 3: terrain-only normal maps → BC5 regardless of their stored z, BC7 chains completed with the alpha weight
         new("texture", 3, TextureJob.Factory),
+        // the material maps beside a world texture (normal, roughness and occlusion, height); it claims no file
+        new("material", 1, MaterialJob.Factory),
         new("image", 1, ImageJob.Factory),          // .tga, .bmp → .png
         new("model", 1, ModelJob.Factory),          // .kex → .glb
         new("sound", 1, SoundJob.Factory),          // .ogg, .wav

@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Pbr.Core;
+namespace Sadk.Formats.Images.Materials;
 
 /// <summary>
 /// Portable SIMD helpers on <see cref="Vector{T}"/> (no platform intrinsics: the JIT picks the width, 4 lanes on NEON, 8 on

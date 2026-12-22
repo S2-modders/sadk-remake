@@ -45,7 +45,7 @@ public sealed class ConversionRegistryTests : IDisposable
     {
         var expected = new (string, int)[]
         {
-            ("map", 3), ("font", 2), ("texture", 3), ("image", 1), ("model", 1), ("sound", 1), ("text", 1), ("effect", 1),
+            ("map", 3), ("font", 2), ("texture", 3), ("material", 1), ("image", 1), ("model", 1), ("sound", 1), ("text", 1), ("effect", 1),
             ("npc", 1), ("xml", 1), ("copy", 1), ("lua", 1), ("selfcheck", 1),
         };
         Assert.Equal(expected, ConversionRegistry.Base.Kinds.Select(k => (k.Kind.Name, k.Kind.Version)));

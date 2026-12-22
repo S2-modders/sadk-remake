@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Pbr.Core;
+namespace Sadk.Formats.Images.Materials;
 
 /// <summary>Plane filters. With <c>wrap</c> every filter wraps at the edges (tileable textures); otherwise edges clamp.</summary>
 public static class Filters

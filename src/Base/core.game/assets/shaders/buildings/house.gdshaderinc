@@ -29,10 +29,11 @@ uniform bool has_light_map = false;
 uniform bool has_color_map = false;
 uniform float color_map_offset = 0.0;
 #ifdef SADK_GODOT_LIGHT
-// Godot's light (the light model setting): the texture's material map (sadk/material.gdshaderinc), and the light map as
+// Godot's light (the light model setting): the texture's material maps (sadk/material.gdshaderinc), and the light map as
 // occlusion, which Godot's ambient light takes whole and its direct light in part
 #include "vfs://shaders/sadk/material.gdshaderinc"
-uniform sampler2D material_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D material_normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D material_surface_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_material = false;
 #endif
 varying vec2 v_color_uv;
@@ -75,11 +76,11 @@ void fragment() {
 	AO_LIGHT_AFFECT = SADK_MATERIAL_AO_LIGHT;
 	if (has_material) {
 		vec2 uv = UV + 0.5 / vec2(textureSize(diffuse_tex, 0));
-		vec4 m = texture(material_tex, uv);
-		NORMAL = sadk_material_bend(normalize(NORMAL), VERTEX, uv, sadk_material_normal(m));
-		ROUGHNESS = m.b;
+		vec2 surface = texture(material_surface_tex, uv).rg;
+		NORMAL = sadk_material_bend(normalize(NORMAL), VERTEX, uv, sadk_material_normal(texture(material_normal_tex, uv)));
+		ROUGHNESS = surface.r;
 		SPECULAR = SADK_MATERIAL_SPECULAR;
-		AO *= m.a;
+		AO *= surface.g;
 	}
 #endif
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, v_world);

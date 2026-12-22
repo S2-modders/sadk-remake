@@ -1,3 +1,4 @@
+using Sadk.Formats.Images.Materials;
 using System.Runtime.InteropServices;
 using Godot;
 using Sadk.Engine.Assets;
@@ -751,7 +752,8 @@ internal sealed class TerrainGpu : IDisposable
             Want(tex.Texture);
             Want(tex.Normal);
             Want(def.ParallaxHeight > 0 ? tex.Depth : HeightOf(tex.Texture));
-            Want(MaterialOf(tex.Texture));
+            Want(MaterialOf(tex.Texture, MaterialMaps.NormalSuffix));
+            Want(MaterialOf(tex.Texture, MaterialMaps.SurfaceSuffix));
             if (def.Transition >= 0 && def.Transition < masks.Count) Want(masks[def.Transition]);
         }
         void Want(string? reference)
@@ -768,15 +770,15 @@ internal sealed class TerrainGpu : IDisposable
         old?.Dispose();
     }
 
-    // the material map beside a pattern's picture (RenderContext.MaterialMapPath), read under Godot's light; null otherwise
-    string? MaterialOf(string? texture) =>
-        rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot ? rc.MaterialMapPath(texture) : null;
+    // a material map beside a pattern's picture (RenderContext.MaterialMapPath), read under Godot's light; null otherwise
+    string? MaterialOf(string? texture, string suffix) =>
+        rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot ? rc.MaterialMapPath(texture, suffix) : null;
 
-    // the height map beside a pattern's picture (RenderContext.HeightMapPath): its depth map under Godot's light when it
+    // the height map beside a pattern's picture (RenderContext.MaterialMapPath): its depth map under Godot's light when it
     // names none; null otherwise
     string? HeightOf(string? texture) =>
         rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot && rc.Settings.MaterialRelief > 0
-            ? rc.HeightMapPath(texture) : null;
+            ? rc.MaterialMapPath(texture, MaterialMaps.HeightSuffix) : null;
 
     // a pattern's table row (gpu.gdshaderinc tg_layer, tg_mask_half, tg_material) and its rank, record order, type and mask for the layer rule
     void WriteRow(int d)
@@ -812,8 +814,9 @@ internal sealed class TerrainGpu : IDisposable
             var key = arrays[mask.Array].Key;
             row[16] = 0.5f / key.W; row[17] = 0.5f / key.H;
         }
-        var material = Of(MaterialOf(tex.Texture));
-        row[20] = material.Array; row[21] = material.Layer;
+        var materialNormal = Of(MaterialOf(tex.Texture, MaterialMaps.NormalSuffix));
+        var surface = Of(MaterialOf(tex.Texture, MaterialMaps.SurfaceSuffix));
+        row[20] = materialNormal.Array; row[21] = materialNormal.Layer; row[22] = surface.Array; row[23] = surface.Layer;
     }
 
     // pictures new to the arrays, each read into an image and put into the array of its size and format (a compressed
