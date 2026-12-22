@@ -113,6 +113,7 @@ public abstract partial class Settler
     /// The announcement of a loaded settler, in list order (save-format.md §3.6 step 5): <see cref="EntityAdded"/>
     /// (<see cref="AddReason.Loaded"/>), its state, its running action timer, the package in its hands and its walk, as the
     /// presentation sees them for a settler that got there in play.
+    /// [decision: closed — a step of the settlers' load, its events in the order save-format.md §3.6 fixes]
     /// </summary>
     internal virtual void AnnounceLoaded()
     {
