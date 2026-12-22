@@ -84,7 +84,7 @@ static partial class Program
         }
         Console.WriteLine($"tick {world.Tick}: state hash {world.ComputeStateHash():x8}");
         if (opts.ContainsKey("hash-cost")) PrintHashCost(world, IntOption(opts, "hash-cost", 20));
-        if (opts.ContainsKey("navy")) PrintNavy(world);
+        if (opts.ContainsKey("navy")) { PrintNavy(world); PrintMissions(world); }
         if (opts.ContainsKey("census")) PrintCensus(world);
         if (opts.GetValueOrDefault("save") is { Length: > 0 } output)
         {
@@ -208,6 +208,30 @@ static partial class Program
                                   $"expedition {(s.ExpeditionActive ? $"state {s.ExpeditionState}" : "off")}, military {s.MilitaryActive}, " +
                                   $"{s.Packages.Count} packages, {s.CargoSettlers.Count} settlers, units [{string.Join(", ", s.ExpeditionUnits)}], " +
                                   $"orders {s.ExpeditionOrders.Count}");
+    }
+
+    /// <summary>
+    /// <c>--navy</c> on a concrete world: each fight (target, sides, phase), each ship's military mission (state, fight, its
+    /// soldiers) and every soldier outside a building (cell, state, order building, fight, ship).
+    /// </summary>
+    static void PrintMissions(World world)
+    {
+        if (world.Map is not { } map) return;
+        if (world.TryGetSystem<Core.Game.Military.MilitarySystem>(out var military))
+            foreach (var f in military.Fights)
+                Console.WriteLine($"  fight {f.Id}: attacker {f.AttackerPlayer}, defender {f.DefenderPlayer}, target {f.Target} at {f.TargetCell}, phase {f.Phase}, ending {f.Ending}, end countdown {f.EndCountdown}");
+        var ids = new List<EntityId>();
+        world.Query(EntityKind.Ship, GridRect.All(map.Width, map.Height), ids);
+        foreach (var id in ids)
+            if (world.TryGet<Core.Game.Navy.Ship>(id, out var s) && (s.MilitaryActive || s.MilitarySoldiers.Count > 0))
+                Console.WriteLine($"  mission of ship {id}: active {s.MilitaryActive}, mission state {s.MilitaryState}, fight {s.MilitaryFight}, lying still {s.Movement.LyingStill}, " +
+                                  $"soldiers [{string.Join(", ", s.MilitarySoldiers)}], aboard [{string.Join(", ", s.Settlers)}]");
+        ids.Clear();
+        world.Query(EntityKind.Settler, GridRect.All(map.Width, map.Height), ids);
+        foreach (var id in ids)
+            if (world.TryGet<Core.Game.Settlers.Soldier>(id, out var so) && !so.PresentInBuilding)
+                Console.WriteLine($"  soldier {id}: owner {so.Owner}, cell {so.Cell}, state 0x{so.State:x}, order building {so.OrderBuilding}, in fight {so.FightState.IsInFight}, left fight {so.FightState.LeftFight}, " +
+                                  $"attacks {so.FightState.AttackedBuilding}, defends {so.FightState.DefendedBuilding}, aboard {((ISettlerView)so).AboardShip} {((ISettlerView)so).Ship}");
     }
 
     /// <summary>

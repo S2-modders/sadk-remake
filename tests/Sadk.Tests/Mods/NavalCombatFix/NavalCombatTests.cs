@@ -193,6 +193,40 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A tester's save (2026-12-22): a fight that lost its target building while the defenders' ship was to fetch them (the
+    /// fight ending, held by its ship). The route's two ends are the defender's, so the game's own choice of ends is the A end
+    /// for both; the mission keeps the end across the water from where the target stood (the fight's cell for it), and a ship
+    /// found waiting at the landing for soldiers standing at home sails home for them. Before, the ship lay at one end and its
+    /// soldiers stood at the other for good.
+    /// </summary>
+    [Fact]
+    public void AFightWithoutItsTargetLeavesTheShipItsEnds()
+    {
+        if (DefenceSetup(Naval(), north: true, south: false, NorthRoute) is not { } d) return;
+        var ship = d.Ships[0];
+        var fight = Attack(d);
+        Assert.NotEmpty(Sent(d, fight, 1, d.FromNorth!));
+        Assert.Equal(fight.Id, ship.MilitaryFight);
+        var mission = new MissionContext(d.Navy, ship);
+        var ends = Assert.NotNull(NavalMission.OwnRouteEnds(mission));
+        Assert.Equal((North, Attacked), (ends.Home.Id, ends.Landing.Id));
+
+        d.Military.FightController.ReleaseTargetBuilding(fight, d.Target);   // the building let go, the fight kept (the save's state)
+        Assert.False(fight.Target.IsValid);
+        Assert.Equal(d.Target.Cell, fight.TargetCell);
+        ends = Assert.NotNull(NavalMission.OwnRouteEnds(mission));
+        Assert.Equal((North, Attacked), (ends.Home.Id, ends.Landing.Id));
+
+        // the ship lies at the landing waiting for its soldiers, who stand at home
+        ship.SailTo(d.Navy.HarbourById(Attacked)!);
+        mission.Enter(MissionStates.BoardAttackers);
+        int ticks = 0;
+        for (; ticks < 3000 && ship.Movement.TargetHarbour != North; ticks++) Step(d.World);
+        output.WriteLine($"sailing home for its soldiers after {ticks} ticks, mission state {ship.MilitaryState}");
+        Assert.Equal(North, ship.Movement.TargetHarbour);
+    }
+
+    /// <summary>
     /// Acceptance case 1, one ship for two routes: the route's ship is taken once (by the first building in the village's order;
     /// the other finds no ship and keeps its soldiers); a building alone on the shipless route borrows the other street's ship
     /// (<c>borrowStreetShips</c>), which goes back to its own street once the mission is over. Switched off, nothing is borrowed.

@@ -56,7 +56,25 @@ public sealed class NavalMission(IMilitaryMission below) : MilitaryMission(below
         if (HoldForDefence(c, state, book)) return false;
         // not "finished": a finished mission makes the ship's update set state 0 and send it home, over the scheduled sinking
         if (SinkAfterDefeat(c, state, book)) return false;
+        if (AtWrongEnd(c, state))
+        {
+            c.Enter(MissionStates.SailToOwnEnd);
+            return false;
+        }
         return base.UpdateState(c, state);
+    }
+
+    /// <summary>
+    /// A ship waiting for its soldiers (state 2) at a harbour that is not its loading end (<see cref="OwnRouteEnds"/>): it sails
+    /// to the loading end again (state 0). The ends are read anew on every tick, and what decides them can change under a
+    /// mission (the target going, a harbour changing hands); the game's state 2 only waits, wherever the ship lies. A save made
+    /// with such a ship runs on.
+    /// </summary>
+    static bool AtWrongEnd(in MissionContext c, int state)
+    {
+        if (state != MissionStates.BoardAttackers || OwnRouteEnds(c) is not { } ends) return false;
+        var lies = c.Ship.Movement.TargetHarbour;
+        return lies.IsValid && lies != ends.Home.Id;
     }
 
     // ── Own and neutral landings (combat.cpp own_route_ends) ───────────────────────────────────────────────────────────
@@ -65,15 +83,24 @@ public sealed class NavalMission(IMilitaryMission below) : MilitaryMission(below
     /// The ends of the ship's route the game's own end-picking cannot handle (<c>combat.cpp</c> <c>own_route_ends</c>): exactly one
     /// end on the fight target's landmass, that end the ship owner's or nobody's (an own or a neutral landing), the other end the
     /// owner's. Null otherwise (the game's own case, a landing of the defender's), and without a route or a target.
+    /// <para>
+    /// The target's landmass is read from the building, and from the cell the fight keeps for it once the building is gone
+    /// (<see cref="Fight.TargetCell"/>). [deviation from the original mod] It read the fight's cached building
+    /// (<c>fight-&gt;target.cachedBuilding</c>) and fell back to the game's ends without one: on a route whose two ends are the
+    /// player's, that is the A end, whichever side the soldiers wait on, so a ship whose fight lost its target before it sailed
+    /// lay at one end and its soldiers stood at the other for good.
+    /// </para>
     /// </summary>
     public static (Harbour Home, Harbour Landing)? OwnRouteEnds(in MissionContext c)
     {
         var navy = c.Navy;
         if (c.Route is not { } route || c.Fight is not { } fight) return null;
-        if (navy.World.System<VillageSystem>().ById(fight.Target) is not { } target) return null;
+        // the target's cell: the building's, or where it stood (the fight keeps it, Fight +0x48) once it is gone
+        var targetCell = navy.World.System<VillageSystem>().ById(fight.Target)?.Cell ?? fight.TargetCell;
+        if (targetCell == MapPos.None) return null;
         if (navy.HarbourById(route.HarbourA) is not { } a || navy.HarbourById(route.HarbourB) is not { } b) return null;
         var map = navy.World.System<Core.Game.Map.MapSystem>();
-        int targetRegion = NavalTerms.Region(map, target.Cell);
+        int targetRegion = NavalTerms.Region(map, targetCell);
         bool aLands = NavalTerms.Region(map, a.Cell) == targetRegion, bLands = NavalTerms.Region(map, b.Cell) == targetRegion;
         if (aLands == bLands) return null;
         var (home, landing) = aLands ? (b, a) : (a, b);
