@@ -30,6 +30,10 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 
+#ifdef SADK_GODOT_LIGHT
+// this light stays the game's own under Godot's light model: no ambient light of Godot's on top
+render_mode ambient_light_disabled;
+#endif
 void light() {
 	float sh = receive_shadow ? sadk_shadow_factor(ATTENUATION) : sadk_no_shadow();
 	vec4 o = sadk_add_light(sadk_lin(SADK_AMBIENT + original_pixel_direct(SADK_LIGHT_COLOR) * sh), v_add_tex, v_add_unlit,

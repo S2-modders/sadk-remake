@@ -4,6 +4,9 @@
 // transition mask, whose red channel brightens or darkens the seam), and the result lit once. The colours, emissions,
 // normal maps and specular values are mixed by the same weights; the first run is opaque, a later one is blended over the
 // runs below it with the run's coverage.
+#ifdef SADK_GODOT_LIGHT
+#include "vfs://shaders/sadk/material.gdshaderinc"
+#endif
 void fragment() {
 	// the mirror view draws only what lies above the water (the original's user clip plane 0)
 	if (sadk_is_mirror_pass(CAMERA_VISIBLE_LAYERS) && wpos.y < sadk_water_level) discard;
@@ -38,6 +41,10 @@ void fragment() {
 #ifdef TERRAIN_BLEND_PASS
 	if (any_cover <= 0.0) discard;
 #endif
+#ifdef SADK_GODOT_LIGHT
+	// Godot's light: each layer's material map (roughness, occlusion; its normal where the pattern has none), mixed as the colours
+	float rough = 0.0, occlusion = 0.0;
+#endif
 	vec3 albedo = vec3(0.0), emission = vec3(0.0), normal_map = vec3(0.0);
 	float cover = 0.0, mask_spec = 0.0;
 	vec2 spec_values = vec2(0.0);
@@ -56,7 +63,16 @@ void fragment() {
 		vec3 s = terrain_surface(layer, view, rgb, d.a, p, cam, uv, nm, COLOR, e);
 		albedo = albedo * (1.0 - a) + s * a;
 		emission = emission * (1.0 - a) + e * a;
-		normal_map = normal_map * (1.0 - a) + (layer.pictures.z >= 0 ? nm.rgb : vec3(0.5, 0.5, 1.0)) * a;
+		vec3 layer_normal = layer.pictures.z >= 0 ? nm.rgb : vec3(0.5, 0.5, 1.0);
+#ifdef SADK_GODOT_LIGHT
+		ivec2 material = tg_material(pattern);
+		vec4 m = material.x >= 0 ? tg_picture(material, uv) : vec4(0.5, 0.5, 1.0, 1.0);
+		// a pattern's own normal map stays (a ploughed field's ridges are only there); the material's serves one without
+		if (material.x >= 0 && layer.pictures.z < 0) layer_normal = vec3(m.rg, 1.0);
+		rough = rough * (1.0 - a) + m.b * a;
+		occlusion = occlusion * (1.0 - a) + m.a * a;
+#endif
+		normal_map = normal_map * (1.0 - a) + layer_normal * a;
 		mask_spec = mask_spec * (1.0 - a) + nm.a * a;
 		spec_values = spec_values * (1.0 - a) + layer.values.xy * a;
 		cover = cover * (1.0 - a) + a;
@@ -67,6 +83,12 @@ void fragment() {
 	terrain_spec = spec_values * inv;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+#ifdef SADK_GODOT_LIGHT
+	ROUGHNESS = cover > 0.0 ? rough * inv : 1.0;
+	SPECULAR = SADK_MATERIAL_SPECULAR;
+	AO = cover > 0.0 ? occlusion * inv : 1.0;
+	AO_LIGHT_AFFECT = SADK_MATERIAL_AO_LIGHT;
+#endif
 	ALBEDO = albedo * inv;
 	EMISSION = emission * inv + sadk_markers(wpos, CAMERA_VISIBLE_LAYERS);
 	ALBEDO *= sadk_ground_occlusion_factor(wpos);

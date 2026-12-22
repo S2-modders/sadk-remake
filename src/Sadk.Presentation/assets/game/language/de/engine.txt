@@ -56,6 +56,11 @@
 !engine.graphics.Terrain.lod.tip	Nach Entfernung wählt die Detailstufen des Bodens wie das Original: ein hoher, schmaler Fels verliert seine Höhe, wo sein Stück Boden gröber wird, und wächst wieder, wenn die Kamera näher kommt. Form halten lässt jedes Stück Boden so fein, wie seine Form auf diese Entfernung braucht, so sehen Felsen von überall gleich aus; zerklüftete Karten zeichnen mehr Dreiecke.
 !engine.graphics.Sky.style	Himmel
 !engine.graphics.Sky.style.tip	Kuppel: die Himmelskuppel des Originals über der Kamera. Wolkenschicht: der Himmel des Remakes, bis zum Horizont.
+!engine.graphics.Light	Licht
+!engine.graphics.Light.model	Lichtmodell
+!engine.graphics.Light.model.tip	Original: das eigene Licht des Spiels, wie es das Original berechnet. Godot: das Licht der Engine, das auch die Materialkarten neben den Texturen liest (Oberflächenrichtung, Rauheit, Verdeckung).
+!engine.graphics.Light.relief	Relieftiefe
+!engine.graphics.Light.relief.tip	Mit dem Godot-Licht: wie tief die Höhenkarten der Straßen und des Bodens reichen. Nur sichtbar, wenn die Kamera nah am Boden ist; 0 schaltet es aus.
 !engine.graphics.Light.perPixel	Licht pro Pixel
 !engine.graphics.Light.perPixel.tip	Das Original beleuchtet Objekte pro Eckpunkt.
 !engine.graphics.Foliage.blended	Laub überblendet (Original)
@@ -140,6 +145,8 @@
 !engine.graphics.TerrainDetail.Moderate	Mittel
 !engine.graphics.TerrainDetail.High	Hoch
 !engine.graphics.TerrainDetail.VeryHigh	Sehr hoch
+!engine.graphics.LightModel.Original	Original
+!engine.graphics.LightModel.Godot	Godot
 !engine.graphics.TerrainLodMode.Distance	Nach Entfernung (Original)
 !engine.graphics.TerrainLodMode.Shape	Form halten
 !engine.graphics.Terrain.occlusion	Bodenschattierung

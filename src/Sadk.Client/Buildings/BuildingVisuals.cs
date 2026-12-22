@@ -460,7 +460,9 @@ public sealed class BuildingVisuals
                 var lightPath = p.Material.Texture(SadkTextureUsage.SelfIllumination)?.Path;
                 var light = lightPath is null ? null : rc.Texture(lightPath);
                 if (light is null) Report($"{name}: {file}: material {p.Material.Name} has no light map: drawn without one");
-                if (HouseMaterial(looks.HouseShader, tex, light, unitScale) is not { } w || HouseMaterial(looks.CutShader, tex, light, unitScale) is not { } c)
+                // the texture's material map, read under Godot's light (a change of the light model takes a new match)
+                var material = rc.Settings.LightModel == LightModel.Godot ? rc.MaterialMap(diffuse) : null;
+                if (HouseMaterial(looks.HouseShader, tex, light, material, unitScale) is not { } w || HouseMaterial(looks.CutShader, tex, light, material, unitScale) is not { } c)
                     return null;
                 whole.Add(w);
                 cut.Add(c);
@@ -608,15 +610,17 @@ public sealed class BuildingVisuals
     static Mesh.ArrayFormat CustomFormat(Mesh.ArrayCustomFormat f) =>
         (Mesh.ArrayFormat)((long)f << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 
-    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, float unitScale)
+    Material? HouseMaterial(string shaderPath, Texture2D diffuse, Texture2D? light, Texture2D? material, float unitScale)
     {
         if (Shader(shaderPath) is not { } shader) return null;
-        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{unitScale}", () =>
+        return Shared($"house|{shaderPath}|{diffuse.ResourcePath}|{diffuse.GetRid()}|{light?.GetRid()}|{material?.GetRid()}|{unitScale}", () =>
         {
             var mat = new ShaderMaterial { Shader = shader };
             mat.SetShaderParameter("diffuse_tex", diffuse);
             if (light is not null) mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light_map", light is not null);
+            if (material is not null) mat.SetShaderParameter("material_tex", material);
+            mat.SetShaderParameter("has_material", material is not null);
             if (ColorMap is not null) mat.SetShaderParameter("color_map", ColorMap);
             mat.SetShaderParameter("has_color_map", ColorMap is not null);
             mat.SetShaderParameter("normal_scale", unitScale);

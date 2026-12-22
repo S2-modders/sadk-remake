@@ -32,6 +32,10 @@ varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 // The shadowed techniques multiply the colour by saturate(shadow + 0.8); everything else the fragment computes itself.
+#ifdef SADK_GODOT_LIGHT
+// this light stays the game's own under Godot's light model: no ambient light of Godot's on top
+render_mode ambient_light_disabled;
+#endif
 void light() {
 	float sh = clamp(sadk_shadow_factor(ATTENUATION) + 0.8, 0.0, 1.0);
 	DIFFUSE_LIGHT = vec3(pow(sh, 2.2));

@@ -16,6 +16,7 @@ void vertex() {
 	v_ground_occlusion = sadk_object_ground_occlusion(world_pos, MODEL_MATRIX);
 }
 
+#ifndef SADK_GODOT_LIGHT
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float sh = receive_shadow ? sadk_shadow_factor(ATTENUATION) : sadk_no_shadow();
@@ -24,6 +25,7 @@ void light() {
 	float S = pow(clamp(dot(refl, VIEW), 0.0, 1.0), 16.0);
 	DIFFUSE_LIGHT = sadk_lin(D + S * spec_mask);
 }
+#endif
 
 void fragment() {
 	if (object_clipped(CAMERA_VISIBLE_LAYERS) || object_faded(FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;

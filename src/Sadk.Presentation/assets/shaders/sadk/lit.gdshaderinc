@@ -7,11 +7,15 @@
 //                            §20: 4.7 ms of a 44 ms frame)
 //   shadows_disabled         the shadow maps' sampling, while the sun casts no shadows (3.3 ms more); with shadows on the
 //                            code stays, and ATTENUATION carries the shadow
+// With Godot's light (SADK_GODOT_LIGHT, the light model setting) the ambient light stays: Godot lights the surface; a shader
+// that keeps a light() of its own there (the settlers' palette, the water, the gamma-space blends) switches it off itself.
 // A shader that needs Godot's ambient light (a view with an environment of its own that sets one) does not include this.
 #ifndef SADK_LIT
 #define SADK_LIT
 #include "vfs://shaders/sadk/settings.gdshaderinc"
+#ifndef SADK_GODOT_LIGHT
 render_mode ambient_light_disabled;
+#endif
 #ifdef SADK_NO_SHADOWS
 render_mode shadows_disabled;
 #endif

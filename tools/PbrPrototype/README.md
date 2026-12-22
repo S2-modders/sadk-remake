@@ -61,6 +61,12 @@ ground) with their generated maps, a relightable before/after (the texture with 
 `Sadk.Formats` `ReliefMaps`, against the prototype's maps) and the maps side by side. Serve the output folder with any
 local web server. `PBR_TUNE=1` measures the box blur against the exact one and the normals' tilt at 1× and 4×.
 
+`PBR_MOD=<mod folder>` writes a data-only mod (`pbr.generated`) with the material maps the game reads under its light
+model Godot (docs/remake/renderer.md §25 item 5): for every building texture and every tiling ground and street texture
+`<name>.pbr.png` (normal x and y, roughness, occlusion), for the tiling ones also `<name>.height.png`. `PBR_MOD_MAX`
+caps the size (1024), `PBR_MOD_ONLY=<part of a name>` narrows the set. Run the game with `--mod-dir=<mod folder>` and
+`--enable=pbr.generated`. The maps derive from the original's textures: keep them on the machine that made them.
+
 ## Abandoned: AI upscaling
 
 The upscale was meant for the UI only (textures were judged good enough at SAdK's top-down zoom). The bake-off chose

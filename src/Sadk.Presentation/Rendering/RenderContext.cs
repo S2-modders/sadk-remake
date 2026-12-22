@@ -126,6 +126,48 @@ public sealed class RenderContext
     }
 
     /// <summary>
+    /// The ending of a texture's material map before its extension: <c>game/buildings/x.dds</c> has
+    /// <c>game/buildings/x.pbr.png</c> (any picture format).
+    /// </summary>
+    public const string MaterialSuffix = ".pbr";
+
+    /// <summary>
+    /// The logical path of the material map beside a texture (docs/remake/renderer.md §25 item 5;
+    /// <c>shaders/sadk/material.gdshaderinc</c>: the normal in red and green, the roughness in blue, the occlusion in alpha),
+    /// or null when the file system has none: the picture <c>&lt;name&gt;.pbr.&lt;ext&gt;</c> in the texture's folder, a mod's or a
+    /// generated one. Read only with the light model <see cref="LightModel.Godot"/>.
+    /// </summary>
+    public string? MaterialMapPath(string? reference) => SiblingPath(reference, MaterialSuffix);
+
+    /// <summary>The name part of a height map beside a texture: <c>game/map/textures/x.dds</c> has <c>x.height.png</c>.</summary>
+    public const string HeightSuffix = ".height";
+
+    /// <summary>
+    /// The logical path of the height map beside a tiling texture (white the top), or null: the depth map of a ground
+    /// pattern that names none of its own, read with the light model <see cref="LightModel.Godot"/>
+    /// (<see cref="RenderSettings.MaterialRelief"/>).
+    /// </summary>
+    public string? HeightMapPath(string? reference) => SiblingPath(reference, HeightSuffix);
+
+    string? SiblingPath(string? reference, string suffix)
+    {
+        if (string.IsNullOrWhiteSpace(reference) || Find(reference, AssetKinds.Texture) is not { } entry) return null;
+        string path = entry.Path;
+        int dot = path.LastIndexOf('.');
+        string stem = (dot > path.LastIndexOf('/') ? path[..dot] : path) + suffix;
+        foreach (string ext in MaterialExtensions)
+            if (Vfs.Resolve(stem + ext, AssetKinds.Texture) is { } map) return map.Path;
+        return null;
+    }
+
+    static readonly string[] MaterialExtensions = [".png", ".dds", ".ktx2", ".webp", ".jpg"];
+
+    /// <summary>
+    /// The material map beside a texture as a texture (<see cref="MaterialMapPath"/>), or null.
+    /// </summary>
+    public Texture2D? MaterialMap(string? reference) => MaterialMapPath(reference) is { } path ? Texture(path) : null;
+
+    /// <summary>
     /// A cube map by an original reference (the swamp's environment map).
     /// </summary>
     public Cubemap? Cubemap(string? reference)

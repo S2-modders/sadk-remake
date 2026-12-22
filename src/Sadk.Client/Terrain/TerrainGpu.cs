@@ -93,7 +93,7 @@ internal sealed class TerrainGpu : IDisposable
     // 125 terrain pictures then take 14 arrays instead of 20
     const int CompressedMinTexels = 512 * 512;
     // the pattern table's texels per row (gpu.gdshaderinc tg_layer, tg_mask_half)
-    const int RowTexels = 5;
+    const int RowTexels = 6;
     // the most layers a cell triangle draws (a solid one, then a blend one for each of its three corners' patterns)
     const int MaxLayers = 4;
     // the layer texture's texels per cell quad: per triangle its layers' patterns and their kind, corner, run and type
@@ -750,7 +750,8 @@ internal sealed class TerrainGpu : IDisposable
             var tex = r.TextureSource ?? def;
             Want(tex.Texture);
             Want(tex.Normal);
-            if (def.ParallaxHeight > 0) Want(tex.Depth);
+            Want(def.ParallaxHeight > 0 ? tex.Depth : HeightOf(tex.Texture));
+            Want(MaterialOf(tex.Texture));
             if (def.Transition >= 0 && def.Transition < masks.Count) Want(masks[def.Transition]);
         }
         void Want(string? reference)
@@ -767,7 +768,17 @@ internal sealed class TerrainGpu : IDisposable
         old?.Dispose();
     }
 
-    // a pattern's table row (gpu.gdshaderinc tg_layer, tg_mask_half) and its rank, record order, type and mask for the layer rule
+    // the material map beside a pattern's picture (RenderContext.MaterialMapPath), read under Godot's light; null otherwise
+    string? MaterialOf(string? texture) =>
+        rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot ? rc.MaterialMapPath(texture) : null;
+
+    // the height map beside a pattern's picture (RenderContext.HeightMapPath): its depth map under Godot's light when it
+    // names none; null otherwise
+    string? HeightOf(string? texture) =>
+        rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot && rc.Settings.MaterialRelief > 0
+            ? rc.HeightMapPath(texture) : null;
+
+    // a pattern's table row (gpu.gdshaderinc tg_layer, tg_mask_half, tg_material) and its rank, record order, type and mask for the layer rule
     void WriteRow(int d)
     {
         var record = mesher.Records.TryGetValue(ids[d], out var r) ? r : null;
@@ -787,19 +798,22 @@ internal sealed class TerrainGpu : IDisposable
             reference is not null && pictureOf.TryGetValue(reference, out var at) ? at : none;
         var diffuse = Of(tex.Texture);
         var normal = Of(tex.Normal);
-        var depth = def.ParallaxHeight > 0 ? Of(tex.Depth) : none;
+        var depth = def.ParallaxHeight > 0 ? Of(tex.Depth) : Of(HeightOf(tex.Texture));
+        float relief = def.ParallaxHeight > 0 ? def.ParallaxHeight : depth.Array >= 0 ? rc.Settings.MaterialRelief : 0;
         var mask = def.Transition >= 0 && def.Transition < masks.Count ? Of(masks[def.Transition]) : none;
         hasMask[d] = mask.Array >= 0;
         if (!hasMask[d]) note($"pattern {def.Name}: no transition mask (index {def.Transition}): its blend layers are not drawn");
         row[0] = diffuse.Array; row[1] = diffuse.Layer; row[2] = normal.Array; row[3] = normal.Layer;
         row[4] = depth.Array; row[5] = depth.Layer; row[6] = mask.Array; row[7] = mask.Layer;
         row[8] = def.TexScale[0]; row[9] = def.TexScale[1]; row[10] = def.NrmScale[0]; row[11] = def.NrmScale[1];
-        row[12] = def.SpecularIntensity; row[13] = def.SpecularPower; row[14] = def.ParallaxHeight; row[15] = drawn.Id;
+        row[12] = def.SpecularIntensity; row[13] = def.SpecularPower; row[14] = relief; row[15] = drawn.Id;
         if (hasMask[d])
         {
             var key = arrays[mask.Array].Key;
             row[16] = 0.5f / key.W; row[17] = 0.5f / key.H;
         }
+        var material = Of(MaterialOf(tex.Texture));
+        row[20] = material.Array; row[21] = material.Layer;
     }
 
     // pictures new to the arrays, each read into an image and put into the array of its size and format (a compressed

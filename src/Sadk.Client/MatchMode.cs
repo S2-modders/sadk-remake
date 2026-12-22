@@ -254,6 +254,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     // list; the text key and the names in it
     readonly List<(string Key, string Names)> loadNotes = new();
     string loadText = "";
+    bool hudHiddenFromStart;
 
     void PostLoadNotes()
     {
@@ -261,7 +262,8 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             messages.Post(new MessagePosted(seat.Slot, key, Autosave.MessageType, MapPos.None) { TextFormat = "{0} {1}", Args = new[] { names } });
         loadNotes.Clear();
         if (loadText.Length == 0) return;
-        intents?.Emit(EngineIds.Message, ("title", "!core.game.load.title"), ("text", loadText));
+        // hud=false, a picture of the world: the box would cover it (the log has what it says)
+        if (!hudHiddenFromStart) intents?.Emit(EngineIds.Message, ("title", "!core.game.load.title"), ("text", loadText));
         loadText = "";
     }
 
@@ -607,6 +609,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
         var hudLayer = this.hudLayer = new CanvasLayer { Name = "Hud", ProcessMode = ProcessModeEnum.Always };
         AddChild(hudLayer);
         // hud=false: the HUD toggle's hiding from the start (F10 shows it)
+        hudHiddenFromStart = !p.Hud;
         if (!p.Hud) ToggleHud();
         var ui = UiTheme.Root("Ui");
         hudLayer.AddChild(ui);

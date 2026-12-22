@@ -2801,16 +2801,35 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      facets.
 4. **Less visible tiling**: variation of the patterns over large areas (macro variation, randomised tiles).
 5. **A PBR path** (roughness and normals per material, Godot's lighting). [decided 2026-12-17] The light is a look
-   setting: **Original** (the game's own `light()`, §7.3: the original's arithmetic, the cheap path) or **Godot**
-   (no `light()` of the game's: Godot's light model per pixel, its ambient light and reflections, a material's
-   `ROUGHNESS`, `METALLIC`, `AO` and normal map), switched in the options like every render setting. [TODO] The
-   setting compiles the shaders anew through `shaders/sadk/settings.gdshaderinc` (§7.3): a define leaves every
-   `light()` and `sadk/lit.gdshaderinc`'s render modes out. With it the environment gives Godot what the globals give
-   the game's light today: the ambient colour as the environment's ambient light, the sunlight as the sun's colour, the
-   shadow intensity as the sun's `ShadowOpacity`, the zones' blend (§11.2) into these; the buildings' light map and the
-   trees' vertex colour as albedo or occlusion; the PBR maps as the materials' inputs. [measured 2026-12-17, the
-   functions cut from a release export's shaders, §20's scene, no shadows] the shaders compile and the scene is lit by
-   the sun alone (no ambient yet); the frame takes 46.2 ms where the game's light takes 34.8.
+   setting, **Light model** (`RenderSettings.LightModel`, `<Light model>`): **Original** (the game's own `light()`,
+   §7.3: the original's arithmetic, the cheap path, the default) or **Godot** (Godot's light model per pixel, its
+   ambient light, a material's `ROUGHNESS`, `SPECULAR`, `AO` and normal). [implemented]
+   - *The switch.* The setting writes the define `SADK_GODOT_LIGHT` into `shaders/sadk/settings.gdshaderinc` (§7.3), so
+     the shaders compile anew. With it the terrain, the buildings, the streets, the stones, the buoys and the plain
+     objects have no `light()` of the game's, and `sadk/lit.gdshaderinc` leaves Godot's ambient light on. The settlers,
+     the water, the additive objects and the buildings' ground decals keep their own light and switch the ambient light
+     off themselves. The plain objects keep a small `light()` that puts the kind's factor (a tree's vertex colour) on
+     the direct light.
+   - *The light's values* (`EnvironmentRig.ApplyLightModel`). The original adds its light in gamma space: a lit pixel
+     gets `lin(ambient + light)`, a shadowed one `lin(ambient + light × shadow)`. Godot adds linear light, so its
+     ambient light is the original's value in shadow and its sun the rest up to the lit value, with fully dark
+     shadows: a surface facing the sun is as bright as in the original, in and out of shadow. A surface turned away
+     gets the shadow's light, where the original gave it the ambient colour alone. The buildings' light map is the
+     occlusion (`AO`).
+   - *Material maps.* A texture's material map is the picture `<name>.pbr.<ext>` beside it in the file system (a mod's
+     or a generated one; `RenderContext.MaterialMapPath`): the normal's x and y in red and green (y along +v),
+     the roughness in blue, the occlusion in alpha (`shaders/sadk/material.gdshaderinc`). The buildings bend their
+     normal by it with a frame from the pixel's derivatives (no tangents in the meshes), the ground's patterns carry
+     theirs in the pattern table's sixth column and keep their own normal map where they have one (a ploughed field's
+     ridges are only there), the streets read roughness and occlusion. The specular strength of
+     such a surface is 0.08: the original's textures carry their highlights painted in, and Godot's default lays a
+     grey sheen over them. [TODO] the map objects and the characters read none.
+   - *Relief* (`RenderSettings.MaterialRelief`, `<Light relief>`, default 0 = off). A height map `<name>.height.<ext>`
+     beside a texture (white the top) is the depth map of a ground pattern that names none (item 3's parallax) and
+     gives the streets parallax occlusion, the relief's own shadow toward the sun and darkened hollows
+     (`streets/street.gdshader`). [measured 2026-12-22, pictures of one town] on the streets it shows clearly with the
+     camera at the ground and not from the default camera; on the grass it shows nowhere. It costs up to 34 texture
+     reads a street pixel, so it stays off unless the player sets it. [TODO] its cost in frame time is not measured.
    CHORD gives usable roughness and building normals for new assets (2026-10-15), set aside for now. [prototype] `tools/PbrPrototype` (outside `Sadk.sln`, ships
    nothing; its README) generates the maps on the player's machine from a single picture of the converted data: base
    colour by de-lighting, height from difference-of-Gaussian bands of the luminance, normals (Scharr, OpenGL sense as
@@ -2818,8 +2837,10 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
    `Vector<float>` (a 1024² ground texture in 43 ms on the game PC). The maps are textures, not game logic, so they need
    not be identical across processors. [TODO] AO too dark on some textures, roughness nearly white on most; masks, so
    baked shadows do not become false depth; the comparison against the remake's own normal maps (`ReliefMaps`, item 3)
-   in the running game, which decides whether it becomes a conversion job kind feeding a material path (packed ORM
-   maps, a look setting with the original's look as Off).
+   in the running game. Its mode `PBR_MOD=<folder>` writes the material maps of the buildings' and the tiling ground
+   and street textures (and the latter's height maps) as a data-only mod, `pbr.generated`; the maps derive from the
+   player's own installation and are not part of the repository or a release. [TODO] a conversion job kind that
+   writes them for every texture on the player's machine.
 6. **The interface**: scaling with the window (content scale), the original's hover look of the menu entries
    (Head_Garamond in capitals), backgrounds for the shell and mods screens.
 7. **Refined water**: colour by depth, foam from a CPU-baked shore-distance field and a tunable Schlick fresnel, as the

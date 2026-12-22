@@ -296,6 +296,23 @@ public enum MsaaLevel
 }
 
 /// <summary>
+/// Who lights the world (<see cref="RenderSettings.LightModel"/>; docs/remake/renderer.md §25 item 5).
+/// </summary>
+public enum LightModel
+{
+    /// <summary>
+    /// The game's own light: the original's arithmetic in every shader's <c>light()</c> (the faithful and the cheap path).
+    /// </summary>
+    Original,
+
+    /// <summary>
+    /// Godot's light model per pixel, with its ambient light: a surface's roughness, occlusion and normal map count
+    /// (the material maps beside a texture, <c>RenderContext.MaterialMaps</c>).
+    /// </summary>
+    Godot,
+}
+
+/// <summary>
 /// The water's look (<see cref="RenderSettings.WaterLook"/>).
 /// </summary>
 public enum WaterStyle
@@ -540,6 +557,22 @@ public sealed class RenderSettings : SettingsSection
     /// </summary>
     [Setting("MapObjects", "detail", Min = 0, Max = 1)]
     public float Detail { get; set; } = 1;
+
+    /// <summary>
+    /// Who lights the world: the game's own light (the original's look) or Godot's light model with the surfaces' material
+    /// maps. A change compiles the lit shaders anew (<see cref="ShaderSettings"/>, <c>SADK_GODOT_LIGHT</c>).
+    /// </summary>
+    [Setting("Light", "model")]
+    public LightModel LightModel { get; set; } = LightModel.Original;
+
+    /// <summary>
+    /// The depth, in world units, of the relief a ground texture's height map gives (the picture <c>&lt;name&gt;.height.&lt;ext&gt;</c>
+    /// beside it) on the ground, where the pattern names no depth map of its own, and on the streets; 0, the default, draws them
+    /// flat: the relief shows only with the camera close to the ground and costs up to 34 texture reads a street pixel. Read
+    /// with <see cref="LightModel.Godot"/>.
+    /// </summary>
+    [Setting("Light", "relief", Min = 0, Max = 1, Step = 0.01)]
+    public float MaterialRelief { get; set; }
 
     /// <summary>
     /// The object light's N · L per pixel instead of per vertex (the remake's option; global <c>sadk_pixel_light</c>).

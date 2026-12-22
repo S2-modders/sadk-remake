@@ -4,3 +4,4 @@
 // nothing defined.
 //
 //   SADK_NO_SHADOWS   defined while the sun casts no shadows (Shadows off): nothing reads a shadow map
+//   SADK_GODOT_LIGHT  defined while Godot lights the world (Light model Godot): no light() of the game's, Godot's ambient light

@@ -18,6 +18,9 @@ namespace Sadk.Presentation.Rendering;
 /// <list type="table">
 /// <item><term><c>SADK_NO_SHADOWS</c></term><description>defined while the sun casts no shadows
 /// (<see cref="RenderSettings.Shadows"/> off)</description></item>
+/// <item><term><c>SADK_GODOT_LIGHT</c></term><description>defined while Godot lights the world
+/// (<see cref="RenderSettings.LightModel"/>): a lit shader leaves its own <c>light()</c> out and hands its surface to Godot
+/// (<c>ROUGHNESS</c>, <c>AO</c>, the normal)</description></item>
 /// </list>
 /// A setting belongs here only when a shader must be compiled differently for it (a render mode, code left out); a value a
 /// shader reads is a global uniform (<see cref="RenderGlobals"/>), which costs no compilation when it changes.
@@ -39,6 +42,7 @@ public static class ShaderSettings
     {
         var code = new System.Text.StringBuilder("// written by the engine from the render settings (Rendering/ShaderSettings.cs)\n");
         if (!settings.Shadows) code.Append("#define SADK_NO_SHADOWS\n");
+        if (settings.LightModel == LightModel.Godot) code.Append("#define SADK_GODOT_LIGHT\n");
         return code.ToString();
     }
 

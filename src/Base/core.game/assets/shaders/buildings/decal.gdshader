@@ -70,6 +70,10 @@ void fragment() {
 	FOG = v_fog;
 }
 
+#ifdef SADK_GODOT_LIGHT
+// this light stays the game's own under Godot's light model: no ambient light of Godot's on top
+render_mode ambient_light_disabled;
+#endif
 void light() {
 	float sh = receive_shadow ? sadk_shadow_factor(ATTENUATION) : sadk_no_shadow();
 	vec4 o = sadk_blend_light(sadk_lin(SADK_AMBIENT + original_pixel_direct(SADK_LIGHT_COLOR) * sh), v_tex, v_alpha, v_fog, v_blend_dst);

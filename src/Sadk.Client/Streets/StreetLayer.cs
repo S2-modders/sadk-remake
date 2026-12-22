@@ -371,6 +371,21 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         m.SetShaderParameter("has_normal", n is not null);
         if (n is not null) m.SetShaderParameter("normal_tex", n);
         else log.Add($"street normal map {normal ?? "(none)"} missing: drawn flat");
+        // Godot's light: the material map and the height map beside the texture (RenderContext.MaterialMap, HeightMapPath)
+        if (rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot)
+        {
+            if (rc.MaterialMap(texture) is { } material)
+            {
+                m.SetShaderParameter("material_tex", material);
+                m.SetShaderParameter("has_material", true);
+            }
+            if (rc.Settings.MaterialRelief > 0 && rc.HeightMapPath(texture) is { } heightPath && rc.Texture(heightPath) is { } height)
+            {
+                m.SetShaderParameter("height_tex", height);
+                m.SetShaderParameter("has_height", true);
+                m.SetShaderParameter("relief", rc.Settings.MaterialRelief);
+            }
+        }
         return m;
     }
 

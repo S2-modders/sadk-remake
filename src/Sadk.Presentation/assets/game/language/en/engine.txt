@@ -56,6 +56,11 @@
 !engine.graphics.Terrain.lod.tip	By distance chooses the ground's levels of detail as the original does: a tall, narrow rock loses its height where its part of the ground turns coarser, and grows back as the camera comes closer. Keep shape keeps every part of the ground as fine as its shape needs at that distance, so rocks look the same from everywhere; rugged maps draw more triangles.
 !engine.graphics.Sky.style	Sky
 !engine.graphics.Sky.style.tip	Dome: the original's sky dome over the camera. Cloud layer: the remake's sky, reaching the horizon.
+!engine.graphics.Light	Light
+!engine.graphics.Light.model	Light model
+!engine.graphics.Light.model.tip	Original: the game's own light, as the original computes it. Godot: the engine's light, which also reads the material maps beside the textures (surface direction, roughness, occlusion).
+!engine.graphics.Light.relief	Relief depth
+!engine.graphics.Light.relief.tip	With the Godot light: how deep the streets' and the ground's height maps reach. Visible only with the camera close to the ground; 0 is off.
 !engine.graphics.Light.perPixel	Per-pixel light
 !engine.graphics.Light.perPixel.tip	The original lights objects per vertex.
 !engine.graphics.Foliage.blended	Blended foliage (original)
@@ -140,6 +145,8 @@
 !engine.graphics.TerrainDetail.Moderate	Moderate
 !engine.graphics.TerrainDetail.High	High
 !engine.graphics.TerrainDetail.VeryHigh	Very high
+!engine.graphics.LightModel.Original	Original
+!engine.graphics.LightModel.Godot	Godot
 !engine.graphics.TerrainLodMode.Distance	By distance (original)
 !engine.graphics.TerrainLodMode.Shape	Keep shape
 !engine.graphics.Terrain.occlusion	Ground shading

@@ -61,6 +61,10 @@ void fragment() {
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, world_pos);
 }
 
+#ifdef SADK_GODOT_LIGHT
+// this light stays the game's own under Godot's light model: no ambient light of Godot's on top
+render_mode ambient_light_disabled;
+#endif
 void light() {
 	vec3 l = sadk_from_d3d(sadk_light_dir);
 	const vec3 LUM = vec3(0.299, 0.587, 0.114);

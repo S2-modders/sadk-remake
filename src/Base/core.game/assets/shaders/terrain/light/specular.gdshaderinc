@@ -6,6 +6,7 @@
 uniform vec2 spec;                   // specularIntensity, specularPower
 #endif
 
+#ifndef SADK_GODOT_LIGHT
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	vec3 D = SADK_LIGHT_COLOR * ndl * sadk_shadow_factor(ATTENUATION) + SADK_AMBIENT;
@@ -14,3 +15,4 @@ void light() {
 	float S = pow(clamp(dot(R, VIEW), 0.0, 1.0), max(spec.y, 1.0));
 	SPECULAR_LIGHT = sadk_lin(vec3(spec_mask * spec.x * S));
 }
+#endif

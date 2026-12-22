@@ -11,6 +11,56 @@ using Microsoft.ML.OnnxRuntime;
 string data = args.Length > 0 && args[0] != "" ? args[0] : FindConverted();
 string outDir = args.Length > 1 ? args[1] : Path.GetFullPath("out");
 
+if (Environment.GetEnvironmentVariable("PBR_MOD") is string modDir)
+{
+    // The material maps of the buildings' and the ground's textures as a data-only mod (README "The material mod"): for each
+    // picture one PNG beside its logical path, <name>.pbr.png: R, G the normal's x and y (the y along +v, as the pictures are
+    // read), B the roughness, A the occlusion. The game reads them with the light model Godot (renderer.md §25 item 5).
+    var sets = new (string Folder, bool Wrap, Func<string, bool> Take)[]
+    {
+        ("buildings", false, n => !n.EndsWith("_L", StringComparison.OrdinalIgnoreCase)),
+        (Path.Combine("map", "textures"), true, n => !n.EndsWith("_n", StringComparison.OrdinalIgnoreCase)
+            && !n.Contains("normal", StringComparison.OrdinalIgnoreCase) && !n.Contains("mask", StringComparison.OrdinalIgnoreCase)),
+    };
+    int max = int.TryParse(Environment.GetEnvironmentVariable("PBR_MOD_MAX"), out int m) ? m : 1024;
+    string only = Environment.GetEnvironmentVariable("PBR_MOD_ONLY") ?? "";
+    var watch = Stopwatch.StartNew();
+    int made = 0;
+    foreach (var (folder, wrap, take) in sets)
+    {
+        string from = Path.Combine(data, folder);
+        string to = Path.Combine(modDir, "assets", "game", folder);
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.EnumerateFiles(from).Where(f => f.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)).Order())
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            if (!take(name) || only != "" && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
+            FloatImage src;
+            try { src = FloatImage.Load(file); }
+            catch (Exception e) { Console.WriteLine($"{name}: {e.Message}"); continue; }
+            if (src.Width < 64 || src.Height < 64) continue;
+            if (src.Width > max || src.Height > max) src = Filters.ResizeLanczos(src, Math.Min(src.Width, max), Math.Min(src.Height, max), wrap);
+            var (map, height) = MaterialMap(src, wrap);
+            map.SavePng(Path.Combine(to, name + ".pbr.png"));
+            // a tiling picture's height (white the top) for the ground's parallax, <name>.height.png
+            if (wrap) Rgb(height).SavePng(Path.Combine(to, name + ".height.png"));
+            made++;
+        }
+    }
+    File.WriteAllText(Path.Combine(modDir, "mod.xml"),
+        """
+        <Mod id="pbr.generated" version="0.1.0">
+            <Title>Generated material maps</Title>
+            <Description>Normal, roughness and occlusion maps generated from the installation's own textures by tools/PbrPrototype. They show with the light model Godot.</Description>
+            <Dependencies>
+                <Requires id="core.game" version="^0.4"/>
+            </Dependencies>
+        </Mod>
+        """);
+    Console.WriteLine($"{made} material maps in {watch.ElapsedMilliseconds} ms -> {modDir}");
+    return;
+}
+
 if (Environment.GetEnvironmentVariable("PBR_BENCH") is string refDir)
 {
     // Per-stage timings (best of 3) on a 512² building atlas, a 1024² ground texture and the same tiled to 4096², and the
@@ -416,6 +466,27 @@ foreach (var m in modelSpecs)
 
 Report.Build(outDir, done, icons.Select(i => (i.Name, Label(i.Name), i.W > 0 ? $"{i.Path} @ {i.X},{i.Y} ({i.W}×{i.H})" : i.Path)).Concat(upscaled), models, chained);
 Console.WriteLine(Path.Combine(outDir, "comparison.html"));
+
+// One picture's material map: R, G the normal (x, and y along +v), B the roughness, A the occlusion.
+static (FloatImage Map, FloatImage Height) MaterialMap(FloatImage src, bool wrap)
+{
+    var colour = Generators.Delight(src, new Generators.DelightParams(), wrap);
+    var height = Generators.Height(colour, new Generators.HeightParams(), wrap);
+    var normal = Generators.Normal(height, new Generators.NormalParams(Strength: 4f, DirectX: true), wrap);
+    var ao = Generators.AmbientOcclusion(height, new Generators.AoParams(K: 3f), wrap);
+    var rough = Generators.Roughness(colour, new Generators.RoughnessParams(R0: 0.62f, A: 0.9f, B: 0.6f), wrap);
+    var o = new FloatImage(src.Width, src.Height, 4);
+    int n = src.Width * src.Height;
+    for (int i = 0; i < n; i++)
+    {
+        o.Planes[0][i] = normal.Planes[0][i];
+        o.Planes[1][i] = normal.Planes[1][i];
+        o.Planes[2][i] = Math.Clamp(rough.Planes[0][i], 0.3f, 0.95f);
+        // never fully dark: the picture's own shading is still in the colour
+        o.Planes[3][i] = 0.45f + 0.55f * ao.Planes[0][i];
+    }
+    return (o, height);
+}
 
 static FloatImage Rgb(FloatImage f)
 {

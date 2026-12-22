@@ -204,6 +204,49 @@ public sealed partial class EnvironmentRig : Node3D
         RenderGlobals.Set("sadk_sky_background", light.Background);
         RenderGlobals.Set("sadk_fog_start", light.FogStart);
         RenderGlobals.Set("sadk_fog_end", light.FogEnd);
+        ApplyLightModel();
+    }
+
+    /// <summary>
+    /// What Godot's light gets of the frame's light (docs/remake/renderer.md §25 item 5): with the light model
+    /// <see cref="LightModel.Godot"/> the environment's ambient light is the original's light in shadow and the sun the rest
+    /// up to its lit value; with the game's own light the sun is white (no shader reads it) and the ambient light black, as
+    /// the game's <c>light()</c> adds both itself.
+    /// </summary>
+    void ApplyLightModel()
+    {
+        bool godot = renderer?.Settings.LightModel == LightModel.Godot;
+        foreach (var (env, sun, l) in new[] { (Environment, Sun, Light), (MirrorEnvironment, MirrorSun, WorldsOwn) })
+        {
+            if (env is null || sun is null) continue;
+            if (!godot)
+            {
+                if (env.AmbientLightEnergy != 0) { env.AmbientLightEnergy = 0; env.AmbientLightColor = new Color(0, 0, 0); }
+                if (sun.LightEnergy != 1) sun.LightEnergy = 1;
+                if (sun.LightColor != Colors.White) sun.LightColor = Colors.White;
+                if (sun.ShadowOpacity != 1) sun.ShadowOpacity = 1;
+                continue;
+            }
+            // the original adds its light in gamma space: lit = lin(ambient + direct), in shadow lin(ambient + direct · shadow).
+            // Godot adds linear light, so it gets the two the original's sum comes to: the ambient light is the original's light
+            // in shadow, the sun the rest up to the lit value, its shadows fully dark. A surface facing the sun is then lit as
+            // in the original, in and out of shadow; one turned away gets the shadow's light, where the original gave it the
+            // ambient colour alone
+            static float Lin(float v) => MathF.Pow(MathF.Max(v, 0), 2.2f);
+            Vector3 a = l.Ambient, d = new(MathF.Min(l.LightColor.X, 1), MathF.Min(l.LightColor.Y, 1), MathF.Min(l.LightColor.Z, 1));
+            var shade = new Vector3(Lin(a.X + d.X * l.Shadow), Lin(a.Y + d.Y * l.Shadow), Lin(a.Z + d.Z * l.Shadow));
+            var lit = new Vector3(Lin(a.X + d.X), Lin(a.Y + d.Y), Lin(a.Z + d.Z));
+            var direct = new Vector3(MathF.Max(lit.X - shade.X, 0), MathF.Max(lit.Y - shade.Y, 0), MathF.Max(lit.Z - shade.Z, 0));
+            float energy = MathF.Max(1, MathF.Max(direct.X, MathF.Max(direct.Y, direct.Z)));
+            var colour = new Color(direct.X / energy, direct.Y / energy, direct.Z / energy).LinearToSrgb();
+            float ambientEnergy = MathF.Max(1, MathF.Max(shade.X, MathF.Max(shade.Y, shade.Z)));
+            var ambient = new Color(shade.X / ambientEnergy, shade.Y / ambientEnergy, shade.Z / ambientEnergy).LinearToSrgb();
+            if (sun.LightColor != colour) sun.LightColor = colour;
+            if (sun.LightEnergy != energy) sun.LightEnergy = energy;
+            if (sun.ShadowOpacity != 1) sun.ShadowOpacity = 1;
+            if (env.AmbientLightColor != ambient) env.AmbientLightColor = ambient;
+            if (env.AmbientLightEnergy != ambientEnergy) env.AmbientLightEnergy = ambientEnergy;
+        }
     }
 
     /// <summary>
@@ -256,6 +299,7 @@ public sealed partial class EnvironmentRig : Node3D
     {
         var s = renderer.Settings;
         ShaderSettings.Apply(s);
+        ApplyLightModel();
         Sun.ShadowEnabled = s.Shadows;
         Sun.DirectionalShadowMode = s.ShadowSplits switch
         {
