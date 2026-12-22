@@ -899,7 +899,7 @@ The gatherers' constants of the executable (settlers-jobs.md; docs/remake/mod-ap
 <a id="settlerlimitssection"></a>
 ### SettlerLimitsSection
 
-The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs/remake/mod-api.md M1, "defaults as data"), each field's initial value the original's.
+The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs/remake/mod-api.md M1, "defaults as data"), each field's initial value the original's (but `BreedingFallbackLimit`, core.game's own).
 
 | Field | Takes | Default | Meaning |
 |---|---|---|---|

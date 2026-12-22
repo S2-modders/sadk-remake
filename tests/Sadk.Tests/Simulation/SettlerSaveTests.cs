@@ -42,6 +42,7 @@ public sealed class SettlerSaveTests
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var host = MatchKit.Host(world);
         int next = 0;
+        bool standingCarrier = false;
         foreach (int stop in ticks)
         {
             while (world.Tick < stop)
@@ -56,10 +57,20 @@ public sealed class SettlerSaveTests
             var after = loaded.ComputeStateHashes().ToDictionary(p => p.Id, p => p.Hash);
             Assert.True(before["core.game.settlers"] == after["core.game.settlers"], $"tick {stop}: the settlers' state hash differs after the load");
             Assert.Equal(SectionBytes(world), SectionBytes(loaded));
-            var added = loaded.TakeEvents().OfType<EntityAdded>().Where(e => e.Kind == EntityKind.Settler).ToList();
+            var events = loaded.TakeEvents().ToList();
+            var added = events.OfType<EntityAdded>().Where(e => e.Kind == EntityKind.Settler).ToList();
             Assert.All(added, e => Assert.Equal(AddReason.Loaded, e.Reason));
             Assert.Equal(settlers.All.Select(s => s.Id), added.Select(e => e.Id));
+            // Carrier::PostLoad S 0065af50: a carrier with a street is announced with its path, standing too (the scene puts
+            // its figure on the street again, where the street's two carriers step apart)
+            var paths = events.OfType<SettlerPathChanged>().Select(e => e.Id).ToHashSet();
+            foreach (var carrier in loaded.System<SettlerSystem>().All.OfType<Carrier>().Where(c => c.Street.IsValid))
+            {
+                Assert.True(paths.Contains(carrier.Id), $"tick {stop}: carrier {carrier.Id.Value} of street {carrier.Street.Value} was not announced with its path");
+                standingCarrier |= !carrier.Movement.Interpolator.IsMoving;
+            }
         }
+        Assert.True(standingCarrier, "no loaded carrier stood on its street: the test compared nothing");
     }
 
     static byte[] SectionBytes(World world)

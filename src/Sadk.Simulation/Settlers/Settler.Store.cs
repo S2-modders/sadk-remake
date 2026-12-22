@@ -121,7 +121,11 @@ public abstract partial class Settler
         System.Emit(new EntityStateChanged(Id, State));
         if (Timer.Kind != ActionKinds.None) System.Emit(new ActionTimerStarted(Id, Timer.Kind, Timer.Total));
         if (Package.IsValid) System.Emit(new CarriedPackageChanged(Id, CarriedGood, Package));
-        if (Movement.Interpolator.IsMoving) System.Emit(SettlerSystem.PathChangedOf(this));
+        // SettlerMovement::PostLoad S 00657960 tells the scene of a running step's path; Carrier::PostLoad S 0065af50 of every
+        // carrier whose street path names a street, standing too: the scene puts the figure on its street again, and the
+        // two carriers of a street that stand at its middle step apart (CCharacterMgr::AssignStreetSlot S 00693200)
+        if (Movement.Interpolator.IsMoving || this is Carrier && Movement.Rough.Path.Street.CurrentStreet >= 0)
+            System.Emit(SettlerSystem.PathChangedOf(this));
     }
 
     // ── checksum and state ──────────────────────────────────────────────────────────────────────────────────────────

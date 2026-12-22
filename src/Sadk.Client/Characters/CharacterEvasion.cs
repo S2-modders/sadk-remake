@@ -808,8 +808,22 @@ public sealed class CharacterEvasion
     long StreetAtEither(MotionSample m, long sampleStreet)
     {
         if (StreetAt is not { } at) return sampleStreet;
-        long street = at(HexGrid.CellOfVertex(m.From));
-        return street >= 0 ? street : at(HexGrid.CellOfVertex(m.To));
+        MapPos from = HexGrid.CellOfVertex(m.From), to = HexGrid.CellOfVertex(m.To);
+        long street = at(from);
+        if (street < 0) street = at(to);
+        // the map's layer follows the streets a record later than a loaded figure's first path change: the figure's own
+        // street, when one of the two cells lies on it, is the street the original finds there
+        if (street < 0 && drawnStreets.TryGetValue(sampleStreet, out var own)
+            && (On(own.Cells, from) || On(own.Cells, to)))
+            street = sampleStreet;
+        return street;
+
+        static bool On(IReadOnlyList<MapPos> cells, MapPos cell)
+        {
+            for (int i = 0; i < cells.Count; i++)
+                if (cells[i] == cell) return true;
+            return false;
+        }
     }
 
     // CCharacterMgr::AssignStreetSlot S 00693200: out of the old list (the last entry fills the gap), into the new one at its
