@@ -57,7 +57,8 @@ Version 0.4.0, a development build. Playable:
 - **the map editor** (main menu, Extras, Map editor), with its handbook: land, objects, start positions, harbours and
   ship routes, Mirror for fair maps, generated maps, scripts and mods carried by a map; it saves maps for the remake and
   in the original's format, and imports DnG maps;
-- **mods**: C# mods and source mods, switched on the Mods screen while the game runs (see Modding).
+- **mods**: C# mods, source mods and mods of data alone (the shipped `littlebunny` replaces two animals' models),
+  switched on the Mods screen while the game runs (see Modding).
 
 Being worked on: the gaps of the free game and the in-game UI ([docs/known-bugs.md](docs/known-bugs.md),
 [docs/ui-coverage.md](docs/ui-coverage.md)) and the simulation's speed. Not yet tried: multiplayer between two machines
