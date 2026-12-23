@@ -114,8 +114,17 @@ public sealed record DonkeyGfx(float Scale, IReadOnlyList<string> Meshes, string
 /// <summary>
 /// One animal type of <c>settings\animals.xml</c> (<c>AnimalMgr::LoadAnimalTypesFromXml</c> S 0069b7c0; animation-models.md
 /// §3.18): the element name, skeleton, mesh, scale and its animations by the animal slot names.
+/// <para>
+/// The remake's own attributes, for a mod's model (the original's animals have one small mesh and no levels of detail):
+/// <paramref name="Meshes"/> are the meshes of its levels as a settler names them (<c>mesh</c>, <c>mesh1</c> ..
+/// <c>mesh3</c>; the list stops at the first one missing), and <paramref name="Levels"/> is the attribute
+/// <c>levels</c>: <c>auto</c> makes the levels from the one mesh (Godot's simplifier), <c>off</c> draws the one mesh at
+/// every distance; without it a model from a modelling tool gets them and a model of the original does not. Meshes
+/// named by hand are used as they are, whatever <c>levels</c> says.
+/// </para>
 /// </summary>
-public sealed record AnimalTypeGfx(string Name, string? Model, string? Mesh, float Scale, AnimationList Animations);
+public sealed record AnimalTypeGfx(string Name, string? Model, string? Mesh, float Scale, AnimationList Animations,
+    IReadOnlyList<string>? Meshes = null, string? Levels = null);
 
 /// <summary>
 /// One <c>&lt;Ship&gt;</c> of <c>settings\ships.xml</c> (animation-models.md §3.17): tribe, scale, construction frame, mesh,
@@ -234,7 +243,8 @@ public sealed class CharacterSettings
                 var set = new AnimationList();
                 if (e.Element("Animations") is { } a) ReadAnimations(a, set, null);
                 // the type's scale, 1.0 without the attribute (S 0069b7c0)
-                s.Animals.Add(new AnimalTypeGfx(e.Name.LocalName, Attr(e, "model"), Attr(e, "mesh"), Float(e, "scale") ?? 1f, set));
+                s.Animals.Add(new AnimalTypeGfx(e.Name.LocalName, Attr(e, "model"), Attr(e, "mesh"), Float(e, "scale") ?? 1f, set,
+                    MeshList(e).ToList(), Attr(e, "levels")));
             }
         if (Root("game/settings/ships.xml") is { } ships)
             foreach (var e in ships.Elements())

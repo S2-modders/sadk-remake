@@ -1,0 +1,10 @@
+<!-- littlebunny: a model replacement in data alone. Its files lie at the paths of the game's own rabbit and mountain
+     hare (assets/game/animals/), so the file system serves them in place of the converted originals; README.md says
+     how they were made. No code, no simulation part: every player of a match may have it on or off. -->
+<Mod id="littlebunny" version="1.0.0">
+  <Title>Little Bunny</Title>
+  <Description>A new rabbit and a new white mountain hare: their own model, coats and clips (idle, hop, death) in place of the game's. Looks only: it does not change the simulation, so every player may switch it as they like. It is also the example of how a mod replaces a model: see its README.md.</Description>
+  <Dependencies>
+    <Requires id="core.game" version="^0.4"/>
+  </Dependencies>
+</Mod>

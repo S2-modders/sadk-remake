@@ -426,6 +426,26 @@ public sealed class CharacterTests
     }
 
     [Fact]
+    public void AnAnimalNamesItsLevelsMeshesOrHasThemMadeOrNot()
+    {
+        var s = CharacterSettings.Load(p => p.EndsWith("animals.xml") ? XDocument.Parse("""
+            <Animals>
+              <Rabbit model="m.KEX" mesh="a.KEX" scale="2.0"/>
+              <Hare model="m.KEX" mesh="a.KEX" mesh1="b.KEX" mesh3="d.KEX" levels="off"/>
+              <Deer model="m.KEX" mesh="a.KEX" levels="auto"/>
+            </Animals>
+            """) : null);
+        var rabbit = s.Animals.Single(a => a.Name == "Rabbit");
+        Assert.Equal(new[] { "a.KEX" }, rabbit.Meshes);
+        Assert.Null(rabbit.Levels);
+        // as a settler's: the list stops at the first one missing
+        var hare = s.Animals.Single(a => a.Name == "Hare");
+        Assert.Equal(new[] { "a.KEX", "b.KEX" }, hare.Meshes);
+        Assert.Equal("off", hare.Levels);
+        Assert.Equal("auto", s.Animals.Single(a => a.Name == "Deer").Levels);
+    }
+
+    [Fact]
     public void MissingDocumentsAndRangesAreReportedNotInvented()
     {
         var s = CharacterSettings.Load(p => p.EndsWith("settler_config.xml") ? XDocument.Parse("<settler_config><Characters/></settler_config>") : null);

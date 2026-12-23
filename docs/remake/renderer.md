@@ -906,6 +906,13 @@ animals, ships and animated building parts use one skinning path of their own in
   refined set takes the levels nearest to the original's counts at the same distances.
 - Animals, ships and oxen use the same path with their own shaders (`animals.fx`, `ships.fx` player-colour weight,
   `donkey.fx`).
+- *An animal's levels of detail* are the remake's own attributes in `settings/animals.xml`, which a mod patches
+  (`AnimalTypeGfx.Meshes`, `Levels`; the original's animals have one small mesh and no levels): `mesh1` .. `mesh3`
+  name the levels' meshes as a settler's do and are used as they are; with one mesh, `levels="auto"` makes them
+  (`CharacterLibrary.GodotLevels`: Godot's simplifier, each level about half the one before) and `levels="off"` draws
+  the one mesh at every distance. Without the attribute a model from a modelling tool (no KEX source record) gets
+  them and a model of the original does not. The levels switch at the settlers' ranges. The shipped mod
+  `littlebunny` is the default's case: 2036, 1018, 508 and 254 triangles.
 - **Unseen characters cost nothing**: their visibility notifier takes them out of their batches (§4.7), so neither
   their vertices nor their interpolation are processed; the pose is computed from the clock in the vertex shader, so
   a character shows the right point of its clip the moment it comes back into view.

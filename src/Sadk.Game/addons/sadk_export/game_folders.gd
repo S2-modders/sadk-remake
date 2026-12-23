@@ -33,7 +33,7 @@ const SOURCE_MODS: Array[String] = [
 	"src/Mods/WarehouseBan", "src/Mods/AntiStall", "src/Mods/ScotsRoads", "src/Mods/Fleet", "src/Mods/Guild",
 	"src/Mods/Heralds", "src/Mods/GarrisonSlots", "src/Mods/HighestFirst", "src/Mods/HumanWave", "src/Mods/Archery",
 	"src/Mods/Alchemy", "src/Mods/Hill", "src/Mods/BalancePatch", "src/Mods/FirstPerson", "tests/TestMods/DemoMod",
-	"tests/TestMods/CombatDemoMod",
+	"tests/TestMods/CombatDemoMod", "src/Mods/LittleBunny",
 ]
 
 ## Mods an older export shipped that are gone or part of the engine now: the base game was a pair of mods before it moved into

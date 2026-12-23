@@ -116,6 +116,7 @@ and each is written on the supported surface. The game ships these (`mods\`; the
 | `HighestFirst` | `highestfirst` | a barracks promotes its highest soldier first |
 | `Hill` | `hill` | the victory condition "Hold the Hill" |
 | `HumanWave` | `humanwave` | a sacrifice: the owner's sword groups lose less to the group dampening |
+| `LittleBunny` | `littlebunny` | a new rabbit and mountain hare, in data alone: the example of replacing a model (its `README.md`: the files an animal is made of, what a model needs, the tool that made them) |
 | `NavalCombatFix` | `navalcombatfix` | soldiers cross the water through their own harbours; ships pick up stranded soldiers; the naval invasion and the harbour takeover |
 | `Salzfeld` | `salzfeld` | the Bavarians' salt works by the shore |
 | `ScotsRoads` | `scotsroads` | the Scots' busy streets are upgraded too: their carrier runs a fifth faster and keeps his speed on slopes |

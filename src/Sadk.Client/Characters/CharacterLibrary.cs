@@ -311,7 +311,8 @@ public sealed class CharacterLibrary
     /// <paramref name="merge"/> draws every material of a mesh as one surface. Null when no level can be drawn.
     /// </summary>
     public CharacterLook? Look(string key, CharacterSkeleton skeleton, IReadOnlyList<string> meshes, float scale, string fx,
-        ObjectPass pass, bool merge, float[]? lodRanges, bool palettes, Func<Shader, string?, int, ShaderMaterial?> material)
+        ObjectPass pass, bool merge, float[]? lodRanges, bool palettes, Func<Shader, string?, int, ShaderMaterial?> material,
+        bool? generateLevels = false)
     {
         if (looks.TryGetValue(key, out var known)) return known;
         CharacterLook? look = null;
@@ -322,9 +323,11 @@ public sealed class CharacterLibrary
         else
         {
             var levels = new List<CharacterMeshData>();
+            bool exported = false;
             foreach (var m in meshes)
             {
                 if (LoadModel(m) is not { } model) break;
+                exported |= model.Data.Source is null;
                 // settler meshes use the first mesh of their file (S 00694480), as the others' loaders do (§3.2)
                 var first = model.Data.Meshes.FirstOrDefault(x => x.VertexCount > 0);
                 if (first is null) { Report($"{m}: no mesh"); break; }
@@ -332,6 +335,23 @@ public sealed class CharacterLibrary
                 if (bound.Unbound.Count > 0) Report($"{m}: bones the skeleton lacks, drawn on the root: {string.Join(", ", bound.Unbound.Take(6))}");
                 levels.Add(bound);
             }
+            // one mesh and levels asked for (generateLevels; null: a model from a modelling tool gets them, one of the
+            // original does not): Godot's levels of it, each about half the one before, as far as the simplifier goes
+            if (levels.Count == 1 && (generateLevels ?? exported))
+            {
+                lodRanges ??= Settings.LodRanges;
+                int want = levels[0].Triangles;
+                foreach (var (triangles, data) in GodotLevels(levels[0]))
+                {
+                    if (lodRanges is null || levels.Count > lodRanges.Length) break;
+                    if (triangles > want * 0.6f) continue;
+                    levels.Add(data);
+                    want = triangles;
+                }
+                if (levels.Count > 1) Report($"{key}: {levels.Count - 1} generated levels of detail ({string.Join(", ", levels.Select(l => l.Triangles))} triangles)");
+            }
+            // levels named by hand switch at the kind's ranges, or the settlers' when the kind has none
+            else if (levels.Count > 1) lodRanges ??= Settings.LodRanges;
             var cache = new Dictionary<(string, int), ShaderMaterial?>();
             ShaderMaterial? Material(string? texture, int surface)
             {
@@ -385,6 +405,28 @@ public sealed class CharacterLibrary
             look.RefinedTriangles = new[] { first.Triangles };
             return;
         }
+        var candidates = GodotLevels(first);
+        var meshes = new List<ArrayMesh> { look.Meshes[0] };
+        var triangles = new List<int> { first.Triangles };
+        var materials = Enumerable.Range(0, look.Meshes[0].GetSurfaceCount()).Select(s => look.Meshes[0].SurfaceGetMaterial(s)).ToArray();
+        for (int i = 1; i < look.Levels.Length; i++)
+        {
+            if (candidates.Count == 0) { meshes.Add(look.Meshes[i]); triangles.Add(look.Levels[i].Triangles); continue; }
+            int want = look.Levels[i].Triangles;
+            var best = candidates.MinBy(c => Math.Abs(c.Triangles - want));
+            meshes.Add(Build(best.Data, (_, s) => materials[Math.Min(s, materials.Length - 1)] as ShaderMaterial)!);
+            triangles.Add(best.Triangles);
+        }
+        look.Refined = meshes.ToArray();
+        look.RefinedTriangles = triangles.ToArray();
+    }
+
+    /// <summary>
+    /// Godot's levels of detail of a mesh, finest first (<c>ImporterMesh.GenerateLods</c>): each indexes the mesh's own
+    /// vertices, so the skin and the animation texture serve it unchanged.
+    /// </summary>
+    static List<(int Triangles, CharacterMeshData Data)> GodotLevels(CharacterMeshData first)
+    {
         // Godot's simplifier on the first level, with bones and weights for its regularised mode of skinned meshes
         var source = new ArrayMesh();
         foreach (var s in first.Surfaces)
@@ -410,19 +452,7 @@ public sealed class CharacterLibrary
             var data = first.WithSurfaces(surfaces, $"{first.Name} (Godot level {lod + 1})");
             candidates.Add((data.Triangles, data));
         }
-        var meshes = new List<ArrayMesh> { look.Meshes[0] };
-        var triangles = new List<int> { first.Triangles };
-        var materials = Enumerable.Range(0, look.Meshes[0].GetSurfaceCount()).Select(s => look.Meshes[0].SurfaceGetMaterial(s)).ToArray();
-        for (int i = 1; i < look.Levels.Length; i++)
-        {
-            if (candidates.Count == 0) { meshes.Add(look.Meshes[i]); triangles.Add(look.Levels[i].Triangles); continue; }
-            int want = look.Levels[i].Triangles;
-            var best = candidates.MinBy(c => Math.Abs(c.Triangles - want));
-            meshes.Add(Build(best.Data, (_, s) => materials[Math.Min(s, materials.Length - 1)] as ShaderMaterial)!);
-            triangles.Add(best.Triangles);
-        }
-        look.Refined = meshes.ToArray();
-        look.RefinedTriangles = triangles.ToArray();
+        return candidates;
     }
 
     // Godot's standard arrays of a mesh (for the simplifier)
@@ -572,9 +602,13 @@ public sealed class CharacterLibrary
         if (Settings.Animals.Find(a => a.Name == type) is not { } a) { Report($"animal {type}: not in animals.xml: not drawn"); return null; }
         if (a.Model is null || a.Mesh is null) { Report($"animal {type}: no model or mesh: not drawn"); return null; }
         if (Skeleton(a.Model, AllAnimalClips(a.Model)) is not { } skeleton) return null;
-        // the original's animals have one mesh and no levels of detail (AnimalMgr, animation-models.md §3.18)
-        var look = Look($"animal|{a.Mesh}|{a.Scale}", skeleton, new[] { a.Mesh }, a.Scale, "animals.fx", ObjectPass.Cutout, merge: false,
-            null, palettes: false, Textured($"animal {type}"));
+        // the original's animals have one mesh and no levels of detail (AnimalMgr, animation-models.md §3.18); a mod's
+        // animal names its levels' meshes or has them made (AnimalTypeGfx.Meshes, Levels)
+        var meshes = a.Meshes is { Count: > 0 } named ? named : new[] { a.Mesh };
+        bool? generate = a.Levels?.ToLowerInvariant() switch { "auto" => true, "off" => false, _ => null };
+        if (a.Levels is not null && generate is null) Report($"animal {type}: levels=\"{a.Levels}\" is neither auto nor off: the default");
+        var look = Look($"animal|{string.Join("|", meshes)}|{a.Scale}|{a.Levels}", skeleton, meshes, a.Scale, "animals.fx", ObjectPass.Cutout, merge: false,
+            null, palettes: false, Textured($"animal {type}"), generate);
         return look is null ? null : new CharacterVisual
         {
             Family = CharacterFamily.Animal, Type = type, Look = look, Animations = a.Animations, Slots = CharacterSettings.AnimalSlots,

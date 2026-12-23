@@ -86,6 +86,16 @@
     <WriteLinesToFile File="$(MSBuildThisFileDirectory)base/.gdignore" Lines="" Overwrite="true" />
   </Target>
 
+  <!-- the shipped mods without code (data alone: no project of their own to build them) into the game folder's mods/,
+       as a built mod lands there; the export takes them as source mods (addons/sadk_export, SOURCE_MODS) -->
+  <Target Name="CopyDataMods" AfterTargets="Build">
+    <ItemGroup>
+      <_LittleBunny Include="$(MSBuildThisFileDirectory)../Mods/LittleBunny/**/*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(MSBuildThisFileDirectory)mods/littlebunny" />
+    <Copy SourceFiles="@(_LittleBunny)" DestinationFiles="@(_LittleBunny->'$(MSBuildThisFileDirectory)mods/littlebunny/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
   <!-- the read model's generator (docs/remake/sim-boundary.md §4.4): an analyzer here only so that its assembly is among
        @(Analyzer) for the copy below (the game's own project declares no view) -->
   <ItemGroup>
