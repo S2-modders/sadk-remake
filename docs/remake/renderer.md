@@ -2803,8 +2803,9 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
 4. **Less visible tiling**: variation of the patterns over large areas (macro variation, randomised tiles).
 5. **A PBR path** (roughness and normals per material, Godot's lighting). [decided 2026-12-17] The light is a look
    setting, **Light model** (`RenderSettings.LightModel`, `<Light model>`): **Original** (the game's own `light()`,
-   §7.3: the original's arithmetic, the cheap path, the default) or **Godot** (Godot's light model per pixel, its
-   ambient light, a material's `ROUGHNESS`, `SPECULAR`, `AO` and normal). [implemented]
+   §7.3: the original's arithmetic, the cheap path) or **Godot** (Godot's light model per pixel, its
+   ambient light, a material's `ROUGHNESS`, `SPECULAR`, `AO` and normal; the default since 0.4.0, the maintainer
+   2026-12-23: with the material maps it looks better than the original's light in every case seen). [implemented]
    - *The switch.* The setting writes the define `SADK_GODOT_LIGHT` into `shaders/sadk/settings.gdshaderinc` (§7.3), so
      the shaders compile anew. With it the terrain, the buildings, the streets, the stones, the buoys and the plain
      objects have no `light()` of the game's, and `sadk/lit.gdshaderinc` leaves Godot's ambient light on. The settlers,

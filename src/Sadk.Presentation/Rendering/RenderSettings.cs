@@ -563,7 +563,7 @@ public sealed class RenderSettings : SettingsSection
     /// maps. A change compiles the lit shaders anew (<see cref="ShaderSettings"/>, <c>SADK_GODOT_LIGHT</c>).
     /// </summary>
     [Setting("Light", "model")]
-    public LightModel LightModel { get; set; } = LightModel.Original;
+    public LightModel LightModel { get; set; } = LightModel.Godot;
 
     /// <summary>
     /// The depth, in world units, of the relief a tiling texture's height map gives (the picture <c>&lt;name&gt;.height.&lt;ext&gt;</c>

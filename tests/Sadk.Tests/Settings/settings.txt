@@ -29,7 +29,7 @@ RenderSettings.BuildingLod at=<Graphics><Buildings lod> type=BuildingLodMode def
 RenderSettings.ObjectDetails at=<Graphics><Buildings objectDetails> type=Single default=0 min=0 max=1 step=0.01 choices=- text=!engine.graphics.Buildings.objectDetails
 RenderSettings.StreetCrossings at=<Graphics><Streets crossings> type=StreetCrossingMode default=Paved min=- max=- step=0.01 choices=- text=!engine.graphics.Streets.crossings
 RenderSettings.Detail at=<Graphics><MapObjects detail> type=Single default=1 min=0 max=1 step=0.01 choices=- text=!engine.graphics.MapObjects.detail
-RenderSettings.LightModel at=<Graphics><Light model> type=LightModel default=Original min=- max=- step=0.01 choices=- text=!engine.graphics.Light.model
+RenderSettings.LightModel at=<Graphics><Light model> type=LightModel default=Godot min=- max=- step=0.01 choices=- text=!engine.graphics.Light.model
 RenderSettings.MaterialRelief at=<Graphics><Light relief> type=Single default=0 min=0 max=1 step=0.01 choices=- text=!engine.graphics.Light.relief
 RenderSettings.PixelLight at=<Graphics><Light perPixel> type=Boolean default=true min=- max=- step=0.01 choices=- text=!engine.graphics.Light.perPixel
 RenderSettings.BlendedFoliage at=<Graphics><Foliage blended> type=Boolean default=false min=- max=- step=0.01 choices=- text=!engine.graphics.Foliage.blended
