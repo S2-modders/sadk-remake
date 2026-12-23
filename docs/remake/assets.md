@@ -190,7 +190,10 @@ layers and then patched ([mods.md](mods.md) §6.6).
   treats the extension as a hint: for a reference of a given kind it searches each layer, top first, for the stem
   with every extension that kind accepts. Within one layer the first extension in the kind's order wins; across
   layers the higher layer wins whatever its extension. So a mod replaces a `.kex` model by a `.glb` or a `.dds`
-  texture by a `.png` at the same path.
+  texture by a `.png` at the same path. A model exported from a modelling tool names its texture as a file
+  (`images[].uri`; an embedded picture is ignored with a warning): the loader takes the file of that name beside the
+  model, else at that logical path (`ModelLoader.PlaceTextures`). A skinned character is one file per part, as the
+  original's: the skeleton, the mesh, and one file per clip (the first animation of a clip's file plays).
 
 | Kind | Extensions, in order |
 |---|---|

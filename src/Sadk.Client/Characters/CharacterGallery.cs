@@ -21,7 +21,7 @@ namespace Core.Game.Rendering.Characters;
 /// <c>notifiers=false</c>).
 /// <para>
 /// The camera starts on the grid (<c>view=grid</c>), its first settler close up (<c>first</c>), the walkers (<c>walker</c>), the
-/// animals and the ox (<c>animals</c>), the ship (<c>ship</c>),
+/// animals and the ox (<c>animals</c>; with <c>animal=Rabbit</c> that one animal close up), the ship (<c>ship</c>),
 /// the row of levels (<c>lod</c>) or the walking field (<c>field</c>), changed by <c>yaw</c>, <c>pitch</c> (degrees) and <c>distance</c>. Switches: <c>lod</c>
 /// (<c>Original</c> or <c>Refined</c>), <c>level</c> (every character draws that level, as the original's
 /// <c>Character/ForceLOD</c>), <c>notifiers</c>, <c>ownPhase</c>; <c>stats</c> logs the frame's cost every two seconds;
@@ -57,7 +57,7 @@ public sealed record CharacterGalleryParams(string? Map = null, string? Tribe = 
     int? Walkers = null, int? Field = null, float? FieldX = null, float? FieldZ = null, float? X = null, float? Z = null,
     float? Yaw = null, float? Pitch = null, float? Distance = null,
     string? View = null, string? Lod = null, int? Level = null, bool? Notifiers = null, bool? OwnPhase = null, bool Stats = false,
-    bool Hud = true, string? Back = null);
+    bool Hud = true, string? Back = null, string? Animal = null);
 
 /// <summary>
 /// The gallery's node: a map renderer with its character layer, the orbit camera, a HUD (clip, levels of detail, notifiers,
@@ -202,7 +202,11 @@ public sealed partial class CharacterGallery : Node3D
         var front = centre + new Vector3(-(columns - 1) / 2f * Spacing, 0, 2.5f * Spacing);
         int k = 0;
         foreach (var a in settings.Animals)
-            Add(new CharacterSpec(CharacterFamily.Animal, a.Name), front + new Vector3(k++ * Spacing * 1.6f, 0, 0), facing, grid);
+        {
+            var at = front + new Vector3(k++ * Spacing * 1.6f, 0, 0);
+            if (string.Equals(a.Name, p.Animal, StringComparison.OrdinalIgnoreCase)) animalAt = at;
+            Add(new CharacterSpec(CharacterFamily.Animal, a.Name), at, facing, grid);
+        }
         Add(new CharacterSpec(CharacterFamily.Ox, ""), front + new Vector3(k++ * Spacing * 1.6f, 0, 0), facing, grid);
         Add(new CharacterSpec(CharacterFamily.Ship, tribe, owner), front + new Vector3(k * Spacing * 1.6f + 6, 0, 3), facing, grid);
         // the ship rocks with the swell of a ship at rest (ShipFeed: 1)
@@ -368,6 +372,9 @@ public sealed partial class CharacterGallery : Node3D
         return best;
     }
 
+    // the animal the animals view shows close up (the parameter animal), when the settings have one of that name
+    Vector3? animalAt;
+
     void PlaceCamera(Vector3 centre, Vector3 side, Vector3 lodStart, Vector3 animals, Vector3 fieldOrigin, int fieldSide, Vector3 first)
     {
         string view = p.View ?? "grid";
@@ -398,9 +405,9 @@ public sealed partial class CharacterGallery : Node3D
                 camera.Pitch = Mathf.DegToRad(8);
                 break;
             case "animals":
-                camera.Focus = animals;
-                camera.Distance = 42;
-                camera.Pitch = Mathf.DegToRad(30);
+                camera.Focus = animalAt ?? animals;
+                camera.Distance = animalAt is null ? 42 : 5;
+                camera.Pitch = Mathf.DegToRad(animalAt is null ? 30 : 18);
                 break;
             case "ship":
                 camera.Focus = shipAt;

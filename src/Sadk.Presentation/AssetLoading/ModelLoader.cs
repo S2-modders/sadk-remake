@@ -44,11 +44,27 @@ public static class ModelLoader
 {
     public static void Register(AssetLoaders loaders)
     {
-        loaders.Register(new AssetLoader<SadkModel>(AssetKinds.Model, ".glb", s => GlbReader.Read(s.ReadAllBytes()), Finish));
+        loaders.Register(new AssetLoader<SadkModel>(AssetKinds.Model, ".glb", s => PlaceTextures(GlbReader.Read(s.ReadAllBytes()), s), Finish));
         loaders.Register(new AssetLoader<SadkModel>(AssetKinds.Model, ".gltf",
-            s => GlbReader.Read(s.ReadAllBytes(), uri => s.ReadSibling(uri) ?? throw new InvalidDataException($"{uri} not found")), Finish));
+            s => PlaceTextures(GlbReader.Read(s.ReadAllBytes(), uri => s.ReadSibling(uri) ?? throw new InvalidDataException($"{uri} not found")), s), Finish));
         // a raw .KEX, as a mod made for the original ships it, reaches the .glb loader imported (assets.md §5.2,
         // ModelImporter: the conversion's own step)
+    }
+
+    /// <summary>
+    /// Gives the textures of a model a modder exported their place: a model the conversion wrote names each texture's
+    /// logical path (the <c>SADK_kex</c> extension), an ordinary glTF only the file its material refers to
+    /// (<see cref="SadkTexture.File"/>, <see cref="SadkTexture.Path"/> null), and the renderer draws by the path alone.
+    /// Such a texture is the file of that name beside the model, else at that logical path
+    /// (<see cref="AssetSource.Sibling"/>); one that is not found stays without a path and is reported by whoever draws it.
+    /// </summary>
+    static SadkModel PlaceTextures(SadkModel model, AssetSource source)
+    {
+        foreach (var material in model.Meshes.SelectMany(m => m.Primitives).Select(p => p.Material).OfType<SadkMaterial>().Distinct())
+            for (int i = 0; i < material.Textures.Count; i++)
+                if (material.Textures[i] is { Path: null, File.Length: > 0 } t && source.Sibling(t.File) is { } found)
+                    material.Textures[i] = t with { Path = found.Path };
+        return model;
     }
 
     static ModelAsset Finish(SadkModel model)
