@@ -1292,10 +1292,11 @@ not marked); the signatures are `api/modapi.txt`.
   `SacrificeModifier` (since 0.4), `SacrificeModifierContext`, `SacrificeModifierKind` (since 0.4),
   `SacrificeModifierNames` (since 0.4), `SacrificeModifierSet` (since 0.4), `SacrificeModifierValue` (since 0.4),
   `SacrificeModifiers`, `SacrificeOrderLayer` (since 0.4), `SacrificeOrderQuery` (since 0.4),
-  `SacrificeResearchLayer` (since 0.4), `SacrificeResearchQuery` (since 0.4), `SacrificeStartLayer` (since 0.4),
-  `SacrificeStartQuery` (since 0.4), `SacrificeSystem`, `SacrificeTargetLayer` (since 0.4),
-  `SacrificeTargetQuery` (since 0.4), `ShipSpeedEffect`, `SoldierArmorEffect`, `SoldierDamageEffect`,
-  `SoldierHealEffect`, `SoldierSpeedEffect`, `SpawnSoldierEffect`, `SwitchModifier` (since 0.4), `WorkerPauseEffect`
+  `SacrificeResearch.RemainingTicks` (since 0.5), `SacrificeResearchLayer` (since 0.4),
+  `SacrificeResearchQuery` (since 0.4), `SacrificeStartLayer` (since 0.4), `SacrificeStartQuery` (since 0.4),
+  `SacrificeSystem`, `SacrificeTargetLayer` (since 0.4), `SacrificeTargetQuery` (since 0.4), `ShipSpeedEffect`,
+  `SoldierArmorEffect`, `SoldierDamageEffect`, `SoldierHealEffect`, `SoldierSpeedEffect`, `SpawnSoldierEffect`,
+  `SwitchModifier` (since 0.4), `WorkerPauseEffect`
 - `Core.Game.Settlers`: `BuilderFinishedDeprecation` (since 0.4), `BuilderFinishedLayer`, `BuilderFinishedQuery`,
   `Carrier` (since 0.4), `ConstructionBuilderContext` (since 0.4), `ConstructionNames` (since 0.4),
   `Constructor` (since 0.4), `CoreGameConstructionBuilder` (since 0.4), `CoreGameSettlerHome` (since 0.4),

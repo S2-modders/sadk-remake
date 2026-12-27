@@ -18,8 +18,8 @@ namespace Core.Game.Settlers;
 /// <c>FineStepFactor</c>: 1.0 on flat ground and on water, 0.8 / 0.6 / 0.4 by the slope class)</param>
 /// <param name="Speed">the walker's base speed (<c>cfg SettlerSpeed</c> times the owner's sacrifice factor of his kind,
 /// S 00663310), float32</param>
-/// <param name="OwnStreet">for a street carrier who steps from a cell of his own street, that street's type (land, upgraded,
-/// water); null otherwise</param>
+/// <param name="OwnStreet">for a street carrier whose step starts on a cell of his own street (its two flags' cells among them),
+/// that street's type (land, upgraded, water); null otherwise</param>
 [ModApi]
 public readonly record struct StepSpeedQuery(int Player, TribeDef? Tribe, SettlerType Settler, RegistryEntry Profession, bool Fine,
     float SlopeFactor, float Speed, StreetType? OwnStreet);

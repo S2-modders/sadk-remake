@@ -313,6 +313,9 @@ public sealed class BuildingConstruction
     /// </summary>
     public MapPos Result { get; private set; } = MapPos.None;
 
+    // how many times the cost of the ordered building the stock must hold
+    int StockTimes => Order.BuildingType == player.Construction.Ships.ShipyardType ? player.Orders.ShipyardStockTimes : player.Orders.StockTimes;
+
     internal void Start(ConstructionOrder order)
     {
         Order.CopyFrom(order);
@@ -331,9 +334,10 @@ public sealed class BuildingConstruction
 
     /// <summary>
     /// S 005a1ac0. State 1: the player's stock must hold the frame cost and the cost both twice (the cost set is the frame cost,
-    /// plus the frame cost, plus the cost twice); then a cell search (mode 0; state 5 when the AI cell is gone) or a ring search
-    /// (mode 1), state 2; else state 4. State 2: one search step while the search has candidates; at its end the best cell is
-    /// the result and the state 3 (found) or 5. State 3: the type still fits the construction flags there: the village places
+    /// plus the frame cost, plus the cost twice; <see cref="Sadk.Engine.Content.AiOrdersSection.StockTimes"/>), a shipyard's once
+    /// (<see cref="Sadk.Engine.Content.AiOrdersSection.ShipyardStockTimes"/>, core.game's own); then a cell search (mode 0;
+    /// state 5 when the AI cell is gone) or a ring search (mode 1), state 2; else state 4. State 2: one search step while the
+    /// search has candidates; at its end the best cell is the result and the state 3 (found) or 5. State 3: the type still fits the construction flags there: the village places
     /// the building (<see cref="VillageSystem.PlaceBuilding"/>), state 6; else back to 1.
     /// [decision: closed — a step of the computer player's tasks in the original's order; a mod wraps or replaces the task by its name (ai.task)]
     /// </summary>
@@ -344,7 +348,7 @@ public sealed class BuildingConstruction
             case States.CheckCost:
             {
                 var type = player.Data.Building(Order.BuildingType);
-                if (type is null || !player.StockHasCost(type, 2))
+                if (type is null || !player.StockHasCost(type, StockTimes))
                 {
                     State = States.CannotAfford;
                     return;

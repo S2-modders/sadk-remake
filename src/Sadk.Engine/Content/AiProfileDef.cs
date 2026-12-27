@@ -650,6 +650,21 @@ public class AiOrdersSection : DefSection
     int depotPriority = 15, clearingPriority = 10, foresterPriority = 50, shipyardPriority = 10, shipyardRadius = 16;
     int needsPriority = 10, catapultPriority = 20, catapultRadius = 8, casernPriority = 30, militaryPriority = 20;
     int militaryTargetRadius = 12, militaryFreeRadius = 20;
+    int stockTimes = 2, shipyardStockTimes = 1;
+
+    /// <summary>
+    /// How many times its cost (the frame's and the building's) the player's stock must hold before an ordered building is
+    /// placed (<c>BuildingConstruction::Update</c> S 005a1ac0 state 1, twice); default 2.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int StockTimes { get => stockTimes; set => Set(ref stockTimes, value); }
+
+    /// <summary>
+    /// The same for a shipyard; default 1, core.game's own: the original asks for twice its cost here too (S 005a1ac0), which a
+    /// realm on a plateau with little wood never holds, so it never gets a ship and stays there.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int ShipyardStockTimes { get => shipyardStockTimes; set => Set(ref shipyardStockTimes, value); }
 
     /// <summary>
     /// A cell's depot (<c>CellDepotCreation::Update</c> S 0059e4c0); default 15.
@@ -717,7 +732,8 @@ public class AiOrdersSection : DefSection
 
     internal void Check(ValidationContext ctx)
     {
-        foreach (var (name, value) in new[] { (nameof(DepotPriority), DepotPriority), (nameof(ClearingPriority), ClearingPriority),
+        foreach (var (name, value) in new[] { (nameof(StockTimes), StockTimes), (nameof(ShipyardStockTimes), ShipyardStockTimes),
+            (nameof(DepotPriority), DepotPriority), (nameof(ClearingPriority), ClearingPriority),
             (nameof(ForesterPriority), ForesterPriority), (nameof(ShipyardPriority), ShipyardPriority), (nameof(ShipyardRadius), ShipyardRadius),
             (nameof(NeedsPriority), NeedsPriority), (nameof(CatapultPriority), CatapultPriority), (nameof(CatapultRadius), CatapultRadius),
             (nameof(CasernPriority), CasernPriority), (nameof(MilitaryPriority), MilitaryPriority),

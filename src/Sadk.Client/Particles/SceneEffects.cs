@@ -137,7 +137,7 @@ public sealed class SceneEffects
                 carried?.OwnerGone(r.Id.Value);
                 break;
             case SacrificeState s:
-                OnSacrificeState(s, tick);
+                OnSacrificeState(s);
                 break;
             case SacrificeEffectApplied a:
                 OnSacrificeEffect(a);
@@ -160,7 +160,7 @@ public sealed class SceneEffects
 
     // ── sacrifices (S 00681850, S 00681890, S 006818d0, S 00681900, S 00681930) ─────────────────────────────────────────────
 
-    void OnSacrificeState(SacrificeState s, int tick)
+    void OnSacrificeState(SacrificeState s)
     {
         long b = s.Building.Value;
         var def = s.Definition?.Definition as SacrificeDef;
@@ -176,10 +176,12 @@ public sealed class SceneEffects
                 break;
             case SacrificeStateKind.ResearchStarted:
                 if (def is null) return;
-                // StartResearchEffect S 006acf70 passes (researchDuration − start, researchDuration): the movie is back-dated by the
-                // research's start tick itself, so its keyframes with a duration are past their end and never play (the ignite
-                // sound) and the rest start at once. The research starts in the tick that raises the state.
-                PlayAtBuilding(b, Looks.Of(SceneEffectLooks.SacrificeResearched), def.ResearchDuration - tick, def.ResearchDuration);
+                // back-dated by the ticks the research has run, as the sacrifice's movie: from its first keyframe at the start, in
+                // phase after a load. [original-bug] StartResearchEffect S 006acf70 passes (researchDuration − start,
+                // researchDuration), which back-dates by the start tick itself: the ignite sound, a keyframe with a duration, is
+                // past its end and never plays, and the fire's loop starts at once
+                int left = s.RemainingTicks >= 0 ? s.RemainingTicks : def.ResearchDuration;
+                PlayAtBuilding(b, Looks.Of(SceneEffectLooks.SacrificeResearched), left, def.ResearchDuration);
                 break;
             case SacrificeStateKind.Ordered:
                 PlayAtBuilding(b, Looks.Of(SceneEffectLooks.SacrificeOrdered), 0, 0);

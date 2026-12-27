@@ -252,8 +252,12 @@ public sealed class SacrificeTests(ITestOutputHelper output)
         Assert.Equal(0, flame.Sacrifice.ResearchRef);
         Assert.Equal("research-running-here", r.Do(new StartSacrificeResearch(flame.Id.Value, Id(def))).Reason);
         Assert.Equal("research-running-here", r.Do(new OrderSacrifice(flame.Id.Value, Id(def))).Reason);
+        // the movie at the building is dated by the ticks left: all of them at the start, fewer when a load announces it again
+        Assert.Equal(D(def).ResearchDuration, Announced().RemainingTicks);
         r.Tick(D(def).ResearchDuration - 1);
         Assert.True(r.Sacrifices.PlayerData(0).Research.Running);
+        r.Sacrifices.PostLoad(null!);
+        Assert.Equal(1, r.World.TakeEvents().OfType<SacrificeState>().Single(e => e.State == SacrificeStateKind.ResearchStarted).RemainingTicks);
         r.Tick();
         Assert.Equal(start + D(def).ResearchDuration, r.World.Tick);
         Assert.False(r.Sacrifices.PlayerData(0).Research.Running);
@@ -262,6 +266,8 @@ public sealed class SacrificeTests(ITestOutputHelper output)
         Assert.Contains(r.Of<SacrificeState>(), e => e.Event.State == SacrificeStateKind.ResearchEnded && e.Tick == r.World.Tick);
         Assert.Equal(3, r.Sacrifices.ResearchState(flame, Id(def)));
         Assert.True(r.Do(new OrderSacrifice(flame.Id.Value, Id(def))).Accepted);
+
+        SacrificeState Announced() => r.Of<SacrificeState>().Last(e => e.Event.State == SacrificeStateKind.ResearchStarted).Event;
     }
 
     [Fact]

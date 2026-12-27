@@ -49,9 +49,10 @@ public enum SacrificeStateKind : byte
 /// the running sacrifice's id for <see cref="SacrificeStateKind.Started"/> and <see cref="SacrificeStateKind.Removed"/>,
 /// else <see cref="EntityId.None"/>; <c>Definition</c> the sacrifice definition concerned (the one being researched for the
 /// research states); <c>Owner</c> and <c>Target</c> the players (the target only for a started or removed sacrifice, else
-/// −1); <c>RemainingTicks</c> the ticks a started sacrifice has left when it is announced (<c>Sacrifice::GetRemainingTicks</c>
-/// S 00660070: its duration at its start, less for one announced again after a load, which its effect's start is back-dated
-/// by), −1 for the other states and when the sender gives none (then: the definition's duration).
+/// −1); <c>RemainingTicks</c> the ticks a started sacrifice or research has left when it is announced
+/// (<c>Sacrifice::GetRemainingTicks</c> S 00660070: its duration at its start, less for one announced again after a load, which
+/// its effect's start is back-dated by), −1 for the other states and when the sender gives none (then: the definition's
+/// duration).
 /// </summary>
 [ModApi]
 public sealed record SacrificeState(EntityId Building, SacrificeStateKind State) : SimEvent

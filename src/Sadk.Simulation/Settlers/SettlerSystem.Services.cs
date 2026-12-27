@@ -174,8 +174,8 @@ public sealed partial class SettlerSystem
     bool KindsChangeSpeed => kindsChangeSpeed ??= World.TryGetSystem<Net.StreetNetSystem>(out var net) && net.StreetKinds.ChangesSpeed;
 
     /// <summary>
-    /// A settler's step-speed question for his movement (<see cref="Kernels.Movement.StepSpeed"/>): for a street carrier on a
-    /// cell of his street, the speed times the factor of that street's kind (<see cref="Net.StreetKind.SpeedFactor"/>, float32;
+    /// A settler's step-speed question for his movement (<see cref="Kernels.Movement.StepSpeed"/>): for a street carrier's step
+    /// from a cell of his street, the speed times the factor of that street's kind (<see cref="Net.StreetKind.SpeedFactor"/>, float32;
     /// 1 for the base game's kinds); then the match's <c>movement.stepSpeed</c> asked with his owner, tribe, kind and profession
     /// and that street's type.
     /// </summary>
@@ -188,7 +188,7 @@ public sealed partial class SettlerSystem
             // speed: no query to build, no street to find
             bool original = StepSpeedRule is OriginalStepSpeed;
             if (original && !KindsChangeSpeed) return (factor, speed);
-            var own = OwnStreetOf(s);
+            var own = OwnStreetOf(s, fine);
             if (own is not null && KindsChangeSpeed) speed *= own.StreetKind.SpeedFactor;
             if (original) return (factor, speed);
             var tribe = PlayerTable.IsSlot(s.Player) ? World.System<PlayerTable>()[s.Player].TribeDef : null;
@@ -197,10 +197,16 @@ public sealed partial class SettlerSystem
         };
     }
 
-    // a street carrier's own street while he stands on one of its cells
-    Net.Street? OwnStreetOf(Settler s) =>
-        s is Carrier { Street.IsValid: true } c && World.TryGetSystem<Net.StreetNetSystem>(out var net) && net.FindStreet(c.Street) is { } street
-        && street.ContainsCell(c.Cell) ? street : null;
+    // a street carrier's own street when the step he begins starts on one of its cells. The cell is the step's own: the logic
+    // cell follows only after the next step of a walk has begun (Movement.UpdateMovement), so it is still the cell before
+    Net.Street? OwnStreetOf(Settler s, bool fine)
+    {
+        if (s is not Carrier { Street.IsValid: true } c || !World.TryGetSystem<Net.StreetNetSystem>(out var net)
+            || net.FindStreet(c.Street) is not { } street) return null;
+        var m = c.Movement;
+        var from = fine ? m.World.Grid.CellOf(m.Fine.StepPos) : m.Rough.StepCell;
+        return street.ContainsCell(MapGrid.Of(from)) ? street : null;
+    }
 
     internal void Emit(SimEvent e) => World.Emit(e);
 

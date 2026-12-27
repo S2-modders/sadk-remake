@@ -1,5 +1,6 @@
 using Core.Game;
 using Core.Game.AI;
+using Core.Game.AI.Construction;
 using Core.Game.AI.Economy;
 using Core.Game.Military;
 using Core.Game.Village;
@@ -181,5 +182,32 @@ public sealed class AiStallTests(ITestOutputHelper output)
         Assert.DoesNotContain(stone, AiData.CostSet(p.Data.Building(construction.Order.BuildingType)!, 1).Keys);
         Assert.Equal(toolNeed.Id, Selected(0, needed - 1));             // the stock pays for neither
         output.WriteLine($"{smithy.Entry!.Key} waits for {needed} stone");
+    }
+
+    /// <summary>
+    /// A shipyard's order goes on to the search for a place when the stock holds its cost once, another building's only when it
+    /// holds it twice (S 005a1ac0 asks for twice the cost of both: a realm with little wood never got a ship).
+    /// </summary>
+    [Fact]
+    public void AShipyardIsOrderedAtItsPlainCost()
+    {
+        if (Open(out var p, 1) is null) return;
+        int shipyard = p.Construction.Ships.ShipyardType, smithy = p.NeedsConstruction.ProducerType(p.ToolGood, false);
+        Assert.NotEqual(-1, shipyard);
+        SetStock(p, p.ToolGood, 1);                                     // for the builder
+        Assert.False(PaysFor(shipyard, 1, -1));
+        Assert.False(PaysFor(smithy, 2, -1));
+        Assert.True(PaysFor(shipyard, 1, 0));
+
+        // whether the order passes the cost check with a stock of so many times the building's cost and so many more of each good
+        bool PaysFor(int type, int times, int more)
+        {
+            foreach (var (good, amount) in AiData.CostSet(p.Data.Building(type)!, times)) SetStock(p, good, amount + more);
+            p.Construction.Ships.Order.SetRing(type, p.Start, 16, 10, p.Now - 1e6f);        // older than every other request
+            p.Construction.UpdateOrders(0);                                                 // taken
+            Assert.Equal((type, BuildingConstruction.States.CheckCost), (p.Construction.Building.Order.BuildingType, p.Construction.Building.State));
+            p.Construction.UpdateOrders(0);                                                 // the cost check
+            return p.Construction.Building.State == BuildingConstruction.States.Searching;
+        }
     }
 }

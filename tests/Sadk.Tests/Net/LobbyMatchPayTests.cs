@@ -238,19 +238,28 @@ public sealed class LobbyMatchPayTests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     /// <summary>
-    /// An account without a character plays as itself: its match is registered, and the lobby has nothing to keep a reward in.
+    /// An account without a character gets one of its own name at its first login, which the lobby keeps and lists again at the next;
+    /// an account that has one gets no second.
     /// </summary>
     [Fact]
-    public void AnAccountWithoutACharacterPlaysAsItself()
+    public void AnAccountWithoutACharacterGetsOneAtItsFirstLogin()
     {
         if (!LocalLobby.Available) return;
         using var server = new LocalLobby("anna");
         using var with = server.Login("anna");
-        using var without = server.Login("carl", withCharacter: false);
-        for (int i = 0; i < 40; i++) { without.Pump(); Thread.Sleep(5); }
         Assert.Equal(("anna", with.AvatarId), (with.Characters[0].Name, with.Characters[0].Id));
-        Assert.Empty(without.Characters);
-        Assert.NotEqual(0u, without.AvatarId);
-        Assert.Equal(without.PermId, without.AvatarId);
+        uint made;
+        using (var first = server.Login("a_player_with_a_long_name"))
+        {
+            Assert.Equal("a_player_with_a_", first.Characters.Single().Name);
+            made = first.AvatarId;
+            Assert.NotEqual(first.PermId, made);
+        }
+        using var again = server.Login("a_player_with_a_long_name");
+        for (int i = 0; i < 40; i++) { with.Pump(); again.Pump(); Thread.Sleep(5); }
+        Assert.Equal(("a_player_with_a_", made), (again.Characters.Single().Name, again.AvatarId));
+        Assert.Single(with.Characters);
+        // the lobby reads the save as a fresh character's
+        Assert.Equal((made, 0, 50, 0), server.Stored("a_player_with_a_long_name"));
     }
 }

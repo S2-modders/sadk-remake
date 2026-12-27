@@ -120,15 +120,16 @@ public sealed partial class NeedsConstruction
         }
         if (bestType == -1) return;
         var need = FirstUnserved(bestType);
-        if (need is not null && Producer(need) is { } wanted && !player.StockHasCost(wanted, 2))
+        int times = player.Orders.StockTimes;               // what the order's cost check will ask for
+        if (need is not null && Producer(need) is { } wanted && !player.StockHasCost(wanted, times))
         {
             // what the building lacks, from a building the stock can pay for
             float payableScore = 0f;
             for (int i = 0; i < planned.Count; i++)
             {
                 int good = planned.GetKeyAtIndex(i);
-                if (!player.StockLacksForCost(wanted, 2, good) || FirstUnserved(good) is not { } other
-                    || Producer(other) is not { } payable || !player.StockHasCost(payable, 2)) continue;
+                if (!player.StockLacksForCost(wanted, times, good) || FirstUnserved(good) is not { } other
+                    || Producer(other) is not { } payable || !player.StockHasCost(payable, times)) continue;
                 float score = Score(good, planned.GetValueAtIndex(i));
                 if (score <= payableScore) continue;
                 need = other;

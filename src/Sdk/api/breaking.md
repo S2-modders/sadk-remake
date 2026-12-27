@@ -32,6 +32,11 @@ No line leaves the marked surface. What behaves differently for a mod written fo
   `ai.buildingRole` read the size mask's bits of the base game's classes; they ask the class of the type
   (`IPlacementClass.Mine`, `.ShipSite`). A layer that gave your type the role goes on as before; one that must keep it from
   them answers no.
+- **A carrier's step belongs to the street it starts on.** `IStreetKind.SpeedFactor` and `StepSpeedQuery.OwnStreet` missed the
+  step that leaves a street's end flag and still counted the first one past the street; now they hold for every step that
+  starts on a cell of the street, and for no other.
+- **How much stock a computer player's building needs is data.** `AiProfileDef.Orders` has two new numbers: `StockTimes` (2, how
+  many times a building's cost lies in stock before it is ordered) and `ShipyardStockTimes` (1, the same for the shipyard).
 
 ## 0.4.0
 

@@ -20,7 +20,7 @@ public sealed class TinCatLobbyClientTests
     public void BuiltinLobbySchema_HasEveryTemplate_AndMatchesRealMsgDefsIfPresent()
     {
         var builtin = NetMsgSchema.CreateBuiltinLobbySchema();
-        ushort[] expectedIds = { 42, 72, 73, 74, 75, 153, 161, 162, 166, 168, 169, 170, 171, 177, 188, 189, 192, 201, 202, 203, 204, 207, 211, 212, 213, 221, 222 };
+        ushort[] expectedIds = { 42, 72, 73, 74, 75, 86, 153, 161, 162, 166, 168, 169, 170, 171, 177, 188, 189, 192, 201, 202, 203, 204, 207, 211, 212, 213, 221, 222 };
         Assert.Equal(expectedIds.Length, builtin.Count);
         foreach (ushort id in expectedIds)
             Assert.True(builtin.TryGet(id, out _), $"Missing NETMSG {id}");
@@ -166,6 +166,77 @@ public sealed class TinCatLobbyClientTests
                 .Select(l => l.Split('\t')[0]).ToHashSet();
             foreach (var key in typeof(LobbyEndKeys).GetFields().Select(f => (string)f.GetRawConstantValue()!))
                 if (key.StartsWith("!core.game.", StringComparison.Ordinal)) Assert.Contains(key, texts);
+        }
+    }
+
+    /// <summary>
+    /// The character an account without one asks for: the message and data of the original's creation (<c>86 AddCharacter</c>), asked
+    /// for once; a lobby that refuses leaves the account logged in and playing as itself.
+    /// </summary>
+    [Theory]
+    [InlineData((byte)0, 100_123u, true)]
+    [InlineData((byte)3, 0u, false)]
+    [InlineData((byte)0, 0u, false)]
+    public void AnAccountWithoutACharacterAsksForOneOnce(byte error, uint id, bool made)
+    {
+        const uint permId = 42u;
+        var codec = new NetMsgCodec(NetMsgSchema.CreateBuiltinLobbySchema());
+        using var lobby = TinCatPeer.Listen(IPAddress.Loopback, 0);
+        using var client = new TinCatLobbyClient();
+        var asked = new List<Dictionary<string, object?>>();
+        var answers = new List<bool>();
+        byte[]? shared = null;
+        client.FirstCharacterAnswered += answers.Add;
+        client.ConnectAndLogin("127.0.0.1", lobby.Port, "Jörg der Siebzehnte", "x");
+        DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(10), quiet = DateTime.MaxValue;
+        while (DateTime.UtcNow < until && DateTime.UtcNow < quiet)
+        {
+            Serve();
+            client.Pump();
+            if (answers.Count > 0 && quiet == DateTime.MaxValue) quiet = DateTime.UtcNow.AddMilliseconds(200);   // time for a second request
+            Thread.Sleep(2);
+        }
+        Assert.Equal([made], answers);
+        Assert.Equal(LobbyClientState.LoggedIn, client.State);
+        Assert.Equal(made ? id : permId, client.AvatarId);
+        var request = Assert.Single(asked);
+        Assert.Equal(("Jörg der Siebze", permId), ((string)request["name"]!, System.Convert.ToUInt32(request["user_id"])));     // 16 bytes
+        Assert.Equal(made ? ["Jörg der Siebze"] : [], client.Characters.Select(c => c.Name));
+        // six sizes, then the creation block alone: variant 1 and ten values
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>((byte[])request["data"]!).ToArray();
+        Assert.Equal([44u, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], words);
+
+        void Serve()
+        {
+            while (lobby.TryReceive(out var ev))
+            {
+                if (ev.Kind != TinCatEventKind.DataReceived || ev.ModuleId != TinCatConstants.ModuleCommLayer || ev.Body is null) continue;
+                var (type, fields) = codec.DecodePropertySet(ev.Body);
+                uint ticket = fields.TryGetValue("ticket_id", out var t) && t is not null ? System.Convert.ToUInt32(t) : 0u;
+                switch (type)
+                {
+                    case 201:
+                        (var reply, shared) = LobbyAuthCrypto.ProcessClientAuth((byte[])fields["key"]!);
+                        Send(202, new() { ["cipher"] = reply, ["ticket_id"] = ticket });
+                        break;
+                    case 204:
+                        Send(207, new() { ["perm_id"] = permId, ["cipher"] = LobbyAuthCrypto.EncryptWithRandomIv(shared!, new byte[32]), ["ticket_id"] = ticket });
+                        break;
+                    case 161:
+                        Send(162, new() { ["kategory"] = 1, ["index"] = 1, ["value"] = 0, ["ticket_id"] = ticket });
+                        goto default;
+                    case 86:
+                        asked.Add(fields);
+                        Send(153, new() { ["errorcode"] = error, ["errormsg"] = null, ["id"] = id, ["ticket_id"] = ticket });
+                        break;
+                    default:
+                        Send(42, new() { ["errorcode"] = (byte)0, ["errormsg"] = null, ["ticket_id"] = ticket });
+                        break;
+                }
+
+                void Send(ushort message, Dictionary<string, object?> f) =>
+                    lobby.SendData(ev.From, TinCatConstants.ModuleCommLayer, message, codec.EncodePropertySet(message, f));
+            }
         }
     }
 

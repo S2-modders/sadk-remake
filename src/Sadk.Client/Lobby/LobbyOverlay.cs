@@ -290,6 +290,7 @@ public sealed partial class LobbyOverlayView : Control
         SetupDialog.MapRequested += RequestRoom;
 
         lobby.LoggedIn += OnLobbyLoggedIn;
+        lobby.FirstCharacterAnswered += OnLobbyFirstCharacter;
         lobby.LoginFailed += OnLobbyLoginFailed;
         lobby.GameAddedOrUpdated += OnLobbyGameChanged;
         lobby.GameRemoved += OnLobbyGameRemoved;
@@ -328,6 +329,7 @@ public sealed partial class LobbyOverlayView : Control
     void ReleaseLobby()
     {
         lobby.LoggedIn -= OnLobbyLoggedIn;
+        lobby.FirstCharacterAnswered -= OnLobbyFirstCharacter;
         lobby.LoginFailed -= OnLobbyLoginFailed;
         lobby.GameAddedOrUpdated -= OnLobbyGameChanged;
         lobby.GameRemoved -= OnLobbyGameRemoved;
@@ -681,6 +683,10 @@ public sealed partial class LobbyOverlayView : Control
         GD.Print($"core.game.lobby: connecting to {host}:{port} as '{username}' (create={createAccount})");
         lobby.ConnectAndLogin(host, port, username, password, cdKey, createAccount);
     }
+
+    void OnLobbyFirstCharacter(bool made) => GD.Print(made
+        ? $"core.game.lobby: the account had no character; the lobby made '{lobby.Characters[0].Name}' ({lobby.AvatarId}), which keeps what matches earn"
+        : "core.game.lobby: the account has no character and the lobby made none: what matches earn is not kept");
 
     void OnLobbyLoggedIn()
     {

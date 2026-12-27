@@ -145,6 +145,13 @@ data="MEMBLOCK 0"
 type="UNSHORT"
 msg_type="UNLONG"
 data="MEMBLOCK 0"
+# AddCharacter
+[NETMSG_TYPE_86]
+type="UNSHORT"
+name="STRING 128"
+user_id="UNLONG"
+data="MEMBLOCK 0"
+ticket_id="UNLONG"
 # AddResult
 [NETMSG_TYPE_153]
 type="UNSHORT"

@@ -383,7 +383,8 @@ public sealed class StreetKindTests(ITestOutputHelper output)
     /// <summary>
     /// A carrier walks his street at the factor of its kind (<see cref="StreetKind.SpeedFactor"/> through
     /// <c>SettlerSystem.StepSpeedOf</c>): the same street once of the land kind and once of a mod's kind with 1.25, the same
-    /// carrier's steps over it, each 1.25 times as fast on the mod's; his steps before he stands on the street are as they were.
+    /// carrier's steps over it, each that starts on one of its cells 1.25 times as fast on the mod's, the first from its flag
+    /// among them; his steps before and, when he is sent past its end, those behind it are as they were.
     /// </summary>
     [Fact]
     public void ACarrierWalksHisStreetAtTheFactorOfItsKind()
@@ -394,10 +395,16 @@ public sealed class StreetKindTests(ITestOutputHelper output)
         Assert.Equal(land.Select(s => (s.From, s.To, s.OnStreet)), causeway.Select(s => (s.From, s.To, s.OnStreet)));
         Assert.Contains(land, s => s.OnStreet);
         Assert.Contains(land, s => !s.OnStreet);
+        // he comes from the castle, so his first step on the street follows one that ended at its flag
+        int first = land.FindIndex(s => s.OnStreet);
+        Assert.True(first > 0 && !land[first - 1].OnStreet && land[first - 1].To == land[first].From);
+        int last = land.FindLastIndex(s => s.OnStreet);
+        Assert.True(last > first && last + 2 < land.Count && land[last].To == land[last + 1].From);
         foreach (var (l, c) in land.Zip(causeway))
             Assert.True(Math.Abs(c.Rate / l.Rate - (l.OnStreet ? 1.25f : 1f)) < 1e-4f, $"{l} / {c}");
 
-        // the steps of the street's carrier from the castle to his place, each with its rate and whether it was asked for on the street
+        // the steps of the street's carrier from the castle to his place and then past its end, each with its rate and whether it
+        // starts on the street
         static List<(GridCell From, GridCell To, float Rate, bool OnStreet)> Walk(StreetType type)
         {
             var map = MatchKit.Map("MP_2P_steinfjord");
@@ -415,13 +422,18 @@ public sealed class StreetKindTests(ITestOutputHelper output)
             var host = MatchKit.Host(world);
             var steps = new List<(GridCell, GridCell, float, bool)>();
             Carrier? carrier = null;
-            for (int t = 0; t < 1500; t++)
+            for (int t = 0; t < 2000; t++)
             {
-                bool on = carrier is not null && street.ContainsCell(carrier.Cell);
-                host.Step(1);
+                if (t < 1500) host.Step(1);
+                else
+                {
+                    // his movement alone: his work would call him back
+                    if (t == 1500) Assert.True(carrier!.Movement.MoveToCell(MapGrid.Of(HexGrid.Step(end, 0, 4)), false));
+                    carrier!.Movement.UpdateMovement();
+                }
                 carrier ??= world.System<SettlerSystem>().ById(street.Carrier) as Carrier;
                 if (carrier is not { Movement: { Interpolator.IsMoving: true, FineMode: false } m }) continue;
-                var step = (m.Rough.StepCell, m.Rough.RequestedCell, m.Interpolator.StepRate, on);
+                var step = (m.Rough.StepCell, m.Rough.RequestedCell, m.Interpolator.StepRate, street.ContainsCell(MapGrid.Of(m.Rough.StepCell)));
                 if (steps.Count == 0 || (steps[^1].Item1, steps[^1].Item2) != (step.StepCell, step.RequestedCell)) steps.Add(step);
             }
             return steps;

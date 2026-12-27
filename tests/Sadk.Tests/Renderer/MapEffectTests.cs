@@ -290,35 +290,39 @@ public sealed class MapEffectTests
         }.Select(g => (Id: unchecked((int)g.Id), g.Name)).OrderBy(g => g.Id).ToList();
         var looks = ResourceHintLooks.Parse(Visuals("resource-hints.xml"));
         Assert.Equal(["IronOre", "Gold", "Coal", "Stone", "Gemstones"], looks.Hints.Select(h => h.Good));
-        Assert.False(looks.AllOfAName);
-        var first = looks.EffectsOf(goods);
+        Assert.True(looks.AllOfAName);
+        var first = (looks with { AllOfAName = false }).EffectsOf(goods);
         Assert.Equal(new Dictionary<int, string>
         {
             [unchecked((int)0xaab683f3)] = "Resource_IronOre", [0x409ed753] = "Resource_Stone", [unchecked((int)0xcb98c903)] = "Resource_Gemstones",
         }, first);
-        var all = (looks with { AllOfAName = true }).EffectsOf(goods);
+        var all = looks.EffectsOf(goods);
         Assert.Equal(7, all.Count);
         Assert.Equal("Resource_IronOre", all[unchecked((int)0xec5020be)]);
         Assert.Empty(ResourceHintLooks.Parse(null).EffectsOf(goods));
     }
 
+    /// <summary>
+    /// The ground of a shipped map sparkles for what lies in it; by the original's look-up only its gemstones would.
+    /// </summary>
     [Fact]
-    public void OnTheShippedMapsOnlyGemstonesSparkle()
+    public void OnTheShippedMapsEveryResourceSparkles()
     {
         if (!MatchKit.Available) return;
         var goods = MatchKit.Registry.EntriesById(BaseKinds.Good).Select(e => (e.Id, ((GoodDef)e.Definition).Name)).ToList();
         var looks = ResourceHintLooks.Parse(Visuals("resource-hints.xml"));
-        var sparkling = looks.EffectsOf(goods);
-        Assert.Equal(5, sparkling.Count);
-        var kinds = MatchKit.Map("MP_2P_steinfjord").Map.GroundResources.Where(r => r.Amount != 0 && r.Type != -1).Select(r => r.Type).Distinct()
-            .Where(sparkling.ContainsKey).Select(t => sparkling[t]);
-        Assert.All(kinds, k => Assert.Equal("Resource_Gemstones", k));
-        // every good of a name: the common ones the maps are made of too
-        var common = (looks with { AllOfAName = true }).EffectsOf(goods);
+        var original = (looks with { AllOfAName = false }).EffectsOf(goods);
+        Assert.Equal(5, original.Count);
+        var common = looks.EffectsOf(goods);
+        var types = MatchKit.Map("MP_2P_steinfjord").Map.GroundResources.Where(r => r.Amount != 0 && r.Type != -1).Select(r => r.Type).ToHashSet();
+        Assert.All(types.Where(original.ContainsKey), t => Assert.Equal("Resource_Gemstones", original[t]));
+        Assert.Superset(new HashSet<string> { "Resource_IronOre", "Resource_Gold", "Resource_Coal", "Resource_Stone" },
+            types.Where(common.ContainsKey).Select(t => common[t]).ToHashSet());
+        // the common goods the maps are made of
         foreach (uint id in new uint[] { 0xec5020be, 0x4f41c633, 0x7068dcd3, 0x55e952d3, 0xcb98c903 })
         {
             Assert.True(common.ContainsKey(unchecked((int)id)), $"{id:x8}");
-            Assert.Equal(id == 0xcb98c903, sparkling.ContainsKey(unchecked((int)id)));
+            Assert.Equal(id == 0xcb98c903, original.ContainsKey(unchecked((int)id)));
         }
     }
 }

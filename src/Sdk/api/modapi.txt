@@ -6955,6 +6955,7 @@ System.Boolean Core.Game.Sacrifices.SacrificeOrderQuery.Ready { get; init; }
 System.Boolean Core.Game.Sacrifices.SacrificeOrderQuery.ResearchHere { get; init; }
 System.Boolean Core.Game.Sacrifices.SacrificeOrderQuery.Researched { get; init; }
 System.Int32 Core.Game.Sacrifices.SacrificeOrderQuery.Owner { get; init; }
+System.Int32 Core.Game.Sacrifices.SacrificeResearch.RemainingTicks(System.Int32 tick)
 type abstract class Core.Game.Sacrifices.SacrificeResearchLayer : Sadk.Engine.Simulation.StackedRule<Core.Game.Sacrifices.ISacrificeResearchRule>, Core.Game.Sacrifices.ISacrificeResearchRule
 protected Core.Game.Sacrifices.SacrificeResearchLayer.ctor(Core.Game.Sacrifices.ISacrificeResearchRule below)
 virtual System.Int32 Core.Game.Sacrifices.SacrificeResearchLayer.ResearchState(in Core.Game.Sacrifices.SacrificeResearchQuery q)
@@ -13442,6 +13443,8 @@ System.Int32 Sadk.Engine.Content.AiOrdersSection.MilitaryTargetRadius { get; set
 System.Int32 Sadk.Engine.Content.AiOrdersSection.NeedsPriority { get; set; }
 System.Int32 Sadk.Engine.Content.AiOrdersSection.ShipyardPriority { get; set; }
 System.Int32 Sadk.Engine.Content.AiOrdersSection.ShipyardRadius { get; set; }
+System.Int32 Sadk.Engine.Content.AiOrdersSection.ShipyardStockTimes { get; set; }
+System.Int32 Sadk.Engine.Content.AiOrdersSection.StockTimes { get; set; }
 type class Sadk.Engine.Content.AiPeriodsSection : Sadk.Engine.Registry.DefSection
 Sadk.Engine.Content.AiPeriodsSection.ctor()
 System.Int32 Sadk.Engine.Content.AiPeriodsSection.Allocation { get; set; }

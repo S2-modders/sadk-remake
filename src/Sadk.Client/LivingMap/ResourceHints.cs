@@ -61,7 +61,7 @@ public sealed record ResourceHintLooks(IReadOnlyList<(string Good, string Effect
     /// <para>
     /// [original-bug] S 00545f50: three goods share each name, the common one the maps' ground is made of and one of each of two
     /// tribes, and for iron ore, gold, coal and stone a tribe's comes first, so those never match and only gemstones sparkle on
-    /// the shipped maps. The remake shows what the original shows; <c>goods="all"</c> in the document switches all five on.
+    /// the original's maps. core.game's document says <c>goods="all"</c>, so all five do; <c>goods="first"</c> is the original's.
     /// </para>
     /// Of two hints for one good the later counts, a mod's after the base game's.
     /// </summary>

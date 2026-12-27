@@ -127,8 +127,8 @@ What the viewer had to get right beyond the formulas of the `sim/` documents:
   The ice adds its bump offset before the projective divide, so it grows as one over depth and, near the camera,
   reads past the picture's edge (the original's sampler clamps and smears). The viewer caps the offset below depth 20,
   as the water's wave offset, and renders the guard band of §2.3.
-- **Resource hints** resolve their good names to the first good of each name in signed id order, so on the shipped
-  maps only gemstones sparkle (`particles.md` §3.14).
+- **Resource hints** resolve their good names to the first good of each name in signed id order in the original, so on the
+  shipped maps only gemstones sparkle (`particles.md` §3.14); core.game shows all five (`remake/renderer.md` §16.1).
 - **Settler colours** come from a palette drawn per settler with the original's generator; the viewer's palette
   builder reproduces the documented test vector (`animation-models.md` §3.15).
 - **Buildings on the map** stand at the centre vertex of their cell, turned about Y by the type's heading (-30 degrees

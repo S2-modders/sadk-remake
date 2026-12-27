@@ -44,7 +44,8 @@ public sealed partial class SacrificeSystem
         research.StartTick = World.Tick;
         b.Sacrifice.ResearchRef = research.PlayerIndex;
         research.Building = b.Id;
-        World.Emit(new SacrificeState(b.Id, SacrificeStateKind.ResearchStarted) { Definition = research.Definition, Owner = b.Owner });
+        World.Emit(new SacrificeState(b.Id, SacrificeStateKind.ResearchStarted)
+            { Definition = research.Definition, Owner = b.Owner, RemainingTicks = research.RemainingTicks(World.Tick) });
     }
 
     /// <summary>

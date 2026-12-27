@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using Sadk.Net.CommLayer;
@@ -35,7 +36,8 @@ public sealed record LobbyCharacter(uint Id, string Name);
 /// <item><c>201 StartAuthenticateSession</c> (ECDH NIST P-521) → <c>202 AckAuthenticateSession</c></item>
 /// <item><c>204 AuthenticateUser</c> (or <c>203 SelfRegistration</c>) → <c>207 SessionKey</c> (or <c>42 Result</c> refusal)</item>
 /// <item><c>161 PropertyGet</c> (1, 1) → <c>162 PropertyData</c> (&lt;= 1000) + <c>42 Result</c></item>
-/// <item>Asks for the account's characters (<c>72 RequestCharacters</c>, <see cref="AvatarId"/>), subscribes directly to the hosted games
+/// <item>Asks for the account's characters (<c>72 RequestCharacters</c>, <see cref="AvatarId"/>) and makes one for an account without
+/// any (<c>86 AddCharacter</c>), subscribes directly to the hosted games
 /// list (<c>171 RegObserverServerList</c> type 5) and requests referee assignment (<c>189 AssignServer</c> type 4 / subtype 4),
 /// skipping character selection and village entry.</item>
 /// </list>
@@ -72,6 +74,7 @@ public sealed class TinCatLobbyClient : IDisposable
     const ushort TicketRequestConnData = 0x10C;
     const ushort TicketRequestServers = 0x10D;
     const ushort TicketRequestCharacters = 0x10E;
+    const ushort TicketAddCharacter = 0x10F;
 
     readonly NetMsgCodec codec;
     readonly TinCatTicketTable tickets = new();
@@ -102,7 +105,8 @@ public sealed class TinCatLobbyClient : IDisposable
 
     /// <summary>
     /// The account's characters as the lobby lists them after the login (<c>72 RequestCharacters</c> → <c>75 CharacterData</c>), in
-    /// the order they were created; empty for an account that never made one, and until the answer comes.
+    /// the order they were created; empty until the answer comes. An account that never made one gets one of its own name then
+    /// (<c>86 AddCharacter</c>, <see cref="FirstCharacterAnswered"/>).
     /// </summary>
     public IReadOnlyList<LobbyCharacter> Characters => characters;
 
@@ -110,8 +114,8 @@ public sealed class TinCatLobbyClient : IDisposable
     /// The avatar the player takes part in a match as: what the referee is logged in to with, what the match's slot names and what the
     /// lobby pays (experience, gold and items are a character's). In the original it is the character picked on the avatar screen
     /// (<c>SelectCharacter</c> S 00472200); the remake has no such screen ([TODO] lobby-screens.md) and takes the account's first
-    /// character, as the lobby does where it needs one. The account's own id when it has none: the match is played, and the lobby has no
-    /// character to keep a reward in.
+    /// character, as the lobby does where it needs one. The account's own id while it has none (the lobby refused to make one): the
+    /// match is played, and the lobby has no character to keep a reward in.
     /// </summary>
     public uint AvatarId => characters.Count > 0 ? characters[0].Id : PermId;
     public byte[]? SessionKey { get; private set; }
@@ -128,6 +132,11 @@ public sealed class TinCatLobbyClient : IDisposable
     /// <see cref="Disconnected"/> are raised.
     /// </summary>
     public string? LastErrorKey { get; private set; }
+
+    /// <summary>
+    /// The account had no character and the lobby made one (true), or refused to (false; the account then plays as itself): for the log.
+    /// </summary>
+    public event Action<bool>? FirstCharacterAnswered;
 
     /// <summary>Currently known hosted multiplayer games in arrival order (<c>docs/sim/match-setup-room.md</c> §3.2).</summary>
     public IReadOnlyList<LobbyGameInfo> Games => games;
@@ -537,6 +546,14 @@ public sealed class TinCatLobbyClient : IDisposable
                 CompleteLogin();
                 break;
 
+            case TicketRequestCharacters:
+                if (err == 0 && characters.Count == 0) AddFirstCharacter();
+                break;
+
+            case TicketAddCharacter:
+                FirstCharacterAnswered?.Invoke(false);
+                break;
+
             case TicketRemoveGameServer:
                 if (err == 0 && HostedGameId is not (NoHostedGameId or PendingHostedGameId))
                     HostedGameId = NoHostedGameId;
@@ -644,6 +661,57 @@ public sealed class TinCatLobbyClient : IDisposable
         LoggedIn?.Invoke();
     }
 
+    /// <summary>
+    /// Makes the character of an account that has none, of the account's own name, as the original's avatar screen asks for one
+    /// (<c>86 AddCharacter</c>, <c>AvatarScreen::OnCreateAvatarClicked</c> S 0043b4d0): only a character keeps what a match earns. The
+    /// original opens that screen by itself on an empty list; the remake has no such screen, so every value of the look is 0:
+    /// the first of each [inferred: valid for the original's client, not seen there]. The lobby answers with the character's id (<c>153 AddResult</c>). One request a login: a refusal leaves the account
+    /// playing as itself.
+    /// </summary>
+    void AddFirstCharacter() => SendComm(86, new Dictionary<string, object?>
+    {
+        ["name"] = CharacterName(Username),
+        ["user_id"] = PermId,
+        ["data"] = NewCharacterData(),
+        ["ticket_id"] = tickets.Allocate(TicketAddCharacter),
+    });
+
+    /// <summary>
+    /// The longest name of a character in bytes (S 0043b4d0).
+    /// </summary>
+    const int CharacterNameBytes = 16;
+
+    /// <summary>
+    /// An account's name as a character's: cut to the original's 16 bytes, never inside a letter.
+    /// </summary>
+    public static string CharacterName(string account)
+    {
+        int bytes = 0, length = 0;
+        foreach (var rune in account.EnumerateRunes())
+        {
+            if ((bytes += rune.Utf8SequenceLength) > CharacterNameBytes) break;
+            length += rune.Utf16SequenceLength;
+        }
+        return account[..length];
+    }
+
+    /// <summary>
+    /// A new character's data as the original's creation sends it (sadk-resurrected <c>docs/village-and-character-protocol.md</c> §1.4):
+    /// the sizes of six parts, then the parts, of which only the first is there: the creation block (S 004864a0) of variant 1 with tribe,
+    /// gender, hair, skin, shirt, trousers and four more colours. The client reads it as a fresh character: level 1, 50 gold, the
+    /// village's own starting place (S 00481e60).
+    /// </summary>
+    public static byte[] NewCharacterData()
+    {
+        const int parts = 6, creation = 11;
+        var words = new uint[parts + creation];
+        words[0] = creation * sizeof(uint);
+        words[parts] = 1;
+        var data = new byte[words.Length * sizeof(uint)];
+        for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(i * sizeof(uint)), words[i]);
+        return data;
+    }
+
     void HandleGameServerData(Dictionary<string, object?> fields, uint ticket)
     {
         byte st = GetByte(fields, "server_type");
@@ -687,10 +755,18 @@ public sealed class TinCatLobbyClient : IDisposable
 
     void HandleAddResult(Dictionary<string, object?> fields, uint ticket)
     {
-        if (!tickets.TryConsume(ticket, out ushort req) || req != TicketAddGameServer) return;
+        if (!tickets.TryConsume(ticket, out ushort req)) return;
         byte err = GetByte(fields, "errorcode");
         string msg = GetString(fields, "errormsg");
         uint id = GetUInt32(fields, "id");
+        if (req == TicketAddCharacter)
+        {
+            bool made = err == 0 && id != 0;            // tincat3 reads an id of 0 as a failure too (T 100160e0)
+            if (made) characters.Add(new LobbyCharacter(id, CharacterName(Username)));
+            FirstCharacterAnswered?.Invoke(made);
+            return;
+        }
+        if (req != TicketAddGameServer) return;
         if (err == 0)
         {
             HostedGameId = id;

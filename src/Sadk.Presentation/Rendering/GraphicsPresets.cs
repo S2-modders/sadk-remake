@@ -41,7 +41,9 @@ public sealed record GraphicsPreset(int Level, IReadOnlyList<(string Setting, ob
 /// 4 (<c>Settings::ApplyQualityPreset</c> S 00695860, app-shell.md §3.10) with the original's conversions of its values,
 /// extended to the remake's own settings that cost (the shadow cascades, anti-aliasing, anisotropy, the particles, the
 /// per-pixel light, the terrain's density, the water). A preset never chooses another look than the original's: the faithful
-/// look stays the default look, and the remake's better variants are the player's to choose setting by setting (principle 7);
+/// look stays the default look, and the remake's better variants are the player's to choose setting by setting (principle 7),
+/// but for who lights the world: Godot's light (<see cref="RenderSettings.LightModel"/>, the default) from preset 2, the
+/// original's cheaper one at the two presets without shadows (the maintainer, 2026-12-27);
 /// no preset turns on MSAA, SSAO, depth of field or TAA (too expensive for the integrated graphics the remake targets,
 /// principle 6; FXAA is the cheap anti-aliasing).
 /// <para>
@@ -188,6 +190,9 @@ public static class GraphicsPresets
         Set(nameof(RenderSettings.Particles), level <= 1 ? ParticleDetail.Low : ParticleDetail.Faithful);
         // the original lights objects per vertex: the lowest preset keeps that
         Set(nameof(RenderSettings.PixelLight), level > 0);
+        // Godot's light costs about 9 ms a frame on integrated graphics, which start with preset 1: the presets without shadows
+        // take the original's light, the higher ones bring Godot's back
+        Set(nameof(RenderSettings.LightModel), shadows ? LightModel.Godot : LightModel.Original);
         return new GraphicsPreset(level, v);
     }
 }

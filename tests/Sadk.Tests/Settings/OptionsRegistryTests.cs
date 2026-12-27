@@ -219,6 +219,9 @@ public sealed class OptionsRegistryTests
         });
         Assert.Equal(new[] { ScreenSpaceAA.Off, ScreenSpaceAA.Fxaa, ScreenSpaceAA.Fxaa, ScreenSpaceAA.Fxaa, ScreenSpaceAA.Fxaa },
             Enumerable.Range(0, 5).Select(l => At(l).ScreenSpaceAA));
+        // the original's cheaper light where no shadows are drawn (integrated graphics), Godot's above
+        Assert.Equal(new[] { LightModel.Original, LightModel.Original, LightModel.Godot, LightModel.Godot, LightModel.Godot },
+            Enumerable.Range(0, 5).Select(l => At(l).LightModel));
     }
 
     [Theory]

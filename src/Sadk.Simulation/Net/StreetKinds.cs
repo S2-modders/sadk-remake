@@ -139,8 +139,9 @@ public interface IStreetKind
     bool TakesFlags { get; }
 
     /// <summary>
-    /// The factor on a street carrier's speed while he walks on a cell of his own street of the kind, float32 (1 for the base
-    /// game's four: the original has none), before the match's <c>movement.stepSpeed</c> is asked.
+    /// The factor on a street carrier's speed for each step that starts on a cell of his own street of the kind, its two flags'
+    /// cells among them, float32 (1 for the base game's four: the original has none), before the match's
+    /// <c>movement.stepSpeed</c> is asked.
     /// </summary>
     float SpeedFactor { get; }
 

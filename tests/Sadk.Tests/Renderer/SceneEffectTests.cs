@@ -130,8 +130,8 @@ public sealed class SceneEffectTests
         // StartSacrificeEffect: (remaining, duration) → duration − remaining ticks before now
         Assert.Equal(100.0, EffectMovieTiming.StartTime(100, 6000, 6000, 0.1), 6);
         Assert.Equal(100.0 - 25 * 0.1, EffectMovieTiming.StartTime(100, 5975, 6000, 0.1), 5);
-        // StartResearchEffect: (researchDuration − startTick, researchDuration) → back-dated by the start tick itself
-        Assert.Equal(1000.0 - 4321 * 0.1, EffectMovieTiming.StartTime(1000, 9000 - 4321, 9000, 0.1), 3);
+        // the research's movie, 40 ticks of 9000 run when a load announces it again
+        Assert.Equal(1000.0 - 40 * 0.1, EffectMovieTiming.StartTime(1000, 8960, 9000, 0.1), 5);
         // the wait-for-goods movie starts now
         Assert.Equal(7.0, EffectMovieTiming.StartTime(7, 0, 0, 0.1));
     }

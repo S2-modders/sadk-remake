@@ -1965,6 +1965,9 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
 - **House**: `house_shader.fx` RenderHouse (RE §3.9): per-vertex light, light map blended by `saturate(1.5 − D)`,
   colour map of the variation (`instance number mod 8`, the render pool slot with LIFO reuse; an upgrade keeps it),
   alpha test 127, rigid skinning to the first bone.
+  A face that looks down is nearly black, as in the original [known]: with the ambient light alone at least 0.9 of its light is
+  the light map, whose mean there is 0.23 (sides 0.48, tops 0.57) [measured over the 81 house types' meshes]. The original's camera
+  never sees one; the first-person mod does, and it stays so.
 - **Construction**: the frame mesh merged with its stages `0..N−1`; the stage index sits in a vertex channel and the
   shader drops stages at or above the instance's stage (`min(N, toInt(0.5 + (N + 1)(1 − remainingB)))`). The rising
   building uses `buildings/house_cut` with the cut height **in model space** (`(height − 0.1) × p / 0.9` above the
@@ -2509,8 +2512,9 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
     S 006c67c0; a keyframe starts at its link bone's transform of that moment; stopping lets `maxLoops` effects run
     out and stops endless ones;
   - *the sacrifice building* plays one movie at a time: the definition's `gfxName` while a sacrifice runs,
-    back-dated by the ticks run (`StartEffect` S 006ace00); `sacrificeResearchGfx` back-dated by the research's
-    absolute start tick as S 006acf70 does; `sacrificeWaitForGoodsGfx` while an order collects; slots +0xa4, +0xac,
+    back-dated by the ticks run (`StartEffect` S 006ace00); `sacrificeResearchGfx` while a research runs, back-dated the
+    same way ([original-bug] S 006acf70 back-dates it by the research's start tick itself, so the ignite sound never plays and
+    the fire's loop starts a second early); `sacrificeWaitForGoodsGfx` while an order collects; slots +0xa4, +0xac,
     +0xb4 stop it;
   - *`SacrificeEffectApplied`*: the `buffGfxName` as a movie on the sinking ship, the healed soldier and the revealed
     building, a one-shot at a revealed harbour's cell only when the viewer has explored it (S 00681fd0);
@@ -2611,8 +2615,10 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
   [original-bug] S 00545f50: the effect is chosen by the good's name, and the name leads to the first good by signed id. The
   data has three goods of each name, a common one and one of each of two tribes; the maps' ground holds the common ones,
   and only for the gemstones is that the first. So iron ore, gold, coal and stone have effects that no shipped map ever shows.
-  `visuals/resource-hints.xml` keeps what the player sees (`goods="first"`); `goods="all"` gives every good of a name its
-  effect, and a mod adds or replaces a `<Hint good effect>`.
+  `visuals/resource-hints.xml` gives every good of a name its effect (`goods="all"`), so all five sparkle; `goods="first"` is
+  the original's. The five effects are the same but for their names: a sparkle says that something lies there, and only the
+  geologist's sign says what and how much. As in the original it asks whether the cell is explored, not whether a geologist was
+  there. A mod adds or replaces a `<Hint good effect>`.
 - **A map script's effects** (`gfx.createParticel` S 005aca40, `ScriptUiPresenter`): the named effect at the cell's centre plus the
   offset, let go at once with `Stop(false)`: one with `maxLoops > 0` runs out (`BuildingFireShort`, `WhiteSmokeShort` and `Spawning`
   of the shipped scripts), an endless one burns until the map goes. Not saved. Only `C08` calls it; the campaign's
@@ -2939,7 +2945,9 @@ beside it. There is no view of presets only.
 The presets (`GraphicsPresets`) are the original's quality presets 0..4 (`Settings::ApplyQualityPreset` S 00695860,
 `../sim/app-shell.md` §3.10) through the original's conversions, extended to the remake's settings that cost. A preset
 never chooses another look than the original's (water, terrain at the original density) and never turns on MSAA,
-SSAO, depth of field or TAA (principle 6). Presets change performance only, never the look. MSAA is in no preset and
+SSAO, depth of field or TAA (principle 6). Presets change performance only, never the look, but for who lights the world
+(§25 item 5): Godot's light costs about 9 ms a frame on integrated graphics, so the two presets without shadows take the
+original's [the maintainer, 2026-12-27]. MSAA is in no preset and
 never a default (too expensive); FXAA is the cheap default anti-aliasing [the maintainer, 2026-10-25]. The look choices that cost nothing (sky,
 fog mode and curve, decals, blended foliage, the baked ambient occlusion `<Terrain occlusion occlusionStrength>`, the characters' LOD and phase, shadow range, darkness, softness and blur,
 mirror resolution, range, rate, objects, fog and distortion limit, the render scale and upscaler, mipmap bias, terrain
@@ -2970,6 +2978,7 @@ details at `Part0`).
 | Anisotropy | 0 | 2 | 4 | 8 | 16 | remake |
 | Particles | Low | Low | Faithful | Faithful | Faithful | remake |
 | PixelLight | off (the original's per-vertex light) | on | on | on | on | remake |
+| LightModel | Original | Original | Godot | Godot | Godot | remake |
 
 The original's shader level +0x3c (2 for presets 0 and 1, 3 above) has no remake setting [TODO, app-shell.md §2.7:
 what reads the scene's copy is not established].
@@ -3214,7 +3223,8 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
    setting, **Light model** (`RenderSettings.LightModel`, `<Light model>`): **Original** (the game's own `light()`,
    §7.3: the original's arithmetic, the cheap path) or **Godot** (Godot's light model per pixel, its
    ambient light, a material's `ROUGHNESS`, `SPECULAR`, `AO` and normal; the default since 0.4.0, the maintainer
-   2026-12-23: with the material maps it looks better than the original's light in every case seen). [implemented]
+   2026-12-23: with the material maps it looks better than the original's light in every case seen; the presets 0 and 1 set
+   the original's, §19). [implemented]
    - *The switch.* The setting writes the define `SADK_GODOT_LIGHT` into `shaders/sadk/settings.gdshaderinc` (§7.3), so
      the shaders compile anew. With it the terrain, the buildings, the streets, the stones, the buoys and the plain
      objects have no `light()` of the game's, and `sadk/lit.gdshaderinc` leaves Godot's ambient light on. The settlers,

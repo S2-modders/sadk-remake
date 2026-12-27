@@ -133,6 +133,13 @@ public sealed class SacrificeResearch
         Running && Def is { } d ? (float)unchecked((uint)(tick - StartTick)) / (float)d.ResearchDuration : 0f;
 
     /// <summary>
+    /// The ticks a running research has left (<c>researchDuration − (tick − start)</c>, as <see cref="RunningSacrifice.RemainingTicks"/>),
+    /// 0 when none runs.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public int RemainingTicks(int tick) => Running && Def is { } d ? unchecked(d.ResearchDuration - tick + StartTick) : 0;
+
+    /// <summary>
     /// <c>SacrificeResearch::IsAtBuilding</c> S 0065fb80: running and naming this building.
     /// </summary>
     public bool IsAtBuilding(EntityId building) => Running && Building == building;

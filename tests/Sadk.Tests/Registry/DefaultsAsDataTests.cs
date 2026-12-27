@@ -196,6 +196,8 @@ namespace Sadk.Tests.Registry
             Assert.Equal(new[] { 15, 10, 50, 10, 16, 10, 20, 8, 30, 20, 12, 20 }, new[] { o.DepotPriority, o.ClearingPriority, o.ForesterPriority,
                 o.ShipyardPriority, o.ShipyardRadius, o.NeedsPriority, o.CatapultPriority, o.CatapultRadius, o.CasernPriority, o.MilitaryPriority,
                 o.MilitaryTargetRadius, o.MilitaryFreeRadius });
+            // S 005a1ac0 asks for twice a building's cost in stock; for a shipyard the plain cost is core.game's own
+            Assert.Equal((2, 1), (o.StockTimes, o.ShipyardStockTimes));
             var l = new AiProfileDef().Limits;
             Assert.Equal(new[] { 10, 40, 20, 19, 2, 5, 5, 40, 10, 40, 20, 25, 48 }, new[] { l.ToolStock, l.StockMargin, l.FreeToolStock, l.CellNeeds,
                 l.ClearingProducers, l.ClearingAmountPerProducer, l.ClearingTimberExtra, l.ForesterStock, l.ForesterLowAmount, l.ForesterHighAmount,

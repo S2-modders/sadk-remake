@@ -329,7 +329,10 @@ public sealed partial class SacrificeSystem : ISaveSection
             var research = p.Research;
             if (research.Running)
                 World.Emit(new SacrificeState(research.Building, SacrificeStateKind.ResearchStarted)
-                    { Definition = research.Definition, Owner = BuildingOf(research.Building)?.Owner ?? p.PlayerIndex });
+                {
+                    Definition = research.Definition, Owner = BuildingOf(research.Building)?.Owner ?? p.PlayerIndex,
+                    RemainingTicks = research.RemainingTicks(World.Tick),
+                });
         }
     }
 

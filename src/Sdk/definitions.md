@@ -801,6 +801,8 @@ The construction requests of a computer player's order owners (docs/remake/mod-a
 
 | Field | Takes | Default | Meaning |
 |---|---|---|---|
+| `StockTimes` | whole number | `2` | How many times its cost (the frame's and the building's) the player's stock must hold before an ordered building is placed (`BuildingConstruction::Update` S 005a1ac0 state 1, twice); default 2. |
+| `ShipyardStockTimes` | whole number | `1` | The same for a shipyard; default 1, core.game's own: the original asks for twice its cost here too (S 005a1ac0), which a realm on a plateau with little wood never holds, so it never gets a ship and stays there. |
 | `DepotPriority` | whole number | `15` | A cell's depot (`CellDepotCreation::Update` S 0059e4c0); default 15. |
 | `ClearingPriority` | whole number | `10` | A cell's woodcutter or stone gatherer (`CellClearing::Update` S 0059d500); default 10. |
 | `ForesterPriority` | whole number | `50` | A cell's forester (`ForesterConstruction::Update` S 005a41d0); default 50. |
