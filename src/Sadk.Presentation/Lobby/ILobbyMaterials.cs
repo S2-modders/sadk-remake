@@ -56,7 +56,7 @@ public sealed record LobbyZoneContext(int Zone, LobbyZoneSettings? Settings, Ren
 /// The lobby world's materials: one <see cref="Material"/> per surface of an object class's mesh. The default is the
 /// original's shaders (<see cref="OriginalLobbyMaterials"/>: <c>lobby_shader.fx</c> and the others the materials file names);
 /// <see cref="DefaultLobbyMaterials"/> is Godot's <c>StandardMaterial3D</c> on the diffuse texture. A mod replaces them by
-/// registering its own with <see cref="LobbyMaterialProviders.Register"/>.
+/// registering its own in <see cref="LobbyMaterialProviders.Registry"/>.
 /// <para>
 /// A surface whose KEX material lists no texture is never drawn (a mesh entry without textures has no technique,
 /// S 00509db0): the view does not ask for its material. The world view builds a surface's material once per object class,

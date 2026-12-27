@@ -439,7 +439,7 @@ public sealed partial class UiCombo : Control, IUiWidget
 public static class DropDownRules
 {
     /// <summary>
-    /// The list's top and how many of its rows show (<paramref name="count"/> when it needs no scroll bar).
+    /// The list's top and how many of its rows show (all of them when it needs no scroll bar).
     /// </summary>
     public readonly record struct Placement(float Top, int Visible);
 

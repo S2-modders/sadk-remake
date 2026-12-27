@@ -408,8 +408,8 @@ scripts: `DoodadSystem.Place`, `RemoveAround`, `CellsAround`; `ResourceSystem.Ki
   values, sized to the map, each plane made at its first write (a player's plane only for the players a mod writes for: the
   slices are the match's in use, not eight by default), behind a typed handle a system fetches once (`GridLayer<T>`: `Set`,
   `Fill`, `Write` mark their tiles, `DirtyTiles`). A map of the remake's format keeps each layer's held planes in a map section
-  of its own (`world.grids.<layer>`, owned by the declaring mod; the editor's Resize moves them, `IMapMove.SourceCell`)
-  [implemented, 0.4.0]. It saves the held planes in its section `world.grids`, writes every declared
+  of its own (`world.grids.<layer>`, owned by the declaring mod; the editor's Resize moves them, `IMapMove.SourceCell`, its Copy,
+  Rotate and Mirror take them along, `IGridLayerType.Carried`) [implemented]. It saves the held planes in its section `world.grids`, writes every declared
   layer into the state hash and into check parts of its own (`world.grids/k`, by the map's area as the map's grids), and lists
   every grid of the map by name in one place (`GridLayerStore.Published`: the original's grids first, each a
   `[PublishedGrid]` whose values stay the map system's and the map part's, then the declared layers): the tick driver's
@@ -425,7 +425,7 @@ scripts: `DoodadSystem.Place`, `RemoveAround`, `CellsAround`; `ResourceSystem.Ki
   section, no part, no patch (`GridLayerTests`).
 
 **[TODO].**
-- What api-15 leaves (`docs/known-bugs.md` "Declared grid layers: what api-15 leaves"): the editor's Copy and Mirror of a
+- What api-15 leaves (`docs/known-bugs.md` "Declared grid layers: what api-15 leaves"): a tool of the editor's that draws a
   declared layer, the client's drawing of a mod's layer.
 
 ### M8. Records, questions and the grid mirror: the read model
@@ -1165,7 +1165,7 @@ Sizes: S an hour, M a day, L several days, XL a round. The dependencies are thos
 | api-12 | B | service containers; presentation slots | M | api-5, api-11 | done: services 39f92e88; presentation rules (M2), first used by the audio (api-37) |
 | api-13 | C | components on every entity, player and the world | L | api-4 | done, 72621dd0; components on screen done (§5.6) |
 | api-14 | C | mod states by name | M | api-6 | done, 72621dd0; the soldiers with api-30 (`military.soldierJobs`) |
-| api-15 | C | declared grid layers | XL | — (the grid patches exist) | done: `map.gridLayer`, the world's store (`World.GridLayers`), saved, hashed, in check parts and grid patches by declaration, the map's grids listed by name with the declared ones, `IMapView.Layer<T>`, object layers by entity kind (`MapLayer.ObjectsOf`, `IMapView.ObjectAt(cell, kind)`, core.game's and the client's readers by kind); the base game's per-player grids sized to the match (a plane per slot that holds one, the save's `Map Exploration` v2), a layer in a map file (a section per layer) and through the editor's Resize; left (backlog rows): the editor's Copy and Mirror of a layer, its drawing (M7 [TODO]) |
+| api-15 | C | declared grid layers | XL | — (the grid patches exist) | done: `map.gridLayer`, the world's store (`World.GridLayers`), saved, hashed, in check parts and grid patches by declaration, the map's grids listed by name with the declared ones, `IMapView.Layer<T>`, object layers by entity kind (`MapLayer.ObjectsOf`, `IMapView.ObjectAt(cell, kind)`, core.game's and the client's readers by kind); the base game's per-player grids sized to the match (a plane per slot that holds one, the save's `Map Exploration` v2), a layer in a map file (a section per layer) and through the editor's Resize, Copy, Rotate and Mirror; left (backlog rows): its drawing (M7 [TODO]) |
 | api-16 | C | the kinds pattern and the simple simulation kinds | L | api-1 | partly (6b8e9edb): order categories, sacrifice modifiers, building buffs, settler and ship buffs, expansion producers, statistics series (on the statistics screen's filter after the eight, 0.4.0), projectile ends (a mod's aimed at a cell, a settler or a building), chest contents; left (backlog row): the client's |
 | api-17 | C | placement classes and street kinds | L | api-16 | done in the simulation (`placement.class`, `net.streetKind`, `net.streetSearch`); left (backlog rows): the street looks, the size mask's bits still read by the computer players |
 | api-18 | C | soldier kinds and ship types | XL | api-16 | done: soldier kinds, ship types; a mod type's look and the base interface's view of the kinds and types in known-bugs.md |
@@ -1213,7 +1213,7 @@ members, entries or behaviour and changes no marked line; the deferrals the main
 | The theme as a document; the panels' readers by element | api-26 | fonts and button styles are registries; `BuildMenuLayout`, `SelectionLayout`, `OptionsLayout` pick their elements in code | additive |
 | The graphics presets | api-36 | `GraphicsPresets` (unmarked) | additive |
 | Closed ports without a reason | api-3, M6 | 27 on the suppression list (`Chests` 8, `Map` 8, `Entities` 5, `MapScript` 5, `Logic` 1) | each opened or closed: additive |
-| Declared grid layers in the editor and on screen | api-15 | Copy and Mirror leave a layer, no tool draws one, the Original format drops it; a mod draws its layer from the mirror | additive |
+| Declared grid layers in the editor and on screen | api-15 | no tool draws a layer, the Original format drops it; a mod draws its layer from the mirror | additive |
 | The match view's own wiring | M11 | the failure screen, the stats readout and `Finished` wired by `MatchView` after the parts | base parts: additive |
 | The lobby's object details | api-38 | the exe's switch over the option's three values | additive |
 | The lobby's rooms on a mod's link | api-42 | a LAN room whole on a mod's link; the lobby's ladder on UDP's socket | a contract for the ladder: additive, a scope question |

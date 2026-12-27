@@ -30,7 +30,7 @@ namespace Sadk.Presentation.Diagnostics;
 /// drawing, where the deferred calls and the interface's redraws run, and "not timed" is what lies in none), the processor time of the
 /// whole process (every thread: the simulation's and the workers' too) in cores, the managed garbage a second with the collections and the longest pause, the methods the runtime compiled and the time
 /// that took (code running for the first time waits for it), the memory (the managed heap, the process, the video memory), what is drawn (draw calls,
-/// triangles, nodes), and under them the rows of whoever registered a source (<see cref="Register"/>: a match its
+/// triangles, nodes), and under them the rows of whoever registered a source (<see cref="Sources"/>: a match its
 /// simulation's).
 /// </para>
 /// <para>

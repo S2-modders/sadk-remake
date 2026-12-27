@@ -350,7 +350,22 @@ internal sealed partial class HeightHistogram : Control
     static readonly Color Water = new(0.24f, 0.55f, 0.99f);
     static readonly Color Land = new(0.94f, 0.58f, 0.17f);
 
-    public HeightStatistics? Data { get; set; }
+    HeightStatistics? data;
+    // the range's ends and the water level as they are written under the bars
+    string low = "", high = "", water = "";
+
+    public HeightStatistics? Data
+    {
+        get => data;
+        set
+        {
+            data = value;
+            if (value is null) return;
+            low = value.Low.ToString("N0", CultureInfo.CurrentCulture);
+            high = value.High.ToString("N0", CultureInfo.CurrentCulture);
+            water = value.WaterLevel.ToString("N0", CultureInfo.CurrentCulture);
+        }
+    }
 
     public int Scope { get; set; }
 
@@ -370,7 +385,8 @@ internal sealed partial class HeightHistogram : Control
         DrawRect(new Rect2(Vector2.Zero, size), new Color(0, 0, 0, 0.3f));
         if (Data is not { } d || Scope >= d.Scopes.Count) return;
         var bins = d.Scopes[Scope].Bins;
-        long top = bins.Length == 0 ? 0 : bins.Max();
+        long top = 0;
+        foreach (var b in bins) top = Math.Max(top, b);
         float plot = size.Y - Axis - 4;
         float w = size.X / bins.Length;
         if (top > 0)
@@ -391,11 +407,9 @@ internal sealed partial class HeightHistogram : Control
         {
             float x = (float)((d.WaterLevel - d.Low) / (double)(d.High - d.Low + 1) * size.X);
             DrawDashedLine(new Vector2(x, 4), new Vector2(x, 4 + plot), new Color(1, 1, 1, 0.55f), 1, 4);
-            string label = d.WaterLevel.ToString("N0", CultureInfo.CurrentCulture);
-            float lw = font.GetStringSize(label, HorizontalAlignment.Left, -1, fontSize).X;
-            DrawString(font, new Vector2(Math.Clamp(x - lw / 2, 40, size.X - lw - 40), baseline), label, HorizontalAlignment.Left, -1, fontSize, new Color(1, 1, 1, 0.7f));
+            float lw = font.GetStringSize(water, HorizontalAlignment.Left, -1, fontSize).X;
+            DrawString(font, new Vector2(Math.Clamp(x - lw / 2, 40, size.X - lw - 40), baseline), water, HorizontalAlignment.Left, -1, fontSize, new Color(1, 1, 1, 0.7f));
         }
-        string low = d.Low.ToString("N0", CultureInfo.CurrentCulture), high = d.High.ToString("N0", CultureInfo.CurrentCulture);
         DrawString(font, new Vector2(2, baseline), low, HorizontalAlignment.Left, -1, fontSize, new Color(1, 1, 1, 0.7f));
         float hw = font.GetStringSize(high, HorizontalAlignment.Left, -1, fontSize).X;
         DrawString(font, new Vector2(size.X - hw - 2, baseline), high, HorizontalAlignment.Left, -1, fontSize, new Color(1, 1, 1, 0.7f));

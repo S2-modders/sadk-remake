@@ -70,6 +70,11 @@ sealed class MirrorOwners(IReadOnlyList<MirrorStart>? starts, int copies)
     int Kept(int slot) => kept.GetValueOrDefault(slot, slot);
 
     /// <summary>
+    /// The slots whose start positions stayed, each with its slot after the Apply.
+    /// </summary>
+    internal IReadOnlyDictionary<int, int> Handed => kept;
+
+    /// <summary>
     /// The player slot after the Apply of a copy's object whose original is a slot's.
     /// </summary>
     internal int Of(int copy, int slot)

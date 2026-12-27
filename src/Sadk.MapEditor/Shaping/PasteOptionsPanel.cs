@@ -187,9 +187,28 @@ public sealed partial class PasteOptionsPanel
             }
             item.Collapsed = !open.Contains(layer);
         }
+        foreach (string layer in GridLayers())
+        {
+            int places = shown?.Layers.Where(l => l.Layer == layer).Sum(l => l.At.Length) ?? 0;
+            string name = GridLayerName(layer);
+            var item = tree.CreateItem(root);
+            item.SetCellMode(0, TreeItem.TreeCellMode.Check);
+            item.SetEditable(0, true);
+            item.SetText(0, places == 0 ? name : $"{name} ({places})");
+            item.SetTooltipText(0, layer);
+            rows[item] = (MapCopy.LayerSwitch(layer), null);
+        }
         filling = false;
         Callable.From(FitTree).CallDeferred();
     }
+
+    // the mods' grid layers a copy takes along: the open map's, and those of the shown copy (a kept one's may be another map's)
+    IEnumerable<string> GridLayers() =>
+        (Context is { } c ? MapCopy.CarriedLayers(c.Session.World).Select(l => l.Layer.Name) : []).Concat(shown?.Layers.Select(l => l.Layer) ?? [])
+            .Distinct().Order(StringComparer.Ordinal);
+
+    // a layer is named by its mod's text of its name, if the mod has one
+    static string GridLayerName(string layer) => Locale.Fetch("!" + layer) is var text && text != "!" + layer ? text : layer;
 
     const int RowHeight = 28, MostRows = 16;
 

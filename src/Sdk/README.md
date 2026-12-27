@@ -2969,7 +2969,12 @@ from their layers. core.game's systems read the map's objects the same way, by t
 
 **In the map file.** A map the editor saves in the remake's format keeps each of your layers' planes in a section of its own
 (`world.grids.<your layer's name>`, owned by your mod; `GridLayerStore.MapSectionOf`), and a world built from that map (the
-editor's, a match's) starts with them. The editor's Resize moves them with the map; a map opened without your mod keeps the
+editor's, a match's) starts with them. The editor's Resize moves them with the map, and its Copy, Rotate and Mirror take them
+along with the ground, as a row of their own in "What is copied" (your text `!<your layer's name>` names it). A layer of entity
+ids stays where it is; override `Carried` when your values name objects some other way. A value that holds a direction turns with
+the ground when you say how: `public override Wind Turned(Wind value, Func<int, int> direction) => value with { Degrees =
+direction(value.Degrees) };` (whole degrees, 0 up the rows, 90 along the columns). An edit of yours writes a layer undoably with
+`MapEditing.SetLayer`. A map opened without your mod keeps the
 section as it is, and an Original-format map has none (Check map lists them). A layer whose name has characters other than
 letters, digits, `.`, `-` and `_` is not kept in the map file.
 

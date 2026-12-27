@@ -31,6 +31,8 @@ internal sealed partial class ResizeCanvas : Control
     Drag drag;
     Vector2 dragFrom;
     ResizePlan? dragPlan;
+    // the start positions' numbers as they are written, kept between the draws
+    readonly List<string> numbers = [];
 
     enum Drag { None, Left, Right, Bottom, Top, BottomLeft, BottomRight, TopLeft, TopRight, Map }
 
@@ -109,7 +111,8 @@ internal sealed partial class ResizeCanvas : Control
         if (!p.Stretch)
         {
             var clip = oldBox.Intersection(newBox);
-            foreach (var r in Outside(oldBox, clip)) DrawRect(r, Cut);
+            Span<Rect2> outside = stackalloc Rect2[4];
+            foreach (var r in outside[..Outside(oldBox, clip, outside)]) DrawRect(r, Cut);
         }
         DrawRect(oldBox, Colors.White with { A = 0.6f }, false, 1);
         DrawRect(newBox, Frame, false, 2);
@@ -117,6 +120,7 @@ internal sealed partial class ResizeCanvas : Control
         // the start positions where they land, with their numbers
         var font = GetThemeDefaultFont();
         var list = starts();
+        while (numbers.Count < list.Count) numbers.Add(NumberOf(numbers.Count + 1));
         for (int i = 0; i < list.Count; i++)
         {
             var to = p.CellToNew(list[i]);
@@ -124,7 +128,7 @@ internal sealed partial class ResizeCanvas : Control
             var at = At((float)gx / 4, (float)gy / 4);
             bool inside = p.InNew(to);
             DrawCircle(at, 6, inside ? new Color(1, 1, 1) : new Color(1, 0.2f, 0.1f));
-            DrawString(font, at + new Vector2(8, 5), (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), HorizontalAlignment.Left, -1, 13,
+            DrawString(font, at + new Vector2(8, 5), numbers[i], HorizontalAlignment.Left, -1, 13,
                 inside ? Colors.White : new Color(1, 0.3f, 0.2f));
         }
         // the old map's centre
@@ -135,17 +139,22 @@ internal sealed partial class ResizeCanvas : Control
         DrawLine(c - new Vector2(0, 9), c + new Vector2(0, 9), Frame, 2);
     }
 
-    static IEnumerable<Rect2> Outside(Rect2 box, Rect2 inner)
+    static string NumberOf(int start) => start.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // the parts of a box outside an inner one, at most four; their count
+    static int Outside(Rect2 box, Rect2 inner, Span<Rect2> parts)
     {
         if (inner.Size.X <= 0 || inner.Size.Y <= 0)
         {
-            yield return box;
-            yield break;
+            parts[0] = box;
+            return 1;
         }
-        if (inner.Position.Y > box.Position.Y) yield return new Rect2(box.Position, new Vector2(box.Size.X, inner.Position.Y - box.Position.Y));
-        if (inner.End.Y < box.End.Y) yield return new Rect2(box.Position.X, inner.End.Y, box.Size.X, box.End.Y - inner.End.Y);
-        if (inner.Position.X > box.Position.X) yield return new Rect2(box.Position.X, inner.Position.Y, inner.Position.X - box.Position.X, inner.Size.Y);
-        if (inner.End.X < box.End.X) yield return new Rect2(inner.End.X, inner.Position.Y, box.End.X - inner.End.X, inner.Size.Y);
+        int n = 0;
+        if (inner.Position.Y > box.Position.Y) parts[n++] = new Rect2(box.Position, new Vector2(box.Size.X, inner.Position.Y - box.Position.Y));
+        if (inner.End.Y < box.End.Y) parts[n++] = new Rect2(box.Position.X, inner.End.Y, box.Size.X, box.End.Y - inner.End.Y);
+        if (inner.Position.X > box.Position.X) parts[n++] = new Rect2(box.Position.X, inner.Position.Y, inner.Position.X - box.Position.X, inner.Size.Y);
+        if (inner.End.X < box.End.X) parts[n++] = new Rect2(inner.End.X, inner.Position.Y, box.End.X - inner.End.X, inner.Size.Y);
+        return n;
     }
 
     static Dictionary<Drag, Vector2> Handles(Rect2 b) => new()

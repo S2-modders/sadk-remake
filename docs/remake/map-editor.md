@@ -1899,8 +1899,15 @@ starts with it, before a save's own planes; a plane of another value size or map
 the section of a mod that is not loaded is kept as every such section is. Resize moves each plane with the map: each value of the
 new map is that of the old cell or vertex it comes from (placed freely the one it lay on, stretched the one nearest to its scaled
 place, as the patterns are: `IMapMove.SourceCell`, `SourceVertex`), zero on the added land; its undo goes back to the old map's
-world with the layers as they were. The editor's tools do not draw a mod's layer, and Copy and Mirror leave the layers as they
-are ([TODO], docs/known-bugs.md). An Original-format map has no sections: Check map lists each layer's section by its id with
+world with the layers as they were. Copy, Rotate and Mirror take a layer along whose values belong to the ground
+(`IGridLayerType.Carried`: every layer but one of entity ids) [implemented: `MapCopy.Layers`, `MapEditing.SetLayer`; tests
+`CarriedLayersTests`]: each a row of its own in "What is copied" (named by its mod's text `!<layer>`, else by its name), its
+values on the copied cells or vertices put down like the patterns; a paste that replaces, and Mirror, empties the layer on its
+places first, one that only adds leaves what is there where the copy holds zero. A value that holds a direction turns by the
+layer's own rule (`IGridLayerType.Turn`). In a mirror a player's plane goes to the player his start position becomes, as his
+buildings do; Copy and Rotate leave each plane its player. All of it is undone with the edit, and a plane the edit made is not
+held afterwards. A kept copy's file holds the values too. The editor's tools do not draw a mod's layer ([TODO],
+docs/known-bugs.md). An Original-format map has no sections: Check map lists each layer's section by its id with
 its planes among what the Original format drops, and an Original save of the map keeps none of them.
 
 **Buildings, ships and chests** [implemented; PROVEN: `PlacedBuildingTests`, `PlacedObjectTests`, `PlacedToolTests`]: three

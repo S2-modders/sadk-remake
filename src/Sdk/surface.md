@@ -1473,11 +1473,11 @@ not marked); the signatures are `api/modapi.txt`.
   `ResizeStep` (since 0.3), `ResourceRule` (since 0.3)
 - `Core.MapEditor.Shaping`: `CliffChange` (since 0.3), `CliffMarks` (since 0.3), `CliffOverlay` (since 0.3),
   `CliffReach` (since 0.3), `CopyCell` (since 0.3), `CopyContent` (since 0.3), `CopyEdge` (since 0.3),
-  `CopyPart` (since 0.4), `CopyVertex` (since 0.3), `DirectionTurn` (since 0.3), `HarbourRouteReport` (since 0.3),
-  `HarbourRoutes` (since 0.3), `HeightPaste` (since 0.3), `KeptCopies` (since 0.3), `MapCopy` (since 0.3),
-  `MapTurn` (since 0.3), `ModelFront` (since 0.5), `ModelFronts` (since 0.5), `NavyMarks` (since 0.3),
-  `NavyOverlay` (since 0.3), `PasteOptions` (since 0.3), `PasteOptionsPanel` (since 0.3), `PastePresets` (since 0.3),
-  `PlacedPaste` (since 0.3), `ShapingState` (since 0.3), `StartMarks` (since 0.3)
+  `CopyLayer` (since 0.5), `CopyPart` (since 0.4), `CopyVertex` (since 0.3), `DirectionTurn` (since 0.3),
+  `HarbourRouteReport` (since 0.3), `HarbourRoutes` (since 0.3), `HeightPaste` (since 0.3), `KeptCopies` (since 0.3),
+  `MapCopy` (since 0.3), `MapTurn` (since 0.3), `ModelFront` (since 0.5), `ModelFronts` (since 0.5),
+  `NavyMarks` (since 0.3), `NavyOverlay` (since 0.3), `PasteOptions` (since 0.3), `PasteOptionsPanel` (since 0.3),
+  `PastePresets` (since 0.3), `PlacedPaste` (since 0.3), `ShapingState` (since 0.3), `StartMarks` (since 0.3)
 - `Sadk.Convert`: `ConversionContext` (since 0.4), `ConversionJob` (since 0.4), `ConversionKind` (since 0.4),
   `ConversionKinds` (since 0.4), `ConversionRegistry` (since 0.4), `ConversionReport` (since 0.4),
   `IJobFactory` (since 0.4), `IgnoreRule` (since 0.4), `InstallIdentity` (since 0.4), `Installation` (since 0.4),

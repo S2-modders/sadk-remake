@@ -124,8 +124,8 @@ public sealed partial class OverlayLabelLayout : Node
             treeChanged = false;
             labels.Clear();
             var nodes = tree.GetNodesInGroup(GroupName);
-            foreach (var n in nodes)
-                if (n is Label3D label) labels.Add(label);
+            for (int i = 0; i < nodes.Count; i++)
+                if (nodes[i] is Label3D label) labels.Add(label);
         }
 
         // A hidden parent can become visible without changing the tree.

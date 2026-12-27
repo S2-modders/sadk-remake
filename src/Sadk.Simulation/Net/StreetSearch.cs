@@ -151,10 +151,8 @@ public sealed class StreetSearch : IAStarStepCost
     /// </summary>
     public int FreeWalkCost(AStarQuery query, GridCell a, GridCell b, int arg) => baseCost.GetStepCost(query, a, b, arg);
 
-    // the path's cells as stamps per map cell, made at the first question of a search (CanSearch begins every search, and
-    // the path does not change during one) and for another list or length; a cell off the map is looked for in the path
-    uint[] inPath = Array.Empty<uint>();
-    uint inPathStamp;
+    // the list and the length whose cells the net's stamps hold (PathCells); the path does not change during a search, and
+    // CanSearch, which begins every search, forgets it
     IReadOnlyList<MapPos>? inPathOf;
     int inPathCount = -1;
 
@@ -173,27 +171,50 @@ public sealed class StreetSearch : IAStarStepCost
                 if (path[i] == cell) return true;
             return false;
         }
-        int width = Map.Width;
-        if (!ReferenceEquals(inPathOf, path) || inPathCount != path.Count) StampPathCells(path, width);
-        return inPath[cell.Y * width + cell.X] == inPathStamp;
-    }
-
-    void StampPathCells(IReadOnlyList<MapPos> path, int width)
-    {
-        int size = width * Map.Height;
-        if (inPath.Length != size)
+        var cells = Net.PathCells;
+        if (!ReferenceEquals(inPathOf, path) || inPathCount != path.Count || !cells.HeldBy(this))
         {
-            inPath = new uint[size];
-            inPathStamp = 0;
+            cells.Stamp(this, path, Map);
+            inPathOf = path;
+            inPathCount = path.Count;
         }
-        if (++inPathStamp == 0)
+        return cells.Has(cell);
+    }
+}
+
+/// <summary>
+/// The cells of a street search's path as stamps per map cell (<see cref="StreetSearch.InPath"/>), one array for all searches
+/// of a net: four bytes a cell, which a planner of its own per player and per call would each hold again (4 MB on a map of
+/// 1,024 x 1,024 cells). It holds one search's path at a time and says whose; the searches run one after the other, over the
+/// map's one set of search nodes (<see cref="MapSystem.SearchNodes"/>). A cell off the map is not in it.
+/// </summary>
+internal sealed class StreetPathCells
+{
+    uint[] stamps = [];
+    uint stamp;
+    int width;
+    StreetSearch? holder;
+
+    public bool HeldBy(StreetSearch search) => ReferenceEquals(holder, search);
+
+    public bool Has(MapPos cell) => stamps[cell.Y * width + cell.X] == stamp;
+
+    public void Stamp(StreetSearch search, IReadOnlyList<MapPos> path, MapSystem map)
+    {
+        holder = search;
+        width = map.Width;
+        int size = width * map.Height;
+        if (stamps.Length != size)
         {
-            Array.Clear(inPath);
-            inPathStamp = 1;
+            stamps = new uint[size];
+            stamp = 0;
+        }
+        if (++stamp == 0)
+        {
+            Array.Clear(stamps);
+            stamp = 1;
         }
         for (int i = 0; i < path.Count; i++)
-            if (Map.InMap(path[i])) inPath[path[i].Y * width + path[i].X] = inPathStamp;
-        inPathOf = path;
-        inPathCount = path.Count;
+            if (map.InMap(path[i])) stamps[path[i].Y * width + path[i].X] = stamp;
     }
 }

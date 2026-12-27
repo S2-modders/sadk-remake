@@ -15,6 +15,12 @@ public sealed partial class StreetNetSystem : IStreetNetView, IStreetNetQueries
 {
     AStar? previewSearch;
     StreetSearch? previewCosts;
+
+    /// <summary>
+    /// The path cells of the net's street searches (<see cref="StreetSearch.InPath"/>).
+    /// </summary>
+    internal StreetPathCells PathCells { get; } = new();
+
     readonly List<GridCell> previewCells = new();
     readonly List<MapPos> previewPath = new();
 

@@ -62,6 +62,24 @@ public interface IGridLayerType
     /// What the values lie on: the cells (the default) or the vertices of the height grid.
     /// </summary>
     GridExtent Extent => GridExtent.Cells;
+
+    /// <summary>
+    /// Whether the values belong to the ground, so that the map editor's Copy, Rotate and Mirror take them along to another place.
+    /// By default every layer's do but one of <see cref="EntityId"/>, whose values name objects that stand where they stand; a
+    /// layer whose values hold such a name inside says false.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool Carried => ElementType != typeof(EntityId);
+
+    /// <summary>
+    /// A carried value (<see cref="Carried"/>) at a place whose ground was turned or mirrored: a value that holds a direction
+    /// changes it in place by <paramref name="direction"/>, which gives for a direction the one it becomes, both in whole degrees
+    /// from 0 to 359 (0 up the rows, 90 along the columns). By default the value stays as it is.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    void Turn(Span<byte> value, Func<int, int> direction)
+    {
+    }
 }
 
 /// <summary>
@@ -76,6 +94,22 @@ public abstract class GridLayerType<T> : IGridLayerType where T : unmanaged
     public virtual bool PerPlayer => false;
 
     public virtual GridExtent Extent => GridExtent.Cells;
+
+    /// <summary>
+    /// Whether the map editor's Copy, Rotate and Mirror take the values along (<see cref="IGridLayerType.Carried"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public virtual bool Carried => typeof(T) != typeof(EntityId);
+
+    /// <summary>
+    /// A carried value where the ground was turned or mirrored (<see cref="IGridLayerType.Turn"/>): <paramref name="direction"/>
+    /// gives for a direction in degrees the one it becomes. By default the value itself.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public virtual T Turned(T value, Func<int, int> direction) => value;
+
+    void IGridLayerType.Turn(Span<byte> value, Func<int, int> direction) =>
+        MemoryMarshal.Write(value, Turned(MemoryMarshal.Read<T>(value), direction));
 }
 
 /// <summary>
@@ -251,6 +285,26 @@ public abstract class GridLayer
     /// </summary>
     internal abstract Span<byte> MakeBytes(int player);
 
+    /// <summary>
+    /// <paramref name="player"/>'s whole plane as bytes to write (row by row, made when it is not held), with
+    /// <paramref name="changed"/> marked for the grid patches: <see cref="GridLayer{T}.Write"/> for a writer that does not know the
+    /// value's type (the map editor's). The caller writes inside that rectangle only.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Span<byte> WriteBytes(GridRect changed, int player = -1)
+    {
+        var bytes = MakeBytes(player);
+        Dirty(PlaneOf(player)).Mark(changed);
+        return bytes;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="player"/>'s plane back: it reads as zeros and is not held (<see cref="Holds"/>), as before its first
+    /// write.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public abstract void Release(int player = -1);
+
     // the dirty tracking of a plane, made with it
     private protected DirtyTiles Dirty(int plane)
     {
@@ -392,6 +446,14 @@ public sealed class GridLayer<T> : GridLayer where T : unmanaged
     }
 
     public override ReadOnlySpan<byte> Bytes(int player = -1) => MemoryMarshal.AsBytes(Values(player));
+
+    public override void Release(int player = -1)
+    {
+        int p = PlaneOf(player);
+        if (planes[p] is null) return;
+        planes[p] = null;
+        Dirty(p).Mark(new GridRect(0, 0, width - 1, height - 1));
+    }
 
     internal override Span<byte> MakeBytes(int player) => MemoryMarshal.AsBytes(PlaneToWrite(PlaneOf(player)).AsSpan());
 }

@@ -83,11 +83,13 @@ public static class MirrorApply
             // what the part holds goes, as much as the sections' rules say a mirror's part loses (CopyClear.Whole); not counted
             MapCopy.Clear(sections, new CopyClear(edit, o, c.Cells.Select(p => p.Target).ToList(), c.Vertices.Select(p => p.Target).ToList(),
                 c.InTarget, whole: true));
+            MapCopy.ClearLayers(edit, o, c.Cells.Select(p => p.Target).ToList(), c.Vertices.Select(p => p.Target).ToList());
             if (cliffs is not null) report.Done += MapCopy.ClearCliffs(edit, cliffs, c.Cells.Select(p => p.Target).ToHashSet());
         }
         var list = rows.Starts && copies.Any(c => c.Numbers is not null) ? MirrorStarts.List(edit, starts, copies, rows, report) : null;
         var owners = new MirrorOwners(list, copies.Count);
         report.Done += owners.HandOver(edit, report);
+        report.Done += MapCopy.HandOverLayers(edit, o, owners.Handed);
         for (int i = 0; i < pulled.Count; i++)
         {
             int copy = i;

@@ -152,6 +152,7 @@ public sealed partial class MapCopy
             cellPlaces.Add((cell, sv.X - centre.X, sv.Y - centre.Y));
         }
         copy.CaptureSections(world, cellPlaces, vertexPlaces);
+        copy.CaptureLayers(world, cellPlaces, vertexPlaces);
         copy.CaptureCliffs(cliffs, seen.Select(c => (c, (c.SampleVertex.X - centre.X, c.SampleVertex.Y - centre.Y))));
         return copy;
     }
@@ -186,6 +187,7 @@ public sealed partial class MapCopy
             cellPlaces.Add((s, sv.X, sv.Y));
         }
         copy.CaptureSections(world, cellPlaces, vertexPlaces);
+        copy.CaptureLayers(world, cellPlaces, vertexPlaces);
         copy.CapturePairCliffs(cliffs, pairs.Where(p => map.InMap(p.Source)));
         return copy;
     }
@@ -237,8 +239,9 @@ public sealed partial class MapCopy
     /// </list>
     /// The original handles one vertex record at a time (its height, its cell's objects, its doodad); the remake puts down all
     /// heights first, then the sections' passes. An entry the registry no longer has is skipped, and so is a section the options
-    /// switch off or a type they leave out (<see cref="PasteOptions.Skipped"/>, the remake's). With <paramref name="cliffs"/> and
-    /// <see cref="PasteOptions.Cliffs"/> the drawn cliffs last (<see cref="Edges"/>). Returns how many things were put down.
+    /// switch off or a type they leave out (<see cref="PasteOptions.Skipped"/>, the remake's). Then the mods' grid layers
+    /// (<see cref="Layers"/>), and with <paramref name="cliffs"/> and <see cref="PasteOptions.Cliffs"/> the drawn cliffs last
+    /// (<see cref="Edges"/>). Returns how many things were put down.
     /// </summary>
     public int Paste(MapEditing edit, IEditorReach reach, MapPos at, PasteOptions o, PlacedPaste? placed = null, CliffMarks? cliffs = null)
     {
@@ -330,8 +333,10 @@ public sealed partial class MapCopy
             }
             var held = brought.ToHashSet();
             done += Clear(sections, new CopyClear(edit, o, brought, vertices, held.Contains, whole: false));
+            done += ClearLayers(edit, o, brought, vertices);
         }
         done += PutSections(sections, paste);
+        done += PutLayers(edit, o, turn, Target, cells, isReached, placed?.Owner);
         if (o.Cliffs && cliffs is not null) done += PutCliffs(edit, cliffs, o.Replace, Target, cells);
         return done;
     }
@@ -406,8 +411,8 @@ public sealed partial class MapCopy
     /// <summary>
     /// The copy as a kept copy's file holds it (version 2): <c>&lt;Copy name radius version&gt;</c> with <c>&lt;V x y h/&gt;</c> for
     /// the vertices, <c>&lt;C x y/&gt;</c> for the cells, a <c>&lt;Part section&gt;</c> per section with an <c>&lt;O x y key
-    /// direction? slot? amount?/&gt;</c> per object (and the section's own values as further attributes), and for the drawn cliffs
-    /// <c>&lt;E ax ay bx by/&gt;</c>. Objects go by their registry key (<see cref="CopyKeys"/>), so a copy outlives a change of ids.
+    /// direction? slot? amount?/&gt;</c> per object (and the section's own values as further attributes), for the drawn cliffs
+    /// <c>&lt;E ax ay bx by/&gt;</c>, and for the mods' grid layers <c>&lt;Layer name player on bytes at values/&gt;</c> per plane. Objects go by their registry key (<see cref="CopyKeys"/>), so a copy outlives a change of ids.
     /// </summary>
     public XElement ToXml()
     {
@@ -430,6 +435,7 @@ public sealed partial class MapCopy
             root.Add(e);
         }
         root.Add(EdgesXml());
+        root.Add(LayersXml());
         return root;
     }
 
@@ -467,6 +473,7 @@ public sealed partial class MapCopy
         }
         else copy.ReadVersion1(root, registry);
         copy.ReadEdges(root);
+        copy.ReadLayers(root);
         return copy;
     }
 

@@ -187,6 +187,14 @@ thread's exact bytes per frame, and a frame without records shows the nodes' own
 `FrameGarbageTests` count the bytes of the interface's Godot-free per-frame calls with `GC.GetAllocatedBytesForCurrentThread`,
 which stay at 0. What is still made per record is listed in `docs/known-bugs.md` ("GC: the client's garbage").
 
+What the camera costs, by the allocation bench (`--alloc-bench`, 2026-12-27, an Intel UHD 630 at 1920 x 1080, the match running
+at speed 1): moving over the terrain makes hardly any garbage. On a megagrid match at tick 400,000 the main thread's median frame
+makes 2.3 KB standing still, 2.9 KB panning over new ground, 3.4 KB over ground seen before, 2.8 KB zooming and 3.0 KB panning at the
+farthest zoom step (0.9 KB with the simulation held); standing still on Ship Ahoi it makes 0.7 KB. Eight seconds of it bring one
+gen0 collection of about 20 ms with that match's heap of 2 GB. The frames that make more are single ones: a tile of the
+ground's normals or layers that changes for the first time keeps its layer from then on (`TiledTexture.Upload`, 675 KB once per tile), and a
+view of new ground fills the pools it needs. Most of what is left comes from the simulation's records.
+
 ### 3.5 Record consumers on the main thread
 
 The main thread takes a frame's tick records in their order (`SimDriver._Process`: `MatchEvents.Publish` for each record, then

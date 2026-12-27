@@ -11,7 +11,8 @@ static partial class Program
     /// <summary>
     /// <c>--ai</c>: what each computer player waits for, at the end of a run: the stage of its build order, its tools and
     /// soldiers in stock, the expansion request in work with its age, the military building creation's order, the resource
-    /// system's queue, then per wanted good its needs (all, placed in a cell, queued with the resource system), its
+    /// system's queue, its ship construction (the order, its harbours with the sea routes, its ships and whether a shipyard found
+    /// a place), then per wanted good its needs (all, placed in a cell, queued with the resource system), its
     /// productions, its stock and the owned resource cells of its mining good; last its construction sites with what they hold
     /// and wait for.
     /// </summary>
@@ -40,6 +41,12 @@ static partial class Program
                           $"target {Request(creation.Target)}, cooldown {creation.CooldownTicks}, attempt {creation.AttemptIndex}; " +
                           $"casern: switch {p.CasernPlacementEnabled}, order {(p.Military.Casern.Order.IsValid ? $"at {p.Military.Casern.Order.CellPos}" : "none")}; " +
                           $"resource queue: {string.Join(", ", p.ResourceAi.Queue.Select(n => Good(n.GoodId)))}");
+        var ships = p.Construction.Ships;
+        Console.WriteLine($"  ships: switch {p.ShipConstructionEnabled}, shipyard {Building(ships.ShipyardType)}, order " +
+                          $"{(ships.Order.IsValid ? $"at {ships.Order.Pos}, {p.Now - ships.Order.Timestamp:F0} s old" : "none")}; harbours: " +
+                          (string.Join("; ", p.Harbors.Values.Select(h => $"{h.Cell}{(p.ForbiddenHarborPositions.Contains(h.Cell) ? " forbidden" : "")}, " +
+                              $"routes {ships.CountSeaRoutesOnContinent(h.ContinentId)}, own ships {ships.CountOwnShipsOnContinent(h.ContinentId)}" +
+                              (p.Cells.At(GridPos.CellOf(h.Cell)) is not { } at ? ", no cell" : $"{(at.IsFull(ships.ShipGood) ? ", no place found" : "")}{(at.HasFreeProductionOfType(ships.ShipGood) ? ", a shipyard stands" : "")}"))) is { Length: > 0 } all ? all : "none"));
         foreach (var g in p.NeedsA.Values.Concat(p.NeedsB.Values).GroupBy(n => n.GoodId).OrderBy(g => Good(g.Key), StringComparer.Ordinal))
         {
             int mining = p.Data.Good(g.Key) is { MiningGood: not null } ? p.MiningGoodOf(g.First()) : -1;

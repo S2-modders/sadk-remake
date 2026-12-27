@@ -317,6 +317,9 @@ public sealed partial class DisplayPass : CanvasLayer
         mirrored.Depth.Enabled = reflected;
         if (kinds != new Vector2(main.Kind, mirrored.Kind)) RenderGlobals.Set("sadk_display_samples", kinds = new Vector2(main.Kind, mirrored.Kind));
         bool others = false;
+        // every view's place first: a picture made anew for one of them has places for all, and those before it take theirs again
+        for (int i = 0; i < attached.Count; i++)
+            if (attached[i].Drawing && MakePlace(attached[i])) i = -1;
         foreach (var v in attached)
             if (v.Drawing)
             {
@@ -408,32 +411,37 @@ public sealed partial class DisplayPass : CanvasLayer
         return new Rect2(lo, hi.Min(Vector2.One) - lo);
     }
 
-    // an attached view's picture of this frame: its row of matrices, its place in the depth picture, and one drawing
+    // An attached view's place in the depth picture the views share, side by side; a place is not given back before the picture
+    // is made anew. True when it was, and the other views' places are in the old one.
+    bool MakePlace(DisplayView v)
+    {
+        var size = v.Viewport.Size;
+        if (size.X <= 0 || size.Y <= 0 || v.Size == size && v.Picture is not null && v.Picture == others) return false;
+        bool anew = others is null || othersUsed + size.X > others.Size.X || size.Y > others.Size.Y;
+        if (anew)
+        {
+            if (others is { } gone) retired.Add((gone, 2));
+            int width = size.X, height = size.Y;
+            foreach (var o in attached)
+                if (o != v && o.Picture is not null)
+                {
+                    width += o.Size.X;
+                    height = Math.Max(height, o.Size.Y);
+                }
+            others = new DepthPicture(new Vector2I(Math.Max(512, width), Math.Max(256, height)), true);
+            othersUsed = 0;
+            RenderGlobals.Set("sadk_display_views_depth", others.View);
+        }
+        v.Into(others!, new Vector2I(othersUsed, 0), size);
+        othersUsed += size.X;
+        return anew;
+    }
+
+    // an attached view's picture of this frame: its row of matrices and one drawing
     void Draw(DisplayView v)
     {
         var size = v.Viewport.Size;
         if (size.X <= 0 || size.Y <= 0) return;
-        if (v.Size != size || v.Picture is null || v.Picture != others)
-        {
-            // side by side; a place is not given back before the picture is made anew
-            int needed = othersUsed + size.X;
-            if (others is null || needed > others.Size.X || size.Y > others.Size.Y)
-            {
-                if (others is { } gone) retired.Add((gone, 2));
-                int width = size.X, height = size.Y;
-                foreach (var o in attached)
-                    if (o != v && o.Picture is not null)
-                    {
-                        width += o.Size.X;
-                        height = Math.Max(height, o.Size.Y);
-                    }
-                others = new DepthPicture(new Vector2I(Math.Max(512, width), Math.Max(256, height)), true);
-                othersUsed = 0;
-                RenderGlobals.Set("sadk_display_views_depth", others.View);
-            }
-            v.Into(others, new Vector2I(othersUsed, 0), size);
-            othersUsed += size.X;
-        }
         if (rows is null || rows.GetHeight() <= v.Number)
         {
             int height = Math.Max(4, rows is null ? 0 : rows.GetHeight() * 2);

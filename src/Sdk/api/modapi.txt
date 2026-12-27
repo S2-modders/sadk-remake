@@ -989,6 +989,7 @@ System.Collections.Generic.List<Sadk.Engine.Simulation.MapPos>? Core.Game.Editin
 System.Collections.Generic.List<Sadk.Engine.Simulation.MapPos>? Core.Game.Editing.MapEditing.FindRouteLeg(Sadk.Engine.Simulation.MapPos start, Sadk.Engine.Simulation.MapPos end, Core.Game.Navy.ShipRoute? own = null, System.Collections.Generic.IReadOnlySet<Sadk.Engine.Simulation.MapPos>? blocked = null)
 System.IDisposable Core.Game.Editing.MapEditing.DeferWater()
 System.Int32 Core.Game.Editing.MapEditing.AddStartPosition(Sadk.Engine.Simulation.MapPos cell)
+System.Int32 Core.Game.Editing.MapEditing.SetLayer(Sadk.Engine.Simulation.GridLayer layer, System.Int32 player, System.ReadOnlySpan<System.Int32> at, System.ReadOnlySpan<System.Byte> values)
 System.Int32 Core.Game.Editing.MapEditing.WaterPreset { get; }
 System.Int32? Core.Game.Editing.MapEditing.DirectionOf(Sadk.Engine.Simulation.EntityId id)
 System.Int32? Core.Game.Editing.MapEditing.DownhillAt(Sadk.Engine.Simulation.FinePos v)
@@ -12718,6 +12719,14 @@ System.Int32 Core.MapEditor.Shaping.CopyEdge.AX { get; init; }
 System.Int32 Core.MapEditor.Shaping.CopyEdge.AY { get; init; }
 System.Int32 Core.MapEditor.Shaping.CopyEdge.BX { get; init; }
 System.Int32 Core.MapEditor.Shaping.CopyEdge.BY { get; init; }
+type sealed record Core.MapEditor.Shaping.CopyLayer : System.IEquatable<Core.MapEditor.Shaping.CopyLayer>
+Core.MapEditor.Shaping.CopyLayer.ctor(System.String Layer, System.Int32 Player, Sadk.Engine.Simulation.GridExtent Extent, System.Int32 ElementBytes, System.Int32[] At, System.Byte[] Values)
+Sadk.Engine.Simulation.GridExtent Core.MapEditor.Shaping.CopyLayer.Extent { get; init; }
+System.Byte[] Core.MapEditor.Shaping.CopyLayer.Values { get; init; }
+System.Int32 Core.MapEditor.Shaping.CopyLayer.ElementBytes { get; init; }
+System.Int32 Core.MapEditor.Shaping.CopyLayer.Player { get; init; }
+System.Int32[] Core.MapEditor.Shaping.CopyLayer.At { get; init; }
+System.String Core.MapEditor.Shaping.CopyLayer.Layer { get; init; }
 type sealed record Core.MapEditor.Shaping.CopyPart : System.IEquatable<Core.MapEditor.Shaping.CopyPart>
 Core.MapEditor.Shaping.CopyPart.ctor(System.String Section, System.Collections.Generic.List<Core.MapEditor.Objects.CopyObject> Objects)
 System.Collections.Generic.List<Core.MapEditor.Objects.CopyObject> Core.MapEditor.Shaping.CopyPart.Objects { get; init; }
@@ -12760,6 +12769,7 @@ System.Collections.Generic.IReadOnlyList<Core.MapEditor.Objects.CopyObject> Core
 System.Collections.Generic.List<Core.MapEditor.Shaping.CopyCell> Core.MapEditor.Shaping.MapCopy.Cells { get; }
 System.Collections.Generic.List<Core.MapEditor.Shaping.CopyContent> Core.MapEditor.Shaping.MapCopy.Contents(Sadk.Engine.Registry.Registry? registry)
 System.Collections.Generic.List<Core.MapEditor.Shaping.CopyEdge> Core.MapEditor.Shaping.MapCopy.Edges { get; }
+System.Collections.Generic.List<Core.MapEditor.Shaping.CopyLayer> Core.MapEditor.Shaping.MapCopy.Layers { get; }
 System.Collections.Generic.List<Core.MapEditor.Shaping.CopyPart> Core.MapEditor.Shaping.MapCopy.Parts { get; }
 System.Collections.Generic.List<Core.MapEditor.Shaping.CopyVertex> Core.MapEditor.Shaping.MapCopy.Vertices { get; }
 System.Int32 Core.MapEditor.Shaping.MapCopy.BaseHeight { get; }
@@ -12776,9 +12786,12 @@ static Core.MapEditor.Shaping.MapCopy Core.MapEditor.Shaping.MapCopy.CaptureCell
 static Core.MapEditor.Shaping.MapCopy Core.MapEditor.Shaping.MapCopy.CapturePairs(Sadk.Engine.Simulation.World world, System.Collections.Generic.IEnumerable<System.ValueTuple<Sadk.Engine.Simulation.FinePos, Sadk.Engine.Simulation.FinePos>> vertices, System.Collections.Generic.IEnumerable<System.ValueTuple<Sadk.Engine.Simulation.MapPos, Sadk.Engine.Simulation.MapPos>> cells, Core.MapEditor.Shaping.CliffMarks? cliffs = null)
 static Core.MapEditor.Shaping.MapCopy Core.MapEditor.Shaping.MapCopy.FromXml(System.Xml.Linq.XElement root, Sadk.Engine.Registry.Registry? registry = null)
 static Core.MapEditor.Shaping.MapCopy? Core.MapEditor.Shaping.MapCopy.FromCopyPasteDat(System.Byte[] data, Sadk.Engine.Registry.Registry registry, System.String name)
+static System.Collections.Generic.IEnumerable<Sadk.Engine.Simulation.GridLayer> Core.MapEditor.Shaping.MapCopy.CarriedLayers(Sadk.Engine.Simulation.World world)
 static System.Int32 Core.MapEditor.Shaping.MapCopy.Clear(System.Collections.Generic.IEnumerable<Core.MapEditor.Objects.ObjectSection> sections, Core.MapEditor.Objects.CopyClear clear)
 static System.Int32 Core.MapEditor.Shaping.MapCopy.ClearCliffs(Core.Game.Editing.MapEditing edit, Core.MapEditor.Shaping.CliffMarks marks, System.Collections.Generic.IReadOnlySet<Sadk.Engine.Simulation.MapPos> cells)
+static System.Int32 Core.MapEditor.Shaping.MapCopy.ClearLayers(Core.Game.Editing.MapEditing edit, Core.MapEditor.Shaping.PasteOptions o, System.Collections.Generic.IReadOnlyCollection<Sadk.Engine.Simulation.MapPos> cells, System.Collections.Generic.IReadOnlyCollection<Sadk.Engine.Simulation.FinePos> vertices)
 static System.Int32 Core.MapEditor.Shaping.MapCopy.DirectionTo(Sadk.Engine.Simulation.MapPos from, Sadk.Engine.Simulation.MapPos to)
+static System.String Core.MapEditor.Shaping.MapCopy.LayerSwitch(System.String layer)
 static System.ValueTuple<System.Int32, System.Int32> Core.MapEditor.Shaping.MapCopy.Turned(System.Int32 x, System.Int32 y, Core.MapEditor.Shaping.PasteOptions o)
 type sealed class Core.MapEditor.Shaping.MapTurn
 Core.MapEditor.Shaping.MapCopy Core.MapEditor.Shaping.MapTurn.Capture(Sadk.Engine.Simulation.World world, Core.MapEditor.Shaping.CliffMarks? cliffs = null)
@@ -15398,8 +15411,10 @@ System.Int32 Sadk.Engine.Simulation.GridLayer.ElementBytes { get; }
 System.Int32 Sadk.Engine.Simulation.GridLayer.Height { get; }
 System.Int32 Sadk.Engine.Simulation.GridLayer.PlaneCount { get; }
 System.Int32 Sadk.Engine.Simulation.GridLayer.Width { get; }
+System.Span<System.Byte> Sadk.Engine.Simulation.GridLayer.WriteBytes(Sadk.Engine.Simulation.GridRect changed, System.Int32 player = -1)
 abstract System.Boolean Sadk.Engine.Simulation.GridLayer.Holds(System.Int32 player = -1)
 abstract System.ReadOnlySpan<System.Byte> Sadk.Engine.Simulation.GridLayer.Bytes(System.Int32 player = -1)
+abstract System.Void Sadk.Engine.Simulation.GridLayer.Release(System.Int32 player = -1)
 override System.String Sadk.Engine.Simulation.GridLayer.ToString()
 type sealed class Sadk.Engine.Simulation.GridLayerStore
 Sadk.Engine.Simulation.GridLayer<Sadk.Engine.Simulation.EntityId>? Sadk.Engine.Simulation.GridLayerStore.ObjectsOf(Sadk.Engine.Simulation.EntityKind kind)
@@ -15420,7 +15435,9 @@ type abstract class Sadk.Engine.Simulation.GridLayerType<T> : Sadk.Engine.Simula
 System.Type Sadk.Engine.Simulation.GridLayerType<T>.ElementType { get; }
 protected Sadk.Engine.Simulation.GridLayerType<T>.ctor()
 virtual Sadk.Engine.Simulation.GridExtent Sadk.Engine.Simulation.GridLayerType<T>.Extent { get; }
+virtual System.Boolean Sadk.Engine.Simulation.GridLayerType<T>.Carried { get; }
 virtual System.Boolean Sadk.Engine.Simulation.GridLayerType<T>.PerPlayer { get; }
+virtual T Sadk.Engine.Simulation.GridLayerType<T>.Turned(T value, System.Func<System.Int32, System.Int32> direction)
 type static class Sadk.Engine.Simulation.GridLayerTypes
 const System.String Sadk.Engine.Simulation.GridLayerTypes.Registry = "map.gridLayer"
 type sealed class Sadk.Engine.Simulation.GridLayer<T> : Sadk.Engine.Simulation.GridLayer
@@ -15434,6 +15451,7 @@ T Sadk.Engine.Simulation.GridLayer<T>.At(System.Int32 x, System.Int32 y, System.
 T Sadk.Engine.Simulation.GridLayer<T>.Item[Sadk.Engine.Simulation.MapPos c] { get; }
 override System.Boolean Sadk.Engine.Simulation.GridLayer<T>.Holds(System.Int32 player = -1)
 override System.ReadOnlySpan<System.Byte> Sadk.Engine.Simulation.GridLayer<T>.Bytes(System.Int32 player = -1)
+override System.Void Sadk.Engine.Simulation.GridLayer<T>.Release(System.Int32 player = -1)
 type record struct Sadk.Engine.Simulation.GridRect : System.IEquatable<Sadk.Engine.Simulation.GridRect>
 Sadk.Engine.Simulation.GridRect Sadk.Engine.Simulation.GridRect.Clamp(System.Int32 width, System.Int32 height)
 Sadk.Engine.Simulation.GridRect Sadk.Engine.Simulation.GridRect.Include(Sadk.Engine.Simulation.MapPos p)
@@ -15604,7 +15622,9 @@ default Sadk.Engine.Simulation.CommandResult Sadk.Engine.Simulation.IGameCommand
 type interface Sadk.Engine.Simulation.IGridLayerType [Slot("map.gridLayer", Pieces = true)]
 System.Type Sadk.Engine.Simulation.IGridLayerType.ElementType { get; }
 default Sadk.Engine.Simulation.GridExtent Sadk.Engine.Simulation.IGridLayerType.Extent { get; }
+default System.Boolean Sadk.Engine.Simulation.IGridLayerType.Carried { get; }
 default System.Boolean Sadk.Engine.Simulation.IGridLayerType.PerPlayer { get; }
+default System.Void Sadk.Engine.Simulation.IGridLayerType.Turn(System.Span<System.Byte> value, System.Func<System.Int32, System.Int32> direction)
 type interface Sadk.Engine.Simulation.IGroupMembershipRule [Slot("transport.groupMembership")]
 System.Single? Sadk.Engine.Simulation.IGroupMembershipRule.Admit(in Sadk.Engine.Simulation.GroupMembershipQuery query)
 type interface Sadk.Engine.Simulation.IGrowthView [Streamed([typeof(Sadk.Engine.Simulation.DepositShown), typeof(Sadk.Engine.Simulation.DepositGrowthChanged)])]

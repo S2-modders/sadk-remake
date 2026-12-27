@@ -111,7 +111,7 @@ public sealed class FrameLoop
     [Sadk.Engine.HotPath]
     public void Start(int count, Action<int> body, int spared = 0)
     {
-        (this.count, this.body, next) = (count, body, 0);
+        (this.count, this.body, next, failed) = (count, body, 0, null);
         Volatile.Write(ref inside, 0);
         int wanted = Math.Min(helpers.Length, count - spared);
         for (int i = 0; i < wanted; i++)

@@ -127,10 +127,13 @@ internal sealed partial class PictureStudio : SubViewport
             return;
         }
         idle = 0;
-        foreach (var s in subjects)
+        for (int i = 0; i < subjects.Count; i++)
         {
+            var s = subjects[i];
             int cell = drawing.Count;
+#pragma warning disable SADK1007 // one per picture made, handed on with it
             var from = new List<PictureSource>();
+#pragma warning restore SADK1007
             if (cell < Columns * Rows && Place(s, cell, from)) drawing.Add((s, cell, from));
             else done(s, null, from);
         }

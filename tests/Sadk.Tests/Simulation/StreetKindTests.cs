@@ -232,6 +232,32 @@ public sealed class StreetKindTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The searches of a net keep their paths' cells in one array (<see cref="StreetPathCells"/>): two that are asked by turns
+    /// each answer for their own path, also when it grew in between or lies off the map.
+    /// </summary>
+    [Fact]
+    public void SearchesAskedByTurnsKnowTheirOwnPath()
+    {
+        var world = PlacementTests.Build();
+        var net = world.System<StreetNetSystem>();
+        var paths = new[] { new List<MapPos> { new(3, 3), new(4, 3), new(-1, 2) }, new List<MapPos> { new(4, 3), new(5, 4) } };
+        var searches = paths.Select(p =>
+        {
+            var s = new StreetSearch(net);
+            s.SetFrom(0, StreetType.Land, p, EntityId.None);
+            return s;
+        }).ToArray();
+        for (int round = 0; round < 3; round++)
+        {
+            for (int y = -1; y < 8; y++)
+                for (int x = -1; x < 8; x++)
+                    for (int k = 0; k < 2; k++)
+                        Assert.True(paths[k].Contains(new MapPos(x, y)) == searches[k].InPath(new MapPos(x, y)), $"round {round}, path {k}, {x}, {y}");
+            paths[round % 2].Add(new MapPos(6, 5 + round % 2));
+        }
+    }
+
+    /// <summary>
     /// The old code against the kinds' searches on one shipped map after computer play: the land, water and sea searches from
     /// every flag to the cells around it; three seconds of both first, then nine pairs, each code first in every other pair.
     /// Runs only with <c>SADK_BENCH</c> set (in Release); prints the medians and the spread of each and asserts nothing.

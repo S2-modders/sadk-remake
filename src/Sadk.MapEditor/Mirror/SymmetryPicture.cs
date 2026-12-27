@@ -17,6 +17,15 @@ internal sealed partial class SymmetryPicture(Func<MirrorPlan> plan, bool large)
     static readonly Color Ink = new(0.07f, 0.09f, 0.14f);
     static readonly Color Edge = new(0.07f, 0.09f, 0.14f, 0.45f);
 
+    // each part's outline on the picture, kept between the draws (Godot takes a polygon as an array of its exact length)
+    readonly List<Vector2[]> outlines = [];
+
+    Vector2[] Points(int part, int count)
+    {
+        while (outlines.Count <= part) outlines.Add([]);
+        return outlines[part].Length == count ? outlines[part] : outlines[part] = new Vector2[count];
+    }
+
     /// <summary>
     /// A part was clicked (the large picture).
     /// </summary>
@@ -41,11 +50,14 @@ internal sealed partial class SymmetryPicture(Func<MirrorPlan> plan, bool large)
         if (Frame(p) is not { } f) return;
         for (int k = 0; k < p.Parts; k++)
         {
-            var points = p.Outline(k).Select(q => At(f, q.X, q.Y)).ToArray();
-            if (points.Length < 3) continue;
+            var outline = p.Outline(k);
+            if (outline.Count < 3) continue;
+            var points = Points(k, outline.Count);
+            for (int i = 0; i < points.Length; i++) points[i] = At(f, outline[i].X, outline[i].Y);
             var fill = k == p.Original ? MirrorMode.Source with { A = 0.92f } : MirrorMode.Target with { A = p.Targets[k] ? 0.85f : 0.28f };
             DrawColoredPolygon(points, fill);
-            DrawPolyline([.. points, points[0]], Edge, 1, true);
+            DrawPolyline(points, Edge, 1, true);
+            DrawLine(points[^1], points[0], Edge, 1, true);
         }
         var centre = At(f, p.Fit.C / 2.0, p.Fit.D / 2.0);
         if (large) Letters(p, f, centre);
@@ -156,6 +168,8 @@ internal sealed partial class SymmetryPicture(Func<MirrorPlan> plan, bool large)
 /// </summary>
 internal sealed partial class LinesIcon(MirrorSymmetry symmetry) : Control
 {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1004",
+        Justification = "an icon is drawn when its button is made, resized or themed, not every frame")]
     public override void _Draw()
     {
         var c = Size / 2;

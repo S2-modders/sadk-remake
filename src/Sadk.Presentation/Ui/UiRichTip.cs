@@ -6,7 +6,7 @@ namespace Sadk.Presentation.Ui;
 
 /// <summary>
 /// The kinds of the original's rich tips (<c>Tooltip::CreateByKind</c> S 0062bc70 kinds 0..4), named by their templates
-/// (<c>Tooltip::Open</c> S 006464c0); the keys of <see cref="UiTips.RegisterProvider"/>.
+/// (<c>Tooltip::Open</c> S 006464c0); the keys of <see cref="UiTips.Providers"/>.
 /// </summary>
 public static class RichTipKinds
 {

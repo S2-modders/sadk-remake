@@ -99,3 +99,18 @@ public sealed class GridWriter : SimSystem
         }
     }
 }
+
+/// <summary>
+/// A wind per cell: its direction in degrees and its strength. What a copy that is turned or mirrored turns with it
+/// (<see cref="GridLayerType{T}.Turned"/>).
+/// </summary>
+[SlotImplementation(Name)]
+public sealed class WindLayer : GridLayerType<Wind>
+{
+    public const string Name = "gridtest.wind";
+
+    public override Wind Turned(Wind value, Func<int, int> direction) =>
+        value.Strength == 0 ? value : value with { Degrees = (short)direction(value.Degrees) };
+}
+
+public readonly record struct Wind(short Degrees, short Strength);

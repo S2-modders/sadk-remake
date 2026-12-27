@@ -259,7 +259,10 @@ public abstract class EditDialog : IDisposable
         Context.MapEdited += MapEdited;
         Context.Session.Selection.Changed += SelectionChanged;
         parent.AddChild(window);
-        window.PopupCentered(Size);
+        // no larger than the screen leaves room for with the title bar on it: the content scrolls
+        int title = window.GetThemeConstant("title_height");
+        window.PopupCentered(parent.GetViewport() is { } screen
+            ? Size.Min((Vector2I)screen.GetVisibleRect().Size - new Vector2I(16, 2 * title + 8)).Max(Vector2I.One) : Size);
         if (BesideTheView && parent.GetViewport() is { } view)
         {
             var area = view.GetVisibleRect().Size;
