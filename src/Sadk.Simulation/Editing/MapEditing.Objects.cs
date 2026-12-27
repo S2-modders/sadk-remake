@@ -120,7 +120,7 @@ public sealed partial class MapEditing
     /// <see cref="CanPlaceDeposit"/> once the deposit of the cell is taken away (Add with "allow replacements"): the bit that deposit
     /// holds (0x80, <c>Deposit::dtor</c> S 005430a0) is not asked. The same answer without a deposit there.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool CanReplaceDeposit(MapPos cell, RegistryEntry type)
     {
         if (!Settle() || type.Definition is not DepositDef def || !Map.InMap(cell)) return false;
@@ -132,7 +132,7 @@ public sealed partial class MapEditing
     /// The vertex <see cref="AddDeposit"/> would draw a deposit of the type at now, on the cell
     /// (<see cref="ResourceSystem.NextVertexOf"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public FinePos NextDepositVertex(RegistryEntry type, MapPos cell) => resources.NextVertexOf(type, cell);
 
     /// <summary>
@@ -202,7 +202,7 @@ public sealed partial class MapEditing
     /// <see cref="CanPlaceDoodad(RegistryEntry, FinePos)"/> once the doodad of the place (<see cref="DoodadAt"/>) is taken away (Add with
     /// "allow replacements"). The same answer without a doodad there.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool CanReplaceDoodad(RegistryEntry type, FinePos at) => CanPlaceDoodad(type, at, replace: true);
 
     bool CanPlaceDoodad(RegistryEntry type, FinePos at, bool replace)
@@ -233,7 +233,7 @@ public sealed partial class MapEditing
     /// cell walkable (<see cref="IsWalkable"/>) without the bits they hold (a spawn point 0x400, a blocking deposit 0x1). The
     /// same answer with neither there.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool CanReplaceSpawn(MapPos cell)
     {
         if (!Settle() || !Map.InMap(cell)) return false;

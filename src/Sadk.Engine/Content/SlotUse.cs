@@ -97,7 +97,7 @@ public sealed class SlotUse : Freezable
     /// Whether <paramref name="other"/> says the same: the name, the parameters (their names compare without case, their order
     /// does not count) and the children in their order.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool Says(SlotUse other)
     {
         if (ReferenceEquals(this, other)) return true;

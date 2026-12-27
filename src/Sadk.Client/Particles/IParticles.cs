@@ -34,7 +34,7 @@ public interface IParticles
     /// A one-shot placed and turned in the world by <paramref name="at"/>: its rotation turns the particles' start offsets and
     /// velocities (a strike's spray towards the striker). A service that does not know it starts the effect unturned.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     IEffectHandle? OneShot(string effect, Transform3D at) => OneShot(effect, at.Origin);
 
     /// <summary>
@@ -54,7 +54,7 @@ public interface IParticles
     /// in flight finishes where it is. Whoever frees such a node calls it first; without it the particles go with the node in one
     /// frame.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     void LetGo(Node3D owner) { }
 
     /// <summary>

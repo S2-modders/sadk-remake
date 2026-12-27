@@ -637,8 +637,10 @@ public sealed class TinCatLobbyClient : IDisposable
     {
         State = LobbyClientState.LoggedIn;
         // Skip character selection and village entry: ask who the account plays as, then immediately subscribe to hosted multiplayer
-        // games (type 5) and request referee server assignment (type 4 / subtype 4).
-        SendComm(72, new Dictionary<string, object?>
+        // games (type 5) and request referee server assignment (type 4 / subtype 4). An account whose name is not plain ASCII is
+        // not asked about, so it gets no character either and plays as itself (AvatarId): the community's lobby reads such a name
+        // with a replacement character, which it cannot write into the row of a character, and drops the connection.
+        if (System.Text.Ascii.IsValid(Username)) SendComm(72, new Dictionary<string, object?>
         {
             ["char_id"] = 0u,
             ["name"] = null,

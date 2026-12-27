@@ -175,7 +175,7 @@ public sealed class CopyPaste
     /// </list>
     /// A copy put down as it was taken keeps both.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public (RegistryEntry Type, int? Direction) Turned(RegistryEntry type, int? direction)
     {
         if (Options.Fronts is not { } fronts || Turn == DirectionTurn.None) return (type, Turn.Of(direction));

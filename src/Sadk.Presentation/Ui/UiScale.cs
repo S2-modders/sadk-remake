@@ -1,4 +1,5 @@
 using Godot;
+using Sadk.Engine.Settings;
 using Sadk.Presentation.Settings;
 
 namespace Sadk.Presentation.Ui;
@@ -8,7 +9,8 @@ namespace Sadk.Presentation.Ui;
 /// layout and text that many times larger while the 3D view keeps the window's full resolution. The original draws its
 /// layouts at their real pixels (it has no virtual resolution), so on a screen with many pixels per inch, a Retina screen
 /// most of all, its interface comes out small; <see cref="InterfaceSettings.Size"/> sets the scale, and its default, Auto,
-/// takes the screen's own (<see cref="Auto"/>). The remake's: the original has no such setting.
+/// takes the screen's own (<see cref="Auto"/>). Either is held down to what the window has room for (<see cref="Limit"/>). The
+/// remake's: the original has no such setting.
 /// </summary>
 public static class UiScale
 {
@@ -66,13 +68,38 @@ public static class UiScale
         return 1;
     }
 
+    /// <summary>
+    /// The room the interface needs in its own units: the options' frame (<c>menuoptions.xml</c>, 1024 × 768), the largest of the
+    /// original's panels and the one the size is changed in.
+    /// </summary>
+    public static readonly Vector2I Room = new(1024, 768);
+
+    /// <summary>
+    /// The largest scale at which a window of <paramref name="window"/> pixels still has <see cref="Room"/>: a step of the setting
+    /// (1.25 at 1920 × 1080, 1.75 at 2560 × 1440, 2.5 at 3840 × 2160), at least 1. A step more cuts the options' frame at the top and
+    /// the bottom, two take its tabs and its close button off the screen, and with them the way back; Windows' own scaling of a small
+    /// screen is often beyond it.
+    /// </summary>
+    public static float Limit(Vector2I window)
+    {
+        float fits = Math.Min(window.X / (float)Room.X, window.Y / (float)Room.Y);
+        float limit = 1;
+        foreach (int step in SettingsSchema.Of<InterfaceSettings>().Find(nameof(InterfaceSettings.Size))!.Choices!)
+            if (step / 100f <= fits) limit = Math.Max(limit, step / 100f);
+        return limit;
+    }
+
+    /// <summary>
+    /// The scale of a window: the size set in percent, or <paramref name="auto"/> for 0, no larger than its <see cref="Limit"/>.
+    /// </summary>
+    public static float Of(int size, float auto, Vector2I window) => Math.Min(size > 0 ? size / 100f : auto, Limit(window));
+
     static void Apply(Window window)
     {
         bool headless = DisplayServer.GetName() == "headless";
         int screen = headless ? 0 : DisplayServer.WindowGetCurrentScreen();
         float screenScale = headless ? 1 : Math.Max(1, DisplayServer.ScreenGetScale(screen));
-        int size = InterfaceSettings.Current.Size;
-        float factor = size > 0 ? size / 100f : Auto(screen);
+        float factor = Of(InterfaceSettings.Current.Size, Auto(screen), window.Size);
         if (factor == Factor && screenScale == ScreenScale && Mathf.IsEqualApprox(window.ContentScaleFactor, factor)) return;
         Factor = factor;
         ScreenScale = screenScale;

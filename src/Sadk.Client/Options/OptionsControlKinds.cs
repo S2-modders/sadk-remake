@@ -4,6 +4,7 @@ using Godot;
 using Sadk.Engine;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Settings;
+using Sadk.Presentation.Settings;
 
 namespace Core.Game.Rendering.Options;
 
@@ -94,7 +95,8 @@ public abstract class OptionsControlKind
     public abstract bool Shows(OptionsItem item);
 
     /// <summary>
-    /// The item's control as a layout element named <see cref="OptionsItem.ControlName"/>.
+    /// The item's control as a layout element named <see cref="OptionsItem.ControlName"/>. It gets a cell of the page's grid, or a
+    /// row to itself with <c>ownrow="true"</c> (<see cref="OptionsLayout.OwnRow"/>).
     /// </summary>
     public abstract XElement Element(OptionsItem item);
 
@@ -121,7 +123,7 @@ public static class OptionsControlKinds
     public static readonly RegistryKey<OptionsControlKind> Registry = new("core.game.optionsControls", RegistryTie.Registration);
 
     /// <summary>
-    /// The base kinds in their order: a switch (a <c>bool</c>: a combo box of off and on), a list (an enum, a mod's choices, an
+    /// The base kinds in their order: a switch (a <c>bool</c>: a combo box of off and on, for the advanced graphics settings a tick box), a list (an enum, a mod's choices, an
     /// engine number's offered values: a combo box), a range (a number with a range: a slider with its typed value), a free text
     /// (a mod's other settings: an edit field).
     /// </summary>
@@ -138,13 +140,38 @@ public static class OptionsControlKinds
     {
         public override bool Shows(OptionsItem item) => item.Descriptor.Default is bool;
 
-        public override XElement Element(OptionsItem item) => OptionsLayout.Combo(item.ControlName, OptionsLayout.OffOn, item.Label);
+        // the box that shows the settings after it is a tick box, every other switch a combo box of off and on
+        public override XElement Element(OptionsItem item) => item.Descriptor.Name == EngineOptions.AdvancedGraphics
+            ? OptionsLayout.Check(item.ControlName, item.Label)
+            : OptionsLayout.Combo(item.ControlName, OptionsLayout.OffOn, item.Label);
 
         public override Action? Bind(Control control, OptionsItem item, OptionsValue value)
         {
+            if (control is UiButton check) return BindCheck(check, value);
             if (control is not UiCombo combo) return null;
             combo.ItemSelected += i => value.Set(i == 1);
             return () => combo.Selected = (bool)value.Get() ? 1 : 0;
+        }
+
+        // a tick box (OptionsLayout.Check): a click on it or on the label beside it turns the setting round
+        static Action BindCheck(UiButton check, OptionsValue value)
+        {
+            // the box under its tick: PictureButton::Draw S 004b3a60 draws the background first
+            if (check.Icon is { } box) box.ShowBehindParent = true;
+            check.Pressed += () => value.Set(!(bool)value.Get());
+            if (check.FindChild(OptionsLayout.LabelName, false, false) is Control label)
+            {
+                label.MouseFilter = Control.MouseFilterEnum.Pass;
+                // the box's tip over its label too: the label itself is passed over (UiTipHost)
+                label.SetMeta(UiBuilder.FocusMeta, false);
+                label.GuiInput += e =>
+                {
+                    if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                    label.AcceptEvent();
+                    check.EmitSignal(BaseButton.SignalName.Pressed);
+                };
+            }
+            return () => check.Marked = (bool)value.Get();
         }
     }
 

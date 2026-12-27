@@ -88,6 +88,7 @@
 !core.mapeditor.message.opened	{0} open: {1} × {2} cells
 !core.mapeditor.later	Not built yet
 !core.mapeditor.remakeonly	Remake format only
+!core.mapeditor.interfacesize.tip	Never larger than the options still fit into the window.
 !core.mapeditor.status.coordinates	Coordinates
 !core.mapeditor.status.height	Height
 !core.mapeditor.status.ground	Ground

@@ -316,7 +316,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
     /// ground (or the water), the turn and the scales of the draws it would take, which stay untaken (<see cref="MapObjectPlacer.Peek"/>).
     /// Null for an unknown element, one that is never drawn, and before a map is shown.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Transform3D? NextAt(string element, FinePos vertex) =>
         placer?.Peek(element, vertex.X, vertex.Y) is { MeshNone: false } o ? TransformOf(o) : null;
 

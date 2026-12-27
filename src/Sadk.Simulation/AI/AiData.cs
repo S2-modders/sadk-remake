@@ -37,7 +37,7 @@ public sealed class AiData
     /// The lookups of a match: the building types' work is what <paramref name="village"/> answers (<see cref="TraitsOf"/>); without
     /// a village the original's working mode.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public AiData(Registry? registry, Economy.IAiBuildingRoleRule? buildingRoles, VillageSystem? village) : this(registry, buildingRoles) =>
         this.village = village;
 
@@ -50,7 +50,7 @@ public sealed class AiData
     /// The properties of the work a building type runs (<see cref="VillageSystem.TraitsOf"/>): whether it is a farm, a fisher, a
     /// hunter.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public WorkBehaviourTraits TraitsOf(BuildingDef type)
     {
         if (traits.TryGetValue(type, out var known)) return known;
@@ -61,7 +61,7 @@ public sealed class AiData
     /// The placement class of a building type (<see cref="VillageSystem.PlotOf"/>); without a village the base game's class of its
     /// size mask.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Map.PlacementClass PlotOf(BuildingDef type) => village?.PlotOf(type) ?? Map.PlacementClassSet.Base.ClassOf(type);
 
     /// <summary>
@@ -222,13 +222,13 @@ public readonly record struct GridPos(int X, int Y)
     /// The side of an AI cell's block of map cells: 16 (<c>CellPosition::ctor_FromWorldPos</c> S 00597bb0, a shift by 4).
     /// [decision: closed — format: the players' cells, orders and maps in a save are numbered by it]
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public const int CellSize = 16;
 
     /// <summary>
     /// The first map cell of the block when this is an AI cell (<c>CellSize · position</c>).
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public MapPos CellCorner => new(X * CellSize, Y * CellSize);
 
     /// <summary>

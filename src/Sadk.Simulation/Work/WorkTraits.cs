@@ -8,7 +8,7 @@ namespace Core.Game.Work;
 /// The properties of a building type's work (<see cref="WorkBehaviourTraits"/>) made from the behaviour it runs; what a match
 /// asks is <see cref="Village.VillageSystem.TraitsOf"/>.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public static class WorkTraits
 {
     /// <summary>

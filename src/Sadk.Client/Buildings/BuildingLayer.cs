@@ -205,7 +205,7 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
     /// The <c>buildings.xml</c> name of a building type's look for a tribe (its registry keys), the default look's when it has none of
     /// its own; null when it cannot be drawn (reported).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public string? DescriptorOf(string type, string tribe) => map is null ? null : DescriptorName(BaseKinds.Building, type, tribe);
 
     public int Count => records.Count;

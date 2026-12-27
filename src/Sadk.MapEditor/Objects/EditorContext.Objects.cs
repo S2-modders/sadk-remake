@@ -50,13 +50,13 @@ public sealed partial class EditorContext
     /// <summary>
     /// The tint of Add's ghost object where it may stand (a light grey over its texture, <see cref="Core.Game.Rendering.ModelTint"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Color GhostTint { get; set; } = new(0.88f, 0.92f, 0.98f, 0.35f);
 
     /// <summary>
     /// The tint of Add's ghost object where it may not stand.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Color GhostRefusedTint { get; set; } = new(1f, 0.12f, 0.08f, 0.55f);
 
     /// <summary>

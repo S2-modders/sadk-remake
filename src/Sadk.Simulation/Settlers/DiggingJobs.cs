@@ -216,7 +216,7 @@ public sealed partial class GoDigging : MoviePackage
     /// <c>GoDigging::SetDigPosition</c> S 0077b0f0: the cell reserved and kept as the dig cell. A mod's work that digs where it
     /// chooses releases the last cell first (<see cref="ReleaseDigPosition"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void SetDigPosition(MapPos cell)
     {
         Reserve(cell);
@@ -257,7 +257,7 @@ public sealed partial class GoDigging : MoviePackage
     /// (<c>doodads.lua</c>) has no id −1 (<c>ffffffff</c>).
     /// </para>
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void PlaceResourceSignAndNotify()
     {
         var world = settler.System.World;

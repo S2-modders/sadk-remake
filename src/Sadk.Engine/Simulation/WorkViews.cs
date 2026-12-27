@@ -116,32 +116,32 @@ public readonly record struct WorkBehaviourTraits(string Name, bool Sacrifice, b
     /// A farm: the worker sows and reaps fields (working mode 2): the blessing of the fields doubles its product and shows at it,
     /// and the computer players place it by its fields.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Farming { get; init; }
 
     /// <summary>
     /// A fisher (working mode 3): the computer players keep its good in the map of the special producers and may take the
     /// building down when it catches nothing.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Fishing { get; init; }
 
     /// <summary>
     /// A hunter (working mode 7): the worker hunts a linked animal.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Hunting { get; init; }
 
     /// <summary>
     /// A forester (working mode 0): the worker plants what others gather.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Foresting { get; init; }
 
     /// <summary>
     /// The worker makes the product at the workplace in the building's production cycle (working mode 6); with a mine's placement
     /// it is a mine that works.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Producing { get; init; }
 }

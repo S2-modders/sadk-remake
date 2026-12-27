@@ -139,7 +139,7 @@ public sealed partial class TransportSystem : ICarrierJobs, ISettlerTransport, I
     /// <c>Transport_IsCarrierFreeForStreetSwap</c> S 0077a0f0, the first partner of <see cref="TryStreetSwap"/>: a carrier with
     /// empty hands who waits for a package, stands still and is not on a flag of his own player.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool IsFreeForStreetSwap(Carrier partner) =>
         !partner.Package.IsValid && partner.State == SettlerStates.CarrierWaitForPackage && !partner.Movement.IsBusy && OwnFlagAt(partner, partner.Cell) is null;
 
@@ -148,7 +148,7 @@ public sealed partial class TransportSystem : ICarrierJobs, ISettlerTransport, I
     /// full flag with a package whose way goes on over the whole street <paramref name="mine"/>, in at one end and out at the
     /// other.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool CanSwapWithLoadedPartner(Carrier partner, Street mine)
     {
         if (PackageOf(partner) is not { } pp || partner.State != SettlerStates.ToPackageTargetOrNpcWalk) return false;

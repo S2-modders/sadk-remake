@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using Godot;
 using Sadk.Engine;
 using Sadk.Engine.Text;
+using Sadk.Presentation.Settings;
 
 namespace Core.MapEditor.Dialogs;
 
@@ -237,6 +238,7 @@ public abstract class EditDialog : IDisposable
         // the window is a viewport of its own: the editor's keys with Ctrl (Undo, Redo, Save, the menus') reach the editor from
         // it when no field of the dialog took them (a text field keeps its own Ctrl + Z)
         window.AddChild(new EditorKeys(Context));
+        window.AddChild(new FullscreenKey());
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         window.AddChild(panel);

@@ -180,7 +180,8 @@ positional parameter of a marked record, a renumbered enum value) bumps the mino
 major and the minor. A release that bumps the version changes `SadkVersion`, the two built-in manifests and the
 `<Requires id="core.game">`/`"core.mainmenu"` ranges of the repository's mods (`src/Mods`, `tests/TestMods`) when the
 minor moved; `Repository/VersionTests` names each one left behind. A mark added after 0.2 names its version
-(`[ModApi(Since = "0.3")]`). A marked member to be removed first carries `[Obsolete("use …; removed in 0.4",
+(`[ModApi(Since = "0.3")]`; one added by a patch release names the patch, `"0.4.1"`: whoever raises the version sets the
+marks written since the last release to it). A marked member to be removed first carries `[Obsolete("use …; removed in 0.4",
 DiagnosticId = "SADKnnnn")]` (the next free number) for one released version (decision 8) and goes in the release after;
 `ModApiSurfaceTests` checks the id's form, and that every type a marked member names in its signature is marked too or
 listed with its reason in `tests/Sadk.Tests/Repository/ModApiClosureExceptions.txt` (the signature closure; the list only
@@ -656,16 +657,20 @@ the main menu, the game menu `cbMenu` (Options toggles it; Save, Load, Main Menu
 key O. Every change applies at once and is written to the settings; there is no apply or cancel. A new panel is made at
 each opening and freed after its fade-out; while it exists an offline match stands still. The tabs and their groups come
 from the options registry (`EngineOptions.Build`, `Sadk.Engine.Settings.OptionsRegistry`), after the original's groups
-VIDEO, AUDIO, INPUT, GAME and NETWORK: the engine's tabs Display (`display`: the original's VIDEO group with the window,
-the graphics preset, the render scale and upscaler, anti-aliasing, texture filtering; Effects: SSAO and depth of field;
-Performance: the terrain cache and the batching), Graphics (`graphics`: Landscape, Objects, Shadows, Water and
+VIDEO, AUDIO, INPUT, GAME and NETWORK: the engine's tabs Graphics (`display`: Screen; the original's VIDEO group with the overall quality, the
+other graphics topics, the render scale and upscaler, anti-aliasing, texture filtering; Effects: SSAO and depth of field;
+Performance: the terrain cache and the batching), Advanced (`graphics`: Landscape, Objects, Shadows, Water and
 reflections), Sound, Controls (`keys`: core.game's INPUT group with the camera and cursor first, then the key bindings:
 the engine's camera keys and one group per mod), Game (`game`: the interface's language, font and cursor, then the mods'
 game sections: core.mainmenu's menu background, core.game's GAME group with its match settings), then the mods' own tabs in
 load order (core.game's Multiplayer). A mod's user settings stand first in its section, then its match settings under a
 note (they apply to new matches, a running match keeps the values it started with), then its startup settings under a note
-(they apply when the mods load again); a mod that names no place gets a tab of its own. There is no Mods tab, and no
-simple or advanced view: every setting is always shown. The preset stands in the VIDEO group after the window: one of the five quality
+(they apply when the mods load again); a mod that names no place gets a tab of its own. There is no Mods tab.
+The graphics are a few lists of words at first (`EngineOptions.SimpleGraphics`): the topics (`GraphicsTopics`: overall quality,
+shadows, anti-aliasing, details, reflections; a step sets several settings, and the list shows Custom when they hold
+none) and the water, particles and lighting; no slider. The box "Advanced graphics settings" below them
+(`InterfaceSettings.AdvancedGraphics`) shows every single setting in the topics' place (the overall quality stays), with the Effects
+and Performance groups and the Advanced tab; it changes only what is shown. The overall quality stands first in the VIDEO group: one of the five quality
 presets (`GraphicsPresets`: the original's presets 0..4, `Settings::ApplyQualityPreset` S 00695860, extended to the remake's
 settings that cost; the first start picks one by the adapter kind, `GraphicsPresets.Detected`: discrete 4, integrated
 and unknown 1, virtual or CPU 0) sets every value it covers on both graphics tabs at once, and the box shows Custom when
@@ -688,7 +693,7 @@ values of a `settings.xml` are not carried over. A slider of a setting with a ra
 has an edit field in its middle (`OptionsLayout.TypedValue`): a number of the range typed there sets the setting as
 typed, not snapped to the slider's positions. Unattended: `--emit=engine.options?tab=audio` opens it at a tab (tab
 ids, their aliases or a group's or section's name), `core.game.options.tab {name}` (alias `.group`) switches tabs,
-`core.game.options.change {control, index, value}` chooses entry `index` of a combo box or moves a slider to `value` (0..1)
+`core.game.options.change {control, index, value}` chooses entry `index` of a combo box, ticks a box (`index` 1) or moves a slider to `value` (0..1)
 by the control's name (a shown original control such as `musicVol` or `sScrollSpeed`, or a remake element's), `.close` is the close
 button, `.hide` and `.toggle` are the game menu's; the `--script` runner also takes `wheel x y up|down [n] [shift]`,
 `look dx dy` (a relative mouse motion: the first person's and the look-around's turn) and `shot <file>`:
@@ -960,7 +965,8 @@ Without the time limit: `dotnet-trace collect ... --diagnostic-port <folder>/dia
 with `DOTNET_DiagnosticPorts=<folder>/diag.sock`: its runtime connects as it starts and waits, suspended, for the session.
 
 The game's window settings (`settings.xml` beside an export, `<Window>`) apply over Godot's `--resolution`: a bench at a
-given size sets them there (`mode="Windowed" width=... height=... vsync="Off"`).
+given size sets them there (`mode="Windowed" width=... height=... vsync="Off"`; without a mode a run with `--script`, `--quit` or
+a picture is a window, any other the borderless full screen).
 
 `tools/AllocBench` (outside `Sadk.sln`): `trace` turns the trace into an `.etlx` beside its report (once) and writes
 `segments.csv` (per segment the bench's counters against the sum of the sampled allocations, main thread and process, with the

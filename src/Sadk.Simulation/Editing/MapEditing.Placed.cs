@@ -36,7 +36,7 @@ public sealed partial class MapEditing
     /// <see cref="CanPlaceChest"/> once the chest of the cell is taken away (Add with "allow replacements"): the cell walkable without
     /// the bit the chest holds (0x400). The same answer without a chest there.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool CanReplaceChest(MapPos cell)
     {
         if (ChestAt(cell) is null) return CanPlaceChest(cell);

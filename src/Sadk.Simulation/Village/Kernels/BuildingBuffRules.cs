@@ -74,7 +74,7 @@ public readonly record struct BuffInputs
     /// The placement class of the building's type in the match (<see cref="VillageSystem.PlotOf"/>), which decides what is a
     /// mine; null: the base game's class of its size mask.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public PlacementClass? Plot { get; init; }
 
     /// <summary>

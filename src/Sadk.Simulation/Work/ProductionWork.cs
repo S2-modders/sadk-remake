@@ -94,7 +94,7 @@ public class ProducingWork : ProductionWork
     /// The class is a mine (<see cref="IPlacementClass.Mine"/>); a class derived from this one that answers
     /// <see cref="IsMine(BuildingDef)"/> in a way of its own is taken at its word.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public override bool IsMine(BuildingDef type, PlacementClass plot)
     {
         bool own = IsMine(type);

@@ -39,7 +39,7 @@ public interface IUiWidget
 /// <see cref="DropDownRules"/> puts it and closes on a choice or a click elsewhere. The original's keyboard handling of the list
 /// is left out.
 /// </summary>
-public sealed partial class UiCombo : Control, IUiWidget
+public sealed partial class UiCombo : Control, IUiWidget, IUiTipOwner
 {
     readonly List<string> entries = new();
     UiBuilder? ui;
@@ -109,7 +109,7 @@ public sealed partial class UiCombo : Control, IUiWidget
 
     void Fit()
     {
-        if (text is null) return;
+        if (!IsInstanceValid(text)) return;
         string full = selected >= 0 ? Sadk.Engine.Text.Locale.Localize(entries[selected]) : "";
         var font = text.GetThemeFont("font");
         int size = text.GetThemeFontSize("font_size");
@@ -161,6 +161,13 @@ public sealed partial class UiCombo : Control, IUiWidget
     /// </summary>
     public static int FitWidth(float box, float button, float captionX) => (int)box - (int)button - (int)captionX;
 
+    /// <summary>
+    /// The tip popup in the game's own style (<see cref="UiBuilder.TipFor"/>).
+    /// </summary>
+    public Control? MakeTip() => UiBuilder.TipFor(this, TooltipText);
+
+    public override string _GetTooltip(Vector2 atPosition) => "";
+
     public void Setup(UiBuilder builder, UiElement e)
     {
         ui = builder;
@@ -199,6 +206,8 @@ public sealed partial class UiCombo : Control, IUiWidget
             caption?.Align ?? "left");
         fitWidth = FitWidth(Size.X, br.Size.X, captionX);
         text.ThemeChanged += Fit;
+        // entering the tree Godot still names its default font, a wider one: measured again once the theme's is there
+        text.TreeEntered += () => Callable.From(Fit).CallDeferred();
         if (button.Exists)
         {
             var arrow = (UiButton)builder.Build(button, this, Size, "button");

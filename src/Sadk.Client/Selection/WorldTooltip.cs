@@ -476,7 +476,7 @@ public readonly record struct HoverTipQuery(IWorldView World, int Local, MapPos 
     /// <summary>
     /// What the mouse ray hit, the objects of a mod's selectable kinds among it (<see cref="WorldHits.Of"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public WorldHits Hits { get; init; }
 }
 
@@ -515,7 +515,7 @@ public static class HoverTips
     /// <summary>
     /// The name of the source of a mod's selectable kinds (<see cref="SelectableKind.Tip"/>), between the settler's and the flag's.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public const string Selectable = "core.game.hover.selectable";
 
     /// <summary>

@@ -64,7 +64,7 @@ RenderSettings.SsaoRadius at=<Graphics><AmbientOcclusion radius> type=Single def
 RenderSettings.SsaoLightAffect at=<Graphics><AmbientOcclusion lightAffect> type=Single default=0.6 min=0 max=1 step=0.05 choices=- text=!engine.graphics.AmbientOcclusion.lightAffect
 RenderSettings.DepthOfField at=<Graphics><DepthOfField enabled> type=Boolean default=false min=- max=- step=0.01 choices=- text=!engine.graphics.DepthOfField.enabled
 RenderSettings.DepthOfFieldStrength at=<Graphics><DepthOfField strength> type=Single default=0.015 min=0 max=0.1 step=0.005 choices=- text=!engine.graphics.DepthOfField.strength
-WindowSettings.Mode at=<Window mode> type=WindowMode default=Windowed min=- max=- step=0.01 choices=- text=!engine.window.mode
+WindowSettings.Mode at=<Window mode> type=WindowMode default=Borderless min=- max=- step=0.01 choices=- text=!engine.window.mode
 WindowSettings.Width at=<Window width> type=Int32 default=1600 min=320 max=16384 step=1 choices=- text=!engine.window.width
 WindowSettings.Height at=<Window height> type=Int32 default=900 min=240 max=16384 step=1 choices=- text=!engine.window.height
 WindowSettings.Screen at=<Window screen> type=Int32 default=-1 min=-1 max=15 step=1 choices=- text=!engine.window.screen
@@ -81,6 +81,7 @@ InterfaceSettings.Size at=<Interface size> type=Int32 default=0 min=0 max=300 st
 InterfaceSettings.Font at=<Interface font> type=InterfaceFont default=Vector min=- max=- step=0.01 choices=- text=!engine.interface.font
 InterfaceSettings.OriginalCursor at=<Interface originalCursor> type=Boolean default=true min=- max=- step=0.01 choices=- text=!engine.interface.originalCursor
 InterfaceSettings.Performance at=<Interface performance> type=Boolean default=false min=- max=- step=0.01 choices=- text=!engine.interface.performance
+InterfaceSettings.AdvancedGraphics at=<Interface advancedGraphics> type=Boolean default=false min=- max=- step=0.01 choices=- text=!engine.interface.advancedGraphics
 NetworkSettings.ConnectionType at=<Network connection> type=Int32 default=3 min=0 max=4 step=1 choices=- text=!engine.network.connection
 UpdateSettings.Mode at=<Update mode> type=UpdateMode default=Ask min=- max=- step=0.01 choices=- text=!engine.update.mode
 UpdateSettings.Skipped at=<Update skipped> type=String default= min=- max=- step=0.01 choices=- text=!engine.update.skipped
@@ -162,13 +163,14 @@ tab audio owner=engine title=!engine.options.tab.audio
 tab keys owner=engine title=!engine.options.tab.keys
 tab game owner=engine title=!engine.options.tab.game
 tab multiplayer owner=core.game title=!MULTIPLAYER
-section video tab=display owner=engine title=!VIDEO items=window.size,WindowSettings.Mode,WindowSettings.Screen,WindowSettings.VSync,WindowSettings.MaxFps,graphics.preset,RenderSettings.RenderScale,RenderSettings.Upscaler,RenderSettings.FsrSharpness,RenderSettings.Msaa,RenderSettings.ScreenSpaceAA,RenderSettings.Taa,RenderSettings.Anisotropy,RenderSettings.MipmapBias
+section window tab=display owner=engine title=!engine.options.group.window items=window.size,WindowSettings.Mode,WindowSettings.Screen,WindowSettings.VSync,WindowSettings.MaxFps
+section video tab=display owner=engine title=!VIDEO items=graphics.preset,graphics.shadows,graphics.antiAliasing,graphics.details,RenderSettings.WaterLook,graphics.reflections,RenderSettings.Particles,RenderSettings.LightModel,RenderSettings.RenderScale,RenderSettings.Upscaler,RenderSettings.FsrSharpness,RenderSettings.ScreenSpaceAA,RenderSettings.Msaa,RenderSettings.Taa,RenderSettings.Anisotropy,RenderSettings.MipmapBias,InterfaceSettings.AdvancedGraphics
 section effects tab=display owner=engine title=!engine.options.group.effects items=RenderSettings.Ssao,RenderSettings.SsaoIntensity,RenderSettings.SsaoRadius,RenderSettings.SsaoLightAffect,RenderSettings.DepthOfField,RenderSettings.DepthOfFieldStrength
 section performance tab=display owner=engine title=!engine.options.group.performance items=RenderSettings.RegionBlocks,RenderSettings.ObjectVisibility,RenderSettings.Impostors
 section landscape tab=graphics owner=engine title=!engine.options.group.landscape items=RenderSettings.TerrainDetail,RenderSettings.TerrainLod,RenderSettings.GroundDetail,RenderSettings.TerrainOcclusion,RenderSettings.TerrainOcclusionStrength,RenderSettings.Sky,RenderSettings.Fog,RenderSettings.FogCurve,RenderSettings.FogOfWar
-section objects tab=graphics owner=engine title=!engine.options.group.objects items=RenderSettings.BuildingLod,RenderSettings.ObjectDetails,RenderSettings.CharacterLod,RenderSettings.CharacterOwnPhase,RenderSettings.LightModel,RenderSettings.MaterialRelief,RenderSettings.PixelLight,RenderSettings.BlendedFoliage,RenderSettings.Particles,RenderSettings.StreetCrossings
+section objects tab=graphics owner=engine title=!engine.options.group.objects items=RenderSettings.BuildingLod,RenderSettings.ObjectDetails,RenderSettings.CharacterLod,RenderSettings.CharacterOwnPhase,RenderSettings.MaterialRelief,RenderSettings.PixelLight,RenderSettings.BlendedFoliage,RenderSettings.StreetCrossings
 section shadows tab=graphics owner=engine title=!engine.options.group.shadows items=RenderSettings.Shadows,RenderSettings.ShadowQuality,RenderSettings.ShadowMapSize,RenderSettings.ShadowSplits,RenderSettings.ShadowFilter,RenderSettings.ShadowRange,RenderSettings.ShadowDarkness,RenderSettings.ShadowSoftness,RenderSettings.ShadowBlur
-section water tab=graphics owner=engine title=!engine.options.group.water items=RenderSettings.WaterLook,RenderSettings.Reflections,RenderSettings.ReflectionStrength,RenderSettings.MirrorQuality,RenderSettings.ReflectionDetail,RenderSettings.ReflectionScale,RenderSettings.ReflectionRange,RenderSettings.ReflectionRate,RenderSettings.ReflectObjects,RenderSettings.ReflectionShadows,RenderSettings.ReflectionFog,RenderSettings.MirrorMinDepth
+section water tab=graphics owner=engine title=!engine.options.group.water items=RenderSettings.Reflections,RenderSettings.ReflectionStrength,RenderSettings.MirrorQuality,RenderSettings.ReflectionDetail,RenderSettings.ReflectionScale,RenderSettings.ReflectionRange,RenderSettings.ReflectionRate,RenderSettings.ReflectObjects,RenderSettings.ReflectionShadows,RenderSettings.ReflectionFog,RenderSettings.MirrorMinDepth
 section audio tab=audio owner=engine title=!AUDIO items=AudioSettings.Master,AudioSettings.Music,AudioSettings.Effects,AudioSettings.Interface,AudioSettings.Ambience,AudioSettings.Voice,AudioSettings.MuteInBackground
 section interface tab=game owner=engine title=!engine.options.group.interface items=language,InterfaceSettings.Size,InterfaceSettings.Font,InterfaceSettings.OriginalCursor,InterfaceSettings.Performance
 section updates tab=game owner=engine title=!engine.options.group.updates items=UpdateSettings.Mode

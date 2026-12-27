@@ -16,7 +16,7 @@ namespace Core.Game.Rendering.Particles;
 /// them; an empty <c>effect</c> plays nothing. A <c>&lt;Look&gt;</c> of a callback already read replaces it (a mod's patch over
 /// the base game's).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class SceneEffectLooks
 {
     /// <summary>

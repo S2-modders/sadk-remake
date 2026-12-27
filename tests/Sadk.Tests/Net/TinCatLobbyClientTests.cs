@@ -179,32 +179,66 @@ public sealed class TinCatLobbyClientTests
     [InlineData((byte)0, 0u, false)]
     public void AnAccountWithoutACharacterAsksForOneOnce(byte error, uint id, bool made)
     {
-        const uint permId = 42u;
+        var (answers, asked, client) = LogIn("Joerg der Siebzehnte", error, id);
+        using var _ = client;
+        Assert.Equal([made], answers);
+        Assert.Equal(made ? id : LoginPermId, client.AvatarId);
+        var request = Assert.Single(asked, m => m.Type == 86).Fields;
+        Assert.Equal(("Joerg der Siebze", LoginPermId), ((string)request["name"]!, System.Convert.ToUInt32(request["user_id"])));     // 16 bytes
+        Assert.Equal(made ? ["Joerg der Siebze"] : [], client.Characters.Select(c => c.Name));
+        // six sizes, then the creation block alone: variant 1 and ten values
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>((byte[])request["data"]!).ToArray();
+        Assert.Equal([44u, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], words);
+    }
+
+    /// <summary>
+    /// The community's lobby drops the connection when it has to list a character of an account whose name is not plain ASCII (the
+    /// login's field takes umlauts), so such an account is neither asked about nor given one: it plays as itself.
+    /// </summary>
+    [Fact]
+    public void AnAccountWithAnUmlautGetsNoCharacter()
+    {
+        var (answers, asked, client) = LogIn("Jörg", 0, 100_123u);
+        using var _ = client;
+        Assert.Empty(answers);
+        Assert.DoesNotContain(asked, m => m.Type is 72 or 86);
+        Assert.Equal(LoginPermId, client.AvatarId);
+    }
+
+    /// <summary>
+    /// A character's name is the account's, cut to 16 bytes between two letters.
+    /// </summary>
+    [Theory]
+    [InlineData("Jörg der Siebzehnte", "Jörg der Siebze")]
+    [InlineData("fünfzehn Zeicheü", "fünfzehn Zeiche")]
+    [InlineData("kurz", "kurz")]
+    public void ACharactersNameFitsItsField(string account, string name) => Assert.Equal(name, TinCatLobbyClient.CharacterName(account));
+
+    const uint LoginPermId = 42u;
+
+    // logs an account in at a lobby that has no character for it and answers a new one with error and id: what the client told, every
+    // message it sent, and the client, logged in
+    static (List<bool> Answers, List<(int Type, Dictionary<string, object?> Fields)> Asked, TinCatLobbyClient Client) LogIn(string account, byte error, uint id)
+    {
         var codec = new NetMsgCodec(NetMsgSchema.CreateBuiltinLobbySchema());
         using var lobby = TinCatPeer.Listen(IPAddress.Loopback, 0);
-        using var client = new TinCatLobbyClient();
-        var asked = new List<Dictionary<string, object?>>();
+        var client = new TinCatLobbyClient();
+        var asked = new List<(int Type, Dictionary<string, object?> Fields)>();
         var answers = new List<bool>();
         byte[]? shared = null;
         client.FirstCharacterAnswered += answers.Add;
-        client.ConnectAndLogin("127.0.0.1", lobby.Port, "Jörg der Siebzehnte", "x");
+        client.ConnectAndLogin("127.0.0.1", lobby.Port, account, "x");
         DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(10), quiet = DateTime.MaxValue;
         while (DateTime.UtcNow < until && DateTime.UtcNow < quiet)
         {
             Serve();
             client.Pump();
-            if (answers.Count > 0 && quiet == DateTime.MaxValue) quiet = DateTime.UtcNow.AddMilliseconds(200);   // time for a second request
+            // the room list's subscription follows the question about the characters
+            if ((answers.Count > 0 || !asked.Any(m => m.Type == 72) && asked.Any(m => m.Type == 171)) && quiet == DateTime.MaxValue) quiet = DateTime.UtcNow.AddMilliseconds(200);   // time for a second request
             Thread.Sleep(2);
         }
-        Assert.Equal([made], answers);
         Assert.Equal(LobbyClientState.LoggedIn, client.State);
-        Assert.Equal(made ? id : permId, client.AvatarId);
-        var request = Assert.Single(asked);
-        Assert.Equal(("Jörg der Siebze", permId), ((string)request["name"]!, System.Convert.ToUInt32(request["user_id"])));     // 16 bytes
-        Assert.Equal(made ? ["Jörg der Siebze"] : [], client.Characters.Select(c => c.Name));
-        // six sizes, then the creation block alone: variant 1 and ten values
-        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>((byte[])request["data"]!).ToArray();
-        Assert.Equal([44u, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], words);
+        return (answers, asked, client);
 
         void Serve()
         {
@@ -212,6 +246,7 @@ public sealed class TinCatLobbyClientTests
             {
                 if (ev.Kind != TinCatEventKind.DataReceived || ev.ModuleId != TinCatConstants.ModuleCommLayer || ev.Body is null) continue;
                 var (type, fields) = codec.DecodePropertySet(ev.Body);
+                asked.Add((type, fields));
                 uint ticket = fields.TryGetValue("ticket_id", out var t) && t is not null ? System.Convert.ToUInt32(t) : 0u;
                 switch (type)
                 {
@@ -220,13 +255,12 @@ public sealed class TinCatLobbyClientTests
                         Send(202, new() { ["cipher"] = reply, ["ticket_id"] = ticket });
                         break;
                     case 204:
-                        Send(207, new() { ["perm_id"] = permId, ["cipher"] = LobbyAuthCrypto.EncryptWithRandomIv(shared!, new byte[32]), ["ticket_id"] = ticket });
+                        Send(207, new() { ["perm_id"] = LoginPermId, ["cipher"] = LobbyAuthCrypto.EncryptWithRandomIv(shared!, new byte[32]), ["ticket_id"] = ticket });
                         break;
                     case 161:
                         Send(162, new() { ["kategory"] = 1, ["index"] = 1, ["value"] = 0, ["ticket_id"] = ticket });
                         goto default;
                     case 86:
-                        asked.Add(fields);
                         Send(153, new() { ["errorcode"] = error, ["errormsg"] = null, ["id"] = id, ["ticket_id"] = ticket });
                         break;
                     default:

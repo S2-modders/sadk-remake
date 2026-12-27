@@ -24,6 +24,9 @@ No line leaves the marked surface. What behaves differently for a mod written fo
   (`WorkBehaviourTraits`: `Farming`, `Fishing`, `Hunting`, `WorksAtDeposit`, `Sacrifice`, `Producing`). A type that names the base
   game's behaviour, or one derived from it, is what that behaviour is; a behaviour of your own beside a farm's or a hunter's
   mode now says so itself (`IsFarming`, `HuntsAnimal`, ...). The step list `work.steps` counts as producing.
+- **F11 and Alt+Enter are the game's.** They switch between the window and the full screen on every screen (`engine.fullscreen`), so
+  an action your mod declares with one of them as its default never gets it: give it another key. A key the player bound to your
+  action stays yours.
 - **A street closed by `net.routing` parts its flags.** The net's continents (`Flag.NetContinent`, the dispatcher's test of a
   supplier) kept the original's usable flags; they follow `IRoutingRule.Usable` now: two flags joined only by streets your layer
   closes are apart, and a street it opens to goods joins them without a carrier. A layer whose answer for a street changes in
@@ -35,6 +38,11 @@ No line leaves the marked surface. What behaves differently for a mod written fo
 - **A carrier's step belongs to the street it starts on.** `IStreetKind.SpeedFactor` and `StepSpeedQuery.OwnStreet` missed the
   step that leaves a street's end flag and still counted the first one past the street; now they hold for every step that
   starts on a cell of the street, and for no other.
+- **An attack order names an enemy's building.** The command `core.game.attack` (`Core.Game.Military.StartAttack`) against an own or
+  an ally's building is refused (`not-an-enemy`) and does nothing; it was carried out before. `AttackDispatch.StartAttack` still
+  starts any fight.
+- **A slot without a player is not eliminated.** The match's first tick no longer raises `PlayerDefeated` for the unused slots nor asks
+  `IVictoryCondition.IsEliminated` about them, and their state stays `Playing`: ask `Player.Active` who takes part.
 - **How much stock a computer player's building needs is data.** `AiProfileDef.Orders` has two new numbers: `StockTimes` (2, how
   many times a building's cost lies in stock before it is ordered) and `ShipyardStockTimes` (1, the same for the shipyard).
 

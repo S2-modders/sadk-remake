@@ -655,7 +655,8 @@ the match goes on without it.
 
 **The avatar.** The lobby pays a character, not an account: the remake asks for the account's characters after the login
 (`72 RequestCharacters`, `75 CharacterData`; `TinCatLobbyClient.Characters`) and plays as the first (`AvatarId`), in the room's slot
-and at the referee alike. An account without a character gets one at that login, of its own name (cut to the original's 16 bytes):
+and at the referee alike. An account without a character gets one at that login, of its own name (cut to the original's 16 bytes; an account whose name has
+letters beyond ASCII is neither asked about nor given one, since the lobby's text fields take ASCII only and it would drop the login):
 `86 AddCharacter` with the data of the original's creation screen (S 0043b4d0; every value of the look 0),
 which the original reads as a fresh character of level 1 (S 00481e60) and lists on its avatar screen [inferred: not seen there]. A lobby that refuses, or
 does not answer, leaves the account playing as itself, and what it earns is not kept; the log says so. An account with several

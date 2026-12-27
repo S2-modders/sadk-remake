@@ -8,8 +8,8 @@
 !engine.language.partial.voices	The voices are the installation's ({0}).
 // the options screen (engine.options)
 !engine.options	Settings
-!engine.options.tab.display	Display
-!engine.options.tab.graphics	Graphics
+!engine.options.tab.display	Graphics
+!engine.options.tab.graphics	Advanced
 !engine.options.tab.audio	Sound
 !engine.options.tab.keys	Controls
 !engine.options.tab.game	Game
@@ -61,10 +61,10 @@
 !engine.graphics.Sky.style	Sky
 !engine.graphics.Sky.style.tip	Dome: the original's sky dome over the camera. Cloud layer: the remake's sky, reaching the horizon.
 !engine.graphics.Light	Light
-!engine.graphics.Light.model	Light model
-!engine.graphics.Light.model.tip	Original: the game's own light, as the original computes it. Godot: the engine's light, which also reads the material maps beside the textures (surface direction, roughness, occlusion).
+!engine.graphics.Light.model	Lighting
+!engine.graphics.Light.model.tip	Original: the light as the original computes it; the faster one. New: the light of the engine, Godot, in which surfaces shine or are dull by their material.
 !engine.graphics.Light.relief	Relief depth
-!engine.graphics.Light.relief.tip	With the Godot light: how deep the streets' and the ground's height maps reach (parallax occlusion). Very heavy on the graphics card, far more than any other setting here, and visible only with the camera close to the ground: meant for screenshots, not for playing. 0 is off.
+!engine.graphics.Light.relief.tip	Only with the lighting "New": how deep the streets' and the ground's height maps reach (parallax occlusion). Very heavy on the graphics card, far more than any other setting here, and visible only with the camera close to the ground: meant for screenshots, not for playing. 0 is off.
 !engine.graphics.Light.perPixel	Per-pixel light
 !engine.graphics.Light.perPixel.tip	The original lights objects per vertex.
 !engine.graphics.Foliage.blended	Blended foliage (original)
@@ -84,10 +84,10 @@
 !engine.graphics.Characters.ownPhase.tip	Each figure's looping animation starts when it does; the original moves every figure playing the same loop in step.
 !engine.graphics.Particles	Particles
 !engine.graphics.Particles.detail	Particle effects
-!engine.graphics.Particles.detail.tip	Fire, smoke, dust and sparkles. Original: every particle of the effect files; Low: half of them, for weak graphics; Off: none.
+!engine.graphics.Particles.detail.tip	Fire, smoke, dust and sparkles. Full: every particle, as in the original; Low: half of them, for weak graphics cards; Off: none.
 !engine.graphics.ParticleDetail.Off	Off
 !engine.graphics.ParticleDetail.Low	Low
-!engine.graphics.ParticleDetail.Faithful	Original
+!engine.graphics.ParticleDetail.Faithful	Full
 !engine.graphics.FogOfWar	Fog of war
 !engine.graphics.FogOfWar.enabled	Fog of war
 !engine.graphics.FogOfWar.enabled.tip	Ground you have not explored is dark and what stands on it is hidden; off shows the whole map (for testing).
@@ -103,7 +103,7 @@
 !engine.graphics.Shadows.darkness.tip	1 is the map's own shadow strength.
 !engine.graphics.Shadows.softness	Softness (degrees)
 !engine.graphics.Shadows.softness.tip	Widens the edges with the distance from the caster (Forward+ only).
-!engine.graphics.Shadows.blur	Blur
+!engine.graphics.Shadows.blur	Edge blur
 !engine.graphics.AntiAliasing	Anti-aliasing
 !engine.graphics.AntiAliasing.msaa	MSAA
 !engine.graphics.AntiAliasing.msaa.tip	Also smooths the edges of cutout foliage.
@@ -130,12 +130,14 @@
 !engine.graphics.AmbientOcclusion.enabled	Ambient occlusion (SSAO)
 !engine.graphics.AmbientOcclusion.enabled.tip	Forward+ only.
 !engine.graphics.AmbientOcclusion.intensity	Intensity
+!engine.graphics.AmbientOcclusion.intensity.tip	How dark the ambient occlusion makes corners and gaps.
 !engine.graphics.AmbientOcclusion.radius	Radius
+!engine.graphics.AmbientOcclusion.radius.tip	How far the ambient occlusion reaches from a corner.
 !engine.graphics.AmbientOcclusion.lightAffect	On lit surfaces
 !engine.graphics.DepthOfField	Depth of field
 !engine.graphics.DepthOfField.enabled	Depth of field
 !engine.graphics.DepthOfField.enabled.tip	Blurs what lies far before or behind the camera's focus, as the original's post processor, but gentler (Forward+ only).
-!engine.graphics.DepthOfField.strength	Blur
+!engine.graphics.DepthOfField.strength	Depth blur
 !engine.graphics.ReflectionMode.Off	Off
 !engine.graphics.ReflectionMode.ScreenSpace	Screen space
 !engine.graphics.ReflectionMode.Planar	Planar (original)
@@ -150,7 +152,7 @@
 !engine.graphics.TerrainDetail.High	High
 !engine.graphics.TerrainDetail.VeryHigh	Very high
 !engine.graphics.LightModel.Original	Original
-!engine.graphics.LightModel.Godot	Godot
+!engine.graphics.LightModel.Godot	New
 !engine.graphics.TerrainLodMode.Distance	By distance (original)
 !engine.graphics.TerrainLodMode.Shape	Keep shape
 !engine.graphics.Terrain.occlusion	Ground shading
@@ -185,18 +187,19 @@
 !engine.graphics.Upscaler.Fsr2	FSR 2.2
 // the window (WindowSettings, <Window> in settings.xml)
 !engine.window.mode	Display mode
-!engine.window.mode.tip	Borderless and exclusive full screen always have the screen's resolution; Render scale lowers the 3D picture's.
+!engine.window.mode.tip	Full screen: the whole screen without a border, so other programs are one switch away. Exclusive full screen: the screen is the game's alone. Both always have the screen's resolution.
 !engine.window.resolution	Window size
-!engine.window.resolution.tip	The window's size in windowed mode; the first is the screen's own resolution, and a window as large as the screen opens maximized. Full screen always has the screen's resolution (Render scale lowers the 3D picture's).
-!engine.window.screen	Screen
-!engine.window.screen.auto	Where the system puts it
+!engine.window.resolution.tip	The window's size in windowed mode. Full screen always has the screen's resolution; if that is too slow, Render scale (advanced graphics settings) lowers the 3D picture's.
+!engine.window.screen	Monitor
+!engine.window.screen.tip	The monitor the game runs on. Automatic: the main one at the start, then the one the window is on.
+!engine.window.screen.auto	Automatic
 !engine.window.vsync	V-Sync
-!engine.window.vsync.tip	On: one picture per refresh of the screen, no tearing, and the graphics card draws no pictures you never see; the choice for most. Adaptive: as On, but when the frame rate falls below the screen's it tears instead of stuttering. Mailbox: no tearing and the shortest delay, but the graphics card runs at full load. Off: no waiting at all, tearing and full load unless the frame limit holds it; for measuring.
-!engine.window.maxFps	Frame limit
-!engine.window.maxFps.tip	The most pictures per second; the original has no limit.
-!engine.window.maxFps.0	None (original)
+!engine.window.vsync.tip	On: no torn picture, and the graphics card works only as much as it must; right for most. Adaptive: as On, but stutters less when the computer cannot keep up. Mailbox: the shortest delay, but the graphics card runs at full load. Off: the picture tears; for measuring.
+!engine.window.maxFps	FPS limit
+!engine.window.maxFps.tip	The most pictures per second: keeps a loud computer quieter. The original has no limit.
+!engine.window.maxFps.0	No limit
 !engine.window.WindowMode.Windowed	Windowed
-!engine.window.WindowMode.Borderless	Borderless full screen
+!engine.window.WindowMode.Borderless	Full screen
 !engine.window.WindowMode.Fullscreen	Exclusive full screen
 !engine.window.VSync.Off	Off
 !engine.window.VSync.On	On (original)
@@ -204,7 +207,7 @@
 !engine.window.VSync.Mailbox	Mailbox
 !engine.interface	Interface
 !engine.interface.size	Interface size
-!engine.interface.size.tip	How large the menus, the match's interface and their texts are drawn. Auto follows the screen: twice the original's size on a Retina screen, Windows' display scaling on Windows. The 3D view keeps the window's full resolution.
+!engine.interface.size.tip	How large the menus, the match's interface and their texts are drawn. Auto follows the screen: twice the original's size on a Retina screen, Windows' display scaling on Windows. Never larger than the options still fit into the window. The 3D view keeps the window's full resolution.
 !engine.interface.size.0	Auto
 !engine.interface.size.75	75 %
 !engine.interface.size.100	100 %
@@ -220,6 +223,8 @@
 !engine.interface.InterfaceFont.Original	The original's (bitmap)
 !engine.interface.originalCursor	Original mouse cursor
 !engine.interface.originalCursor.tip	The original's mouse cursors: the arrow and the clock while the game loads or saves. Off, the system's cursor.
+!engine.interface.advancedGraphics	Advanced graphics settings
+!engine.interface.advancedGraphics.tip	Shows every single graphics setting with its numbers in place of the simple lists: here, and on the page "Advanced". It changes only what is shown: what you set stays.
 !engine.interface.performance	Performance display
 !engine.interface.performance.tip	A panel over every screen with the frame times as a graph, the time the main thread, the renderer and the graphics processor take, the garbage and the memory. Its key (F3) shows and hides it.
 !engine.audio	Sound
@@ -365,17 +370,30 @@
 !engine.options.group.landscape	Landscape
 !engine.options.group.objects	Objects
 !engine.options.group.shadows	Shadows
-!engine.options.group.water	Water and reflections
+!engine.options.group.water	Reflections
 !engine.options.group.keys	Camera keys
 !engine.options.group.interface	Interface
-!engine.options.preset	Preset
-!engine.options.preset.tip	Sets every setting below and on the graphics tab that costs to one of the original's five quality levels: shadows, mirror, ground and building detail, anti-aliasing, texture filtering, particles. Custom: settings changed one by one that match no level.
+!engine.options.preset	Graphics quality
+!engine.options.preset.tip	Sets everything that costs speed to one of the original's five quality levels: shadows, anti-aliasing, details, reflections, particles and lighting; the water becomes the original's. At the first start the game picks the level by the graphics card. Custom: changed one by one, matches no level.
 !engine.graphics.preset.0	Lowest
 !engine.graphics.preset.1	Low
 !engine.graphics.preset.2	Medium
 !engine.graphics.preset.3	High
 !engine.graphics.preset.4	Highest
 !engine.graphics.preset.custom	Custom
+!engine.options.group.window	Screen
+!engine.graphics.step.off	Off
+!engine.graphics.step.fxaa	Normal
+!engine.graphics.step.smaa	Good
+!engine.graphics.step.msaa	Best
+!engine.graphics.topic.shadows	Shadows
+!engine.graphics.topic.shadows.tip	What casts a shadow and how sharp it is. Medium: buildings, settlers, animals and ships; High: trees and rocks too; Highest: the ground too.
+!engine.graphics.topic.antiAliasing	Anti-aliasing
+!engine.graphics.topic.antiAliasing.tip	Against stair steps on slanted edges. Normal (FXAA) costs next to nothing, Good (SMAA, not with OpenGL) is sharper, Best (MSAA 4×) smooths foliage too and needs a strong graphics card.
+!engine.graphics.topic.details	Details
+!engine.graphics.topic.details.tip	How fine the ground, the buildings and the textures are, far away too.
+!engine.graphics.topic.reflections	Reflections
+!engine.graphics.topic.reflections.tip	How sharply the world is mirrored in the water, and how much of it. Off is the fastest.
 !engine.options.keys.press	Press a key
 !engine.network	Network
 !engine.network.connection	Connection
@@ -417,5 +435,7 @@
 !engine.camera.orbit	Camera orbit
 !engine.camera.reset_orientation	Reset camera turn
 !engine.camera.reset_orientation.tip	Turns the camera back to its start orientation (no turn, the tilt of its zoom); the zoom and the place stay. Works for the original and the free camera.
+!engine.fullscreen	Full screen
+!engine.fullscreen.tip	Switches between the window and the full screen.
 !engine.performance	Performance display
 !engine.performance.tip	Shows and hides the performance display: frame times, processor and graphics processor time, garbage and memory, on every screen.

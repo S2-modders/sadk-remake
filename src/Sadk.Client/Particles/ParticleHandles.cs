@@ -39,7 +39,7 @@ public interface IEffectHandle
     /// its ground while the demolished building sinks. It still hides and ends with that node. A service that does not know it
     /// lets the effect move with the node.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     void Anchor() { }
 }
 
@@ -59,6 +59,6 @@ public interface IMovieHandle
     /// Shows or hides what the movie runs (<c>EffectList::SetVisible</c> S 006c66d0): a figure's or a ship's movie hides with it
     /// while the viewing player has not explored where it stands. A hidden movie runs on unseen.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     void SetShown(bool shown) { }
 }

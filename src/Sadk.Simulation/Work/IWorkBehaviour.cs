@@ -125,7 +125,7 @@ public interface IWorkBehaviour : ISlotUseCheck
     /// (<see cref="IPlacementClass.Mine"/>), a mod's too; a behaviour or a layer that answers <see cref="IsMine(BuildingDef)"/> in a
     /// way of its own is taken at its word.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     bool IsMine(BuildingDef type, PlacementClass plot) => IsMine(type);
 
     /// <summary>
@@ -180,26 +180,26 @@ public interface IWorkBehaviour : ISlotUseCheck
     /// runs (<c>production.productAmount</c>) and shows the blessing (<see cref="Village.Kernels.CoreGameProductBuff"/>); the
     /// computer players place it by its fields.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool IsFarming => false;
 
     /// <summary>
     /// A fisher (working mode 3, <see cref="WorkBehaviourTraits.Fishing"/>), for the computer players.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool IsFishing => false;
 
     /// <summary>
     /// A forester (working mode 0, <see cref="WorkBehaviourTraits.Foresting"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool IsForesting => false;
 
     /// <summary>
     /// The worker makes the product at the workplace in the building's production cycle (working mode 6,
     /// <see cref="WorkBehaviourTraits.Producing"/>): the computer players' working mine is a type of the mine's role that does.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool IsProducing => false;
 }
 
@@ -287,7 +287,7 @@ public abstract class WorkBehaviourLayer(IWorkBehaviour below) : Layer<IWorkBeha
     /// The layer's own <see cref="IsMine(BuildingDef)"/> where it differs from the one below, else what the behaviour below says
     /// of the class.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsMine(BuildingDef type, PlacementClass plot)
     {
         bool own = IsMine(type);
@@ -319,19 +319,19 @@ public abstract class WorkBehaviourLayer(IWorkBehaviour below) : Layer<IWorkBeha
     public virtual bool IsScholar => Below.IsScholar;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsFarming => Below.IsFarming;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsFishing => Below.IsFishing;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsForesting => Below.IsForesting;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsProducing => Below.IsProducing;
 }
 
@@ -390,7 +390,7 @@ public abstract class WorkBehaviour : IWorkBehaviour
     public virtual bool IsMine(BuildingDef type) => false;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsMine(BuildingDef type, PlacementClass plot) => IsMine(type);
 
     /// <inheritdoc/>
@@ -418,18 +418,18 @@ public abstract class WorkBehaviour : IWorkBehaviour
     public virtual bool IsScholar => false;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsFarming => false;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsFishing => false;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsForesting => false;
 
     /// <inheritdoc/>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool IsProducing => false;
 }

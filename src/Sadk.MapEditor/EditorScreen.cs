@@ -403,6 +403,7 @@ public sealed class EditorScreen : IDisposable
             popup.SetItemDisabled(at, !offered || remakeOnly);
             if (!offered) popup.SetItemTooltip(at, "!core.mapeditor.later");
             else if (remakeOnly) popup.SetItemTooltip(at, "!core.mapeditor.remakeonly");
+            else if (item.Tip is { } tip) popup.SetItemTooltip(at, tip);
             if (item.Shortcut is { } text && ParseShortcut(text) is { } key)
             {
                 popup.SetItemShortcut(at, new Shortcut { Events = [key] }, global: false);

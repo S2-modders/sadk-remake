@@ -15,7 +15,7 @@ namespace Sadk.Game.Screens;
 /// <c>engine.options {tab?}</c>: the options screen, an overlay of the game's own over any mode (the main menu's
 /// "Settings", the map view's "Options") while no mod replaces it (core.game's panel does). Its tabs and their sections come
 /// from the options registry (<see cref="EngineOptions.Build"/>, docs/remake/mods.md §6.2: the engine's places, then the mods'),
-/// as core.game's panel's do, every setting shown. Changes apply at once, and the game keeps them in the game folder's <c>settings.xml</c>
+/// as core.game's panel's do, the advanced graphics settings only with <see cref="InterfaceSettings.AdvancedGraphics"/>. Changes apply at once, and the game keeps them in the game folder's <c>settings.xml</c>
 /// (the mods' in their profile); "Defaults" puts the shown tab back. The key bindings are core.game's panel's: their items are
 /// left out here.
 /// </summary>
@@ -39,6 +39,8 @@ public sealed partial class OptionsScreen : Control
     readonly TabContainer tabs = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     readonly List<string> shownTabs = new();
     OptionsRegistry registry = new();
+    // whether the tabs were made with the advanced graphics settings
+    bool advanced;
 
     /// <summary>
     /// For Godot, which makes a node type's objects itself in some cases.
@@ -85,6 +87,24 @@ public sealed partial class OptionsScreen : Control
     /// </summary>
     public IReadOnlyList<string> Tabs => shownTabs;
 
+    public override void _EnterTree() => InterfaceSettings.Current.Changed += FollowAdvanced;
+
+    public override void _ExitTree() => InterfaceSettings.Current.Changed -= FollowAdvanced;
+
+    // the advanced settings asked for or put away: the tabs anew, after the click on the box
+    void FollowAdvanced()
+    {
+        if (advanced != InterfaceSettings.Current.AdvancedGraphics) Callable.From(Rebuild).CallDeferred();
+    }
+
+    void Rebuild()
+    {
+        if (advanced == InterfaceSettings.Current.AdvancedGraphics) return;
+        var tab = tabs.CurrentTab >= 0 && tabs.CurrentTab < shownTabs.Count ? shownTabs[tabs.CurrentTab] : null;
+        BuildTabs();
+        if (tab is not null) ShowTab(tab);
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (!e.IsActionPressed(InputActions.Name("ui_cancel"))) return;
@@ -113,10 +133,11 @@ public sealed partial class OptionsScreen : Control
         shownTabs.Clear();
         registry = EngineOptions.Build(GameMods.Current?.Settings, InputSettings.Current.Actions.Where(a => InputMap.HasAction(a)).ToList());
         foreach (var problem in registry.Problems) GD.PrintErr($"{EngineIds.Options}: {problem}");
-        foreach (var tab in registry.Shown())
+        advanced = InterfaceSettings.Current.AdvancedGraphics;
+        foreach (var tab in registry.Shown(advanced))
         {
             var content = new VBoxContainer { ThemeTypeVariation = ThemeVariations.FormColumn };
-            foreach (var section in registry.SectionsOf(tab.Id)) BuildSection(content, section);
+            foreach (var section in registry.SectionsOf(tab.Id, advanced)) BuildSection(content, section);
             if (content.GetChildCount() == 0)
             {
                 content.QueueFree();
@@ -161,7 +182,7 @@ public sealed partial class OptionsScreen : Control
             if (item == EngineOptions.Language) rows.Add(BuildLanguages());
             else if (item == EngineOptions.WindowSize) rows.Add(ResolutionRow());
             else if (item == EngineOptions.Item<WindowSettings>(nameof(WindowSettings.Screen))) rows.Add(ScreenRow());
-            else if (item == EngineOptions.Preset) rows.Add(PresetRow());
+            else if (GraphicsTopics.Find(item) is { } topic) rows.Add(TopicRow(topic));
             else if (mods?.Find(item) is { } d)
             {
                 if (d.Scope == SettingScope.Startup) startup.Add(d);
@@ -249,7 +270,7 @@ public sealed partial class OptionsScreen : Control
             listed.Clear();
             sizes.Clear();
             // a full screen always has the screen's resolution: shown, not chosen
-            bool windowed = s.Mode == WindowMode.Windowed;
+            bool windowed = s.Shown == WindowMode.Windowed;
             sizes.Disabled = !windowed;
             if (!windowed)
             {
@@ -313,33 +334,33 @@ public sealed partial class OptionsScreen : Control
         return row;
     }
 
-    // ── the graphics preset ──
+    // ── the graphics topics ──
 
     /// <summary>
-    /// The graphics preset (<see cref="GraphicsPresets"/>): the five presets, and Custom after them while the settings hold none.
+    /// A graphics topic (<see cref="GraphicsTopics"/>, the overall quality first): its steps, and Custom after them while the
+    /// settings hold none.
     /// </summary>
-    static Control PresetRow()
+    static Control TopicRow(GraphicsTopic topic)
     {
         var render = RenderSettings.Current;
-        var presets = new OptionButton { Name = "Preset" };
+        var steps = new OptionButton { Name = topic.ControlName };
         bool showing = false;
         void Refresh()
         {
             showing = true;
-            presets.Clear();
-            foreach (var p in GraphicsPresets.All) presets.AddItem(p.TitleKey);
-            var held = GraphicsPresets.Of(render);
-            if (held is null) presets.AddItem(GraphicsPresets.CustomKey);
-            presets.Select(held?.Level ?? GraphicsPresets.All.Count);
+            steps.Clear();
+            int held = topic.StepOf(render);
+            foreach (var e in topic.Entries(custom: held < 0)) steps.AddItem(e);
+            steps.Select(held < 0 ? topic.Steps.Count : held);
             showing = false;
         }
-        presets.ItemSelected += i =>
+        steps.ItemSelected += i =>
         {
-            if (showing || i >= GraphicsPresets.All.Count || GraphicsPresets.All[(int)i].Holds(render)) return;
-            GraphicsPresets.All[(int)i].Apply(render);
-            render.NotifyChanged();
+            if (!showing) topic.Choose(render, (int)i);
         };
-        var row = Hint(SettingsForm.Row("!engine.options.preset", presets), "!engine.options.preset.tip");
+        var row = Hint(SettingsForm.Row(topic.TitleKey, steps), topic.TitleKey + ".tip");
+        // the list takes the mouse, and Godot asks no parent of such a control for a tip
+        steps.TooltipText = row.TooltipText;
         Refresh();
         render.Changed += Refresh;
         row.TreeExiting += () => render.Changed -= Refresh;
@@ -400,7 +421,8 @@ public sealed partial class OptionsScreen : Control
     // ── defaults ──
 
     /// <summary>
-    /// Puts the shown tab back to its defaults, item by item: the engine's and the mods' sections' settings to theirs, untouched
+    /// Puts the shown tab back to its defaults, item by item (on the tab with the box for the advanced graphics settings, those that
+    /// are not shown too; the box itself, which changes no picture, stays as it is): the engine's and the mods' sections' settings to theirs, untouched
     /// again (<see cref="SettingInfo.Reset"/>: the file keeps no value for them), the language to the installation's, the
     /// graphics to the default preset (<see cref="GraphicsPresets.Default"/>), the mods' user settings to their declarations'
     /// defaults, out of the profile (a startup setting's default applies from the next load of the mods); then the tabs are
@@ -413,8 +435,12 @@ public sealed partial class OptionsScreen : Control
         var changed = new HashSet<SettingsSection>();
         var mods = GameMods.Current?.Settings;
         bool profile = false;
-        foreach (var item in registry.SectionsOf(tab).SelectMany(s => s.Items))
+        var hidden = tab == EngineOptions.DisplayTab && !advanced ? registry.Sections.SelectMany(s => s.Items).Where(registry.IsAdvanced) : [];
+        foreach (var item in registry.SectionsOf(tab, advanced).SelectMany(s => s.Items).Union(hidden))
         {
+            if (item == EngineOptions.AdvancedGraphics) continue;
+            // the preset sets the topics cut from it; the settings behind the others are put back one by one
+            if (item != EngineOptions.Preset && GraphicsTopics.Find(item) is not null) continue;
             if (EngineOptions.SettingOf(item) is var (type, s))
             {
                 var section = EngineOptions.CurrentOf(type);

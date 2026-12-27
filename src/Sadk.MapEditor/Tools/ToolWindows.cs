@@ -4,6 +4,7 @@ using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Text;
 using Sadk.Presentation.Rendering;
+using Sadk.Presentation.Settings;
 
 namespace Core.MapEditor;
 
@@ -38,6 +39,7 @@ internal sealed partial class CheckWindow : Window
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(panel);
+        AddChild(new FullscreenKey());
         var box = new VBoxContainer();
         panel.AddChild(box);
         summary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
@@ -190,6 +192,7 @@ internal sealed partial class HelpWindow : Window
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(panel);
+        AddChild(new FullscreenKey());
         var text = new RichTextLabel { BbcodeEnabled = true, AutoTranslateMode = AutoTranslateModeEnum.Disabled, SelectionEnabled = true };
         text.Text = Keys(mod);
         panel.AddChild(text);

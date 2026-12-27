@@ -93,7 +93,7 @@ public static class SelectionRingRules
     /// A marker: its centre, size and style (1 the selection's, 2 an enemy's: the texture's place in <c>decals.xml</c>), and the
     /// ship it follows (none for a fixed one).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public readonly record struct Marker(Vector3 Centre, float Size, int Style, EntityId Ship);
 
     /// <summary>

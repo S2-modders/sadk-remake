@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Godot;
 using Sadk.Engine.Text;
+using Sadk.Presentation.Settings;
 
 namespace Core.MapEditor;
 
@@ -53,6 +54,7 @@ internal sealed partial class StatisticsWindow : Window
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(panel);
+        AddChild(new FullscreenKey());
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 12);
         panel.AddChild(margin);

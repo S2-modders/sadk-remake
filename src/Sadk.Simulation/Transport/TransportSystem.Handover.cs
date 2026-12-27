@@ -291,7 +291,7 @@ public sealed partial class TransportSystem
     /// <c>FindFlagNearPos</c> S 00664c50: the owner's flag on the cell one step in direction 1, else on that cell's neighbours
     /// in directions 0, 1, 2.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Flag? FindFlagNearPos(Settler s)
     {
         var front = HexGrid.Step(s.Cell, 1);

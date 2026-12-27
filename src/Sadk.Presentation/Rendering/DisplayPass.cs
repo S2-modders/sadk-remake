@@ -43,7 +43,7 @@ public sealed partial class DisplayPass : CanvasLayer
     /// <summary>
     /// Whether the running renderer has the pass.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static bool Supported => supported ??= RenderingServer.GetRenderingDevice() is not null;
 
     static bool? supported;
@@ -141,7 +141,7 @@ public sealed partial class DisplayPass : CanvasLayer
     /// mirror draw it, and the owner gives each attached view an item of its own (<see cref="DisplayView.Add"/>)</param>
     /// <param name="stride">the floats of an instance, <see cref="DisplayItem.Stride"/> or
     /// <see cref="DisplayItem.PlainStride"/></param>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public DisplayItem Add(Rid mesh, Rid material, int order, uint layers, bool everyView = true, int stride = DisplayItem.Stride)
     {
         var item = new DisplayItem(items, root, mesh, material, order, layers, stride) { EveryView = everyView };
@@ -155,7 +155,7 @@ public sealed partial class DisplayPass : CanvasLayer
     /// shader must take for nothing), so that the pipelines it needs are made while the world loads and not in the middle of
     /// play; <see cref="WorldRenderer.Preparing"/> waits for it. As <see cref="PipelineWarmup.Add"/> does for the 3D scene.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void Warm(Rid mesh, Rid material, uint layers)
     {
         var item = Add(mesh, material, int.MinValue, layers);
@@ -187,7 +187,7 @@ public sealed partial class DisplayPass : CanvasLayer
     /// over its 3D picture through <paramref name="view"/>, its current camera. The viewport draws when it is asked to
     /// (<see cref="DisplayView.Draw"/>), and goes with its node.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public DisplayView Attach(SubViewport viewport, Camera3D view)
     {
         foreach (var known in attached)
@@ -222,7 +222,7 @@ public sealed partial class DisplayPass : CanvasLayer
     /// everything of the frame: the last moment for an item's instances. A layer that computes them on other threads starts there in
     /// its own frame and hands them over here. Also raised when the pass goes, so that nothing is still at work on its items.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public event Action? Finishing;
 
     // a frame of the world waits to be drawn, with this exposure
@@ -562,7 +562,7 @@ public sealed partial class DisplayPass : CanvasLayer
 /// Another viewport that shows the renderer's world with the display pass over it (<see cref="DisplayPass.Attach"/>): the picture
 /// of a selected object, of a target. It is drawn when <see cref="Draw"/> asks for it.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class DisplayView
 {
     readonly DisplayPass pass;
@@ -678,7 +678,7 @@ public sealed class DisplayView
 /// (its columns are <c>(f0, f4)</c>, <c>(f1, f5)</c>, <c>(f2, f6)</c>, <c>(f3, f7)</c>), four as <c>COLOR</c>, four as
 /// <c>INSTANCE_CUSTOM</c>; or the first eight alone (<see cref="PlainStride"/>), half of the memory to send.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class DisplayItem
 {
     /// <summary>

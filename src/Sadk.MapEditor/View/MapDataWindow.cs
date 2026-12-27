@@ -4,6 +4,7 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Text;
 using Sadk.Formats.Map;
+using Sadk.Presentation.Settings;
 
 namespace Core.MapEditor;
 
@@ -39,6 +40,7 @@ internal sealed partial class MapDataWindow : Window
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(panel);
+        AddChild(new FullscreenKey());
         var split = new HBoxContainer();
         panel.AddChild(split);
 

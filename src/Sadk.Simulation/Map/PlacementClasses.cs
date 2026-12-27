@@ -199,7 +199,7 @@ public interface IPlacementClass
     /// S 00565bd0). A class that anchors on mining ground (<see cref="MiningAnchor"/>), unless it says otherwise: a wide mine
     /// whose whole footprint is mining ground says true and leaves the anchor's rule alone.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     bool Mine => MiningAnchor;
 
     /// <summary>
@@ -207,7 +207,7 @@ public interface IPlacementClass
     /// which asks <c>BuildingSize_IsLarge</c> S 0052d900). A class whose footprint reaches beyond its anchor, unless it says
     /// otherwise.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     bool LevelsNeighbours => FootprintSteps.Count > 0;
 }
 
@@ -559,13 +559,13 @@ public sealed class PlacementClass
     /// <summary>
     /// <see cref="IPlacementClass.Mine"/>.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool Mine { get; }
 
     /// <summary>
     /// <see cref="IPlacementClass.LevelsNeighbours"/>.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool LevelsNeighbours { get; }
 
     /// <summary>

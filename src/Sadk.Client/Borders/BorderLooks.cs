@@ -67,13 +67,13 @@ public sealed class BorderLooks
     /// <summary>
     /// The looks by kind.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public IReadOnlyDictionary<string, BorderPostLook> ByKind => byKind;
 
     /// <summary>
     /// The look of a kind the document has no <c>&lt;Post&gt;</c> for: its <c>&lt;Default&gt;</c>, else the original's land post.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public BorderPostLook Default { get; private set; } = Original[0] with { Kind = "" };
 
     /// <summary>

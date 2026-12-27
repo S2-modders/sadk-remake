@@ -39,6 +39,11 @@ public sealed class OptionsSources
     public ModSettings? Mods { get; init; }
 
     /// <summary>
+    /// Whether the advanced graphics settings are shown (<see cref="InterfaceSettings.AdvancedGraphics"/>).
+    /// </summary>
+    public bool Advanced { get; init; }
+
+    /// <summary>
     /// The declared input actions in their order (<see cref="InputSettings.Actions"/>).
     /// </summary>
     public IReadOnlyList<string> Actions { get; init; } = Array.Empty<string>();
@@ -68,7 +73,7 @@ public sealed class OptionsSources
 public sealed class OptionsPlan
 {
     internal OptionsPlan(XDocument document, XElement? tabControl, IReadOnlyList<OptionsTab> tabs, IReadOnlyList<OptionsControl> controls,
-                         (float Width, float Height) page, OptionsRegistry registry)
+                         (float Width, float Height) page, OptionsRegistry registry, bool advanced)
     {
         Document = document;
         TabControl = tabControl;
@@ -76,7 +81,13 @@ public sealed class OptionsPlan
         Controls = controls;
         PageSize = page;
         Registry = registry;
+        Advanced = advanced;
     }
+
+    /// <summary>
+    /// Whether the plan holds the advanced graphics settings.
+    /// </summary>
+    public bool Advanced { get; }
 
     /// <summary>
     /// The tabs and sections the plan was made from (the engine's and the mods' places).
@@ -98,7 +109,8 @@ public sealed class OptionsPlan
     /// <summary>
     /// The text key of a control's tip [the remake's own]: the <c>.tip</c> of the first setting it shows that has one, else the
     /// <c>.tip</c> of its label, else the label itself. A setting's text key is an engine setting's
-    /// <see cref="SettingInfo.TextKey"/> or <c>!</c> and a mod setting's name; an original control keeps the original's label,
+    /// <see cref="SettingInfo.TextKey"/> or <c>!</c> and a mod setting's name (the window's width and height are one control under
+    /// one text, <c>!engine.window.resolution</c>); an original control keeps the original's label,
     /// which carries no tip of ours, so its tip is its setting's.
     /// </summary>
     /// <param name="control">the control's name in the layout</param>
@@ -106,9 +118,11 @@ public sealed class OptionsPlan
     /// <param name="hasText">whether a text table has a key</param>
     public string TipKey(string control, string labelKey, Func<string, bool> hasText) =>
         (Controls.FirstOrDefault(c => c.Name == control)?.Settings ?? Array.Empty<string>())
-            .Select(s => (EngineOptions.SettingOf(s)?.Setting.TextKey ?? "!" + s) + ".tip")
+            .Select(s => (s == WindowWidth ? "!engine.window.resolution" : EngineOptions.SettingOf(s)?.Setting.TextKey ?? "!" + s) + ".tip")
             .Append(labelKey + ".tip")
             .FirstOrDefault(hasText) ?? labelKey;
+
+    internal static readonly string WindowWidth = EngineOptions.Item<WindowSettings>(nameof(WindowSettings.Width));
 
     /// <summary>
     /// A tab page's size (<c>tab0</c>'s deployment in <c>menuIngameSettings.xml</c>).
@@ -141,7 +155,8 @@ public sealed class OptionsPlan
 /// the mods' places, in insertion order); each section is a group on its tab's page: the options panel's headline bar
 /// (<c>t_headlinebar</c>, the title in <c>Head_Garamond</c>) with its controls below, as in <c>menuoptions.xml</c>. The original's
 /// groups <c>barVideo</c>, <c>barAudio</c>, <c>barInput</c>, <c>barGame</c> are taken over with their titles for the sections of
-/// those names, the remake's groups made from the same template. Every section is shown.
+/// those names, the remake's groups made from the same template. The advanced graphics
+/// settings are left out unless <see cref="OptionsSources.Advanced"/>; a tab without other settings goes with them.
 /// </para>
 /// <para>
 /// The grid [known: data, <c>menuoptions.xml</c>]: the controls in a base 20 / 70 below the bar's corner, rows 50 apart; a group
@@ -233,18 +248,6 @@ public static class OptionsLayout
         [EngineOptions.Item<AudioSettings>(nameof(AudioSettings.Interface))] = "interfaceVol",
     };
 
-    /// <summary>
-    /// The name of the graphics preset's combo box.
-    /// </summary>
-    public const string PresetControl = "gfxPreset";
-
-    /// <summary>
-    /// The graphics preset's entries: the five presets (<see cref="GraphicsPresets.All"/>), and <c>Custom</c> after them when
-    /// <paramref name="custom"/>.
-    /// </summary>
-    public static IReadOnlyList<string> PresetEntries(bool custom) =>
-        GraphicsPresets.All.Select(p => p.TitleKey).Concat(custom ? new[] { GraphicsPresets.CustomKey } : Array.Empty<string>()).ToList();
-
     // ── the plan ──
 
     /// <summary>
@@ -275,9 +278,9 @@ public static class OptionsLayout
             foreach (var (c, settings) in list)
             {
                 if (c is null) continue;
-                if (c.Attribute("controltype")?.Value == "label" && c.Name.LocalName.StartsWith("note", StringComparison.Ordinal))
+                if (c.Attribute("controltype")?.Value == "label" && c.Name.LocalName.StartsWith("note", StringComparison.Ordinal) || HasOwnRow(c))
                 {
-                    // a note across a row of its own
+                    // a note, or a tick box with its label beside it, across a row of its own
                     at = (at + Columns - 1) / Columns * Columns;
                     Place(c, Cell(at));
                     at += Columns;
@@ -297,13 +300,12 @@ public static class OptionsLayout
                 case EngineOptions.WindowSize:
                     return (Original("cVideoMode"), new[]
                     {
-                        EngineOptions.Item<WindowSettings>(nameof(WindowSettings.Width)), EngineOptions.Item<WindowSettings>(nameof(WindowSettings.Height)),
+                        OptionsPlan.WindowWidth, EngineOptions.Item<WindowSettings>(nameof(WindowSettings.Height)),
                     });
-                case EngineOptions.Preset:
-                    return (Combo(PresetControl, PresetEntries(custom: false), "!engine.options.preset"), new[] { item });
                 case EngineOptions.Language:
                     return (Combo("ifcLanguage", src.Languages, "!engine.options.language"), new[] { item });
             }
+            if (GraphicsTopics.Find(item) is { } topic) return (Combo(topic.ControlName, topic.Entries(custom: false), topic.TitleKey), new[] { item });
             if (item.StartsWith(EngineOptions.InputPrefix, StringComparison.Ordinal))
             {
                 var action = item[EngineOptions.InputPrefix.Length..];
@@ -328,10 +330,10 @@ public static class OptionsLayout
 
         var tabs = new List<OptionsTab>();
         int notes = 0;
-        foreach (var tab in registry.Shown())
+        foreach (var tab in registry.Shown(src.Advanced))
         {
             var bars = new List<XElement>();
-            foreach (var section in registry.SectionsOf(tab.Id))
+            foreach (var section in registry.SectionsOf(tab.Id, src.Advanced))
             {
                 var items = new List<(XElement?, string[])>();
                 // a mod's user settings first, the original's controls among them first in the order the original places them,
@@ -361,7 +363,7 @@ public static class OptionsLayout
         foreach (var t in tabs)
             foreach (var b in t.Bars) root.Add(b);
         if (tabControl is not null) root.Add(tabControl);
-        return new OptionsPlan(doc, tabControl, tabs, controls, page, registry);
+        return new OptionsPlan(doc, tabControl, tabs, controls, page, registry, src.Advanced);
 
         // an original control (one of menuoptions.xml's, the names of OriginalOptions) rather than one of the remake's
         static bool IsOriginal(XElement? e) => e is not null && OriginalOptions.Names.Contains(e.Name.LocalName);
@@ -533,6 +535,38 @@ public static class OptionsLayout
     }
 
     /// <summary>
+    /// The original's tick box (<c>templates.xml</c> <c>CheckBox</c>, 18 × 18: the lobby login's <c>SaveUsername</c>).
+    /// </summary>
+    public const string CheckTemplate = "CheckBox";
+
+    /// <summary>
+    /// The attribute (<c>ownrow="true"</c>) of a control that takes a row of the options to itself, its label uncut beside it.
+    /// </summary>
+    public const string OwnRow = "ownrow";
+
+    /// <summary>
+    /// Whether a control's element asks for a row of its own (<see cref="OwnRow"/>).
+    /// </summary>
+    public static bool HasOwnRow(XElement control) => (string?)control.Attribute(OwnRow) == "true";
+
+    /// <summary>
+    /// The name of a control's label (the child <c>desc</c>).
+    /// </summary>
+    public const string LabelName = "desc";
+
+    /// <summary>
+    /// A switch as the original's tick box (<see cref="CheckTemplate"/>) with its label beside it, for a row of its own: the box
+    /// that shows the settings below it. Other switches are combo boxes of off and on, as the original's options have them.
+    /// </summary>
+    public static XElement Check(string name, string labelKey) =>
+        new(name, new XAttribute("controltype", "picturebutton"), new XAttribute("template", CheckTemplate), new XAttribute(OwnRow, "true"),
+            new XElement("deployment", new XAttribute("pos", "0 0")),
+            new XElement(LabelName, new XAttribute("controltype", "label"),
+                new XElement("deployment", new XAttribute("pos", "24 0"), new XAttribute("size", "500 18")),
+                new XElement("text", new XAttribute("content", labelKey), new XAttribute("font", "Subline_Garamond"), new XAttribute("pos", "0 9"),
+                    new XAttribute("uppercase", "true"))));
+
+    /// <summary>
     /// A volume slider as the original's four (<c>slider2</c>, template <c>t_sliderVolume</c>: ten snap positions, 0% and 100%
     /// under its ends, the value in the middle) with its headline (<c>t_sliderVolumeHeadline</c>).
     /// </summary>
@@ -567,7 +601,7 @@ public static class OptionsLayout
             new XElement(TypedValue, new XAttribute("controltype", "editex"), new XAttribute("font", "Subline_Garamond"),
                 new XAttribute("allowedChars", "0123456789.,-"), new XAttribute("maxLength", "9"), new XAttribute("textFormat", format),
                 new XAttribute("padding", "5 1 2 0"),
-                new XElement("deployment", new XAttribute("pos", "40 19"), new XAttribute("size", "50 17"))),
+                new XElement("deployment", new XAttribute("pos", "40 15"), new XAttribute("size", "50 17"))),
             new XElement("headline", new XAttribute("controltype", "label"), new XAttribute("template", "t_sliderVolumeHeadline"),
                 new XElement("text", new XAttribute("content", labelKey), new XAttribute("uppercase", "true"))));
 

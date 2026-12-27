@@ -35,7 +35,7 @@ public interface ITransportVillage
     /// <summary>
     /// The properties of that behaviour (<see cref="VillageSystem.TraitsOf"/>), which the product amount's rule is asked with.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     WorkBehaviourTraits TraitsOf(Building b) => Work.WorkTraits.Of(b.Definition, WorkOf(b), WorkOf(b).IsMine(b.Definition));
 
     /// <summary>

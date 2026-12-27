@@ -618,7 +618,7 @@ public sealed partial class TransportSystem
     /// <c>Player_FindBuildingTypeProducingTribeGoodB4</c> S 00533b20: the first building type of the owner's tribe whose
     /// product slot 0 is the tribe's construction good (<c>tp_setConstructionGoodId</c>), −1 when none.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int DefaultBuildingType(int player)
     {
         if (World.System<PlayerTable>()[player].TribeDef is not { } tribe || tribe.ConstructionGood?.Entry is not { } construction) return -1;
@@ -634,7 +634,7 @@ public sealed partial class TransportSystem
     /// (S 00652b70 reads it in both loops: the size mask <c>SizeShip</c> 0x10; the placement class's
     /// <see cref="PlacementClass.ShipSite"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool IsSite(Building b) => b.EffectiveConstruction.IsUnderConstruction && !PlacementClasses.ClassOf(b.Definition).ShipSite;
 
     PlacementClassSet? placementClasses;

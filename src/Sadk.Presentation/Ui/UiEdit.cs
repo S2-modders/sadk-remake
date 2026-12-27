@@ -36,7 +36,7 @@ namespace Sadk.Presentation.Ui;
 /// The text and its rules are the original's per character; the remake takes Unicode where the original took one ANSI byte
 /// per character.
 /// </summary>
-public sealed partial class UiEdit : Control, IUiWidget
+public sealed partial class UiEdit : Control, IUiWidget, IUiTipOwner
 {
     /// <summary>
     /// The caret's colour (ARGB 0xff0000ff, S 0049ad00).
@@ -85,6 +85,13 @@ public sealed partial class UiEdit : Control, IUiWidget
     /// The text changed.
     /// </summary>
     public event Action<string>? TextChanged;
+
+    /// <summary>
+    /// The tip popup in the game's own style (<see cref="UiBuilder.TipFor"/>).
+    /// </summary>
+    public Control? MakeTip() => UiBuilder.TipFor(this, TooltipText);
+
+    public override string _GetTooltip(Vector2 atPosition) => "";
 
     public void Setup(UiBuilder ui, UiElement e)
     {

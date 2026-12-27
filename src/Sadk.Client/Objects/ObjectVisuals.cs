@@ -159,7 +159,7 @@ public sealed class ObjectVisuals
     /// A tint over the texture of every visual, those made and those to come (<see cref="ModelTint"/>): for visuals made for a preview
     /// alone. The object layer's own have none.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Color Tint
     {
         get => tint;

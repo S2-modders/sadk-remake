@@ -72,7 +72,7 @@ public sealed partial class MapSystem
     /// owners of the larger of the two areas computed once with the new range (0: the source holds nothing any more), so land
     /// both ranges cover never changes hands; then what follows a source that comes or goes (<see cref="AddTerritorySource"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void ChangeTerritorySource(MapPos cell, int oldRadius, int radius, int player, bool notify)
     {
         int reach = TerritoryReach(Math.Max(oldRadius, radius));

@@ -1,5 +1,6 @@
 using Godot;
 using Sadk.Engine.Text;
+using Sadk.Presentation.Settings;
 
 namespace Core.MapEditor;
 
@@ -16,6 +17,7 @@ internal static class EditorDialogs
     {
         dialog.Exclusive = false;
         dialog.Transient = true;
+        dialog.AddChild(new FullscreenKey());
         parent.AddChild(dialog);
         dialog.CloseRequested += dialog.QueueFree;
         // Godot's own button texts are English; the dialog's own texts stay

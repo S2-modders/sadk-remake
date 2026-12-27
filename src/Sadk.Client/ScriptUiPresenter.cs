@@ -58,13 +58,13 @@ public sealed class ScriptUiPresenter
     /// <summary>
     /// The shown map's particle effects (<c>gfx.createParticel</c>), or null before <see cref="Install"/>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Particles.IParticles? Particles { get; set; }
 
     /// <summary>
     /// The shown map's geometry, or null before <see cref="Install"/>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public MapGeometry? Geometry { get; set; }
 
     /// <summary>
@@ -310,7 +310,7 @@ public static class ScriptUiHandlers
     /// with <c>maxLoops &gt; 0</c> runs out and goes (<c>Stop(false)</c>), an endless one burns to the end of the match. It
     /// is not saved: a script starts its lasting effects again in <c>onLoaded</c>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static void CreateParticel(ScriptUiPresenter ui, ScriptUi r, int tick)
     {
         if (ui.Particles is not { } particles || ui.Geometry is not { } geometry || r.Text(0) is not { Length: > 0 } effect) return;

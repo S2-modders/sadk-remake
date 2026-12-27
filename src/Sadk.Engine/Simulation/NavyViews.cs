@@ -167,7 +167,7 @@ public readonly partial record struct ShipRenderInputs(int State, float Remainin
     /// The buffs the ship has (core.game's <c>navy.shipBuff</c>: faster or slower than its type under its owner's sacrifices,
     /// <c>S2CG::Ship::Update</c> S 006a54c0, and a mod's); none by default.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public CarriedBuffs Buffs { get; init; }
 }
 

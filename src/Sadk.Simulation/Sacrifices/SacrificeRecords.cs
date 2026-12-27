@@ -136,7 +136,7 @@ public sealed class SacrificeResearch
     /// The ticks a running research has left (<c>researchDuration − (tick − start)</c>, as <see cref="RunningSacrifice.RemainingTicks"/>),
     /// 0 when none runs.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public int RemainingTicks(int tick) => Running && Def is { } d ? unchecked(d.ResearchDuration - tick + StartTick) : 0;
 
     /// <summary>

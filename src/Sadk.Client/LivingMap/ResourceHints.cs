@@ -59,9 +59,9 @@ public sealed record ResourceHintLooks(IReadOnlyList<(string Good, string Effect
     /// The effect of each good that sparkles. The original looks a name up once and takes the first good that carries it, walking
     /// its map of goods in ascending signed id order (<c>PropertiesDb::FindGoodIdByName</c> S 00545f50 → S 00545db0).
     /// <para>
-    /// [original-bug] S 00545f50: three goods share each name, the common one the maps' ground is made of and one of each of two
-    /// tribes, and for iron ore, gold, coal and stone a tribe's comes first, so those never match and only gemstones sparkle on
-    /// the original's maps. core.game's document says <c>goods="all"</c>, so all five do; <c>goods="first"</c> is the original's.
+    /// Three goods share each name, the common one the maps' ground is made of and one of each of two tribes, and for iron ore,
+    /// gold, coal and stone a tribe's comes first (S 00545f50), so those never match and only gemstones sparkle on the shipped
+    /// maps. That is kept by decision: five kinds that sparkle distract. <c>goods="all"</c> in the document switches all five on.
     /// </para>
     /// Of two hints for one good the later counts, a mod's after the base game's.
     /// </summary>

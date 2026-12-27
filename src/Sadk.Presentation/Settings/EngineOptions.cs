@@ -8,15 +8,19 @@ namespace Sadk.Presentation.Settings;
 /// <summary>
 /// The engine's tabs and sections of the options (<see cref="OptionsRegistry"/>, docs/remake/mods.md §6.2) and the registry the
 /// options screens are made from: the engine's places, then the mods' (<see cref="ModSettings.Tab"/>,
-/// <see cref="ModSettings.Section"/>), then the key bindings. Every setting is shown, each exactly once; there is no simple
-/// and advanced view (the maintainer, 2026-11-26: the options streamlined, related settings together, fewer tabs). The
+/// <see cref="ModSettings.Section"/>), then the key bindings. Every setting stands there exactly once. The options
+/// show the graphics as a few lists of words (the topics of <see cref="GraphicsTopics"/> and <see cref="SimpleRender"/>, together
+/// <see cref="SimpleGraphics"/>) until the player ticks the one box that shows every single setting in the topics' place
+/// (<see cref="AdvancedGraphics"/>; the maintainer, 2026-12-27). The
 /// engine's tabs in their order, after the original's option groups (<c>!VIDEO</c>, <c>!AUDIO</c>, <c>!INPUT</c>,
 /// <c>!GAME</c>):
 /// <list type="bullet">
-/// <item><c>display</c>: the original's <c>!VIDEO</c> group (the window, the graphics preset, which sets many of the
-/// renderer's settings at once, then the picture: scaling, anti-aliasing, texture filtering), the post effects and the
+/// <item><c>display</c> (titled Graphics): the window; the original's <c>!VIDEO</c> group (the overall quality, which sets many of the
+/// renderer's settings at once, the other topics or, with the advanced settings, the rest of the picture:
+/// scaling, anti-aliasing, texture filtering; then the box for them), and with them the post effects and the
 /// renderer's performance tuning;</item>
-/// <item><c>graphics</c>: how the world is drawn: the landscape, the objects, the shadows, the water and its reflections;</item>
+/// <item><c>graphics</c> (titled Advanced), with the advanced settings: how the world is drawn: the landscape, the objects, the shadows,
+/// the reflections;</item>
 /// <item><c>audio</c>: the original's <c>!AUDIO</c> with the remake's ambience, voice and mute switch;</item>
 /// <item><c>keys</c>: the mods' sections first (core.game's camera and mouse, the original's <c>!INPUT</c>), then the key
 /// bindings: the engine's actions (the camera's), then one section per mod with actions;</item>
@@ -37,9 +41,34 @@ public static class EngineOptions
     public const string WindowSize = "window.size";
 
     /// <summary>
-    /// The item of the graphics preset (<see cref="GraphicsPresets"/>; it sets many of the renderer's settings and is none itself).
+    /// The item of the graphics preset, the overall quality (<see cref="GraphicsTopics.Preset"/>; it sets many of the renderer's
+    /// settings and is none itself, as every topic).
     /// </summary>
-    public const string Preset = "graphics.preset";
+    public static string Preset => GraphicsTopics.Preset.Item;
+
+    /// <summary>
+    /// The item of the box that shows the advanced graphics settings (<see cref="InterfaceSettings.AdvancedGraphics"/>): every setting
+    /// of <see cref="RenderSettings"/> but <see cref="SimpleRender"/>.
+    /// </summary>
+    public static string AdvancedGraphics { get; } = Item<InterfaceSettings>(nameof(InterfaceSettings.AdvancedGraphics));
+
+    /// <summary>
+    /// The renderer's settings that are always shown, among the topics: each a list of a few words by itself.
+    /// </summary>
+    public static IReadOnlyList<string> SimpleRender { get; } =
+        new[] { nameof(RenderSettings.WaterLook), nameof(RenderSettings.Particles), nameof(RenderSettings.LightModel) };
+
+    /// <summary>
+    /// The graphics shown at first, in their order: every topic (<see cref="GraphicsTopics"/>) and <see cref="SimpleRender"/>,
+    /// each a list of words, none a slider or a number of the renderer's (the maintainer, 2026-12-27). With the advanced settings the
+    /// topics but the overall quality give way to the single settings.
+    /// </summary>
+    public static IReadOnlyList<string> SimpleGraphics { get; } = new[]
+    {
+        GraphicsTopics.Preset.Item, GraphicsTopics.Shadows.Item, GraphicsTopics.AntiAliasing.Item, GraphicsTopics.Details.Item,
+        Item<RenderSettings>(nameof(RenderSettings.WaterLook)), GraphicsTopics.Reflections.Item,
+        Item<RenderSettings>(nameof(RenderSettings.Particles)), Item<RenderSettings>(nameof(RenderSettings.LightModel)),
+    };
 
     /// <summary>
     /// The start of a key binding's item: <c>input:&lt;action&gt;</c>.
@@ -109,17 +138,17 @@ public static class EngineOptions
     /// <summary>
     /// The renderer's settings on the options, by section: its tab, id and title, then its settings in their order. Every
     /// setting of <see cref="RenderSettings"/> but <see cref="NotShownRender"/> stands in one of them, once. The section
-    /// <c>video</c> is the original's VIDEO group, which holds the window's settings and the graphics preset
-    /// (<see cref="Preset"/>) before these, as the original's group holds the resolution and the display mode before its
-    /// quality values.
+    /// <c>video</c> is the original's VIDEO group, which begins with <see cref="SimpleGraphics"/> and ends with the box for the
+    /// advanced settings, as the original's group is its eight quality lists.
     /// </summary>
     public static IReadOnlyList<(string Tab, string Id, string TitleKey, IReadOnlyList<string> Settings)> RenderSections { get; } =
         new (string, string, string, IReadOnlyList<string>)[]
         {
             (DisplayTab, "video", "!VIDEO", new[]
             {
+                nameof(RenderSettings.WaterLook), nameof(RenderSettings.Particles), nameof(RenderSettings.LightModel),
                 nameof(RenderSettings.RenderScale), nameof(RenderSettings.Upscaler), nameof(RenderSettings.FsrSharpness),
-                nameof(RenderSettings.Msaa), nameof(RenderSettings.ScreenSpaceAA), nameof(RenderSettings.Taa),
+                nameof(RenderSettings.ScreenSpaceAA), nameof(RenderSettings.Msaa), nameof(RenderSettings.Taa),
                 nameof(RenderSettings.Anisotropy), nameof(RenderSettings.MipmapBias),
             }),
             (DisplayTab, "effects", "!engine.options.group.effects", new[]
@@ -140,10 +169,8 @@ public static class EngineOptions
             (GraphicsTab, "objects", "!engine.options.group.objects", new[]
             {
                 nameof(RenderSettings.BuildingLod), nameof(RenderSettings.ObjectDetails), nameof(RenderSettings.CharacterLod),
-                nameof(RenderSettings.CharacterOwnPhase), nameof(RenderSettings.LightModel), nameof(RenderSettings.MaterialRelief),
-                nameof(RenderSettings.PixelLight),
-                nameof(RenderSettings.BlendedFoliage),
-                nameof(RenderSettings.Particles), nameof(RenderSettings.StreetCrossings),
+                nameof(RenderSettings.CharacterOwnPhase), nameof(RenderSettings.MaterialRelief), nameof(RenderSettings.PixelLight),
+                nameof(RenderSettings.BlendedFoliage), nameof(RenderSettings.StreetCrossings),
             }),
             (GraphicsTab, "shadows", "!engine.options.group.shadows", new[]
             {
@@ -153,7 +180,7 @@ public static class EngineOptions
             }),
             (GraphicsTab, "water", "!engine.options.group.water", new[]
             {
-                nameof(RenderSettings.WaterLook), nameof(RenderSettings.Reflections), nameof(RenderSettings.ReflectionStrength),
+                nameof(RenderSettings.Reflections), nameof(RenderSettings.ReflectionStrength),
                 nameof(RenderSettings.MirrorQuality), nameof(RenderSettings.ReflectionDetail), nameof(RenderSettings.ReflectionScale),
                 nameof(RenderSettings.ReflectionRange), nameof(RenderSettings.ReflectionRate), nameof(RenderSettings.ReflectObjects),
                 nameof(RenderSettings.ReflectionShadows), nameof(RenderSettings.ReflectionFog), nameof(RenderSettings.MirrorMinDepth),
@@ -176,18 +203,21 @@ public static class EngineOptions
         r.AddTab(KeysTab, "!engine.options.tab.keys");
         r.AddTab(GameTab, "!engine.options.tab.game");
 
-        // the original's !VIDEO group: the window (its first control, cVideoMode, is the window's size), the preset, then the
-        // renderer's picture settings
-        var window = new[]
+        // the window (its size is the original's cVideoMode), then the original's !VIDEO group: the lists of words, the picture's
+        // single settings that take the place of the topics among them, the box for those (two rows either way, so that the box
+        // stays under the mouse)
+        r.AddSection(DisplayTab, "window", "!engine.options.group.window", new[]
         {
             WindowSize, Item<WindowSettings>(nameof(WindowSettings.Mode)), Item<WindowSettings>(nameof(WindowSettings.Screen)),
-            Item<WindowSettings>(nameof(WindowSettings.VSync)), Item<WindowSettings>(nameof(WindowSettings.MaxFps)), Preset,
-        };
+            Item<WindowSettings>(nameof(WindowSettings.VSync)), Item<WindowSettings>(nameof(WindowSettings.MaxFps)),
+        });
         foreach (var (tab, id, title, settings) in RenderSections)
         {
-            var items = settings.Select(Item<RenderSettings>);
-            r.AddSection(tab, id, title, id == "video" ? window.Concat(items) : items);
+            var advanced = settings.Except(SimpleRender).Select(Item<RenderSettings>).ToList();
+            r.AddSection(tab, id, title, id == "video" ? [.. SimpleGraphics, .. advanced, AdvancedGraphics] : advanced);
+            r.MarkAdvanced(advanced);
         }
+        r.MarkSimple(GraphicsTopics.All.Select(t => t.Item).Where(i => i != Preset));
         // the original's four sliders first, then the remake's ambience and voice and the mute switch
         r.AddSection(AudioTab, "audio", "!AUDIO", new[]
         {
@@ -245,11 +275,17 @@ public static class EngineOptions
 
     /// <summary>
     /// The tab a <c>tab</c> name of <c>engine.options</c> stands for: a shown tab's id, an alias (<see cref="TabAliases"/>), or a
-    /// section's id (its tab); null for none.
+    /// section's id (its tab); null for none. A tab left out with its advanced settings gives <see cref="DisplayTab"/>, where the
+    /// preset and the box that shows them are.
     /// </summary>
     public static string? TabNamed(OptionsRegistry r, IReadOnlyList<string> shownTabs, string name)
     {
-        string? Shown(string id) => shownTabs.FirstOrDefault(t => string.Equals(t, id, StringComparison.OrdinalIgnoreCase));
+        string? Shown(string id)
+        {
+            if (shownTabs.FirstOrDefault(t => string.Equals(t, id, StringComparison.OrdinalIgnoreCase)) is { } shown) return shown;
+            bool leftOut = r.Sections.Any(s => string.Equals(s.Tab, id, StringComparison.OrdinalIgnoreCase) && s.Items.Any(r.IsAdvanced));
+            return leftOut && shownTabs.Contains(DisplayTab) ? DisplayTab : null;
+        }
         if (Shown(name) is { } tab) return tab;
         if (TabAliases.TryGetValue(name, out var alias) && Shown(alias) is { } aliased) return aliased;
         var section = r.Sections.FirstOrDefault(s => string.Equals(s.Id, name, StringComparison.OrdinalIgnoreCase));

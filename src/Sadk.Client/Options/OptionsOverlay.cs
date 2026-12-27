@@ -13,7 +13,8 @@ namespace Core.Game.Rendering.Options;
 /// (<c>cbMenu</c>), the game screen's <c>btOptions</c> and its key O, and the map view's button, as the original opens the one
 /// panel from its main menu (<c>Main::ShowOptionsPanel</c> S 005de880) and its game screen (<c>Game::SetOptionsPanelVisible</c>
 /// S 005eac90). <c>tab</c> shows a tab (a tab's id such as <c>graphics</c>, <c>keys</c>, <c>game</c>, an alias of
-/// <see cref="EngineOptions.TabAliases"/>, a section's id or a group's name).
+/// <see cref="EngineOptions.TabAliases"/>, a section's id or a group's name); without one the tab shown when the options were last
+/// closed in this run, at first the first [the remake's own: the original opens on its first tab].
 /// Not modal: as the original's panel, which is a child of the screen, it covers only its frame.
 /// <para>
 /// A new panel at every opening, freed once it has faded out, as the game screen does (S 005efea0; the main menu keeps its
@@ -23,8 +24,8 @@ namespace Core.Game.Rendering.Options;
 /// panel. Closing writes the settings (S 005e5b70 and the destructor): the game writes <c>settings.xml</c> after any change.
 /// </para>
 /// <para>
-/// Unattended: <c>core.game.options.change {control, index, value}</c> chooses entry <c>index</c> of a combo box or moves a slider
-/// to <c>value</c> (0..1) by the control's name (<see cref="OriginalOptions.Names"/> or a remake element's), <c>.tab {name}</c>
+/// Unattended: <c>core.game.options.change {control, index, value}</c> chooses entry <c>index</c> of a combo box, moves a slider
+/// to <c>value</c> (0..1) or ticks a box (<c>index</c> 1) by the control's name (<see cref="OriginalOptions.Names"/> or a remake element's), <c>.tab {name}</c>
 /// clicks a tab's button (<c>.group {name}</c> the same, by a tab's or a group's name), <c>.close</c> is the close button,
 /// <c>.hide</c> and <c>.toggle</c> are the game menu's:
 /// </para>
@@ -53,10 +54,7 @@ public sealed class OptionsOverlay : Overlay<OptionsParams>
         var ui = new UiBuilder(rc.Document(UiLayout.TemplatesFile), rc.Texture) { Intents = Intents };
         var holder = new Control { Name = "Options", MouseFilter = Control.MouseFilterEnum.Ignore };
         holder.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        var window = WindowSettings.Current;
-        var display = window.Mode == WindowMode.Windowed ? (window.Width, window.Height)
-            : (WindowSettings.ScreenSize(window.Screen).X, WindowSettings.ScreenSize(window.Screen).Y);
-        var targets = new OptionTargets { DisplaySize = display, LobbyExists = false };
+        var targets = new OptionTargets { LobbyExists = false };
         panel = new OptionsPanel(ui, rc.Document(OptionsPanel.LayoutFile), rc.Document(OptionsPanel.TabsLayoutFile), targets, ctx.Settings, Intents);
         holder.AddChild(panel);
         panel.FadedOut += Close;
@@ -64,7 +62,11 @@ public sealed class OptionsOverlay : Overlay<OptionsParams>
         // OptionsPanel::ctor S 005e62f0: an offline game stands still while the panel exists
         match.StopForOptions();
         // a new panel: the tab at once (its tab control is loaded with the fade time 0, TabControl::LoadFromXml S 004bad00)
-        if (p.Tab is { Length: > 0 } tab && !panel.ShowTab(tab, fade: false)) GD.PrintErr($"core.game.options: no tab {tab}");
+        if (p.Tab is { Length: > 0 } tab)
+        {
+            if (!panel.ShowTab(tab, fade: false)) GD.PrintErr($"core.game.options: no tab {tab}");
+        }
+        else if (screen.LastTab is { } last) panel.ShowTab(last, fade: false);
         return holder;
     }
 
@@ -81,6 +83,7 @@ public sealed class OptionsOverlay : Overlay<OptionsParams>
         // the destructor S 005e61b0: the kept game speed back, the settings written
         match.ResumeAfterOptions();
         NetworkSettings.Current.NotifyChanged();
+        screen.LastTab = panel?.ActiveTab ?? screen.LastTab;
         if (screen.Panel == panel) screen.Panel = null;
         panel = null;
     }
@@ -98,6 +101,11 @@ public sealed record OptionsParams(string? Tab = null);
 public sealed class OptionsScreen
 {
     public OptionsPanel? Panel { get; internal set; }
+
+    /// <summary>
+    /// The tab the panel showed when it was last closed (its id), which it opens on again; null before.
+    /// </summary>
+    public string? LastTab { get; internal set; }
 }
 
 /// <summary>

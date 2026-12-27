@@ -97,14 +97,14 @@ public readonly record struct AiBuildingRoleQuery(BuildingDef Type, string Role)
     /// The properties of the work the type runs in the match (<see cref="AiData.TraitsOf"/>); null in a query made from the type
     /// alone, which the base game's rule answers by the type's working mode.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public WorkBehaviourTraits? Work { get; init; }
 
     /// <summary>
     /// The placement class of the type in the match (<see cref="AiData.PlotOf"/>), a mod's among them; null in a query made from
     /// the type alone, which the base game's rule answers by the base game's class of the type's size mask.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public PlacementClass? Plot { get; init; }
 }
 
@@ -167,7 +167,7 @@ public class CoreGameAiBuildingRole : IAiBuildingRoleRule
     /// place of the working mode the original reads, and its placement class (<see cref="AiBuildingRoleQuery.Plot"/>) in the
     /// place of the size mask's bits.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static bool Original(in AiBuildingRoleQuery q)
     {
         var b = q.Type;

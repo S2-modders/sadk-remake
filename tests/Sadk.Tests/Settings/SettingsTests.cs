@@ -42,7 +42,70 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(Values(new WindowSettings()), Values(window));
         Assert.Equal(ReflectionMode.Planar, graphics.Reflections);
         Assert.Equal(4096, graphics.ShadowMapSize);
-        Assert.Equal(WindowMode.Windowed, window.Mode);
+        Assert.Equal(WindowMode.Borderless, window.Mode);
+    }
+
+    /// <summary>
+    /// A run nobody plays stays in its window until a mode is chosen; the key goes to the full screen and back, to the exclusive one
+    /// when the player left that, and its choice is kept.
+    /// </summary>
+    [Fact]
+    public void TheFullscreenKeySwitchesBetweenTheWindowAndTheFullScreen()
+    {
+        var window = new WindowSettings();
+        Assert.Equal(WindowMode.Borderless, window.Shown);
+        window.WindowByDefault = true;
+        Assert.Equal(WindowMode.Windowed, window.Shown);
+        window.SwitchFullscreen();
+        Assert.Equal(WindowMode.Borderless, window.Shown);
+        Assert.True(window.IsChosen(nameof(WindowSettings.Mode)));
+        window.SwitchFullscreen();
+        Assert.Equal(WindowMode.Windowed, window.Shown);
+        window.Mode = WindowMode.Fullscreen;
+        window.SwitchFullscreen();
+        window.SwitchFullscreen();
+        Assert.Equal(WindowMode.Fullscreen, window.Shown);
+    }
+
+    /// <summary>
+    /// A key the player bound to another action stays that action's until the full screen's own keys are bound; another action's
+    /// default binding, and the same key with other modifiers, hold nothing back.
+    /// </summary>
+    [Fact]
+    public void APlayersOwnBindingGoesBeforeTheFullscreenKey()
+    {
+        var f11 = InputBinding.OfKey(Godot.Key.F11);
+        var input = new InputSettings();
+        input.SetDefault(FullscreenKey.Action, new[] { f11 });
+        input.SetDefault("mymod.save", new[] { f11 });
+        Assert.False(FullscreenKey.GivesWay(input, f11, _ => true));
+        input.Set("mymod.save", new[] { InputBinding.OfKey(Godot.Key.F5), InputBinding.OfKey(Godot.Key.F11, physical: false) });
+        Assert.True(FullscreenKey.GivesWay(input, f11, _ => true));
+        // the mod is switched off: its binding stays in the settings, and nothing takes the key
+        Assert.False(FullscreenKey.GivesWay(input, f11, _ => false));
+        Assert.False(FullscreenKey.GivesWay(input, f11 with { Alt = true }, _ => true));
+        input.Set(FullscreenKey.Action, new[] { f11 });
+        Assert.False(FullscreenKey.GivesWay(input, f11, _ => true));
+    }
+
+    /// <summary>
+    /// A file of 0.4.0 with a window size and no mode (the window was the default) keeps its window, once; one that chose neither
+    /// takes the new default.
+    /// </summary>
+    [Theory]
+    [InlineData("width=\"1920\" height=\"1080\"", WindowMode.Windowed, true)]
+    [InlineData("vsync=\"Off\"", WindowMode.Borderless, false)]
+    [InlineData("mode=\"Fullscreen\" width=\"1920\"", WindowMode.Fullscreen, false)]
+    public void AWindowWithASizeStaysAWindow(string attributes, WindowMode mode, bool renewed)
+    {
+        System.IO.File.WriteAllText(Path.Combine(dir, "settings.xml"), $"<Settings><Window {attributes}/></Settings>");
+        var file = GameFolderSettings.Load(dir);
+        var window = new WindowSettings();
+        file.Bind(window);
+        Assert.Empty(file.Problems);
+        Assert.Equal(renewed, window.Renew());
+        Assert.Equal(mode, window.Mode);
+        Assert.False(window.Renew());
     }
 
     [Fact]
@@ -235,9 +298,8 @@ public sealed class SettingsTests : IDisposable
                 }
             }
             missing.AddRange(new[] { "!engine.options", "!engine.options.back", "!engine.options.defaults", "!engine.language.name",
-                "!engine.window.resolution", "!engine.window.screen", "!engine.window.screen.auto", "!engine.options.preset",
-                GraphicsPresets.CustomKey });
-            missing.AddRange(GraphicsPresets.All.Select(p => p.TitleKey));
+                "!engine.window.resolution", "!engine.window.screen", "!engine.window.screen.auto", GraphicsPresets.CustomKey });
+            missing.AddRange(GraphicsTopics.All.SelectMany(t => t.Steps.Select(p => p.TitleKey).Append(t.TitleKey).Append(t.TitleKey + ".tip")));
             // the engine's tabs' and sections' titles (the original's, such as !VIDEO, are the original's tables')
             var options = EngineOptions.Build(null, new[] { "engine.camera.forward" });
             missing.AddRange(options.Tabs.Select(t => t.TitleKey).Concat(options.Sections.Select(s => s.TitleKey))

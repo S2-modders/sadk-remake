@@ -175,14 +175,14 @@ public sealed partial class SettlerSystem : ISettlerWorkView
     /// The settler buffs of the match (<see cref="ISettlerBuff"/>, resolved once): the original's four soldier effects and a
     /// mod's after them.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public BuffSet<ISettlerBuff> BuffKinds => buffKinds ??= BuffSet<ISettlerBuff>.Resolve(World.Named, SettlerBuffNames.Registry, SettlerBuffNames.Base);
 
     /// <summary>
     /// The buffs a settler has now: every <see cref="ISettlerBuff"/> of the match over its owner's sacrifice modifiers
     /// (<c>CharacterSoldier::Update</c> S 006c7f80 tests the original's every logic tick). Only reads.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public CarriedBuffs BuffsOf(Settler s)
     {
         var kinds = BuffKinds;

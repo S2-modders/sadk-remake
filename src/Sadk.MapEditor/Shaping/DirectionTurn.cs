@@ -29,7 +29,7 @@ public readonly record struct DirectionTurn(bool Mirrored, int Degrees)
     /// null for one without any. Turned over, the way the model faces (its direction + its front) is mirrored and the front taken off
     /// again: a post that points east by its model alone points west with <c>−2 · front</c>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int? Of(int? direction, double front) => direction is { } d
         ? MapDirections.Wrap((Mirrored ? (int)Math.Round(-d - 2 * front, MidpointRounding.AwayFromZero) : d) + Degrees) : null;
 

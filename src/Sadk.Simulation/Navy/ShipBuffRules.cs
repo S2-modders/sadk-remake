@@ -8,7 +8,7 @@ namespace Core.Game.Navy;
 /// The names of the ship buffs (<see cref="IShipBuff"/>): the registry and the base game's two, the speed flags of
 /// <c>S2CG::Ship::Update</c> S 006a54c0.
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public static class ShipBuffNames
 {
     /// <summary>
@@ -38,7 +38,7 @@ public static class ShipBuffNames
 /// a tick (<see cref="ShipRenderInputs.Buffs"/>). The base game's two are the original's (<see cref="ShipBuffNames"/>, ids 0
 /// and 1); a mod adds one as a settler buff (<see cref="Settlers.Kernels.ISettlerBuff"/>), with an id of 2 or more.
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 [Slot(ShipBuffNames.Registry, Pieces = true)]
 public interface IShipBuff : IBuffKind
 {
@@ -57,7 +57,7 @@ public interface IShipBuff : IBuffKind
 /// (<c>UpdateFxEmitter</c> S 006a4a20), so the answer at rest does not show.
 /// </para>
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(ShipBuffNames.SpeedUp)]
+[ModApi(Since = "0.4.1"), SlotImplementation(ShipBuffNames.SpeedUp)]
 public sealed class CoreGameShipSpeedUpBuff : IShipBuff
 {
     /// <inheritdoc/>
@@ -74,7 +74,7 @@ public sealed class CoreGameShipSpeedUpBuff : IShipBuff
 /// <summary>
 /// 1, <c>ShipSpeedDown</c>: the configured speed is above the ship's (<see cref="CoreGameShipSpeedUpBuff"/>).
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(ShipBuffNames.SpeedDown)]
+[ModApi(Since = "0.4.1"), SlotImplementation(ShipBuffNames.SpeedDown)]
 public sealed class CoreGameShipSpeedDownBuff : IShipBuff
 {
     /// <inheritdoc/>

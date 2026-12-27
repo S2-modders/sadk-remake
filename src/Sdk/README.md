@@ -715,7 +715,7 @@ for its areas (the interfaces in its namespaces, `Core.Game.AI`, `Core.Game.Enti
   placement class says so (`query.Plot.LevelsNeighbours`: the four-cell plots, and a class of a mod; the original for the size mask
   4 alone, not the fortresses' 0x44, S 00567f70); a layer that answers yes for a mine
   levels the ground its house stands on, the neighbour cells' with it;
-- `village.territoryRange` (`ITerritoryRangeRule`, base `CoreGameTerritoryRange`, layer `TerritoryRangeLayer`; since 0.5): how
+- `village.territoryRange` (`ITerritoryRangeRule`, base `CoreGameTerritoryRange`, layer `TerritoryRangeLayer`; since 0.4.1): how
   many cells around it a building holds for its owner, asked for a type with a range of its own; core.game answers the type's
   range plus the blessing's (`TerritoryRangeQuery.Range`, `.Bonus`). The answer stays in force, and in a save, until the rule is
   asked again: at the placement, a conquest, a change of the type or of the owner's blessings. A range that follows anything
@@ -3569,11 +3569,11 @@ clips and their events.
 
 How a kind of thing looks is a presentation document, keyed by the kind's name, which a mod patches (`patches/*.xml`)
 or merges its own into: `visuals/streets.xml` (a street kind's look, above), `visuals/borders.xml` (the land and water
-border posts: model, shader, `atSeaLevel`; since 0.5 a post kind of the mod's own, which its layer of the rule
+border posts: model, shader, `atSeaLevel`; since 0.4.1 a post kind of the mod's own, which its layer of the rule
 `borders.postKind` answers, and `<Default>` for a kind without a `<Post>`), `visuals/map-objects.xml` (a landscape element type's render kind),
 `visuals/buildings.xml` (the building passes' shaders, the military flags, the catapult's arm), `visuals/projectiles.xml` (a
 projectile type's model, motion and effects, "Projectile ends" above), `visuals/buffs.xml` (the effect on a settler, a
-ship or a building while a buff holds, "Buffs" below), `visuals/scene-effects.xml` (since 0.5: what plays at a strike, at a
+ship or a building while a buff holds, "Buffs" below), `visuals/scene-effects.xml` (since 0.4.1: what plays at a strike, at a
 sacrifice's order, research, run and effects, by the callback's name) and `shaders/terrain/types.xml` (the ground
 looks, "Ground looks" below). A kind without a look of its own is drawn with the document's `<Default>` and reported once,
 never left out: a building type of yours without a `<Building>` in `buildings.xml` as the same tribe's
@@ -4276,7 +4276,7 @@ are not fogged in the original: give them `render_mode fog_disabled;`. The share
 A `blend_add` or `blend_mix` shader in the 3D scene blends linear light, which is darker and more coloured than the original's
 glows and smoke; use the display pass for those.
 
-### A layer on the finished picture (since 0.5)
+### A layer on the finished picture (since 0.4.1)
 
 The original adds and mixes its fire, smoke and fog on the picture's display values. `WorldRenderer.Display` (`DisplayPass`;
 docs/remake/renderer.md §16.2) does the same: what you give it is drawn after the 3D scene, hidden by what stands in front of it, under the interface.

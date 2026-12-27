@@ -91,7 +91,7 @@ public sealed class PipelineWarmup
     /// (<c>SetSurfaceOverrideMaterial</c>), or a single one for all of them (<c>MaterialOverride</c>); none for the mesh's own</param>
     /// <param name="skinned">whether the real instances have a skeleton</param>
     /// <returns>whether it is drawn</returns>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Add(Mesh mesh, uint layers, bool batched, IReadOnlyList<Material?>? materials = null, bool skinned = false)
     {
         if (!New(LookSurface.Of(mesh, materials, skinned))) return false;
@@ -104,7 +104,7 @@ public sealed class PipelineWarmup
     /// <paramref name="surfaces"/>.
     /// </summary>
     /// <returns>whether it is drawn</returns>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool Add(Rid mesh, uint layers, bool batched, IReadOnlyList<LookSurface> surfaces)
     {
         if (!mesh.IsValid || !New(surfaces)) return false;

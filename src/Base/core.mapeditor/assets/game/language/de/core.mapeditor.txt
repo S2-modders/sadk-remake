@@ -88,6 +88,7 @@
 !core.mapeditor.message.opened	{0} geöffnet: {1} × {2} Felder
 !core.mapeditor.later	Noch nicht gebaut
 !core.mapeditor.remakeonly	Nur im Remake-Format
+!core.mapeditor.interfacesize.tip	Nie größer, als die Einstellungen noch ins Fenster passen.
 !core.mapeditor.status.coordinates	Koordinaten
 !core.mapeditor.status.height	Höhe
 !core.mapeditor.status.ground	Boden

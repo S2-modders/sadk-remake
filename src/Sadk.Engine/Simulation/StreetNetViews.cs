@@ -52,7 +52,7 @@ public sealed record StreetUpgraded(EntityId Street, int Owner) : SimEvent
     /// <summary>
     /// The street's type after the upgrade. Defaults to the original's upgraded land street.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public StreetType StreetType { get; init; } = StreetType.Upgraded;
 }
 

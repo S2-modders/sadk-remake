@@ -54,7 +54,7 @@ public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipR
     /// Marks a ship for the next announcement: a source of its render inputs was written (what a mod's buff tests,
     /// <see cref="IShipBuff"/>). Only bookkeeping.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public void MarkRenderInputs(Ship s)
     {
         if (s.RenderMarked) return;
@@ -79,13 +79,13 @@ public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipR
     /// <summary>
     /// The ship buffs of the match (<see cref="IShipBuff"/>, resolved once): the original's two and a mod's after them.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public BuffSet<IShipBuff> BuffKinds => buffKinds ??= BuffSet<IShipBuff>.Resolve(World.Named, ShipBuffNames.Registry, ShipBuffNames.Base);
 
     /// <summary>
     /// The buffs a ship has now: every <see cref="IShipBuff"/> of the match over its owner's sacrifice modifiers. Only reads.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public CarriedBuffs BuffsOf(Ship s)
     {
         var kinds = BuffKinds;

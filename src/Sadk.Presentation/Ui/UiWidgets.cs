@@ -1077,7 +1077,7 @@ public sealed partial class UiGoodList : Control
 /// default <c>%.0f%%</c>) of <c>textValMin + (textValMax − textValMin) · v</c>.</description></item>
 /// </list>
 /// </summary>
-public partial class UiSlider : Control, IUiWidget
+public partial class UiSlider : Control, IUiWidget, IUiTipOwner
 {
     TextureRect? track, throttle;
     UiButton? leftUp, rightDown;
@@ -1126,6 +1126,13 @@ public partial class UiSlider : Control, IUiWidget
     /// The player moved the slider: the new value.
     /// </summary>
     public event Action<float>? ValueChanged;
+
+    /// <summary>
+    /// The tip popup in the game's own style (<see cref="UiBuilder.TipFor"/>).
+    /// </summary>
+    public Control? MakeTip() => UiBuilder.TipFor(this, TooltipText);
+
+    public override string _GetTooltip(Vector2 atPosition) => "";
 
     /// <summary>
     /// Sets the slider up from its element (<c>Slider2::LoadFromXml</c> S 004d04b0); a kind of its own adds its members after the base.

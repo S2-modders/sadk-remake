@@ -93,7 +93,7 @@ public sealed partial class PasteOptions
     /// faces its direction, and an object without a direction gets none. The editor gives the options Copy, Rotate and Mirror share
     /// its own (<see cref="EditorContext.Fronts"/>). Not a choice of the map maker's: no preset and no settings file holds it.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public ModelFronts? Fronts { get; set; }
 
     /// <summary>

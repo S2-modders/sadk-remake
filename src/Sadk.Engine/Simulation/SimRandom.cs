@@ -77,7 +77,7 @@ public sealed class SimRandom
     /// The value the next draw will give, without taking it: the state and <see cref="Draws"/> stay. For what shows ahead what an
     /// operation would do (the map editor's ghost object); a rule draws with <see cref="Next()"/>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public uint Peek() => After(State);
 
     static uint After(uint st)

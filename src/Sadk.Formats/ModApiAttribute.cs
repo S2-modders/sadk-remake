@@ -33,9 +33,10 @@ namespace Sadk.Engine;
 public sealed class ModApiAttribute : Attribute
 {
     /// <summary>
-    /// The version (<c>major.minor</c> of <c>Sadk.Engine.Mods.EngineInfo.Version</c>) whose release first carried the mark. A mark
-    /// without it dates from 0.2, the first versioned release, so only marks added after 0.2 name it:
-    /// <c>[ModApi(Since = "0.3")]</c>. The guide's list shows it.
+    /// The version (of <c>Sadk.Engine.Mods.EngineInfo.Version</c>) whose release first carried the mark: <c>major.minor</c>, and the
+    /// patch where a patch release added it (<c>"0.4.1"</c>), so that a mod can name the range it needs. A mark without it dates
+    /// from 0.2, the first versioned release, so only marks added after 0.2 name it: <c>[ModApi(Since = "0.3")]</c>. The guide's
+    /// list shows it.
     /// </summary>
     public string? Since { get; init; }
 }

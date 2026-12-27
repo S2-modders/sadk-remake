@@ -70,7 +70,7 @@ public sealed partial class StreetNetSystem
     /// continents of both nets flooded again from its ends. A rule whose answers follow the street, its kind and its carriers
     /// needs no call: the net asks it again whenever those change.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void RefreshLink(Street street)
     {
         if (street.Start is not { } start || street.End is not { } end) return;

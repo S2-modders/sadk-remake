@@ -30,7 +30,7 @@ public sealed partial class EditorContext
     /// their pictures have (<see cref="ObjectPictures.SubjectOf"/>), their models as the renderer loads them. Copy, Rotate and Mirror
     /// turn the objects by it.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public ModelFronts Fronts => fronts ??= new ModelFronts(
         type => ElementOf(type) is { } e ? ((int)e.Rot[0], (int)e.Rot[1]) : null, ModelOf, ObjectData);
 

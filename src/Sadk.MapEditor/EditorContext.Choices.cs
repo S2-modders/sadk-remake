@@ -10,7 +10,7 @@ public sealed partial class EditorContext
     /// <summary>
     /// What the editor's own modes were last set to (Fill, Copy, Rotate, Cliff mode, Brushes), kept in <see cref="Memory"/>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public ModeChoices Choices { get; } = new();
 
     /// <summary>
@@ -21,33 +21,33 @@ public sealed partial class EditorContext
     /// <summary>
     /// The Generate menu's settings, which the editor's next map takes up again.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public GeneratorMemory Generators { get; internal init; } = new();
 
     /// <summary>
     /// How often the kept choices are written while the editor is open, in seconds (<see cref="ToolMemory.Flush"/>; only when one
     /// changed; also when the editor closes).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public double ChoicesEvery { get; set; } = 2;
 
     /// <summary>
     /// The widest seam Mirror's slider offers, in cells (<see cref="MirrorRows.Seam"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int MaxSeam { get; set; } = 8;
 
     /// <summary>
     /// The frames without a picture to draw after which the object pictures' studio lets its visuals go (their meshes are copies of
     /// the models'); they are built again for the next picture.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int PictureIdleFrames { get; set; } = 300;
 
     /// <summary>
     /// The side of the previews of Generate's Settings and Apply heightmap, in pixels.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int GeneratePreviewSide { get; set; } = 160;
 
     /// <summary>
@@ -55,7 +55,7 @@ public sealed partial class EditorContext
     /// 95th percentile of the shipped maps' vertex heights (steinfjord, ship_ahoi, icicles, oases, C01: from −7500 … −5000 to 4800 …
     /// 10200, the water level at −100), so that middle gray is low land.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public (int Black, int White) HeightmapStartHeights { get; set; } = (-5000, 10000);
 }
 
@@ -64,7 +64,7 @@ public sealed partial class EditorContext
 /// share is in <see cref="EditorContext.Tools"/> and <see cref="EditorContext.Objects"/>. A mode reads them when it is chosen and
 /// when it is used, so a set value counts from the next time its panel is built.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class ModeChoices
 {
     int players = 6, erase;

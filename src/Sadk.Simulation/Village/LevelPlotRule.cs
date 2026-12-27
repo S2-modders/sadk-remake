@@ -19,7 +19,7 @@ public readonly record struct LevelPlotQuery(MapPos Anchor, RegistryEntry Type, 
     /// The placement class of the type in the match (<see cref="PlacementClassSet.ClassOf(BuildingDef)"/>); the base game's
     /// class of the size mask while the asker names none.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public PlacementClass Plot
     {
         get => plot ?? PlacementClassSet.Base.ClassOf(Building);

@@ -197,7 +197,7 @@ public static class HexGrid
     /// The cells of the bounding rectangle of two corners, x outer and y inner, ascending: the order of the original's rectangle
     /// functions.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public static IEnumerable<MapPos> Rectangle(MapPos corner, MapPos opposite)
     {
         int x1 = Math.Max(corner.X, opposite.X), y0 = Math.Min(corner.Y, opposite.Y), y1 = Math.Max(corner.Y, opposite.Y);

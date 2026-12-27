@@ -60,7 +60,7 @@ public interface IComponentType : ISlotUseCheck
     /// <paramref name="state"/> itself, or one of its own making, keeps to that too: what it decides here must come back from
     /// the save.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     ComponentState? ParametersChanged(ComponentState state, in ComponentContext component, SlotUse before) => null;
 
     /// <summary>

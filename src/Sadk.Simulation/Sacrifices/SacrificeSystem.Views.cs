@@ -138,7 +138,7 @@ public sealed partial class SacrificeSystem : ISacrificesView
     /// <c>logic.pl_sacrificeStartedOnContinent</c> S 005b0430: the player owns a running sacrifice of the definition at a building
     /// whose anchor cell is on the continent (<see cref="MapSystem.ContinentAt"/>).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool SacrificeStartedOnContinent(int player, int defId, int continent)
     {
         if (!PlayerTable.IsSlot(player)) return false;

@@ -63,7 +63,7 @@ public readonly record struct AiProducerQuery(TribeDef Tribe, int Good, bool Spe
     /// The match's lookups (<see cref="AiPlayer.Data"/>): the roles and the work of its building types, a fisher
     /// (<see cref="WorkBehaviourTraits.Fishing"/>) among them; null in a query made without a match.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public AiData? Data { get; init; }
 }
 
@@ -123,7 +123,7 @@ public sealed class OriginalAiProducer : IAiProducerRule
     /// The normal map's types of S 005936e0 in a match: no mine by <paramref name="roles"/> and no fisher by the work the type
     /// runs (<see cref="AiData.TraitsOf"/> of <paramref name="data"/>); without <paramref name="data"/> by its working mode.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static bool IsNormal(BuildingDef b, Economy.IAiBuildingRoleRule? roles, AiData? data)
     {
         if (roles is null) return IsNormal(b);

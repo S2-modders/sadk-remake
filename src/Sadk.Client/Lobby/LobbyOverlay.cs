@@ -691,6 +691,8 @@ public sealed partial class LobbyOverlayView : Control
     void OnLobbyLoggedIn()
     {
         GD.Print($"core.game.lobby: logged in as '{lobby.Username}' (perm_id={lobby.PermId})");
+        if (!System.Text.Ascii.IsValid(lobby.Username))
+            GD.Print("core.game.lobby: the account's name has letters beyond ASCII, so it gets no character: what matches earn is not kept");
         PersistLoginChoice();
         LoginDialog.SetBusy(false, "");
         // Go straight from login to the server browser (no character selection, no 3D village).

@@ -38,7 +38,8 @@ namespace Sadk.Game;
 /// repeatable run); <c>--record-audio=&lt;wav file&gt;</c> records the
 /// mixer's Master bus (or <c>--record-bus=&lt;name&gt;</c>) into that file when the game ends; <c>--quit</c> ends right after the start unless <c>--emit</c> or a picture is asked for; <c>--shot=&lt;png file&gt;</c> saves a
 /// picture of the window once the intents have settled (then quits with <c>--quit</c>); with <c>--shot-after=&lt;seconds&gt;</c> the
-/// picture is taken after that time whatever shows (the next frame drawn after it), and the game ends;
+/// picture is taken after that time whatever shows (the next frame drawn after it), and the game ends; a run that takes a
+/// picture, <c>--quit</c> or <c>--script</c> stays in a window unless the settings chose a mode (<see cref="WindowSettings.Shown"/>);
 /// <c>--shot-count=&lt;n&gt;</c> with <c>--shot-every=&lt;seconds&gt;</c> takes a sequence of <c>n</c> pictures from then on, numbered
 /// <c>&lt;name&gt;_00.png</c>, <c>&lt;name&gt;_01.png</c>, ..., before the game ends; <c>--script=&lt;file&gt;</c> runs a timed flow
 /// across modes (intents, button presses, mouse clicks, focus changes, the end; see <c>RunScript</c>); it implies an
@@ -100,6 +101,9 @@ public partial class Boot : Node
         GD.Print($"settings: {settings.Path}");
         // the player's settings: the window's apply now, before the first picture; the graphics' when a world is drawn
         settings.Bind(WindowSettings.Current);
+        // a run nobody plays stays in its window; a window sized before the full screen was the default stays one
+        WindowSettings.Current.WindowByDefault = Unattended || Args.ContainsKey("shot") || Args.ContainsKey("shot-after");
+        bool windowKept = WindowSettings.Current.Renew();
         // the first start (no graphics stored yet): the preset of the adapter, as the original picks one on its first run
         // (renderer.md §19, GraphicsPresets.Detected); stored with the first save, so later starts keep the player's choice
         bool firstStart = !settings.Holds(typeof(RenderSettings));
@@ -111,6 +115,8 @@ public partial class Boot : Node
             preset.Apply(RenderSettings.Current);
             GD.Print($"graphics: first start, adapter {RenderingServer.GetVideoAdapterName()} ({adapter}): preset {preset.Level}");
         }
+        // a preset stored before it said who lights the world gets its light
+        bool renewed = !firstStart && GraphicsPresets.Renew(RenderSettings.Current);
         settings.Bind(InputSettings.Current);
         settings.Bind(InterfaceSettings.Current);
         settings.Bind(AudioSettings.Current);
@@ -148,14 +154,14 @@ public partial class Boot : Node
             }
             SettingsChanged();
         };
-        // the detected preset is kept at once
-        if (firstStart) SettingsChanged();
+        // the detected preset is kept at once, a renewed one and a kept window too
+        if (firstStart || renewed || windowKept) SettingsChanged();
         // the world renderers' global shader parameters and the free camera's input actions live as long as the game
         // (renderer.md §7.3, §8.1): declared before any shader compiles, whichever mods come and go; the actions with
         // the player's bindings (settings.xml <Input>)
         Sadk.Presentation.Rendering.RenderGlobals.DeclareAll();
         Sadk.Presentation.Rendering.CameraActions.Declare();
-        foreach (var (action, events) in Sadk.Presentation.Diagnostics.PerformanceHud.Defaults) InputActions.Declare(action, events);
+        foreach (var (action, events) in FullscreenKey.Defaults.Concat(Sadk.Presentation.Diagnostics.PerformanceHud.Defaults)) InputActions.Declare(action, events);
         var world = new Node { Name = "World", ProcessMode = ProcessModeEnum.Pausable };
         AddChild(world);
         // the audio of the whole run (docs/sim/audio.md): its buses, the volumes, the mod set's sounds once it is loaded
@@ -182,6 +188,8 @@ public partial class Boot : Node
         var diagnosticsRoot = UiTheme.Root("DiagnosticsRoot");
         diagnostics.AddChild(diagnosticsRoot);
         diagnosticsRoot.AddChild(new Sadk.Presentation.Diagnostics.PerformanceHud());
+        // after every screen in the tree, so it is asked before them (Godot gives _Input to the last node first)
+        AddChild(new FullscreenKey { Name = "FullscreenKey" });
         // the engine's own assets from the start: the UI theme for the screens before the conversion
         bool engineThere = GameAssets.MountEngine();
         // the engine's own texts for the screens before the installation is mounted (GameText.Start replaces them)

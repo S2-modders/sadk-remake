@@ -369,7 +369,7 @@
       <Set name="check" value="setting:core.mapeditor.look=plain"/>
     </On>
     <!-- View, Interface size: the game's setting Interface size (the options' Interface tab: 0 = Auto, else percent), with the
-         game's own texts; the whole window follows at once. A submenu of radio entries -->
+         game's own texts; the whole window follows at once, as far as the options fit in it (UiScale.Limit). A submenu of radio entries -->
     <On id="core.mapeditor.item.view.interfacesize" event="engine.start" emit="core.mapeditor.addmenuitem">
       <Set name="id" value="core.mapeditor.view.interfacesize"/>
       <Set name="menu" value="view"/>
@@ -382,6 +382,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.0"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=0"/>
       <Set name="order" value="10"/>
       <Set name="check" value="interface:size=0"/>
@@ -391,6 +392,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.75"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=75"/>
       <Set name="order" value="20"/>
       <Set name="check" value="interface:size=75"/>
@@ -400,6 +402,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.100"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=100"/>
       <Set name="order" value="30"/>
       <Set name="check" value="interface:size=100"/>
@@ -409,6 +412,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.125"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=125"/>
       <Set name="order" value="40"/>
       <Set name="check" value="interface:size=125"/>
@@ -418,6 +422,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.150"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=150"/>
       <Set name="order" value="50"/>
       <Set name="check" value="interface:size=150"/>
@@ -427,6 +432,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.175"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=175"/>
       <Set name="order" value="60"/>
       <Set name="check" value="interface:size=175"/>
@@ -436,6 +442,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.200"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=200"/>
       <Set name="order" value="70"/>
       <Set name="check" value="interface:size=200"/>
@@ -445,6 +452,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.250"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=250"/>
       <Set name="order" value="80"/>
       <Set name="check" value="interface:size=250"/>
@@ -454,6 +462,7 @@
       <Set name="menu" value="view.interfacesize"/>
       <Set name="text" value="!engine.interface.size.300"/>
       <Set name="emit" value="core.mapeditor.interfacesize"/>
+      <Set name="tip" value="!core.mapeditor.interfacesize.tip"/>
       <Set name="params" value="size=300"/>
       <Set name="order" value="90"/>
       <Set name="check" value="interface:size=300"/>

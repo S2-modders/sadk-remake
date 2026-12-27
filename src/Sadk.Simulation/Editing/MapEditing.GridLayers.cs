@@ -17,7 +17,7 @@ public sealed partial class MapEditing
     /// <param name="player">the player of a per-player layer; any for a layer of the map</param>
     /// <param name="at">the places</param>
     /// <param name="values">their new values, <see cref="GridLayer.ElementBytes"/> each</param>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int SetLayer(GridLayer layer, int player, ReadOnlySpan<int> at, ReadOnlySpan<byte> values)
     {
         Require();

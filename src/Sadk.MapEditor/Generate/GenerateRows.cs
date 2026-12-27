@@ -56,7 +56,7 @@ public static class GeneratorImages
 /// generator's values, as text only (no type of a mod is kept, so a mod's generator unloads with its mod), and Apply heightmap's
 /// picture and heights. The editor's next map, a generated one included, takes them up again; presets keep them for good.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class GeneratorMemory
 {
     readonly Dictionary<string, Dictionary<string, string>> values = new(StringComparer.Ordinal);

@@ -388,7 +388,7 @@ public sealed partial class VillageSystem
     /// old and the new range. Buildings and streets that lie outside their owner's land then go, as when a building is lost.
     /// Answers whether the range changed.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public bool RefreshTerritoryRange(Building b)
     {
         int old = b.TerritoryRange;

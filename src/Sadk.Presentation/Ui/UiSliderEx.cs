@@ -137,7 +137,7 @@ public sealed class SliderExState
 /// </list>
 /// The original works in screen fractions; the remake in pixels of the layout (the same ratios up to float rounding).
 /// </summary>
-public sealed partial class UiSliderEx : Control, IUiWidget
+public sealed partial class UiSliderEx : Control, IUiWidget, IUiTipOwner
 {
     Control? throttle;
     bool horizontal;
@@ -158,6 +158,13 @@ public sealed partial class UiSliderEx : Control, IUiWidget
     /// The throttle picture, when the layout has one.
     /// </summary>
     public Control? Throttle => throttle;
+
+    /// <summary>
+    /// The tip popup in the game's own style (<see cref="UiBuilder.TipFor"/>).
+    /// </summary>
+    public Control? MakeTip() => UiBuilder.TipFor(this, TooltipText);
+
+    public override string _GetTooltip(Vector2 atPosition) => "";
 
     public void Setup(UiBuilder ui, UiElement e)
     {

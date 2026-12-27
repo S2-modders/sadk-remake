@@ -53,7 +53,9 @@ public sealed class OptionTargets
     /// <summary>
     /// The display's current size (<c>GraphicDevice +0xa8</c>): the window's size, or the screen's in a full screen.
     /// </summary>
-    public (int Width, int Height) DisplaySize { get; init; }
+    public (int Width, int Height) DisplaySize =>
+        Window.Shown == WindowMode.Windowed ? (Window.Width, Window.Height)
+            : (WindowSettings.ScreenSize(Window.Screen).X, WindowSettings.ScreenSize(Window.Screen).Y);
 }
 
 /// <summary>
@@ -211,8 +213,8 @@ public static class OriginalOptions
     /// <summary>
     /// The video mode list's entries and the entry chosen after the fill and the load: <c>FillVideoModeCombo</c> S 005e64b0 lists
     /// the modes and chooses the one equal to the current size, else appends an entry for the current size (not to the mode
-    /// list) and chooses it; then <c>LoadOptionValue</c> S 005e55b0 case 0 chooses the first mode of the current <b>width</b> (with
-    /// a height that is not 0), which can be another mode of that width.
+    /// list) and chooses it. The original's <c>LoadOptionValue</c> S 005e55b0 case 0 then chooses the first mode of the current
+    /// <b>width</b> instead, which can be another one (2560 × 1080 on a screen of 2560 × 1440); a bug of its menu, not kept.
     /// </summary>
     public static (IReadOnlyList<string> Entries, int Selected) VideoModeEntries(IReadOnlyList<(int Width, int Height)> modes, (int Width, int Height) current)
     {
@@ -225,12 +227,6 @@ public static class OriginalOptions
             entries.Add(VideoModeText(current.Width, current.Height));
             selected = entries.Count - 1;
         }
-        for (int i = 0; i < modes.Count; i++)
-            if (modes[i].Width == current.Width && current.Height != 0 && modes[i].Height != 0)
-            {
-                selected = i;
-                break;
-            }
         return (entries, selected);
     }
 

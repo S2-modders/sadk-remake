@@ -192,7 +192,7 @@ public partial class WorldRenderer : Node3D
     /// The layers drawn on the finished picture's display values (particles, glow sheets; renderer.md §16.2), or null where the
     /// renderer has no such pass (<see cref="DisplayPass.Supported"/>) and they stay in the 3D scene.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public DisplayPass? Display { get; }
 
     /// <summary>

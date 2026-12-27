@@ -335,7 +335,10 @@ How the presentation uses these facilities [draft; suggestions forwarded by the 
   always have the screen's resolution (`DisplayServer.ScreenGetSize`), and the 3D picture's resolution is the render
   scale's business. The Options screen therefore offers window sizes only in windowed mode: the screen's own size
   first, then common sizes that fit the whole screen; a window that does not fit beside the taskbar opens maximized
-  [implemented 2026-10-15].
+  [implemented 2026-10-15]. The default is the borderless full screen; F11 and Alt+Enter (`engine.fullscreen`, `FullscreenKey`)
+  switch to the window and back on every screen (an editor's window of its own has the key as its child) and restore the window as
+  it was left; a key the player bound to another action stays that action's. A run nobody plays (`--script`, `--quit`, a picture) stays in its window unless
+  the settings chose a mode (`WindowSettings.Shown`) [implemented 2026-12-27].
 
 ## 8. Editor
 

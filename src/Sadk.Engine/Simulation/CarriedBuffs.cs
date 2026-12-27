@@ -8,7 +8,7 @@ namespace Sadk.Engine.Simulation;
 /// default value has none.
 /// </summary>
 /// <param name="Holds">bit <c>1 &lt;&lt; place</c>: the buff holds</param>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct CarriedBuffs(ulong Holds)
 {
     /// <summary>

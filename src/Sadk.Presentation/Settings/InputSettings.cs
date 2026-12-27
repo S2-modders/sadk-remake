@@ -255,6 +255,13 @@ public sealed class InputSettings : SettingsSection
 public static class InputActions
 {
     static readonly Dictionary<string, InputEvent[]> defaults = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A control waits for the key the player wants to bind: the keys that work on every screen (<see cref="FullscreenKey"/>, the
+    /// performance display's) leave the next one to it.
+    /// </summary>
+    public static bool Rebinding { get; set; }
+
     // the actions' names as Godot's StringName (Name), made once per name on the main thread
     static readonly Dictionary<string, StringName> names = new(StringComparer.Ordinal);
 

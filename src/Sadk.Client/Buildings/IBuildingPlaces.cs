@@ -73,7 +73,7 @@ public interface IBuildingPlaces
     /// drawn this frame (<c>CatapultBuilding +0x22c</c>, S 006d61a0), also while the demolished building sinks. False for no such
     /// building or one without an arm.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool TryShotPoint(long id, out Transform3D world)
     {
         world = Transform3D.Identity;

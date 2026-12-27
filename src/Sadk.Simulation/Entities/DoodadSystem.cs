@@ -265,7 +265,7 @@ public sealed partial class DoodadSystem : SimSystem, IEntityProvider, IMapBatch
     /// (<c>MapModifier::RebuildContinents</c> S 00672d80), refreshes the computer players and their resource map (S 00581960),
     /// invalidates the construction flags around the cell and removes a street through the cell, in this order.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public Doodad Place(Sadk.Engine.Registry.RegistryEntry type, MapPos cell)
     {
         var doodad = AddAtCell(type, cell);
@@ -284,7 +284,7 @@ public sealed partial class DoodadSystem : SimSystem, IEntityProvider, IMapBatch
     /// blocking type, the continents are rebuilt and the computer players refreshed once at the end. Unlike <see cref="Place"/>
     /// it leaves the construction flags and the streets alone [known].
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public void RemoveAround(int typeId, MapPos center, int radius)
     {
         var map = World.System<MapSystem>();
@@ -307,7 +307,7 @@ public sealed partial class DoodadSystem : SimSystem, IEntityProvider, IMapBatch
     /// The cells around one with a doodad of the type, in spiral order, the nearest first (<c>logic.map_forEachDoodad</c>
     /// S 005b1290).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public List<MapPos> CellsAround(int typeId, MapPos center, int radius)
     {
         var map = World.System<MapSystem>();

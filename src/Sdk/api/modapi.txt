@@ -18318,6 +18318,7 @@ static Sadk.Presentation.Ui.UiButtonStyle Sadk.Presentation.Ui.UiButtonStyles.De
 static Sadk.Presentation.Ui.UiButtonStyle Sadk.Presentation.Ui.UiButtonStyles.Of(System.Int32 style)
 static System.Collections.Generic.IReadOnlyDictionary<System.Int32, Sadk.Presentation.Ui.UiButtonStyle> Sadk.Presentation.Ui.UiButtonStyles.Base { get; }
 static readonly Sadk.Engine.Mods.RegistryKey<Sadk.Presentation.Ui.UiButtonStyle> Sadk.Presentation.Ui.UiButtonStyles.Registry
+Godot.Control? Sadk.Presentation.Ui.UiCombo.MakeTip()
 System.Void Sadk.Presentation.Ui.UiCombo.Setup(Sadk.Presentation.Ui.UiBuilder builder, Sadk.Presentation.Ui.UiElement e)
 type sealed class Sadk.Presentation.Ui.UiCursor : Godot.Node, System.IDisposable
 Sadk.Presentation.Ui.UiCursor.ctor()
@@ -18371,6 +18372,7 @@ const System.Int32 Sadk.Presentation.Ui.UiCursors.OwnObject = 2
 static Sadk.Presentation.Ui.UiCursor? Sadk.Presentation.Ui.UiCursors.Current { get; }
 static System.IDisposable Sadk.Presentation.Ui.UiCursors.BusyWhile()
 static System.Void Sadk.Presentation.Ui.UiCursors.Select(System.Int32 index)
+Godot.Control? Sadk.Presentation.Ui.UiEdit.MakeTip()
 System.Void Sadk.Presentation.Ui.UiEdit.Setup(Sadk.Presentation.Ui.UiBuilder ui, Sadk.Presentation.Ui.UiElement e)
 type sealed class Sadk.Presentation.Ui.UiElement
 Godot.Rect2 Sadk.Presentation.Ui.UiElement.Rect(Godot.Vector2 parent, Godot.Vector2 screen, Godot.Vector2? size = null)
@@ -18558,7 +18560,9 @@ static readonly Godot.StringName Sadk.Presentation.Ui.UiRadialMenu+PropertyName.
 static readonly Godot.StringName Sadk.Presentation.Ui.UiRadialMenu+PropertyName.closed
 type class Sadk.Presentation.Ui.UiRadialMenu+SignalName : Godot.Control+SignalName
 Sadk.Presentation.Ui.UiRadialMenu+SignalName.ctor()
+Godot.Control? Sadk.Presentation.Ui.UiSlider.MakeTip()
 virtual System.Void Sadk.Presentation.Ui.UiSlider.Setup(Sadk.Presentation.Ui.UiBuilder ui, Sadk.Presentation.Ui.UiElement e)
+Godot.Control? Sadk.Presentation.Ui.UiSliderEx.MakeTip()
 System.Void Sadk.Presentation.Ui.UiSliderEx.Setup(Sadk.Presentation.Ui.UiBuilder ui, Sadk.Presentation.Ui.UiElement e)
 virtual System.Void Sadk.Presentation.Ui.UiTabs.Setup(Sadk.Presentation.Ui.UiBuilder ui, Sadk.Presentation.Ui.UiElement e)
 type sealed class Sadk.Presentation.Ui.UiTemplates

@@ -60,7 +60,7 @@ public sealed class OverlayContent
     /// the kind fills it (<see cref="InfoOverlayKind.Answer"/>) and reads it (<see cref="InfoOverlayKind.Fill"/>) with the same
     /// <typeparamref name="T"/>, a plain value or an object that nobody writes after the answer.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Dictionary<EntityId, T> Of<T>(string kind)
     {
         if (others.TryGetValue(kind, out var had) && had is Dictionary<EntityId, T> table) return table;
@@ -95,13 +95,13 @@ public sealed record OverlayWanted(EntityId[] Buildings, EntityId[] Soldiers, En
     /// <summary>
     /// The entities asked for of each kind beyond the base game's, by the kind's name (<see cref="InfoOverlayKinds.Registry"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public IReadOnlyDictionary<string, EntityId[]> Others { get; init; } = nothing;
 
     /// <summary>
     /// The entities asked for of a kind.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public IReadOnlyList<EntityId> Of(string kind) => kind switch
     {
         InfoOverlayKinds.Building => Buildings,

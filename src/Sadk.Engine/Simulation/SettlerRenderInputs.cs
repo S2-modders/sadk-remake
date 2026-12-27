@@ -52,7 +52,7 @@ public readonly partial record struct SettlerRenderInputs(
     /// The buffs the settler has (core.game's <c>settlers.settlerBuff</c>: a soldier's damage, armour, hit chance and strike time
     /// under its owner's sacrifices, <c>CharacterSoldier::Update</c> S 006c7f80, and a mod's); none by default.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public CarriedBuffs Buffs { get; init; }
 
     /// <summary>

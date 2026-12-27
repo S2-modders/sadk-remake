@@ -12,7 +12,7 @@ namespace Core.Game.Rendering.Selection;
 /// <summary>
 /// What a click asks a selectable kind (<see cref="SelectableKind.Pick"/>), on the thread that holds the world.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct SelectablePick
 {
     /// <summary>
@@ -49,7 +49,7 @@ public readonly record struct SelectablePick
 /// <summary>
 /// What a selectable kind reads of the shown map on the main thread: the presentation's services and where a cell lies.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class SelectableView(RenderServices services, Func<MapPos, Vector3> cellCentre)
 {
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class SelectableView(RenderServices services, Func<MapPos, Vector3
 /// <summary>
 /// The mouse ray a selectable kind is asked with (<see cref="SelectableKind.Ray"/>), on the main thread.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct SelectableRay
 {
     /// <summary>
@@ -96,7 +96,7 @@ public readonly record struct SelectableRay
 /// <summary>
 /// What the markers of a selected object are made of (<see cref="SelectableKind.Ring"/>), on the main thread.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct SelectableRing
 {
     /// <summary>
@@ -123,7 +123,7 @@ public readonly record struct SelectableRing
 /// <summary>
 /// How a kind's markers on the ground follow its object.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public enum SelectableRingMode
 {
     /// <summary>
@@ -163,7 +163,7 @@ public enum SelectableRingMode
 /// A target of the kind is <see cref="SelectionTarget.Of"/> with its name; <see cref="SelectionTarget.KindName"/> tells it from
 /// another's.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public abstract class SelectableKind
 {
     /// <summary>
@@ -284,7 +284,7 @@ public abstract class SelectableKind
 /// ctx.Wrap(SelectableKinds.Registry, SelectableKinds.Building, below => new CutterTip(below));
 /// ]]></code>
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public abstract class SelectableKindLayer(SelectableKind below) : SelectableKind
 {
     /// <summary>
@@ -344,7 +344,7 @@ public abstract class SelectableKindLayer(SelectableKind below) : SelectableKind
 /// The kinds of objects a click selects, in the order a click tries them (docs/remake/mods.md §14.5): core.game registers the
 /// original's five (<see cref="Register"/>, orders 100 to 500), a mod its own by a number or by <c>before</c> and <c>after</c>.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public static class SelectableKinds
 {
     /// <summary>
@@ -446,7 +446,7 @@ public static class SelectableKinds
 /// The objects of kinds beyond the base game's that the mouse ray hit (<see cref="WorldHits.Others"/>), in the kinds' order, one
 /// at most of each kind: a value, equal to another with the same objects.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly struct SelectableHits : IEquatable<SelectableHits>
 {
     readonly SelectionTarget[]? hits;

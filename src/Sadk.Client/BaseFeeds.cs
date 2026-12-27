@@ -78,7 +78,7 @@ public static class BaseFeeds
     /// <summary>The goods.</summary>
     public const string Goods = "core.game.feeds.goods";
     /// <summary>The projectiles.</summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public const string Projectiles = "core.game.feeds.projectiles";
     /// <summary>The scene's effects.</summary>
     public const string Effects = "core.game.feeds.effects";
@@ -98,7 +98,7 @@ public static class BaseFeeds
         /// <summary>
         /// The projectiles, after the buildings' tick and the settlers, whose arms and hands they leave.
         /// </summary>
-        [ModApi(Since = "0.5")]
+        [ModApi(Since = "0.4.1")]
         public const int Projectiles = 653;
     }
 }

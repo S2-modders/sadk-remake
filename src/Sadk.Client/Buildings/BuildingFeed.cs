@@ -185,7 +185,7 @@ public sealed record BuildingState
     /// A catapult's directions and aim as it last announced them (<see cref="Sadk.Engine.Simulation.CatapultChanged"/>): what its
     /// frame turns to; null for a building that is no catapult, which the layer gives no arm.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public Sadk.Engine.Simulation.CatapultChanged? Catapult { get; init; }
 
     /// <summary>

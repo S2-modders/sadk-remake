@@ -13,7 +13,7 @@ namespace Core.MapEditor.Shaping;
 /// models have no such value, and their artists faced them differently (the fingerpost's "E" points to 80°, the bears' cave opens
 /// to 158°), so a part turned over needs it: what is mirrored is the way the model faces, not its direction (<see cref="DirectionTurn.Of(int?, double)"/>).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public static class ModelFront
 {
     // the model seen from above as the share of its surface in rings, layers and degrees
@@ -128,7 +128,7 @@ public static class ModelFront
 /// one), or null for a type that is no landscape element (an animal)</param>
 /// <param name="model">a type's model, or null for one without or one that cannot be read</param>
 /// <param name="data">the families, and the fronts no mesh tells</param>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class ModelFronts(Func<RegistryEntry, (int From, int To)?> rot, Func<RegistryEntry, SadkModel?> model, ObjectData data)
 {
     readonly Dictionary<RegistryEntry, double> fronts = new();

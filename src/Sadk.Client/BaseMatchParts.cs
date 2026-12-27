@@ -57,7 +57,7 @@ public static class BaseMatchParts
     /// <summary>The feeds' scene effects.</summary>
     public const string Effects = "core.game.effects";
     /// <summary>The sparkles over what lies in the ground.</summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public const string ResourceHints = "core.game.resourceHints";
     /// <summary>The game screen's audio.</summary>
     public const string Audio = "core.game.audio";
@@ -153,7 +153,7 @@ public static class BaseMatchParts
     /// The sparkles over what lies in the ground (<see cref="LivingMap.ResourceHintView"/>), looked after once per frame; null when
     /// nothing sparkles in the match's mod set.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public static IDisposable? InstallResourceHints(MatchContext c) =>
         LivingMap.ResourceHintView.Of(c) is { } hints
             ? c.Events.OnFrame(ResourceHints, _ => hints.Frame(), "core.game", BaseRecordConsumers.FrameOrder.ResourceHints)

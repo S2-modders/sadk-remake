@@ -56,14 +56,14 @@ public interface ICharacterPlaces
     /// as drawn this frame, or on its latest sample while it is not drawn; its own transform when its skeleton has no such bone.
     /// False when there is no such character or it has no visual.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool TryLinkPoint(long id, out Transform3D world) => TryAttachment(id, LinkBone(id) ?? -1, out world);
 
     /// <summary>
     /// A character's box in world space around the bones of the pose it shows (<c>CharacterAnimation +0x18</c>,
     /// <c>UpdateWorldBounds</c> S 006c6340), what a projectile aims at; null when there is no such character or it has no visual.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     Aabb? WorldBounds(long id) => null;
 
     /// <summary>

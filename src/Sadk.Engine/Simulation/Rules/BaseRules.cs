@@ -20,7 +20,7 @@ public readonly record struct ProductAmountQuery(BuildingDef Type, int Slot, Reg
     /// The properties of the work behaviour the type runs in the match (<see cref="WorkBehaviourTraits.Farming"/> for a farm);
     /// null where no match is asked, and the base game's rule then goes by the type's working mode.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public WorkBehaviourTraits? Work { get; init; }
 }
 

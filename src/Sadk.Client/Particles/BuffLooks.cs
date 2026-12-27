@@ -10,7 +10,7 @@ namespace Core.Game.Rendering.Particles;
 /// How a buff shows (<c>visuals/buffs.xml</c>, <see cref="BuffLooks"/>): the particle effect it plays and where.
 /// </summary>
 /// <param name="Buff">the buff's name (a settler's, a ship's or a building's; a mod's own), empty for the default look</param>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public sealed record BuffLook(string Buff)
 {
     /// <summary>
@@ -41,7 +41,7 @@ public sealed record BuffLook(string Buff)
 /// ]]></code>
 /// A <c>&lt;Look&gt;</c> of a name already read replaces it (a mod's patch over the base game's).
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public sealed class BuffLooks
 {
     /// <summary>

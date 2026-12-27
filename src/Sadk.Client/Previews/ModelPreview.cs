@@ -18,7 +18,7 @@ namespace Core.Game.Rendering.Previews;
 /// preview.ShowAt(vertex);
 /// ]]></code>
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public abstract class ModelPreview : IDisposable
 {
     readonly MapRenderer renderer;
@@ -66,7 +66,7 @@ public abstract class ModelPreview : IDisposable
 /// A landscape element of <c>map_objects.xml</c> (a deposit, a doodad, a cave, a chest) as a preview: standing as the next object
 /// placed will, with the turn and the scales of its draws (<see cref="ObjectLayer.NextAt"/>).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class MapObjectPreview : ModelPreview
 {
     static readonly ObjectId Id = new(-1);
@@ -132,7 +132,7 @@ public sealed class MapObjectPreview : ModelPreview
 /// <summary>
 /// A character (an animal, a ship) as a preview, in one clip: its first level of detail at a vertex, on the ground or on the water.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class CharacterPreview : ModelPreview
 {
     const long Id = 1;
@@ -218,7 +218,7 @@ public sealed class CharacterPreview : ModelPreview
 /// A finished building as a preview: its parts at rest, turned as its descriptor says, at the cell of a vertex, with a visual and
 /// materials of its own.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class BuildingPreview : ModelPreview
 {
     readonly MapData map;

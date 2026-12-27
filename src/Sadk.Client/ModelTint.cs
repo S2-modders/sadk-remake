@@ -9,7 +9,7 @@ namespace Core.Game.Rendering;
 /// on materials made for one picture (a preview, <see cref="Previews.ModelPreview"/>), never on the shared ones the map is drawn with.
 /// A mod's shader that includes <c>objects/common.gdshaderinc</c> has it too.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public static class ModelTint
 {
     /// <summary>

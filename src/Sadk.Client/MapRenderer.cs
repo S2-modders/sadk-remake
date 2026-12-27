@@ -82,7 +82,7 @@ public static class MapLayers
     /// <summary>
     /// The projectiles in flight and in the catapults' arms (<see cref="Projectiles.ProjectileLayer"/>), after the goods.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public const string Projectiles = "core.game.projectiles";
 }
 

@@ -132,7 +132,7 @@ public sealed partial class SettlerSystem : IEntityProvider, IMotionSource, IStr
     /// Marks a settler and its render inputs for the next collection (<see cref="CollectMotion"/>): a source its inputs read was
     /// written (<see cref="Settler.DrawnStateChanged"/>; what a mod's buff tests, <see cref="ISettlerBuff"/>). Only bookkeeping.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public void MarkRenderInputs(Settler s)
     {
         s.InputsMarked = true;

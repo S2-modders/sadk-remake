@@ -146,10 +146,32 @@ public sealed partial class OptionsPanel : Control
         var p = OptionsLayout.Plan(new OptionsSources
         {
             Options = options, Settings = tabsLayout, Mods = mods, Actions = InputSettings.Current.Actions.Where(a => InputMap.HasAction(a)).ToList(),
-            Languages = LanguageEntries(), Screens = ScreenEntries(),
+            Languages = LanguageEntries(), Screens = ScreenEntries(), Advanced = targets.Interface.AdvancedGraphics,
         });
         foreach (var problem in p.Registry.Problems) GD.PrintErr($"core.game.options: {problem}");
         return p;
+    }
+
+    // the panel made anew after the player asked for the advanced settings or put them away: the same tab again, or the display
+    // tab when the shown one went with them
+    void Rebuild()
+    {
+        if (layout is null || plan is null || plan.Advanced == targets.Interface.AdvancedGraphics) return;
+        var tab = ActiveTab;
+        foreach (var c in GetChildren())
+        {
+            RemoveChild(c);
+            c.QueueFree();
+        }
+        Array.Clear(controls);
+        refreshers.Clear();
+        pages.Clear();
+        fitted.Clear();
+        tabs = null;
+        plan = MakePlan(layout);
+        Build(plan);
+        Load();
+        if (tab is not null) ShowTab(tab, fade: false);
     }
 
     // ── the layout ──
@@ -253,19 +275,28 @@ public sealed partial class OptionsPanel : Control
     void FitLabels()
     {
         var bars = plan!.Tabs.SelectMany(t => t.Bars).Select(b => b.Name.LocalName).ToHashSet();
+        var ownRow = plan.Document.Descendants().Where(OptionsLayout.HasOwnRow).Select(e => e.Name.LocalName).ToHashSet();
         foreach (var page in pages)
             foreach (var node in page.Content.FindChildren("*", "", true, false).OfType<UiNode>())
             {
-                if (node.Name != "desc" && node.Name != "headline" || node.Label is not { } label || node.GetParent() is not Control owner) continue;
+                if (node.Name != OptionsLayout.LabelName && node.Name != "headline" || node.Label is not { } label || node.GetParent() is not Control owner) continue;
                 // a group's title spans its bar
                 if (bars.Contains(owner.Name)) continue;
                 var key = label.Text;
-                label.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-                fitted.Add((label, key));
+                // a label with a row of its own has the room
+                if (!ownRow.Contains(owner.Name))
+                {
+                    label.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+                    fitted.Add((label, key));
+                }
                 if (owner.TooltipText.Length == 0 && key.StartsWith('!'))
                 {
                     owner.TooltipText = plan!.TipKey(owner.Name, key, k => Locale.Current?.TryFetch(k, out _) == true);
                     if (owner.MouseFilter == MouseFilterEnum.Ignore) owner.MouseFilter = MouseFilterEnum.Pass;
+                    // the arrows of a list or slider and a slider's typed number are widgets of their own, and only the hovered
+                    // widget shows its tip
+                    foreach (var part in owner.GetChildren().OfType<Control>().Where(c => c is (UiButton or UiEdit) && c.TooltipText.Length == 0))
+                        part.TooltipText = owner.TooltipText;
                 }
             }
         Refit();
@@ -380,28 +411,27 @@ public sealed partial class OptionsPanel : Control
                     continue;
                 }
                 var setting = s;
-                BindItem(OptionsItem.OfEngine(entry, s, HasText), new OptionsValue(() => setting.Get(section), v => Set(section, setting, v)));
+                BindItem(OptionsItem.OfEngine(entry, s, HasText), new OptionsValue(() => ValueOf(section, setting), v => Set(section, setting, v)));
             }
         }
-        if (Find(OptionsLayout.PresetControl) is UiCombo preset)
+        foreach (var topic in GraphicsTopics.All)
         {
-            // a preset sets its values; the entry shown is the preset the settings hold, or Custom after them (renderer.md §19)
-            preset.ItemSelected += i =>
+            // a step sets its values; the entry shown is the step the settings hold, or Custom after them (renderer.md §19)
+            if (Find(topic.ControlName) is not UiCombo steps) continue;
+            steps.ItemSelected += i =>
             {
-                if (loading || i < 0 || i >= GraphicsPresets.All.Count || GraphicsPresets.All[i].Holds(targets.Render)) return;
-                GraphicsPresets.All[i].Apply(targets.Render);
-                targets.Render.NotifyChanged();
+                if (!loading) topic.Choose(targets.Render, i);
             };
             refreshers.Add(() =>
             {
-                var held = GraphicsPresets.Of(targets.Render);
-                var entries = OptionsLayout.PresetEntries(custom: held is null);
-                if (!preset.Entries.SequenceEqual(entries))
+                int held = topic.StepOf(targets.Render);
+                var entries = topic.Entries(custom: held < 0);
+                if (!steps.Entries.SequenceEqual(entries))
                 {
-                    preset.Clear();
-                    foreach (var e in entries) preset.Add(e);
+                    steps.Clear();
+                    foreach (var e in entries) steps.Add(e);
                 }
-                preset.Selected = held?.Level ?? entries.Count - 1;
+                steps.Selected = held < 0 ? entries.Count - 1 : held;
             });
         }
         if (Find("winScreen") is UiCombo screen)
@@ -428,7 +458,7 @@ public sealed partial class OptionsPanel : Control
                 foreach (var entry in LanguageEntries()) language.Add(entry);
                 language.Selected = codes.IndexOf(Locale.Current?.Language ?? "");
                 // what the chosen language lacks and who translated the original's texts into it, as the box's tip [the remake's own]
-                language.TooltipText = Locale.Current is { } text ? LanguageList.Tip(text, text.Language) : "";
+                language.Tip = Locale.Current is { } text ? LanguageList.Tip(text, text.Language) : "";
             });
         }
         foreach (var box in FindChildren("key*", "", true, false).OfType<KeyBindingBox>())
@@ -476,9 +506,13 @@ public sealed partial class OptionsPanel : Control
         refreshers.Add(() => slider.SetValue((float)s.Get(targets.Audio), notify: false));
     }
 
+    // a setting's value; the window's mode is the one it is shown in (a window nobody chose in a run nobody plays)
+    static object ValueOf(SettingsSection section, SettingInfo s) =>
+        section is WindowSettings window && s.Name == nameof(WindowSettings.Mode) ? window.Shown : s.Get(section);
+
     void Set(SettingsSection section, SettingInfo s, object value)
     {
-        if (loading || Equals(s.Get(section), value)) return;
+        if (loading || Equals(ValueOf(section, s), value)) return;
         s.Set(section, value);
         section.NotifyChanged();
     }
@@ -532,6 +566,8 @@ public sealed partial class OptionsPanel : Control
         combo.Clear();
         foreach (var e in entries) combo.Add(e);
         combo.Selected = selected;
+        // a full screen always has the screen's resolution: shown, not chosen (the original changes the screen's mode, Godot does not)
+        combo.Enabled = t.Window.Shown == WindowMode.Windowed;
     }
 
     // the panel fades in once, when it first stands in the tree (its owner adds it at once after making it)
@@ -567,6 +603,8 @@ public sealed partial class OptionsPanel : Control
     {
         if (loading) return;
         Load();
+        // not within the click on the box, which the rebuilding frees
+        if (plan is not null && plan.Advanced != targets.Interface.AdvancedGraphics) Callable.From(Rebuild).CallDeferred();
     }
 
     // ── opening and closing ──
@@ -613,8 +651,8 @@ public sealed partial class OptionsPanel : Control
     // ── unattended ──
 
     /// <summary>
-    /// Chooses entry <paramref name="index"/> of a combo box or moves a slider to <paramref name="value"/> by the control's name,
-    /// as the player would; false for an unknown name.
+    /// Chooses entry <paramref name="index"/> of a combo box, moves a slider to <paramref name="value"/> or ticks a box
+    /// (<paramref name="index"/> 1; 0 unticks it) by the control's name, as the player would; false for an unknown name.
     /// </summary>
     public bool Change(string control, int index, float value)
     {
@@ -622,6 +660,11 @@ public sealed partial class OptionsPanel : Control
         {
             case UiCombo combo: combo.Choose(index); return true;
             case UiSlider slider: slider.SetValue(value, notify: true); return true;
+            case UiButton check:
+                if (check.Marked != (index == 1)) check.EmitSignal(BaseButton.SignalName.Pressed);
+                // the settings the box shows are there for the next change of the same call of the game (--emit)
+                Rebuild();
+                return true;
             default: return false;
         }
     }

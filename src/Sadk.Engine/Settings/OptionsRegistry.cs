@@ -26,8 +26,10 @@ public sealed record OptionsSectionInfo(string Id, string Tab, string TitleKey, 
 /// engine's tabs and every tab a mod adds are equal and any mod may insert a section into any of them. Tabs stand in the order
 /// they were added (the engine's first, then the mods' in load order), the sections of a tab in the order they were inserted
 /// (the engine's first, then the mods' in load order, then the mods' settings sections in the order they were registered,
-/// then the engine's key bindings); there is no other ordering. Every
-/// section is always shown: there is no simple and advanced view. There is no tab for mods as such: a mod that
+/// then the engine's key bindings); there is no other ordering. An item
+/// may be marked as advanced (<see cref="MarkAdvanced"/>: the engine's single graphics settings): the options leave it out until
+/// the player asks for those; one marked as simple (<see cref="MarkSimple"/>: a list of words that sets several of them) gives way
+/// to them then, so that nothing shows twice. There is no tab for mods as such: a mod that
 /// names no place gets a tab of its own under its title. Only the place in the menu comes from here: who owns a setting, where
 /// it is stored and its scope are the setting's own (<see cref="SettingsSection"/>, <see cref="ModSettings"/>).
 /// <para>
@@ -43,6 +45,7 @@ public sealed class OptionsRegistry
 
     readonly List<OptionsTabInfo> tabs = new();
     readonly List<OptionsSectionInfo> sections = new();
+    readonly HashSet<string> advanced = new(StringComparer.Ordinal), simple = new(StringComparer.Ordinal);
 
     public IReadOnlyList<OptionsTabInfo> Tabs => tabs;
     public IReadOnlyList<OptionsSectionInfo> Sections => sections;
@@ -82,14 +85,48 @@ public sealed class OptionsRegistry
     }
 
     /// <summary>
-    /// A tab's sections in their order.
+    /// Marks items as advanced: shown only where the player asked for every setting.
     /// </summary>
-    public IEnumerable<OptionsSectionInfo> SectionsOf(string tab) => sections.Where(s => s.Tab == tab);
+    public void MarkAdvanced(IEnumerable<string> items) => advanced.UnionWith(items);
+
+    /// <summary>
+    /// Whether an item is shown only where the player asked for every setting.
+    /// </summary>
+    public bool IsAdvanced(string item) => advanced.Contains(item);
+
+    /// <summary>
+    /// Marks items as simple: shown until the player asks for every setting, when the advanced ones they stand for take their place.
+    /// </summary>
+    public void MarkSimple(IEnumerable<string> items) => simple.UnionWith(items);
+
+    /// <summary>
+    /// Whether an item gives way to the advanced ones.
+    /// </summary>
+    public bool IsSimple(string item) => simple.Contains(item);
+
+    /// <summary>
+    /// A tab's sections in their order: with the advanced items and without the simple ones, or the other way round when
+    /// <paramref name="withAdvanced"/> is false (a section that holds nothing else is left out).
+    /// </summary>
+    public IEnumerable<OptionsSectionInfo> SectionsOf(string tab, bool withAdvanced = true)
+    {
+        var left = withAdvanced ? simple : advanced;
+        foreach (var s in sections.Where(s => s.Tab == tab))
+        {
+            if (!s.Items.Any(left.Contains))
+            {
+                yield return s;
+                continue;
+            }
+            var items = s.Items.Where(i => !left.Contains(i)).ToList();
+            if (items.Count > 0) yield return s with { Items = items };
+        }
+    }
 
     /// <summary>
     /// The tabs that have a section with items to show, in their order.
     /// </summary>
-    public IEnumerable<OptionsTabInfo> Shown() => tabs.Where(t => SectionsOf(t.Id).Any(s => s.Items.Count > 0));
+    public IEnumerable<OptionsTabInfo> Shown(bool withAdvanced = true) => tabs.Where(t => SectionsOf(t.Id, withAdvanced).Any(s => s.Items.Count > 0));
 
     /// <summary>
     /// Adds the mods' places (<see cref="ModSettings.Tab"/>, <see cref="ModSettings.Section"/>) after what is there: first every

@@ -212,7 +212,7 @@ public sealed partial class PerformanceHud : Control
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (!@event.IsActionPressed(InputActions.Name(Action)) || @event.IsEcho()) return;
+        if (InputActions.Rebinding || !@event.IsActionPressed(InputActions.Name(Action)) || @event.IsEcho()) return;
         InterfaceSettings.Current.Performance = !InterfaceSettings.Current.Performance;
         InterfaceSettings.Current.NotifyChanged();
         GetViewport().SetInputAsHandled();

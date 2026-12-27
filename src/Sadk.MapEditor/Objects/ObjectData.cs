@@ -81,7 +81,7 @@ public sealed class ObjectData
     /// </summary>
     /// <param name="kind">the registry kind (<c>doodad</c>, …)</param>
     /// <param name="key">the entry's key</param>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public IReadOnlyList<string>? FamilyOf(string kind, string key) => families.GetValueOrDefault((kind, key));
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class ObjectData
     /// </summary>
     /// <param name="kind">the registry kind (<c>doodad</c>, …)</param>
     /// <param name="key">the entry's key</param>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public double? FrontOf(string kind, string key) => fronts.TryGetValue((kind, key), out double front) ? front : null;
 
     /// <summary>

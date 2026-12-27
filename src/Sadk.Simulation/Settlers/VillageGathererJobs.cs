@@ -57,7 +57,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// <see cref="ProductivityTable.Get"/>), <c>!No resources found.</c> (category 3) is posted or refreshed at the building
     /// (<c>PlayerMessages_SendOrRefreshToPlayer</c> S 005c0270: type, key, argument and a distance below 1).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void PostNoResourcesFound(Building b)
     {
         if (b.Production.Enabled && village.Productivity.Get(VillageSystem.Unique(b)) < ProductivityTable.StartValue)
@@ -86,7 +86,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// <summary>
     /// The end of <c>GoAfforest</c> (S 0077be10, step 10): the planted deposit unlinked from the workplace.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void UnlinkWorkplaceDeposit(Worker w)
     {
         if (WorkplaceOf(w) is { } b && LinkedDeposit(w) is { } d) UnlinkDeposit(b, d);
@@ -96,7 +96,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// <c>GoAfforest::StartMoveToDeposit</c> S 0077bc50 when the walk cannot start: the linked deposit is removed from the map
     /// (<c>RemoveResourceAt</c>), which unlinks it.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void RemoveWorkplaceDeposit(Worker w)
     {
         if (LinkedDeposit(w) is { } d) resources?.RemoveDepositAt(d.Cell);
@@ -109,7 +109,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// [the original would create type −1; its lava textures reach it, whose tree type no tree of its data has: core.game's
     /// <c>defs/lava-ground-trees.xml</c> gives it to the meadow's trees].
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Deposit? PlantAt(Building b, MapPos place)
     {
         if (resources is null) return null;
@@ -129,7 +129,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// (work), or the kind the workplace's work behaviour gives (<see cref="IWorkBehaviour.WorkActionKind"/>: 5 for a farmer,
     /// mode 2, whose deposit is not grown or is being removed, sowing instead of reaping).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void StartWorking(Worker w)
     {
         if (WorkplaceOf(w) is not { } b) return;
@@ -146,7 +146,7 @@ public sealed class VillageGathererJobs(VillageSystem village, ResourceSystem? r
     /// working mode, the workplace's work behaviour's (<see cref="IWorkBehaviour.FinishWorking"/>: 0 sows the linked deposit,
     /// 1 harvests it, 2 harvests or sows it, 3 takes a fish; other modes nothing).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public void FinishWorking(Worker w)
     {
         if (WorkplaceOf(w) is not { } b || resources is null) return;

@@ -182,8 +182,9 @@ the choice is kept in the editor's settings (`core.mapeditor.look`) and shown at
 [implemented: `EditorLook`, `EditorVariations`, `ui/mapeditor.tres`, `core.mapeditor.look {look}`, `MinimapFrame`; tests
 `LookTests`]
 View, Interface size sets the game's own setting Interface size (Auto or 75 % to 300 %, the options' Interface tab;
-`remake-rendering.md` §2.5): the whole window follows at once and the game keeps it; the radio entries are checked by
-`interface:size=<n>` (a check on the game's interface settings). [implemented: `core.mapeditor.interfacesize {size}`; seen
+`remake-rendering.md` §2.5): the whole window follows at once, no larger than the options fit in it (the entries' tip
+says so), and the game keeps it; the radio entries are checked by `interface:size=<n>` (a check on the game's
+interface settings). [implemented: `core.mapeditor.interfacesize {size}`; seen
 at 200 % and switched to 100 % in a 2560 × 1600 window, Forward+]
 
 **The user's choices** (the maintainer's tester, 2026-12-13): what the user chose stays chosen in the next session and the next

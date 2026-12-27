@@ -7,7 +7,7 @@ namespace Core.Game.Sacrifices;
 /// An entry of a buff kind whose tests travel as <see cref="CarriedBuffs"/>: a settler's (<see cref="Settlers.Kernels.ISettlerBuff"/>)
 /// or a ship's (<see cref="Navy.IShipBuff"/>).
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public interface IBuffKind
 {
     /// <summary>
@@ -22,7 +22,7 @@ public interface IBuffKind
 /// <see cref="CarriedBuffs"/>. The simulation and the presentation resolve the same from the match's pieces
 /// (<see cref="World.Named"/>, <c>SimHost.Named</c>).
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public sealed class BuffSet<TBuff> where TBuff : class, IBuffKind
 {
     readonly (string Name, TBuff Buff)[] all;
@@ -80,7 +80,7 @@ public sealed class BuffSet<TBuff> where TBuff : class, IBuffKind
 /// A player's sacrifice modifiers as a buff test reads them (<see cref="Settlers.Kernels.ISettlerBuff"/>,
 /// <see cref="Navy.IShipBuff"/>): the row of the sacrifices view (<see cref="ISacrificesView"/>) through the match's handles.
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct OwnerModifiers
 {
     readonly ISacrificesView? sacrifices;

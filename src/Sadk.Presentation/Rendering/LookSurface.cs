@@ -8,7 +8,7 @@ namespace Sadk.Presentation.Rendering;
 /// skeleton moves it. Two surfaces with the same <see cref="Key"/> are drawn with the same pipelines, whatever their textures
 /// and values, so one of them drawn ahead of its use (<see cref="PipelineWarmup"/>) serves both.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct LookSurface
 {
     /// <summary>

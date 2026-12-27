@@ -8,7 +8,7 @@ namespace Core.Game.Settlers.Kernels;
 /// The names of the settler buffs (<see cref="ISettlerBuff"/>): the registry and the base game's four, the soldier effects of
 /// <c>CharacterSoldier::Update</c> S 006c7f80 in the order it tests them.
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 public static class SettlerBuffNames
 {
     /// <summary>
@@ -58,7 +58,7 @@ public static class SettlerBuffNames
 /// // patches/buffs.xml: <Patch file="visuals/buffs.xml"> adds <Look buff="mymod.frozen" effect="MyFrost" bone="Bip01 Head"/>
 /// ]]></code>
 /// </summary>
-[ModApi(Since = "0.4")]
+[ModApi(Since = "0.4.1")]
 [Slot(SettlerBuffNames.Registry, Pieces = true)]
 public interface ISettlerBuff : IBuffKind
 {
@@ -74,7 +74,7 @@ public interface ISettlerBuff : IBuffKind
 /// 0, <c>SoldierDamage</c>: the good's hit damage is below the soldier's (<c>GetSoldierHitDamage</c> S 00663610,
 /// <see cref="Military.StrikeRules.HitDamageOf(Soldier)"/>).
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(SettlerBuffNames.SoldierDamage)]
+[ModApi(Since = "0.4.1"), SlotImplementation(SettlerBuffNames.SoldierDamage)]
 public sealed class CoreGameSoldierDamageBuff : ISettlerBuff
 {
     /// <inheritdoc/>
@@ -89,7 +89,7 @@ public sealed class CoreGameSoldierDamageBuff : ISettlerBuff
 /// 1, <c>SoldierDefense</c>: the good's armour is below the soldier's (<c>GetArmorForProperty</c> S 00663370,
 /// <see cref="Military.StrikeRules.ArmorOf"/>).
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(SettlerBuffNames.SoldierDefense)]
+[ModApi(Since = "0.4.1"), SlotImplementation(SettlerBuffNames.SoldierDefense)]
 public sealed class CoreGameSoldierDefenseBuff : ISettlerBuff
 {
     /// <inheritdoc/>
@@ -104,7 +104,7 @@ public sealed class CoreGameSoldierDefenseBuff : ISettlerBuff
 /// 2, <c>BlindSoldier</c>: a soldier fighting from afar whose hit threshold the owner's modifier raises by a point or more
 /// (<c>AdjustRangedHitChance(player, 0)</c> S 006633d0: <c>0 − trunc(effective[6] × 100) + 100</c>, tested <c>&gt;= 1</c>).
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(SettlerBuffNames.BlindSoldier)]
+[ModApi(Since = "0.4.1"), SlotImplementation(SettlerBuffNames.BlindSoldier)]
 public sealed class CoreGameBlindSoldierBuff : ISettlerBuff
 {
     /// <inheritdoc/>
@@ -119,7 +119,7 @@ public sealed class CoreGameBlindSoldierBuff : ISettlerBuff
 /// 3, <c>ArcherSpeed</c>: a soldier fighting from afar whose strike does not take its good's attack time
 /// (<c>GetAttackTime</c> S 006633b0: <c>trunc(attackTime × effective[5])</c> for the bow).
 /// </summary>
-[ModApi(Since = "0.4"), SlotImplementation(SettlerBuffNames.ArcherSpeed)]
+[ModApi(Since = "0.4.1"), SlotImplementation(SettlerBuffNames.ArcherSpeed)]
 public sealed class CoreGameArcherSpeedBuff : ISettlerBuff
 {
     /// <inheritdoc/>

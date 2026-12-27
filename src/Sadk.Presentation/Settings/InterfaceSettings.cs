@@ -66,4 +66,12 @@ public sealed class InterfaceSettings : SettingsSection
     /// </summary>
     [Setting("performance")]
     public bool Performance { get; set; }
+
+    /// <summary>
+    /// Whether the options show every single graphics setting (<see cref="EngineOptions.AdvancedGraphics"/>). Off, the default, they show
+    /// the window and the few lists of words of <see cref="EngineOptions.SimpleGraphics"/>; on, the single settings stand in the place of
+    /// the topics but the overall quality. It changes only what is shown: every setting keeps its value.
+    /// </summary>
+    [Setting("advancedGraphics")]
+    public bool AdvancedGraphics { get; set; }
 }

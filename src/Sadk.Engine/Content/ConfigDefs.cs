@@ -286,14 +286,14 @@ public class SettlerLimitsSection : DefSection
     /// (<c>Settler::Update</c> S 00656ec0 compares the ticks passed with the double 14.0 of S 007f83f8, at S 00656f0c); default
     /// 14. A tick the dying time does not reach lays none.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int SkeletonTick { get => skeletonTick; set => Set(ref skeletonTick, value); }
 
     /// <summary>
     /// The hex distance to a home's anchor up to which a settler that ended its way home enters it; farther away it dies
     /// (<c>Settler::Update</c> S 00656ec0: <c>CMP EAX,1; JG</c> at S 00657009); default 1.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int HomeReach { get => homeReach; set => Set(ref homeReach, value); }
 
     /// <summary>
@@ -301,7 +301,7 @@ public class SettlerLimitsSection : DefSection
     /// this many, when another settler waits too (<c>SettlerMovement::Update</c> S 00658140, state 2: <c>CMP 0xa; JLE</c> at
     /// S 006581de); default 10.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int QueueParkTicks { get => queueParkTicks; set => Set(ref queueParkTicks, value); }
 
     /// <summary>
@@ -309,7 +309,7 @@ public class SettlerLimitsSection : DefSection
     /// <c>(tick + id) mod 23</c>, <c>MOV ECX,0x17</c> at S 00658243): it leaves the queue when its next flag changed; default 23, at
     /// least 1.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int QueueReplanPeriod { get => queueReplanPeriod; set => Set(ref queueReplanPeriod, value); }
 
     internal void Check(ValidationContext ctx)
@@ -581,14 +581,14 @@ public class MilitaryLimitsSection : DefSection
     /// The radius a walking soldier explores around each cell it leaves (<c>Soldier::Update</c> S 006594a0: <c>PUSH 0x2</c> at
     /// S 0065954c for the test, at S 00659561 for <c>MapModifier::ExploreArea</c>); default 2.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int SoldierExploreRadius { get => soldierExploreRadius; set => Set(ref soldierExploreRadius, value); }
 
     /// <summary>
     /// The distance on the fine grid up to which a sword fighter strikes its standing opponent (<c>Soldier::Update</c>
     /// S 006594a0, state 0x2e: <c>CMP EAX,1; JLE</c> at S 0065a0c4); default 1. A bow's is its good's <c>BowRange</c>.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int MeleeReach { get => meleeReach; set => Set(ref meleeReach, value); }
 
     /// <summary>
@@ -596,7 +596,7 @@ public class MilitaryLimitsSection : DefSection
     /// goes while a defender still stands (<c>Fight::ReleaseTargetBuilding</c> S 00571720: the division by 10 at S 00571761 to
     /// S 00571770); default 10, at least 1.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int TargetLostDelayDivisor { get => targetLostDelayDivisor; set => Set(ref targetLostDelayDivisor, value); }
 
     internal void Check(ValidationContext ctx)
@@ -699,7 +699,7 @@ public class ShipConfigDef : Def
     /// The ships' constants the executable compiled into its code, as data (docs/remake/mod-api.md M1).
     /// </summary>
     [OmitWhenDefault]
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public ShipLimitsSection Limits { get; } = new();
 
     /// <summary>
@@ -727,7 +727,7 @@ public class ShipConfigDef : Def
 /// concern no single ship (<see cref="HarbourExploreRadius"/>) are read from the <c>ship</c> entry. The phases count
 /// <c>(tick + ship id) mod period</c>.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public class ShipLimitsSection : DefSection
 {
     int exploreRadius = 3, harbourExploreRadius = 1, cargoPeriod = 3, disembarkPeriod = 5, boardingPeriod = 11;

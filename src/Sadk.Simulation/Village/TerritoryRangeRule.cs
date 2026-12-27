@@ -12,7 +12,7 @@ namespace Core.Game.Village;
 /// <param name="Type">its type</param>
 /// <param name="Range">the type's range (<c>bp_setTerritoryRange</c>, <see cref="MilitarySection.TerritoryRange"/>), above 0</param>
 /// <param name="Bonus">the owner's sacrifice modifier 14 (<c>Effect_ExpandTerritory</c>), 0 without the blessing</param>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct TerritoryRangeQuery(Building Building, BuildingDef Type, int Range, int Bonus);
 
 /// <summary>
@@ -31,7 +31,7 @@ public readonly record struct TerritoryRangeQuery(Building Building, BuildingDef
 /// The computer players weigh a place for a building by its type's range, as the original does.
 /// </para>
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 [Slot("village.territoryRange")]
 public interface ITerritoryRangeRule
 {
@@ -44,7 +44,7 @@ public interface ITerritoryRangeRule
 /// <summary>
 /// core.game's <c>village.territoryRange</c>: the type's range plus the owner's sacrifice modifier 14 (S 0055fca0).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 [SlotImplementation]
 public class CoreGameTerritoryRange : ITerritoryRangeRule
 {

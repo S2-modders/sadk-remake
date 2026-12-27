@@ -14,7 +14,7 @@ public sealed partial class MilitarySystem
     /// The target building of the first fight against the player whose target still stands (<c>FightList::GetPositionUnderAttack</c>
     /// S 005739a0).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public Building? BuildingUnderAttack(int player)
     {
         if (!World.TryGetSystem<VillageSystem>(out var village)) return null;

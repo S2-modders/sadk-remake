@@ -30,7 +30,7 @@ public sealed class OptionsPanelTests
         return new OptionTargets
         {
             Render = new RenderSettings(), Window = new WindowSettings(), Audio = new AudioSettings(), Network = new NetworkSettings(),
-            Interface = new InterfaceSettings(), Update = new UpdateSettings(), User = user, LobbyExists = lobby, DisplaySize = (1600, 900),
+            Interface = new InterfaceSettings(), Update = new UpdateSettings(), User = user, LobbyExists = lobby,
         };
     }
 
@@ -133,14 +133,14 @@ public sealed class OptionsPanelTests
     }
 
     [Fact]
-    public void VideoModesListTheSizesFromTheMinimumAndChooseTheCurrentWidth()
+    public void VideoModesListTheSizesFromTheMinimumAndChooseTheCurrentOne()
     {
         var modes = OriginalOptions.VideoModes(new[] { (800, 600), (1024, 768), (1280, 720), (1280, 1024), (1920, 1080), (1024, 768) }, 1024, 720);
         Assert.Equal(new[] { (1024, 768), (1280, 720), (1280, 1024), (1920, 1080) }, modes);
-        // FillVideoModeCombo chooses 1280x1024, then LoadOptionValue the first mode of width 1280
+        // the size itself, not the first of its width (the original's LoadOptionValue)
         var (entries, selected) = OriginalOptions.VideoModeEntries(modes, (1280, 1024));
         Assert.Equal(new[] { "1024x768", "1280x720", "1280x1024", "1920x1080" }, entries);
-        Assert.Equal(1, selected);
+        Assert.Equal(2, selected);
         // a size not listed is appended (to the combo box only) and chosen
         (entries, selected) = OriginalOptions.VideoModeEntries(modes, (1600, 900));
         Assert.Equal("1600x900", entries[^1]);
@@ -193,6 +193,10 @@ public sealed class OptionsPanelTests
         Assert.Equal(BuildingLodMode.Part0, t.Render.BuildingLod);
         OriginalOptions.Apply(OriginalOptions.TextureQuality, t, 0, 3);
         Assert.Equal(0f, t.Render.TextureQuality);
+        // only from a window: the default, the borderless full screen, is a full screen already
+        OriginalOptions.Apply(OriginalOptions.DisplayMode, t, 0, 2);
+        Assert.Equal(WindowMode.Borderless, t.Window.Mode);
+        t.Window.Mode = WindowMode.Windowed;
         OriginalOptions.Apply(OriginalOptions.DisplayMode, t, 0, 2);
         Assert.Equal(WindowMode.Fullscreen, t.Window.Mode);
         OriginalOptions.Apply(OriginalOptions.DisplayMode, t, 1, 2);
@@ -345,7 +349,9 @@ public sealed class OptionsPanelTests
             k => k == invert || k == "!INVERT SCROLLING.tip"));
         // an engine setting's tip by its text key
         var (name, setting) = plan.Controls.Select(c => (c.Name, EngineOptions.SettingOf(c.Settings[0])?.Setting))
-            .First(c => c.Setting is not null);
+            .First(c => c.Setting is not null && c.Name != "cVideoMode");
+        // the window's size is one control for two settings, under one text
+        Assert.Equal("!engine.window.resolution.tip", plan.TipKey("cVideoMode", "!RESOLUTION", _ => true));
         Assert.Equal(setting!.TextKey + ".tip", plan.TipKey(name, "!some.label", k => k == setting.TextKey + ".tip"));
         // without a setting's tip the label's, without that the label
         Assert.Equal("!some.label.tip", plan.TipKey(name, "!some.label", k => k == "!some.label.tip"));
@@ -353,7 +359,25 @@ public sealed class OptionsPanelTests
         Assert.Equal("!some.label", plan.TipKey("noSuchControl", "!some.label", _ => false));
     }
 
-    static OptionsPlan? Plan(ModSettings? mods = null)
+    [Theory]
+    [InlineData("de")]
+    [InlineData("en")]
+    public void EveryControlOfTheGraphicsPageHasAHelpText(string language)
+    {
+        if (Plan(advanced: false) is not { } plan) return;
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Sadk.sln"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no Sadk.sln above the tests");
+        var texts = File.ReadAllLines(Path.Combine(root, "src/Sadk.Presentation/assets/game/language", language, "engine.txt"))
+            .Select(l => l.Split('\t')[0]).ToHashSet();
+        var controls = plan.Tabs[0].Bars.SelectMany(ControlsOf).ToList();
+        Assert.Equal(14, controls.Count);
+        // as the panel asks: with the control's own label
+        string LabelOf(string control) => (string)plan.Document.Descendants(control).Single().Elements()
+            .First(e => e.Name.LocalName is OptionsLayout.LabelName or "headline").Element("text")!.Attribute("content")!;
+        Assert.Empty(controls.Where(c => !plan.TipKey(c, LabelOf(c), texts.Contains).EndsWith(".tip", StringComparison.Ordinal)));
+    }
+
+    static OptionsPlan? Plan(ModSettings? mods = null, bool advanced = true)
     {
         var options = Converted(OptionsPanel.LayoutFile);
         var settings = Converted(OptionsPanel.TabsLayoutFile);
@@ -361,7 +385,7 @@ public sealed class OptionsPanelTests
         return OptionsLayout.Plan(new OptionsSources
         {
             Options = options, Settings = settings, Mods = mods ?? Mods(), Actions = Actions, Languages = new[] { "Deutsch (de)", "English (en)" },
-            Screens = new[] { "!engine.window.screen.auto", "1: 1920x1080" }, HasText = _ => false,
+            Screens = new[] { "!engine.window.screen.auto", "1: 1920x1080" }, HasText = _ => false, Advanced = advanced,
         });
     }
 
@@ -373,7 +397,8 @@ public sealed class OptionsPanelTests
         var shown = plan.Controls.SelectMany(c => c.Settings).ToList();
         // no setting twice
         Assert.Empty(shown.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key));
-        // every setting of the engine's sections and the mods, but those the options leave out, and the graphics preset
+        // every setting of the engine's sections and the mods, but those the options leave out, and the overall quality: the
+        // other graphics topics give way to the settings behind them
         static IEnumerable<string> Of<T>(params string[] except) where T : SettingsSection =>
             SettingsSchema.Of<T>().Settings.Select(s => s.Name).Except(except).Select(n => $"{typeof(T).Name}.{n}");
         var expected = Of<RenderSettings>(EngineOptions.NotShownRender.ToArray())
@@ -390,27 +415,82 @@ public sealed class OptionsPanelTests
         Assert.Equal(plan.Controls.Count, plan.Controls.Select(c => c.Name).Distinct().Count());
     }
 
+    // a group's controls in their order
+    static List<string> ControlsOf(XElement bar) =>
+        bar.Element(OptionsLayout.BaseName(bar.Name.LocalName))!.Elements().Where(e => e.Attribute("controltype") is not null).Select(e => e.Name.LocalName).ToList();
+
     [Fact]
-    public void ThePresetStandsInTheVideoGroupBesideTheSettingsItSets()
+    public void TheVideoGroupBeginsWithTheOverallQualityAndTheOtherTopics()
     {
-        var plan = Plan();
-        if (plan is null) return;
-        // the original's VIDEO group: the window's controls (the original's cVideoMode first), the preset, then the scaling and
-        // the anti-aliasing
-        var video = plan.Tabs.Single(t => t.Name == "display").Bars.Single(b => b.Name.LocalName == "barVideo");
-        var controls = video.Element(OptionsLayout.BaseName("barVideo"))!.Elements().Where(e => e.Attribute("controltype") is not null)
-            .Select(e => e.Name.LocalName).ToList();
-        Assert.Equal("cVideoMode", controls[0]);
-        Assert.Equal(OptionsLayout.PresetControl, controls[5]);
-        Assert.Equal("gfxRenderScale", controls[6]);
-        // the preset's entries: the five presets
-        var preset = plan.Document.Descendants(OptionsLayout.PresetControl).Single();
-        Assert.Equal("5", (string?)preset.Attribute("size"));
-        Assert.Equal(GraphicsPresets.All[0].TitleKey, (string?)preset.Attribute("string0"));
-        // every setting a preset sets has its own control too (there is no view of presets only)
+        if (Plan(advanced: false) is not { } simple || Plan() is not { } plan) return;
+        // the window (the original's cVideoMode first), then the original's VIDEO group: the topics, the box
+        Assert.Equal(new[] { "cVideoMode", "winMode", "winScreen", "winVSync", "winMaxFps" }, ControlsOf(plan.Tabs[0].Bars[0]));
+        Assert.Equal(new[]
+        {
+            "gfxPreset", "topicShadows", "topicAntiAliasing", "topicDetails", "gfxWaterLook", "topicReflections", "gfxParticles", "gfxLightModel",
+            "ifcAdvancedGraphics",
+        }, ControlsOf(simple.Tabs[0].Bars[1]));
+        // with the advanced settings the single ones stand in the topics' place
+        Assert.Equal(new[]
+        {
+            "gfxPreset", "gfxWaterLook", "gfxParticles", "gfxLightModel", "gfxRenderScale", "gfxUpscaler", "gfxFsrSharpness", "gfxScreenSpaceAA", "gfxMsaa",
+            "gfxTaa", "gfxAnisotropy", "gfxMipmapBias", "ifcAdvancedGraphics",
+        }, ControlsOf(plan.Tabs[0].Bars[1]));
+        // a topic's entries: its steps
+        foreach (var topic in GraphicsTopics.All)
+        {
+            var list = simple.Document.Descendants(topic.ControlName).Single();
+            Assert.Equal(topic.Steps.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), (string?)list.Attribute("size"));
+            Assert.Equal(topic.Steps[0].TitleKey, (string?)list.Attribute("string0"));
+            Assert.Equal(topic.TitleKey + ".tip", simple.TipKey(topic.ControlName, topic.TitleKey, k => k == topic.TitleKey + ".tip"));
+        }
+        // a setting has its own control or stands behind a topic, never both on one page; but the overall quality, which stays
         var shown = plan.Controls.SelectMany(c => c.Settings).ToHashSet();
-        foreach (var (setting, _) in GraphicsPresets.All.SelectMany(p => p.Values).DistinctBy(v => v.Setting))
+        var topics = GraphicsTopics.All.Skip(1).ToList();
+        Assert.All(topics, t => Assert.DoesNotContain(t.Item, shown));
+        var atFirst = simple.Controls.SelectMany(c => c.Settings).ToHashSet();
+        Assert.All(topics.SelectMany(t => t.Steps).SelectMany(p => p.Values), v => Assert.DoesNotContain(EngineOptions.Item<RenderSettings>(v.Setting), atFirst));
+        Assert.Contains(EngineOptions.Preset, shown);
+        foreach (var (setting, _) in GraphicsTopics.All.SelectMany(t => t.Steps).SelectMany(p => p.Values).DistinctBy(v => v.Setting))
             if (!EngineOptions.NotShownRender.Contains(setting)) Assert.Contains(EngineOptions.Item<RenderSettings>(setting), shown);
+    }
+
+    [Fact]
+    public void TheGraphicsAlwaysShownAreListsAndNoSliders()
+    {
+        if (Plan(advanced: false) is not { } simple) return;
+        var kinds = simple.Tabs.Single(t => t.Name == "display").Bars.SelectMany(b => ControlsOf(b).Select(c => b.Descendants(c).Single()))
+            .ToLookup(e => (string?)e.Attribute("controltype"), e => e.Name.LocalName);
+        Assert.Equal(new[] { "comboboxnew", "picturebutton" }, kinds.Select(k => k.Key).Order());
+        Assert.Equal(new[] { "ifcAdvancedGraphics" }, kinds["picturebutton"]);
+        // the volumes are sliders: 0 to 100 % is heard
+        Assert.Contains(simple.Tabs.Single(t => t.Name == "audio").Bars, b => b.Descendants().Any(e => (string?)e.Attribute("controltype") == "slider2"));
+    }
+
+    [Fact]
+    public void TheBoxForTheAdvancedSettingsHasARowOfItsOwnAndStaysThere()
+    {
+        if (Plan(advanced: false) is not { } simple || Plan() is not { } full) return;
+        Assert.Equal(new[] { "display", "audio", "keys", "game", "multiplayer" }, simple.Tabs.Select(t => t.Name));
+        Assert.Equal(new[] { "barWindow", "barVideo" }, simple.Tabs[0].Bars.Select(b => b.Name.LocalName));
+        // the hidden tab's names open the one with the box
+        Assert.All(new[] { "graphics", "shadows", "water", "effects" }, n => Assert.Equal(0, simple.TabOf(n)));
+        foreach (var plan in new[] { simple, full })
+        {
+            // at the same place either way: it stays under the mouse
+            Assert.Equal("0 100", (string)plan.Document.Descendants("ifcAdvancedGraphics").Single().Element("deployment")!.Attribute("pos")!);
+            Assert.Equal(OptionsLayout.CheckTemplate, (string?)plan.Document.Descendants("ifcAdvancedGraphics").Single().Attribute("template"));
+            // the one control that asks for a row of its own: a mod's tick box stands on the grid
+            Assert.Equal("ifcAdvancedGraphics", plan.Document.Descendants().Single(OptionsLayout.HasOwnRow).Name.LocalName);
+        }
+        Assert.All(new[] { simple, full }, p => Assert.Equal(3, OptionsLayout.Rows(p.Tabs[0].Bars[1])));
+        // what the box hides are the renderer's settings and nothing else
+        var hidden = full.Controls.SelectMany(c => c.Settings).Except(simple.Controls.SelectMany(c => c.Settings)).ToList();
+        Assert.NotEmpty(hidden);
+        Assert.All(hidden, s => Assert.StartsWith("RenderSettings.", s));
+        // the original has such a tick box, in the templates every layout uses
+        if (Converted(Sadk.Presentation.Ui.UiLayout.TemplatesFile) is { } templates)
+            Assert.Equal("true", (string?)templates.Root!.Element(OptionsLayout.CheckTemplate)!.Attribute("checkbutton"));
     }
 
     [Fact]
@@ -453,12 +533,12 @@ public sealed class OptionsPanelTests
         // the original's groups that stay keep their titles; the sections stand in insertion order: the engine's, the mods', the
         // key bindings
         var bars = plan.Tabs.ToDictionary(t => t.Name, t => t.Bars.Select(b => b.Name.LocalName).ToList());
-        Assert.Equal(new[] { "barVideo", "barEffects", "barPerformance" }, bars["display"]);
+        Assert.Equal(new[] { "barWindow", "barVideo", "barEffects", "barPerformance" }, bars["display"]);
         Assert.Equal(new[] { "barLandscape", "barObjects", "barShadows", "barWater" }, bars["graphics"]);
         Assert.Equal(new[] { "barAudio" }, bars["audio"]);
         Assert.Equal(new[] { "barInput", "barKeys", "barKeys_core_game" }, bars["keys"]);
         Assert.Equal(new[] { "barInterface", "barUpdates", "barGame", "barExample" }, bars["game"]);
-        Assert.Equal("!VIDEO", plan.Tabs[0].Bars[0].Element("desc")!.Element("text")!.Attribute("content")!.Value);
+        Assert.Equal("!VIDEO", plan.Tabs[0].Bars[1].Element("desc")!.Element("text")!.Attribute("content")!.Value);
         Assert.Contains(plan.Tabs[0].Bars[0].Descendants(), e => e.Name.LocalName == "cVideoMode");
         // the original's input controls in their original order, core.game's own after them
         var keys = plan.Tabs.Single(t => t.Name == "keys");

@@ -111,8 +111,8 @@ public class ModApiSurfaceTests
     }
 
     /// <summary>
-    /// A mark's version (<see cref="ModApiAttribute.Since"/>) is a <c>major.minor</c> no later than the minor after the
-    /// game's version (the version in work: its marks are written before <c>SadkVersion</c> is raised to it); a mark without
+    /// A mark's version (<see cref="ModApiAttribute.Since"/>) is a <c>major.minor</c>, with the patch where a patch release added
+    /// the mark, no later than the minor after the game's version (the version in work: its marks are written before <c>SadkVersion</c> is raised to it); a mark without
     /// one dates from 0.2, so none names an earlier one.
     /// </summary>
     [Fact]
@@ -120,11 +120,11 @@ public class ModApiSurfaceTests
     {
         var current = Sadk.Engine.Mods.EngineInfo.Version;
         var wrong = Marks().Select(m => (m.Marked, Since: m.Marked.GetCustomAttribute<ModApiAttribute>(false)!.Since))
-            .Where(m => m.Since is { } v && !(System.Text.RegularExpressions.Regex.IsMatch(v, @"^\d+\.\d+$")
+            .Where(m => m.Since is { } v && !(System.Text.RegularExpressions.Regex.IsMatch(v, @"^\d+\.\d+(\.[1-9]\d*)?$")
                 && Sadk.Engine.Mods.SemVer.Parse(v) is var since && since >= new Sadk.Engine.Mods.SemVer(0, 2, 0)
                 && since <= new Sadk.Engine.Mods.SemVer(current.Major, current.Minor + 1, 0)))
             .Select(m => $"{m.Marked.DeclaringType?.Name}.{m.Marked.Name}: Since = \"{m.Since}\"").ToList();
-        Assert.True(wrong.Count == 0, "a mark's Since is a major.minor from 0.2 to this version or the next minor:\n" + string.Join("\n", wrong));
+        Assert.True(wrong.Count == 0, "a mark's Since is a major.minor or major.minor.patch from 0.2 to this version or the next minor:\n" + string.Join("\n", wrong));
     }
 
     /// <summary>

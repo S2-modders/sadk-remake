@@ -322,8 +322,10 @@ placement changes: who owns a setting, where it is stored and its scope stay as 
   may put a section into any of them. Tabs stand in the order they are added: the engine's, then the mods' in load order
   (all mods' tabs before any mod's sections, so a mod may name the tab of a mod loaded after it).
 - Sections stand in insertion order (the engine's, then the mods' in load order, then the engine's key bindings, so a
-  mod's settings on `keys` stand above the lists of keys); no other ordering. Every section is always shown: there is
-  no simple and advanced view (the maintainer, 2026-11-26). A section lists its settings in declaration order, the
+  mod's settings on `keys` stand above the lists of keys); no other ordering. The engine's
+  single graphics settings are marked as advanced (`OptionsRegistry.MarkAdvanced`) and shown only once the player ticks the
+  box "Advanced graphics settings" (the maintainer, 2026-12-27); a mod's sections are always shown, one on the `graphics` tab
+  with its tab (titled Advanced; a few looks for every player stand better on `display`, titled Graphics). A section lists its settings in declaration order, the
   mod's user settings first, its startup settings under the startup note.
 - There is no Mods tab. A mod that names no place, or names a tab no loaded mod adds, gets a tab of its own under its
   title [the remake's own default].
@@ -369,7 +371,8 @@ placement changes: who owns a setting, where it is stored and its scope stay as 
   kind that takes it (`OptionsControlKinds.Of`): the kinds a mod registers on `OptionsControlKinds.Registry`
   (`OptionsControlKind`: `Shows`, its layout element made from the options layout's templates, `Bind`), then the base
   kinds: a switch, a list, a range with its typed value, a free text (a mod's other settings; an engine setting no kind
-  takes is not shown). The panel binds each control by the kind that made it. The original's own controls, the window's
+  takes is not shown). A control stands in a cell of the six-column grid; one whose element says `ownrow="true"`
+  (`OptionsLayout.OwnRow`, the box "Advanced graphics settings") has a row to itself and keeps its label uncut. The panel binds each control by the kind that made it. The original's own controls, the window's
   size, the screen, the preset, the language, the volumes and the key bindings keep their own elements. [TODO] the
   engine's own screen (`Sadk.Game` `OptionsScreen`, without core.game) builds its mod rows by the setting's type still.
 
@@ -399,7 +402,7 @@ frame with `menuIngameSettings.xml`'s tab control, its tabs and groups from the 
 ([renderer.md](renderer.md) §19 lists them). A setting an original control already shows is not repeated; a page whose
 groups do not fit scrolls. Every change applies at once, with no apply or cancel button; showing a value never writes
 it back (the original's `LoadOptionValue` S 005e55b0 snaps slider values when the panel opens, a menu bug not
-reproduced). The simulation's rules are no option: the base game's are the fixed ones (§9.4).
+reproduced). Without a `tab` the panel opens on the tab it was last closed on in this run (`OptionsScreen.LastTab`). The simulation's rules are no option: the base game's are the fixed ones (§9.4).
 
 ### 6.3 Data stage [draft]
 

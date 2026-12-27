@@ -14,7 +14,7 @@ namespace Sadk.Presentation.Ui;
 /// UiFader.Of(panel).Out(0.2f, done: () => shown = null);
 /// ]]></code>
 /// </summary>
-[Sadk.Engine.ModApi(Since = "0.4")]
+[Sadk.Engine.ModApi(Since = "0.4.1")]
 public sealed class UiFader
 {
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, UiFader> faders = new();

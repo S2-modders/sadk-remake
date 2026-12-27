@@ -12,7 +12,7 @@ namespace Core.Game.Rendering.InfoMaps;
 /// <summary>
 /// What a new overlay is made from: the entity it belongs to and what its kind knows of it without asking the world.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct OverlayStart
 {
     public OverlayStart() { }
@@ -37,7 +37,7 @@ public readonly record struct OverlayStart
 /// One info overlay on the main thread: its view and where it stands. The panel shows it while its anchor is on the screen and
 /// its category's layer is on, and fades it in and out.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class InfoOverlay
 {
     internal InfoOverlay(EntityId id) => Id = id;
@@ -81,7 +81,7 @@ public sealed class InfoOverlay
 /// <summary>
 /// What a kind's overlays are made with on the main thread (<see cref="InfoOverlayKind.Open"/>).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed class OverlayScene
 {
     internal OverlayScene() { }
@@ -128,7 +128,7 @@ public sealed class OverlayScene
 /// <summary>
 /// The overlays of one kind as its events change them (<see cref="InfoOverlayKind.Apply"/>).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public interface IInfoOverlays
 {
     /// <summary>
@@ -145,7 +145,7 @@ public interface IInfoOverlays
 /// <summary>
 /// A kind's part of the overlays' question (<see cref="InfoOverlayKind.Answer"/>), on the thread that holds the world.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct OverlayAsk
 {
     /// <summary>
@@ -203,7 +203,7 @@ public readonly record struct OverlayAsk
 /// ctx.Register<Func<InfoOverlayKind>>(InfoOverlayKinds.Registry, "mymod.stock", () => new Stock(), after: InfoOverlayKinds.Soldier);
 /// ]]></code>
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public abstract class InfoOverlayKind
 {
     /// <summary>
@@ -264,7 +264,7 @@ public abstract class InfoOverlayKind
 /// An overlay kind over another, every answer the one below's: a mod changes a kind of the base game by overriding what it
 /// changes (<c>ctx.Wrap(InfoOverlayKinds.Registry, InfoOverlayKinds.Building, below => () => new Mine(below()))</c>).
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public abstract class InfoOverlayKindLayer(InfoOverlayKind below) : InfoOverlayKind
 {
     /// <summary>
@@ -308,7 +308,7 @@ public abstract class InfoOverlayKindLayer(InfoOverlayKind below) : InfoOverlayK
 /// (<see cref="Register"/>, orders 100 to 300). The order is that of the overlays a match starts with, and so which lies over
 /// which.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public static class InfoOverlayKinds
 {
     /// <summary>

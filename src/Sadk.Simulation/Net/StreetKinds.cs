@@ -439,7 +439,7 @@ public sealed class StreetKindSet
     /// The kinds of a mod set for a reader of the presentation: <see cref="Resolve"/>, or the base game's four
     /// (<see cref="Base"/>) without a mod set or with one that has no street kinds (a test, a tool).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static StreetKindSet For(NamedImplementations? named) =>
         named?.Registry(StreetKindNames.Registry) is null ? Base : Resolve(named);
 

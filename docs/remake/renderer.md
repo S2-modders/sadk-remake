@@ -2014,7 +2014,7 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
   stages, cut height, colour slot, flag, fires, demolition, in view, clip); part 0 on a `Skeleton3D` bound with weight 1
   to each vertex's first bone; the `LOD0` part through visibility ranges (part 0 only by default, the original's hard
   switch, a variant with hysteresis, or the LOD part only; the setting `<Buildings lod="Part0|ByDistance|
-  ByDistanceSmooth|LastPart">`, default Part0, in the Options' Graphics tab; the building gallery's switch overrides it
+  ByDistanceSmooth|LastPart">`, default Part0, in the Options' Advanced tab; the building gallery's switch overrides it
   until the setting changes). Materials are shared per texture pair and per colour-variation slot, a cut building draws with copies of its own
   (§7.4); colour-variation slots
   reuse the slot freed last.
@@ -2612,13 +2612,12 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
   (`MapData.Blocks`), a region of 16 × 16 blocks before its blocks: 0.1 ms on a 115 × 115 and on a 1024 × 1024 map, where reading
   the height samples of every block takes 2 ms and 41 ms [measured, medians of the release export on a loaded machine]. The draws
   come from a stream of their own (seed 0x400), away from the match's.
-  [original-bug] S 00545f50: the effect is chosen by the good's name, and the name leads to the first good by signed id. The
-  data has three goods of each name, a common one and one of each of two tribes; the maps' ground holds the common ones,
-  and only for the gemstones is that the first. So iron ore, gold, coal and stone have effects that no shipped map ever shows.
-  `visuals/resource-hints.xml` gives every good of a name its effect (`goods="all"`), so all five sparkle; `goods="first"` is
-  the original's. The five effects are the same but for their names: a sparkle says that something lies there, and only the
-  geologist's sign says what and how much. As in the original it asks whether the cell is explored, not whether a geologist was
-  there. A mod adds or replaces a `<Hint good effect>`.
+  S 00545f50: the effect is chosen by the good's name, and the name leads to the first good by signed id. The data has three goods
+  of each name, a common one and one of each of two tribes; the maps' ground holds the common ones, and only for the gemstones is
+  that the first. So only gemstones sparkle on the shipped maps, and it stays so [the maintainer, 2026-12-27: five kinds that
+  sparkle distract] (`visuals/resource-hints.xml`, `goods="first"`). `goods="all"` gives every good of a name its effect, and a
+  mod adds or replaces a `<Hint good effect>`. The five effects are the same but for their names. As in the original a hint asks
+  whether the cell is explored, not whether a geologist was there.
 - **A map script's effects** (`gfx.createParticel` S 005aca40, `ScriptUiPresenter`): the named effect at the cell's centre plus the
   offset, let go at once with `Stop(false)`: one with `maxLoops > 0` runs out (`BuildingFireShort`, `WhiteSmokeShort` and `Spawning`
   of the shipped scripts), an endless one burns until the map goes. Not saved. Only `C08` calls it; the campaign's
@@ -2895,14 +2894,24 @@ match load.
 panel or the map view's quick switches, which are a form over the same object. Every change applies at once,
 including the region size and blended foliage, which rebuild the shown world.
 
-**The options panel** [implemented, sadk-remake 726a5b1, tabs from the registry 2026-10-25, streamlined 2026-11-26]:
+**The options panel** [implemented, sadk-remake 726a5b1, tabs from the registry 2026-10-25, streamlined 2026-11-26, simple and advanced
+2026-12-27]:
 core.game's `core.game.options`, built from the original's `menuoptions.xml` frame and `menuIngameSettings.xml`'s tab
 control (`engine.options` is routed to it), opened from the main menu, the match's `cbMenu`, `btOptions` and O. Its tabs
 and groups come from the options registry ([mods.md](mods.md) §6.2), after the original's groups VIDEO, AUDIO, INPUT,
-GAME, NETWORK, with related settings together and every setting always shown (the maintainer, 2026-11-26: no simple and
-advanced view, fewer tabs): the engine's tabs DISPLAY (`display`: the original's VIDEO group as the original fills it,
-the window first, then the quality: the preset, render scale, upscaler, anti-aliasing, texture filtering; effects: SSAO,
-depth of field; performance: terrain cache, batching), GRAPHICS (`graphics`: landscape, objects, shadows, water and reflections), SOUND
+GAME, NETWORK, with related settings together. **Simple and advanced** (the maintainer, 2026-12-27): the graphics shown
+at first are lists of words, no slider and no number of the renderer's (`EngineOptions.SimpleGraphics`): the *topics*
+(`GraphicsTopics`) overall quality (the presets), shadows, anti-aliasing, details and reflections, and three settings
+that are lists of words by themselves, the water, the particles and the lighting. A topic's step sets several settings; a topic stores
+nothing and shows the step the settings hold, else *Custom*. Shadows, details and reflections are the presets' values cut by topic
+under the presets' words, so a preset shows its own word in each (*Off* where it has no shadows or mirror), and a topic put back
+gives the preset again. One tick box below them, "Advanced graphics settings" (`<Interface advancedGraphics>`, off by default, the
+original's `CheckBox` template), shows every single setting with its number; the topics but the overall quality give way to them
+(`OptionsRegistry.MarkSimple`), so no setting shows twice. It changes only what is shown: a hidden setting keeps its value.
+The engine's tabs: GRAPHICS (`display`: the window's group; the original's VIDEO group: the topics or, advanced, the render scale,
+upscaler, the single anti-aliasing settings and texture filtering, then the box; advanced also effects: SSAO, depth of
+field; performance: terrain cache, batching), ADVANCED (`graphics`, advanced only: landscape, objects, shadows and
+reflections; a request for it opens GRAPHICS while it is hidden), SOUND
 (the original's AUDIO group), CONTROLS (`keys`: core.game's INPUT group, then the key bindings), GAME (`game`: language,
 font, cursor, then the mods' game sections: core.game's GAME group), then the mods' own tabs
 (core.game's MULTIPLAYER). The original's groups keep their controls, titles and look where a section has their name;
@@ -2938,9 +2947,9 @@ as a default (the integrated graphics target, principle 6). The cutouts' alpha t
 once MSAA is switched on; FXAA is the cheap setting that also smooths their edges.
 
 **Graphics presets** [implemented, sadk-remake 2026-10-25; the maintainer, 2026-10-19; one control among the others
-since 2026-11-26]: the preset stands in the display tab's VIDEO group after the window, a combo box of five presets
-that sets every value it covers on the display and graphics tabs at once; every setting it sets keeps its own control
-beside it. There is no view of presets only.
+since 2026-11-26]: the preset stands first in the display tab's VIDEO group as the overall quality, a combo box of five presets
+that sets every value it covers at once; the other topics change a part of it, and every setting it sets has its own control
+too, always shown (water, particles, lighting) or among the advanced settings; `Detail` and `TextureQuality`, only stored, have none.
 
 The presets (`GraphicsPresets`) are the original's quality presets 0..4 (`Settings::ApplyQualityPreset` S 00695860,
 `../sim/app-shell.md` §3.10) through the original's conversions, extended to the remake's settings that cost. A preset
@@ -2965,8 +2974,8 @@ details at `Part0`).
 | ShadowFilter | — | — | Hard | Hard | Hard | remake |
 | Reflections | Off | Planar | Planar | Planar | Planar | original: mirror quality > 0 |
 | MirrorQuality | — | 0.25 | 0.5 | 0.75 | 1 | original +0x34 |
-| ReflectionDetail | 0 | 1 | 2 | 3 | 4 | `trunc(s · 4 + 0.5)` of +0x38 |
-| ReflectionShadows | off | off | off | off | off | remake |
+| ReflectionDetail | — | 1 | 2 | 3 | 4 | `trunc(s · 4 + 0.5)` of +0x38 (0 at preset 0, which has no mirror) |
+| ReflectionShadows | — | off | off | off | off | remake |
 | Detail (stored only) | 0 | 1/3 | 2/3 | 1 | 1 | original +0x40 |
 | BuildingLod / ObjectDetails | ByDistance 0 | ByDistance 0.25 | ByDistance 0.5 | ByDistance 0.75 | Part0 | original +0x44 (1 = part 0 everywhere) |
 | TextureQuality (stored only) | 0 | 1/3 | 2/3 | 1 | 1 | original +0x10 |
@@ -2995,7 +3004,9 @@ player's choice. A new `RenderSettings` (the settings' defaults, and Defaults in
 
 **Custom.** Nothing is stored for the preset: the box shows the preset whose values the settings hold, or *Custom* (an
 extra last entry, only while no preset matches) after a setting it covers was changed on its own; choosing a preset
-sets its values. Choosing *Custom* changes nothing.
+sets its values. Choosing *Custom* changes nothing. Settings stored by 0.4.0, whose presets did not say who lights the
+world, get their preset's light at the start when they hold every other value of preset 0 or 1 and the player never chose a
+light (`GraphicsPresets.Renew`).
 
 ## 20. Performance [draft]
 
@@ -3220,8 +3231,8 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      facets.
 4. **Less visible tiling**: variation of the patterns over large areas (macro variation, randomised tiles).
 5. **A PBR path** (roughness and normals per material, Godot's lighting). [decided 2026-12-17] The light is a look
-   setting, **Light model** (`RenderSettings.LightModel`, `<Light model>`): **Original** (the game's own `light()`,
-   §7.3: the original's arithmetic, the cheap path) or **Godot** (Godot's light model per pixel, its
+   setting, **Lighting** (`RenderSettings.LightModel`, `<Light model>`): **Original** (the game's own `light()`,
+   §7.3: the original's arithmetic, the cheap path) or **Godot** ("New" in the options; Godot's light model per pixel, its
    ambient light, a material's `ROUGHNESS`, `SPECULAR`, `AO` and normal; the default since 0.4.0, the maintainer
    2026-12-23: with the material maps it looks better than the original's light in every case seen; the presets 0 and 1 set
    the original's, §19). [implemented]

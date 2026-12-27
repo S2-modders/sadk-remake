@@ -6,35 +6,12 @@ namespace Sadk.Presentation.Rendering;
 /// One graphics preset: the values it gives the renderer's settings (property name and value). A setting the preset does not
 /// name keeps its value: the look choices (sky, fog, decals, foliage, the baked ambient occlusion, the characters' phase,
 /// the shadows' and the mirror's tuning, the scaling) are the player's, and a value another value of the preset makes meaningless (the shadow map without
-/// shadows, the buildings' object details at <see cref="BuildingLodMode.Part0"/>) is left as it is.
+/// shadows, the mirror's detail without a mirror, the buildings' object details at <see cref="BuildingLodMode.Part0"/>) is left as it is.
 /// </summary>
 /// <param name="Level">0 (lowest) to 4 (highest), the original's preset number</param>
 /// <param name="Values">the settings it sets, by property name</param>
 public sealed record GraphicsPreset(int Level, IReadOnlyList<(string Setting, object Value)> Values)
-{
-    /// <summary>
-    /// The text key of its name in the options (<c>!engine.graphics.preset.&lt;level&gt;</c>).
-    /// </summary>
-    public string TitleKey => $"!engine.graphics.preset.{Level}";
-
-    /// <summary>
-    /// Gives <paramref name="s"/> the preset's values (the caller announces the change, <see cref="SettingsSection.NotifyChanged"/>).
-    /// </summary>
-    public void Apply(RenderSettings s)
-    {
-        var schema = SettingsSchema.Of<RenderSettings>();
-        foreach (var (name, value) in Values) schema.Find(name)!.Set(s, value);
-    }
-
-    /// <summary>
-    /// Whether <paramref name="s"/> has every value of the preset.
-    /// </summary>
-    public bool Holds(RenderSettings s)
-    {
-        var schema = SettingsSchema.Of<RenderSettings>();
-        return Values.All(v => Equals(schema.Find(v.Setting)!.Get(s), v.Value));
-    }
-}
+    : GraphicsStep($"!engine.graphics.preset.{Level}", Values);
 
 /// <summary>
 /// The graphics presets (renderer.md §19 "Graphics presets"; the maintainer, 2026-10-19): the original's quality presets 0 to
@@ -47,10 +24,10 @@ public sealed record GraphicsPreset(int Level, IReadOnlyList<(string Setting, ob
 /// no preset turns on MSAA, SSAO, depth of field or TAA (too expensive for the integrated graphics the remake targets,
 /// principle 6; FXAA is the cheap anti-aliasing).
 /// <para>
-/// The options show the preset as one combo box in the display tab's VIDEO group, after the window and before the picture's
-/// settings, beside every setting it sets: the preset whose values the settings hold (<see cref="Of"/>), or <c>Custom</c> when they hold none, after a setting
-/// was changed on its own. Choosing a preset sets its values; nothing else is stored: the preset shown is read from the
-/// settings each time.
+/// The options show the presets as the first of their graphics topics (<see cref="GraphicsTopics"/>), the overall quality: the
+/// preset whose values the settings hold (<see cref="Of"/>), or <c>Custom</c> when they hold none, after a topic or a setting was
+/// changed on its own. Choosing a preset sets its values; nothing else is stored: the preset shown is read from the settings each
+/// time.
 /// </para>
 /// <para>
 /// The original's values per preset [known] (S 00695860, offsets of <c>S2CG::Settings</c>): ground detail <c>+0x20</c>, shadow quality
@@ -141,6 +118,28 @@ public static class GraphicsPresets
         _ => 1,
     };
 
+    /// <summary>
+    /// Brings settings stored by 0.4.0 to today's presets: there no preset said who lights the world, so a player of one of the two
+    /// lowest (integrated graphics start with one, <see cref="Detected"/>) has its other values stored and the light untouched. The
+    /// preset's light is set then; a light the player chose stays (<see cref="SettingsSection.IsChosen"/>).
+    /// </summary>
+    /// <returns>whether something was set, so that the settings are to be written</returns>
+    public static bool Renew(RenderSettings s)
+    {
+        const string light = nameof(RenderSettings.LightModel);
+        if (s.IsChosen(light)) return false;
+        var schema = SettingsSchema.Of<RenderSettings>();
+        var now = schema.Find(light)!.Get(s);
+        foreach (var p in All)
+        {
+            var value = p.Values.First(v => v.Setting == light).Value;
+            if (Equals(value, now) || !p.Values.All(v => v.Setting == light || Equals(schema.Find(v.Setting)!.Get(s), v.Value))) continue;
+            schema.Find(light)!.Set(s, value);
+            return true;
+        }
+        return false;
+    }
+
     static GraphicsPreset Make(int level)
     {
         var o = Original[level];
@@ -165,9 +164,12 @@ public static class GraphicsPresets
         }
         bool mirror = mirrorQuality > 0f;
         Set(nameof(RenderSettings.Reflections), mirror ? ReflectionMode.Planar : ReflectionMode.Off);
-        if (mirror) Set(nameof(RenderSettings.MirrorQuality), mirrorQuality);
-        Set(nameof(RenderSettings.ReflectionDetail), ReflectionDetailOf(mirrorStrength));
-        Set(nameof(RenderSettings.ReflectionShadows), false);
+        if (mirror)
+        {
+            Set(nameof(RenderSettings.MirrorQuality), mirrorQuality);
+            Set(nameof(RenderSettings.ReflectionDetail), ReflectionDetailOf(mirrorStrength));
+            Set(nameof(RenderSettings.ReflectionShadows), false);
+        }
         Set(nameof(RenderSettings.Detail), detail);
         // object details 1 keeps part 0 at every distance: the remake's Part0 (as the options' cObjectDetails sets it)
         if (objects >= 1f) Set(nameof(RenderSettings.BuildingLod), BuildingLodMode.Part0);

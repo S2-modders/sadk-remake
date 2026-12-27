@@ -98,14 +98,14 @@ public readonly record struct NetLinkEvent(NetLinkEventKind Kind, uint From, Net
     /// The text key of what the player is told of an ended connection (<c>!core.game.net.end.refused</c>); null: <see cref="Reason"/>,
     /// the log's text, is all there is.
     /// </summary>
-    [Sadk.Engine.ModApi(Since = "0.5")]
+    [Sadk.Engine.ModApi(Since = "0.4.1")]
     public string? Key { get; init; }
 }
 
 /// <summary>
 /// The text keys of a connection's end, for the player (<see cref="NetLinkEvent.Key"/>).
 /// </summary>
-[Sadk.Engine.ModApi(Since = "0.5")]
+[Sadk.Engine.ModApi(Since = "0.4.1")]
 public static class LinkEndKeys
 {
     /// <summary>The connection was lost: nothing came for the timeout.</summary>

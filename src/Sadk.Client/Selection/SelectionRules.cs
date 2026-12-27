@@ -22,7 +22,7 @@ public enum GameSelection
     Ship = 5,
     ShipRoute = 6,
     /// <summary>An object of a mod's kind (<see cref="SelectableKinds"/>); which one is <see cref="SelectionTarget.KindName"/>.</summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     Other = 7,
 }
 
@@ -42,7 +42,7 @@ public readonly record struct SelectionTarget(GameSelection Kind, EntityId Id)
     /// <summary>
     /// An object of a kind given by its name in <see cref="SelectableKinds.Registry"/>, the base game's or a mod's.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static SelectionTarget Of(string kind, EntityId id) =>
         SelectableKinds.MemberOf(kind) is var member and not GameSelection.None ? new(member, id) : new(kind, id);
 
@@ -51,7 +51,7 @@ public readonly record struct SelectionTarget(GameSelection Kind, EntityId Id)
     /// <summary>
     /// The kind's name in <see cref="SelectableKinds.Registry"/>, null for nothing selected.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public string? KindName => own ?? SelectableKinds.NameOf(Kind);
 
     public bool IsNone => Kind == GameSelection.None;

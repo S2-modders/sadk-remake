@@ -283,10 +283,11 @@ public sealed record MenuDef(string Id, string Text, int Order = 0);
 /// emits with its parameters (none: the entry is shown disabled, a part not built yet), its order, its shortcut (<c>Ctrl+Z</c>),
 /// the overlay or region whose state it shows as a check box (View; <c>setting:name=value</c> a radio entry checked while the
 /// editor's setting has the value), a separator before it, whether only the Remake format offers it (map-editor.md §6.4), and
-/// a submenu: the menu id whose entries open beside it (View, Toolbar; its entries name that id as their menu).
+/// a submenu: the menu id whose entries open beside it (View, Toolbar; its entries name that id as their menu), and its tooltip (a
+/// text key).
 /// </summary>
 public sealed record MenuItem(string Id, string Menu, string Text, string? Emit = null, string? Params = null, int Order = 0,
-    string? Shortcut = null, string? Check = null, bool Separator = false, bool RemakeOnly = false, string? Submenu = null);
+    string? Shortcut = null, string? Check = null, bool Separator = false, bool RemakeOnly = false, string? Submenu = null, string? Tip = null);
 
 /// <summary>
 /// An entry of the icon bar (<c>core.mapeditor.addicon</c>): its id, its icon (an SVG of the virtual file system), its tooltip

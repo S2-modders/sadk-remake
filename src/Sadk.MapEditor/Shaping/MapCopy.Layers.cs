@@ -16,7 +16,7 @@ namespace Core.MapEditor.Shaping;
 /// <param name="ElementBytes">the size of a value</param>
 /// <param name="At">the copied places that hold a value, by their index in the copy's cells or vertices</param>
 /// <param name="Values">their values, <paramref name="ElementBytes"/> each</param>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public sealed record CopyLayer(string Layer, int Player, GridExtent Extent, int ElementBytes, int[] At, byte[] Values);
 
 /// <remarks>
@@ -32,19 +32,19 @@ public sealed partial class MapCopy
     /// <summary>
     /// The copied values of the mods' grid layers, a plane each, in the layers' name order and by player.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public List<CopyLayer> Layers { get; } = new();
 
     /// <summary>
     /// The switch of a grid layer in <see cref="PasteOptions.Uses"/> and <see cref="PasteOptions.Use"/>: the id of its map section.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static string LayerSwitch(string layer) => GridLayerStore.MapSectionPrefix + layer;
 
     /// <summary>
     /// The grid layers of a world that a copy takes along (<see cref="IGridLayerType.Carried"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static IEnumerable<GridLayer> CarriedLayers(World world) => world.GridLayers.Declared.Where(l => l.Type.Carried);
 
     // the carried layers' values at the source places of the copy's cells and vertices, which these lists name in the copy's order
@@ -126,7 +126,7 @@ public sealed partial class MapCopy
     /// Empties the carried layers that the options switch on (<see cref="LayerSwitch"/>) on these cells and vertices, every player's
     /// plane, inside the open edit; returns how many values went.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public static int ClearLayers(MapEditing edit, PasteOptions o, IReadOnlyCollection<MapPos> cells, IReadOnlyCollection<FinePos> vertices)
     {
         int done = 0;

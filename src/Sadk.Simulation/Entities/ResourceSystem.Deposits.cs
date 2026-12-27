@@ -151,7 +151,7 @@ public sealed partial class ResourceSystem
     /// The vertex <see cref="CreateDeposit"/> would draw a deposit of the type at now, on the cell: the world's next draw, looked at
     /// and not taken.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public FinePos NextVertexOf(RegistryEntry type, MapPos cell) =>
         type.Definition is DepositDef def ? VertexOf(cell, def, World.Random.Peek()) : cell.SampleVertex;
 
@@ -422,7 +422,7 @@ public sealed partial class ResourceSystem
     /// The deposits in the rectangle of two corners killed, x outer and y inner (<c>logic.map_killDeposits</c> S 005afc80): each that is
     /// not already being removed (<c>depletedTicks</c> +0x50 is 0) and is of the type, −1 for any (<see cref="KillDepositAt"/>).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public void KillDepositsIn(MapPos corner, MapPos opposite, int typeId = -1)
     {
         foreach (var c in HexGrid.Rectangle(corner, opposite))

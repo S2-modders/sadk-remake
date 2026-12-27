@@ -373,7 +373,7 @@ public sealed partial class StreetNetSystem
     /// draw), the path taken out (which cancels the planner's street), then <see cref="BuildStreet"/> with the land type, which
     /// builds nothing for a path that does not end on a flag or a possible split.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public Street? BuildStreetTo(int player, MapPos from, MapPos to)
     {
         var planner = new StreetPlanner(this, player);

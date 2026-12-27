@@ -656,14 +656,14 @@ public class AiOrdersSection : DefSection
     /// How many times its cost (the frame's and the building's) the player's stock must hold before an ordered building is
     /// placed (<c>BuildingConstruction::Update</c> S 005a1ac0 state 1, twice); default 2.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int StockTimes { get => stockTimes; set => Set(ref stockTimes, value); }
 
     /// <summary>
     /// The same for a shipyard; default 1, core.game's own: the original asks for twice its cost here too (S 005a1ac0), which a
     /// realm on a plateau with little wood never holds, so it never gets a ship and stays there.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public int ShipyardStockTimes { get => shipyardStockTimes; set => Set(ref shipyardStockTimes, value); }
 
     /// <summary>

@@ -56,7 +56,11 @@ public sealed partial class LobbyLoginDialog : Control
         closeButton = dialog.FindChild("Close", true, false) as UiButton;
 
         if (saveCheck is not null)
+        {
+            // the box under its tick: PictureButton::Draw S 004b3a60 draws the background first
+            if (saveCheck.Icon is { } box) box.ShowBehindParent = true;
             saveCheck.Pressed += () => saveCheck.Marked = !saveCheck.Marked;
+        }
 
         if (okayButton is not null)
             okayButton.Pressed += () => Submit(createAccount: false);

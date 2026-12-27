@@ -39,7 +39,7 @@ public sealed partial class VillageSystem : IWorkBehaviourView
     /// <summary>
     /// The placement class of a building type in the match (<see cref="MapSystem.PlacementClasses"/>).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public PlacementClass PlotOf(BuildingDef type) => (placementClasses ??= World.System<MapSystem>().PlacementClasses).ClassOf(type);
 
     PlacementClassSet? placementClasses;
@@ -48,7 +48,7 @@ public sealed partial class VillageSystem : IWorkBehaviourView
     /// Whether a building of the type is a mine in the match: what its work behaviour says of its placement class
     /// (<see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/>).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool IsMine(BuildingDef type) => WorkOf(type).IsMine(type, PlotOf(type));
 
     /// <summary>

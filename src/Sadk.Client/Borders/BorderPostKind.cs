@@ -6,7 +6,7 @@ namespace Core.Game.Rendering.Borders;
 /// <summary>
 /// What <see cref="IBorderPostKindRule"/> is asked: one territory border post, on the main thread.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 public readonly record struct BorderPostQuery
 {
     /// <summary>
@@ -48,7 +48,7 @@ public readonly record struct BorderPostQuery
 /// }
 /// ]]></code>
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 [Slot("borders.postKind", Presentation = true)]
 public interface IBorderPostKindRule
 {
@@ -62,7 +62,7 @@ public interface IBorderPostKindRule
 /// The base game's <c>borders.postKind</c> (<see cref="IBorderPostKindRule"/>): <c>PlayerBorderPoints::BuildFromMap</c>
 /// S 006d8f50 puts a cell with the water bit 0x4 into the buoys' list and every other into the land posts'.
 /// </summary>
-[ModApi(Since = "0.5")]
+[ModApi(Since = "0.4.1")]
 [SlotImplementation]
 public class CoreGameBorderPostKind : IBorderPostKindRule
 {

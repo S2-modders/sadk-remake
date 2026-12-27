@@ -206,7 +206,7 @@ public abstract class ObjectSection : IEditorEntry
     /// changing anything: the tint of Add's ghost object and of its cursor. At first what <see cref="Outline"/> says, else yes; a
     /// section whose objects may not stand everywhere says so here.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => Outline(c, entry, at)?.Fits ?? true;
 
     /// <summary>
@@ -215,7 +215,7 @@ public abstract class ObjectSection : IEditorEntry
     /// its landscape element, standing as the next object placed will, or its animal. A section whose objects look otherwise gives
     /// its own (<see cref="Core.Game.Rendering.Previews.ModelPreview"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual ModelPreview? Ghost(EditorContext c, ObjectEntry entry) => Subject(c, entry) switch
     {
         { Animal: true, Name.Length: > 0 } animal => new CharacterPreview(c.Renderer, c.Shown, CharacterFamily.Animal, animal.Name) { Clip = "Stand1" },
@@ -227,7 +227,7 @@ public abstract class ObjectSection : IEditorEntry
     /// The vertex <see cref="Place"/> would put the entry's object at: at first the place's vertex for a section on vertices, else the
     /// cell's sample vertex.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual FinePos GhostVertex(EditorContext c, ObjectEntry entry, ObjectPlace at) => OnVertices ? at.Vertex : at.Cell.SampleVertex;
 
     /// <summary>

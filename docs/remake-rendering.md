@@ -84,7 +84,10 @@ draws every screen, layout and text through the game window's content scale (`Sa
 `Window.ContentScaleFactor`), while the 3D view keeps the window's full resolution. The setting Interface size
 (`<Interface size>`: 0 = Auto, the default, else percent) sets it; Auto takes the screen's backing scale where the system
 has one (`DisplayServer.ScreenGetScale`: 2 on a Retina screen) and on Windows its display scaling (DPI ÷ 96, to a quarter)
-[inferred: not yet seen on a Mac or a scaled Windows screen]. The viewport's coordinates (the mouse, the visible rectangle,
+[inferred: not yet seen on a Mac or a scaled Windows screen]. Either is held to the largest step at which the options'
+frame (1024 × 768) still fits the window (`UiScale.Limit`: 125 % at 1920 × 1080, 175 % at 2560 × 1440, 250 % at 3840 × 2160, never
+below 100 %), or a player could not reach the options to take a size back; the setting keeps the size chosen, which a larger window
+gets. The viewport's coordinates (the mouse, the visible rectangle,
 the layouts) are in the scaled units; the match camera's edge scrolling counts in the cursor's steps (`UiScale.CursorStep`:
 a band of one pixel is never reached at the right edge where the cursor moves by two), and the hardware cursor's picture is
 drawn at `UiScale.CursorScale`. Seen at 200 % in a 2560 × 1600 window (Linux, compatibility renderer): the match's
@@ -127,8 +130,8 @@ What the viewer had to get right beyond the formulas of the `sim/` documents:
   The ice adds its bump offset before the projective divide, so it grows as one over depth and, near the camera,
   reads past the picture's edge (the original's sampler clamps and smears). The viewer caps the offset below depth 20,
   as the water's wave offset, and renders the guard band of §2.3.
-- **Resource hints** resolve their good names to the first good of each name in signed id order in the original, so on the
-  shipped maps only gemstones sparkle (`particles.md` §3.14); core.game shows all five (`remake/renderer.md` §16.1).
+- **Resource hints** resolve their good names to the first good of each name in signed id order, so on the shipped
+  maps only gemstones sparkle (`particles.md` §3.14); the game keeps it so (`remake/renderer.md` §16.1).
 - **Settler colours** come from a palette drawn per settler with the original's generator; the viewer's palette
   builder reproduces the documented test vector (`animation-models.md` §3.15).
 - **Buildings on the map** stand at the centre vertex of their cell, turned about Y by the type's heading (-30 degrees

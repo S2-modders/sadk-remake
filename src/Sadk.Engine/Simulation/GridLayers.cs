@@ -68,7 +68,7 @@ public interface IGridLayerType
     /// By default every layer's do but one of <see cref="EntityId"/>, whose values name objects that stand where they stand; a
     /// layer whose values hold such a name inside says false.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     bool Carried => ElementType != typeof(EntityId);
 
     /// <summary>
@@ -76,7 +76,7 @@ public interface IGridLayerType
     /// changes it in place by <paramref name="direction"/>, which gives for a direction the one it becomes, both in whole degrees
     /// from 0 to 359 (0 up the rows, 90 along the columns). By default the value stays as it is.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     void Turn(Span<byte> value, Func<int, int> direction)
     {
     }
@@ -98,14 +98,14 @@ public abstract class GridLayerType<T> : IGridLayerType where T : unmanaged
     /// <summary>
     /// Whether the map editor's Copy, Rotate and Mirror take the values along (<see cref="IGridLayerType.Carried"/>).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual bool Carried => typeof(T) != typeof(EntityId);
 
     /// <summary>
     /// A carried value where the ground was turned or mirrored (<see cref="IGridLayerType.Turn"/>): <paramref name="direction"/>
     /// gives for a direction in degrees the one it becomes. By default the value itself.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public virtual T Turned(T value, Func<int, int> direction) => value;
 
     void IGridLayerType.Turn(Span<byte> value, Func<int, int> direction) =>
@@ -290,7 +290,7 @@ public abstract class GridLayer
     /// <paramref name="changed"/> marked for the grid patches: <see cref="GridLayer{T}.Write"/> for a writer that does not know the
     /// value's type (the map editor's). The caller writes inside that rectangle only.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public Span<byte> WriteBytes(GridRect changed, int player = -1)
     {
         var bytes = MakeBytes(player);
@@ -302,7 +302,7 @@ public abstract class GridLayer
     /// Gives <paramref name="player"/>'s plane back: it reads as zeros and is not held (<see cref="Holds"/>), as before its first
     /// write.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public abstract void Release(int player = -1);
 
     // the dirty tracking of a plane, made with it

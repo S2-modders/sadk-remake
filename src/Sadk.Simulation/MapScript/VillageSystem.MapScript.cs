@@ -49,7 +49,7 @@ public sealed partial class VillageSystem
     /// A building placed without a placement test and completed at once, without a worker and a garrison (<c>menu.createBuilding</c>
     /// S 005d9a30: <c>NVillage::System::PlaceBuilding</c>, <c>Construction::Complete</c>); null where the placement fails.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public Building? PlaceFinished(Player owner, RegistryEntry type, MapPos cell)
     {
         if (PlaceBuilding(owner, type, cell) is not { } b) return null;
@@ -76,7 +76,7 @@ public sealed partial class VillageSystem
     /// <param name="type">the building type</param>
     /// <param name="cell">its cell</param>
     /// <param name="soldier">the garrison's soldier good, asked only when the building has one</param>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public Building? PlaceManned(Player owner, RegistryEntry type, MapPos cell, Func<RegistryEntry> soldier)
     {
         bool territory = type.Definition is BuildingDef { Military.TerritoryBuilding: true };
@@ -95,7 +95,7 @@ public sealed partial class VillageSystem
     /// finished buildings of the player only, <c>min(remaining, count)</c> from each until nothing remains or the list ends. The
     /// units taken.
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public int TakeFromDepots(int player, RegistryEntry good, int amount)
     {
         int remaining = amount;
@@ -114,13 +114,13 @@ public sealed partial class VillageSystem
     /// Whether the player has a building with a running territory on the continent (<c>GameQuery_IsMilitaryBuildingOnContinent</c>
     /// S 00534000: the <c>territoryBuilding</c> list, the updater's byte <c>+0xc4 +8</c>).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool HoldsTerritoryOn(int player, int continent) => AnyOn(TerritoryBuildings, player, continent, b => b.TerritoryActive);
 
     /// <summary>
     /// Whether the player has a finished sacrifice building on the continent (<c>logic.vi_isSacrificeBuildingAtContinent</c> S 005b0970).
     /// </summary>
-    [ModApi(Since = "0.4")]
+    [ModApi(Since = "0.4.1")]
     public bool HasSacrificeBuildingOn(int player, int continent) => AnyOn(SacrificeBuildings, player, continent, b => b.Finished);
 
     bool AnyOn(IReadOnlyList<Building> buildings, int player, int continent, Func<Building, bool> counts)

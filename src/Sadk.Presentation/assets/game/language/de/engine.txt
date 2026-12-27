@@ -8,8 +8,8 @@
 !engine.language.partial.voices	Die Stimmen sind die der Installation ({0}).
 // the options screen (engine.options)
 !engine.options	Einstellungen
-!engine.options.tab.display	Anzeige
-!engine.options.tab.graphics	Grafik
+!engine.options.tab.display	Grafik
+!engine.options.tab.graphics	Erweitert
 !engine.options.tab.audio	Ton
 !engine.options.tab.keys	Steuerung
 !engine.options.tab.game	Spiel
@@ -61,10 +61,10 @@
 !engine.graphics.Sky.style	Himmel
 !engine.graphics.Sky.style.tip	Kuppel: die Himmelskuppel des Originals über der Kamera. Wolkenschicht: der Himmel des Remakes, bis zum Horizont.
 !engine.graphics.Light	Licht
-!engine.graphics.Light.model	Lichtmodell
-!engine.graphics.Light.model.tip	Original: das eigene Licht des Spiels, wie es das Original berechnet. Godot: das Licht der Engine, das auch die Materialkarten neben den Texturen liest (Oberflächenrichtung, Rauheit, Verdeckung).
+!engine.graphics.Light.model	Beleuchtung
+!engine.graphics.Light.model.tip	Original: das Licht, wie es das Original berechnet; das schnellere. Neu: das Licht der Engine Godot, in dem Oberflächen je nach Material glänzen oder matt sind.
 !engine.graphics.Light.relief	Relieftiefe
-!engine.graphics.Light.relief.tip	Mit dem Godot-Licht: wie tief die Höhenkarten der Straßen und des Bodens reichen (Parallax Occlusion). Belastet die Grafikkarte sehr stark, weit mehr als jede andere Einstellung hier, und ist nur sichtbar, wenn die Kamera nah am Boden ist: für Bildschirmfotos gedacht, nicht zum Spielen. 0 schaltet es aus.
+!engine.graphics.Light.relief.tip	Nur mit der Beleuchtung „Neu“: wie tief die Höhenkarten der Straßen und des Bodens reichen (Parallax Occlusion). Belastet die Grafikkarte sehr stark, weit mehr als jede andere Einstellung hier, und ist nur sichtbar, wenn die Kamera nah am Boden ist: für Bildschirmfotos gedacht, nicht zum Spielen. 0 schaltet es aus.
 !engine.graphics.Light.perPixel	Licht pro Pixel
 !engine.graphics.Light.perPixel.tip	Das Original beleuchtet Objekte pro Eckpunkt.
 !engine.graphics.Foliage.blended	Laub überblendet (Original)
@@ -84,10 +84,10 @@
 !engine.graphics.Characters.ownPhase.tip	Die wiederholte Animation jeder Figur beginnt, wenn sie beginnt; das Original bewegt alle Figuren mit derselben Schleife im Gleichschritt.
 !engine.graphics.Particles	Partikel
 !engine.graphics.Particles.detail	Partikeleffekte
-!engine.graphics.Particles.detail.tip	Feuer, Rauch, Staub und Funken. Original: alle Partikel der Effektdateien; Niedrig: die Hälfte, für schwache Grafik; Aus: keine.
+!engine.graphics.Particles.detail.tip	Feuer, Rauch, Staub und Funken. Voll: alle Partikel wie im Original; Niedrig: die Hälfte, für schwache Grafikkarten; Aus: keine.
 !engine.graphics.ParticleDetail.Off	Aus
 !engine.graphics.ParticleDetail.Low	Niedrig
-!engine.graphics.ParticleDetail.Faithful	Original
+!engine.graphics.ParticleDetail.Faithful	Voll
 !engine.graphics.FogOfWar	Nebel des Krieges
 !engine.graphics.FogOfWar.enabled	Nebel des Krieges
 !engine.graphics.FogOfWar.enabled.tip	Unerkundetes Land ist dunkel und was darauf steht verborgen; aus zeigt die ganze Karte (zum Testen).
@@ -103,7 +103,7 @@
 !engine.graphics.Shadows.darkness.tip	1 ist die Schattenstärke der Karte.
 !engine.graphics.Shadows.softness	Weichheit (Grad)
 !engine.graphics.Shadows.softness.tip	Verbreitert die Kanten mit dem Abstand vom Werfer (nur Forward+).
-!engine.graphics.Shadows.blur	Unschärfe
+!engine.graphics.Shadows.blur	Kantenunschärfe
 !engine.graphics.AntiAliasing	Kantenglättung
 !engine.graphics.AntiAliasing.msaa	MSAA
 !engine.graphics.AntiAliasing.msaa.tip	Glättet auch die Ränder ausgeschnittenen Laubs.
@@ -130,12 +130,14 @@
 !engine.graphics.AmbientOcclusion.enabled	Umgebungsverdeckung (SSAO)
 !engine.graphics.AmbientOcclusion.enabled.tip	Nur Forward+.
 !engine.graphics.AmbientOcclusion.intensity	Stärke
+!engine.graphics.AmbientOcclusion.intensity.tip	Wie dunkel die Umgebungsverdeckung Ecken und Fugen macht.
 !engine.graphics.AmbientOcclusion.radius	Radius
+!engine.graphics.AmbientOcclusion.radius.tip	Wie weit die Umgebungsverdeckung von einer Ecke aus reicht.
 !engine.graphics.AmbientOcclusion.lightAffect	Auf beleuchteten Flächen
 !engine.graphics.DepthOfField	Tiefenschärfe
 !engine.graphics.DepthOfField.enabled	Tiefenschärfe
 !engine.graphics.DepthOfField.enabled.tip	Macht unscharf, was weit vor oder hinter dem Fokus der Kamera liegt, wie der Nachbearbeiter des Originals, aber sanfter (nur Forward+).
-!engine.graphics.DepthOfField.strength	Unschärfe
+!engine.graphics.DepthOfField.strength	Tiefenunschärfe
 !engine.graphics.ReflectionMode.Off	Aus
 !engine.graphics.ReflectionMode.ScreenSpace	Bildschirmraum
 !engine.graphics.ReflectionMode.Planar	Planar (Original)
@@ -150,7 +152,7 @@
 !engine.graphics.TerrainDetail.High	Hoch
 !engine.graphics.TerrainDetail.VeryHigh	Sehr hoch
 !engine.graphics.LightModel.Original	Original
-!engine.graphics.LightModel.Godot	Godot
+!engine.graphics.LightModel.Godot	Neu
 !engine.graphics.TerrainLodMode.Distance	Nach Entfernung (Original)
 !engine.graphics.TerrainLodMode.Shape	Form halten
 !engine.graphics.Terrain.occlusion	Bodenschattierung
@@ -185,18 +187,19 @@
 !engine.graphics.Upscaler.Fsr2	FSR 2.2
 // the window (WindowSettings, <Window> in settings.xml)
 !engine.window.mode	Anzeigemodus
-!engine.window.mode.tip	Randloses und exklusives Vollbild haben immer die Auflösung des Bildschirms; die Renderskalierung senkt die des 3D-Bilds.
+!engine.window.mode.tip	Vollbild: der ganze Bildschirm ohne Rand, man wechselt ohne Umschalten zu anderen Programmen. Exklusives Vollbild: der Bildschirm gehört dem Spiel allein. Beide haben immer die Auflösung des Bildschirms.
 !engine.window.resolution	Fenstergröße
-!engine.window.resolution.tip	Größe des Fensters im Fenstermodus; die erste ist die Auflösung des Bildschirms, und ein Fenster so groß wie der Bildschirm öffnet maximiert. Der Vollbildmodus hat immer die Auflösung des Bildschirms (Renderskalierung senkt die des 3D-Bilds).
-!engine.window.screen	Bildschirm
-!engine.window.screen.auto	Wo das System es hinlegt
+!engine.window.resolution.tip	Größe des Fensters im Fenstermodus. Im Vollbild ist es immer die Auflösung des Bildschirms; ist das zu langsam, senkt die Renderskalierung (erweiterte Grafikeinstellungen) die des 3D-Bilds.
+!engine.window.screen	Monitor
+!engine.window.screen.tip	Der Monitor, auf dem das Spiel läuft. Automatisch: beim Start der Hauptmonitor, danach der, auf dem das Fenster liegt.
+!engine.window.screen.auto	Automatisch
 !engine.window.vsync	V-Sync
-!engine.window.vsync.tip	An: ein Bild pro Bildwiederholung des Bildschirms, kein Zerreißen, und die Grafikkarte zeichnet keine Bilder, die man nie sieht; für die meisten die richtige Wahl. Adaptiv: wie An, aber wenn die Bildrate unter die des Bildschirms fällt, zerreißt das Bild, statt zu ruckeln. Mailbox: kein Zerreißen und die kürzeste Verzögerung, aber die Grafikkarte läuft unter Volllast. Aus: gar kein Warten, Zerreißen und Volllast, sofern die Bildbegrenzung sie nicht hält; zum Messen.
-!engine.window.maxFps	Bildratenbegrenzung
-!engine.window.maxFps.tip	Höchstens so viele Bilder pro Sekunde; das Original begrenzt nicht.
-!engine.window.maxFps.0	Keine (Original)
+!engine.window.vsync.tip	An: kein zerrissenes Bild, und die Grafikkarte arbeitet nur so viel wie nötig; für die meisten richtig. Adaptiv: wie An, ruckelt aber weniger, wenn der Rechner nicht mitkommt. Mailbox: die kürzeste Verzögerung, aber die Grafikkarte läuft unter Volllast. Aus: das Bild zerreißt; zum Messen.
+!engine.window.maxFps	FPS-Limit
+!engine.window.maxFps.tip	Höchstens so viele Bilder pro Sekunde: hält einen lauten Rechner leiser. Das Original hat kein Limit.
+!engine.window.maxFps.0	Kein Limit
 !engine.window.WindowMode.Windowed	Fenster
-!engine.window.WindowMode.Borderless	Randloses Vollbild
+!engine.window.WindowMode.Borderless	Vollbild
 !engine.window.WindowMode.Fullscreen	Exklusives Vollbild
 !engine.window.VSync.Off	Aus
 !engine.window.VSync.On	An (Original)
@@ -204,7 +207,7 @@
 !engine.window.VSync.Mailbox	Mailbox
 !engine.interface	Oberfläche
 !engine.interface.size	Oberflächengröße
-!engine.interface.size.tip	Wie groß die Menüs, die Oberfläche im Spiel und ihre Texte gezeichnet werden. Automatisch folgt dem Bildschirm: doppelte Größe des Originals auf einem Retina-Bildschirm, die Anzeigeskalierung von Windows unter Windows. Die 3D-Ansicht behält die volle Auflösung des Fensters.
+!engine.interface.size.tip	Wie groß die Menüs, die Oberfläche im Spiel und ihre Texte gezeichnet werden. Automatisch folgt dem Bildschirm: doppelte Größe des Originals auf einem Retina-Bildschirm, die Anzeigeskalierung von Windows unter Windows. Nie größer, als die Einstellungen noch ins Fenster passen. Die 3D-Ansicht behält die volle Auflösung des Fensters.
 !engine.interface.size.0	Automatisch
 !engine.interface.size.75	75 %
 !engine.interface.size.100	100 %
@@ -220,6 +223,8 @@
 !engine.interface.InterfaceFont.Original	Die des Originals (Bitmap)
 !engine.interface.originalCursor	Mauszeiger des Originals
 !engine.interface.originalCursor.tip	Die Mauszeiger des Originals: der Pfeil und die Uhr, während das Spiel lädt oder speichert. Aus: der Zeiger des Systems.
+!engine.interface.advancedGraphics	Erweiterte Grafikeinstellungen
+!engine.interface.advancedGraphics.tip	Zeigt statt der einfachen Listen jede einzelne Grafikeinstellung mit ihren Zahlen: hier und auf der Seite „Erweitert“. Es ändert nur die Anzeige: was eingestellt ist, bleibt.
 !engine.interface.performance	Leistungsanzeige
 !engine.interface.performance.tip	Ein Feld über jedem Bildschirm mit den Bildzeiten als Kurve, der Zeit von Hauptthread, Renderer und Grafikprozessor, dem Speichermüll und dem Speicher. Die Taste (F3) blendet es ein und aus.
 !engine.audio	Ton
@@ -365,17 +370,30 @@
 !engine.options.group.landscape	Landschaft
 !engine.options.group.objects	Objekte
 !engine.options.group.shadows	Schatten
-!engine.options.group.water	Wasser und Spiegelungen
+!engine.options.group.water	Spiegelungen
 !engine.options.group.keys	Kameratasten
 !engine.options.group.interface	Oberfläche
-!engine.options.preset	Voreinstellung
-!engine.options.preset.tip	Setzt jede Einstellung darunter und auf der Grafikseite, die Leistung kostet, auf eine der fünf Qualitätsstufen des Originals: Schatten, Spiegelung, Boden- und Gebäudedetails, Kantenglättung, Texturfilterung, Partikel. Eigene: einzeln geänderte Einstellungen, die zu keiner Stufe passen.
+!engine.options.preset	Grafikqualität
+!engine.options.preset.tip	Setzt alles, was Leistung kostet, auf eine der fünf Qualitätsstufen des Originals: Schatten, Kantenglättung, Details, Spiegelungen, Partikel und Beleuchtung; das Wasser wird das des Originals. Beim ersten Start wählt das Spiel die Stufe nach der Grafikkarte. Angepasst: einzeln geändert, passt zu keiner Stufe.
 !engine.graphics.preset.0	Sehr niedrig
 !engine.graphics.preset.1	Niedrig
 !engine.graphics.preset.2	Mittel
 !engine.graphics.preset.3	Hoch
 !engine.graphics.preset.4	Sehr hoch
-!engine.graphics.preset.custom	Eigene
+!engine.graphics.preset.custom	Angepasst
+!engine.options.group.window	Bildschirm
+!engine.graphics.step.off	Aus
+!engine.graphics.step.fxaa	Normal
+!engine.graphics.step.smaa	Gut
+!engine.graphics.step.msaa	Sehr gut
+!engine.graphics.topic.shadows	Schatten
+!engine.graphics.topic.shadows.tip	Wie viel Schatten wirft und wie scharf er ist. Mittel: Gebäude, Siedler, Tiere und Schiffe; Hoch: auch Bäume und Felsen; Sehr hoch: auch das Gelände.
+!engine.graphics.topic.antiAliasing	Kantenglättung
+!engine.graphics.topic.antiAliasing.tip	Gegen Treppchen an schrägen Kanten. Normal (FXAA) kostet fast nichts, Gut (SMAA, nicht mit OpenGL) ist schärfer, Sehr gut (MSAA 4×) glättet auch Laub und braucht eine starke Grafikkarte.
+!engine.graphics.topic.details	Details
+!engine.graphics.topic.details.tip	Wie fein Boden, Gebäude und Texturen auch in der Ferne sind.
+!engine.graphics.topic.reflections	Spiegelungen
+!engine.graphics.topic.reflections.tip	Wie scharf sich die Welt im Wasser spiegelt und wie viel von ihr. Aus ist am schnellsten.
 !engine.options.keys.press	Taste drücken
 !engine.network	Netzwerk
 !engine.network.connection	Verbindung
@@ -417,5 +435,7 @@
 !engine.camera.orbit	Kamera kreisen
 !engine.camera.reset_orientation	Kameradrehung zurücksetzen
 !engine.camera.reset_orientation.tip	Dreht die Kamera in ihre Ausgangsrichtung zurück (keine Drehung, die Neigung ihres Zooms); Zoom und Ort bleiben. Für die originale und die freie Kamera.
+!engine.fullscreen	Vollbild
+!engine.fullscreen.tip	Wechselt zwischen Fenster und Vollbild.
 !engine.performance	Leistungsanzeige
 !engine.performance.tip	Blendet die Leistungsanzeige ein und aus: Bildzeiten, Prozessor- und Grafikprozessorzeit, Speichermüll und Speicher, auf jedem Bildschirm.

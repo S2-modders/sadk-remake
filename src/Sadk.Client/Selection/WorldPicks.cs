@@ -20,13 +20,13 @@ public readonly record struct WorldHits(EntityId Building, EntityId Ship, Entity
     /// <summary>
     /// The objects of the other selectable kinds the ray hit (<see cref="SelectableKind.Ray"/>: a mod's).
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public SelectableHits Others { get; init; }
 
     /// <summary>
     /// The object of a selectable kind the ray hit, none without one.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.1")]
     public EntityId Of(string kind) => kind switch
     {
         SelectableKinds.Building => Building,
