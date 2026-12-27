@@ -78,6 +78,12 @@ public static class MapLayers
         PlotCover = "core.game.plotcover", Streets = "core.game.streets", Borders = "core.game.borders",
         Particles = "core.game.particles", Buildings = "core.game.buildings", Characters = "core.game.characters",
         Items = "core.game.items", BuildOverlay = "core.game.buildoverlay";
+
+    /// <summary>
+    /// The projectiles in flight and in the catapults' arms (<see cref="Projectiles.ProjectileLayer"/>), after the goods.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public const string Projectiles = "core.game.projectiles";
 }
 
 /// <summary>

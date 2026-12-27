@@ -10,6 +10,11 @@ global uniform vec3 sadk_map_light_color;
 global uniform vec3 sadk_map_ambient;
 #define SADK_LIGHT_COLOR (PROJECTION_MATRIX[3][3] > 0.5 ? sadk_map_light_color : sadk_light_color)
 #define SADK_AMBIENT (PROJECTION_MATRIX[3][3] > 0.5 ? sadk_map_ambient : sadk_ambient)
+// The light a level ground gets in the sun's shadow and in the sun, of the view and of the whole map's pictures
+// (GroundLight.cs): column 0 the shadow's and 1 the sun's as the screen shows them on white, 2 and 3 the same as linear light.
+global uniform mat4 sadk_ground_light;
+global uniform mat4 sadk_map_ground_light;
+#define SADK_GROUND_LIGHT (PROJECTION_MATRIX[3][3] > 0.5 ? sadk_map_ground_light : sadk_ground_light)
 global uniform float sadk_shadow;          // the direct light's factor in shadow (1 = no shadow)
 global uniform vec3 sadk_light_dir;        // the direction the light travels, in the original's axes
 global uniform bool sadk_pixel_light;      // the object light's N . L per pixel (the remake's option)
@@ -27,9 +32,12 @@ global uniform vec3 sadk_celestial;        // the remake's: x the sun's picture 
 // Time: the presentation clock (stops when the game is paused) and real time, in seconds, wrapped every hour. Shaders
 // read these instead of TIME; a sky shader that read TIME would also re-render its radiance every frame.
 global uniform float sadk_time;
+global uniform float sadk_sway_time;       // the same clock for what sways by a sine of it: wraps where those sines close (14,200 s)
+global uniform float sadk_hours;           // the presentation clock's whole hours, for what is timed across the wrap
 global uniform float sadk_real_time;
-// Mirror: the planar reflection picture and the view-projection it was taken with
-global uniform sampler2D sadk_mirror_tex : filter_linear, repeat_disable;
+// Mirror: the view-projection the planar reflection picture was taken with. The picture itself, sadk_mirror_tex, is declared by
+// its reader (reflection_planar.gdshaderinc): a texture a shader declares is bound, read or not, and Godot refuses a draw into a
+// texture that is bound, so a shader that also draws in the mirror's own picture must not declare it.
 global uniform mat4 sadk_mirror_vp;
 global uniform float sadk_mirror_min_depth; // below this depth the 1 / depth offsets stop growing (0 = the original)
 global uniform bool sadk_mirror_enabled;

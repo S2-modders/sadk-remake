@@ -30,6 +30,8 @@ namespace Core.Game.Rendering;
 /// <item><term>640 <see cref="Settlers"/></term><description>the settlers (<see cref="ISettlerInputs"/>)</description></item>
 /// <item><term>645 <see cref="Ships"/></term><description>the ships (<see cref="IShipInputs"/>)</description></item>
 /// <item><term>650 <see cref="Goods"/></term><description>the goods at flags, in hands and on sites</description></item>
+/// <item><term>653 <see cref="Projectiles"/></term><description>the projectiles' shots and landings, and what the catapults' arms
+/// let go in the tick</description></item>
 /// <item><term>655 <see cref="Effects"/></term><description>the scene's effects, on the characters and buildings the feeds
 /// before placed (made by the part <see cref="BaseMatchParts.Effects"/>)</description></item>
 /// <item><term>660 <see cref="DepositObjects"/></term><description>with a frame's last record: the followed deposits'
@@ -75,6 +77,9 @@ public static class BaseFeeds
     public const string Ships = "core.game.feeds.ships";
     /// <summary>The goods.</summary>
     public const string Goods = "core.game.feeds.goods";
+    /// <summary>The projectiles.</summary>
+    [ModApi(Since = "0.5")]
+    public const string Projectiles = "core.game.feeds.projectiles";
     /// <summary>The scene's effects.</summary>
     public const string Effects = "core.game.feeds.effects";
     /// <summary>The followed deposits' objects, once a frame.</summary>
@@ -89,6 +94,12 @@ public static class BaseFeeds
     {
         public const int Objects = 600, Buoys = 605, Buildings = 610, Streets = 615, BuildingTick = 620, Deposits = 625, Animals = 630,
             Doors = 635, Settlers = 640, Ships = 645, Goods = 650, Effects = 655, DepositObjects = 660, BuoyFires = 665;
+
+        /// <summary>
+        /// The projectiles, after the buildings' tick and the settlers, whose arms and hands they leave.
+        /// </summary>
+        [ModApi(Since = "0.5")]
+        public const int Projectiles = 653;
     }
 }
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How core.game draws a projectile of each type (docs/remake/renderer.md §16.3), a presentation document: a mod replaces it or
+     patches an entry (Projectiles/ProjectileLooks.cs).
+     <Type number>: the projectile type the simulation gives the shot (a soldier good's gp_setProjectileType, the type passed
+     to ShootAt). record: the <Projectile> of the installation's game/settings/projectiles.xml it is drawn by, counted from 0 in
+     the file's order (ProjectileTable::AddProjectile S 006a3d90: type 0 by record 1, 1 by 0, 2 by 3, 3 by 2). Attributes that
+     stand beside it or without it:
+       mesh         the model (an original reference or a path in the file system)
+       texture      its one texture; without it the DiffuseColor of the model's first subset, as the original
+       rotation     "x y z": the most it tumbles about each axis in radians a second, each shot by chance; 0 0 0 or none: it
+                    points along its flight
+       gravity      how far its arc bends, in world units a second squared
+       flightPFX    the particle effect that flies along
+       impactPFX    the particle effect once where it lands
+       impactSound  the sound there, by its sn_setName name
+     A <Type> of a number already read replaces it. <Default number>: the type a number without an entry is drawn as, reported
+     once; without it such a projectile is not drawn.
+     A mod's own type, shot with (ProjectileType)100:
+       <Patch file="visuals/projectiles.xml">
+         <Add xpath="/ProjectileLooks">
+           <Type number="100" mesh="mymod/spear.glb" gravity="1.4715" impactPFX="MyDust"/>
+         </Add>
+       </Patch>
+     The gravities are the exe's own (Projectile::ComputeLaunchVelocity S 006a32b0): 2.44269013 (S 00881a10) for the catapult
+     stone, 1.4715 for every other type. -->
+<ProjectileLooks>
+  <!-- arrow -->
+  <Type number="0" record="1" gravity="1.4715"/>
+  <!-- catapult stone -->
+  <Type number="1" record="0" gravity="2.44269013"/>
+  <!-- crossbow bolt -->
+  <Type number="2" record="3" gravity="1.4715"/>
+  <!-- sling stone -->
+  <Type number="3" record="2" gravity="1.4715"/>
+  <Default number="0"/>
+</ProjectileLooks>

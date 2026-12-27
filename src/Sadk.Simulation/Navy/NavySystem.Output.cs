@@ -1,3 +1,4 @@
+using Core.Game.Sacrifices;
 using Sadk.Engine;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Simulation.ReadModel;
@@ -10,8 +11,9 @@ namespace Core.Game.Navy;
 /// ship's render inputs (<see cref="ShipRenderInputsChanged"/>) and whether a route is served
 /// (<see cref="ShipRouteServedChanged"/>), announced where they changed. A ship is marked where its inputs are written (the
 /// setters of <see cref="Ship.State"/>, <see cref="Ship.RemainingMain"/> and <see cref="Ship.RemainingFrame"/>, and its added
-/// event); the routes are compared every time: a route's ship list is an open list a mod may write directly, and there are as
-/// many routes as the harbours allow, not as the match grows.
+/// event), and every ship where the sacrifice tables changed, which its buffs follow; the routes are compared every time: a
+/// route's ship list is an open list a mod may write directly, and there are as many routes as the harbours allow, not as the
+/// match grows.
 /// </para>
 /// </remarks>
 public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipRenderInputs>
@@ -49,9 +51,11 @@ public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipR
     readonly List<Ship> marked = new();
 
     /// <summary>
-    /// Marks a ship for the next announcement: a source of its render inputs was written. Only bookkeeping.
+    /// Marks a ship for the next announcement: a source of its render inputs was written (what a mod's buff tests,
+    /// <see cref="IShipBuff"/>). Only bookkeeping.
     /// </summary>
-    internal void MarkRenderInputs(Ship s)
+    [ModApi(Since = "0.4")]
+    public void MarkRenderInputs(Ship s)
     {
         if (s.RenderMarked) return;
         s.RenderMarked = true;
@@ -62,7 +66,37 @@ public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipR
     /// A ship's render inputs now, each as <see cref="IShipView"/> answers it. Only reads.
     /// </summary>
     [ModApi(Since = "0.3")]
-    public static ShipRenderInputs RenderInputsOf(Ship s) => new(s.State, s.RemainingMain, s.RemainingFrame);
+    public static ShipRenderInputs RenderInputsOf(Ship s) => new(s.State, s.RemainingMain, s.RemainingFrame)
+    {
+        Buffs = s.Navy?.BuffsOf(s) ?? default,
+    };
+
+    BuffSet<IShipBuff>? buffKinds;
+    SacrificeModifierSet? buffModifiers;
+    // the sacrifice tables' version at the last announcement
+    int sacrificeVersion;
+
+    /// <summary>
+    /// The ship buffs of the match (<see cref="IShipBuff"/>, resolved once): the original's two and a mod's after them.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public BuffSet<IShipBuff> BuffKinds => buffKinds ??= BuffSet<IShipBuff>.Resolve(World.Named, ShipBuffNames.Registry, ShipBuffNames.Base);
+
+    /// <summary>
+    /// The buffs a ship has now: every <see cref="IShipBuff"/> of the match over its owner's sacrifice modifiers. Only reads.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public CarriedBuffs BuffsOf(Ship s)
+    {
+        var kinds = BuffKinds;
+        var sacrifices = World.TryGetSystem<SacrificeSystem>(out var system) ? system : null;
+        buffModifiers ??= sacrifices?.ModifierKinds ?? SacrificeModifierSet.Resolve(World.Named);
+        var modifiers = new OwnerModifiers(buffModifiers, sacrifices, s.Owner);
+        ulong holds = 0;
+        for (int i = 0; i < kinds.Count; i++)
+            if (kinds[i].Holds(s, modifiers)) holds |= 1ul << i;
+        return new CarriedBuffs(holds);
+    }
 
     /// <summary>
     /// Whether a route is served now: one of the ships assigned to it is a live ship (what <c>S2CG::RouteBuoy::Tick</c>
@@ -93,11 +127,16 @@ public sealed partial class NavySystem : IRenderInputSource, IStreamSource<ShipR
 
     /// <summary>
     /// <see cref="AnnounceRenderInputs"/> for the ships marked since the last announcement, in the order they were marked, those
-    /// still afloat in the navy; then every route. With <see cref="World.CheckRenderInputMarks"/> the other ships are compared as
-    /// well.
+    /// still afloat in the navy (all of them when the sacrifice tables changed: the buffs); then every route. With
+    /// <see cref="World.CheckRenderInputMarks"/> the other ships are compared as well.
     /// </summary>
     public void AnnounceMarkedRenderInputs()
     {
+        if (World.TryGetSystem<SacrificeSystem>(out var sacrifices) && sacrifices.ModifiersVersion is var version && version != sacrificeVersion)
+        {
+            sacrificeVersion = version;
+            for (int i = 0; i < ships.Count; i++) MarkRenderInputs(ships[i]);
+        }
         for (int i = 0; i < marked.Count; i++)
         {
             var s = marked[i];

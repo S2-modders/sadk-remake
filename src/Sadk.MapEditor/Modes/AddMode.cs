@@ -13,7 +13,8 @@ namespace Core.MapEditor.Modes;
 /// stand, <see cref="ObjectSection.Outline"/>). Left click adds; Shift + press takes the object or
 /// texture under the cursor as the chosen entry; Shift + scroll turns the object under the cursor (<see cref="ObjectTurner"/>);
 /// right click removes every object in the radius that is the chosen entry. The
-/// cursor is a blue hexagon: the cells of the disc, or the vertex hexagon for an entry on the detailed grid.
+/// cursor is a blue hexagon: the cells of the disc, or the vertex hexagon for an entry on the detailed grid; at its middle stands
+/// the ghost of the object a click would place (<see cref="GhostObject"/>).
 /// <para>
 /// The original editor's Add tools, one per mode (<c>HandleToolClick</c> S 00604dd0 with the button 0 and 1 branches,
 /// map-editor-devtools.md §3.4), become the sections' placements (<see cref="ObjectSection.Place"/>: each tool's guard and
@@ -37,12 +38,14 @@ public sealed class AddMode : EditorMode
 
     int button;
     readonly ObjectTurner turner;
+    readonly GhostObject ghost;
     // the place last applied at: the vertex for a section on the detailed grid, else the cell's sample vertex
     FinePos? last;
 
     public AddMode(EditorContext context) : base(context)
     {
         turner = new ObjectTurner(context);
+        ghost = new GhostObject(context);
         context.Objects.Changed += RedrawCursor;
     }
 
@@ -56,7 +59,7 @@ public sealed class AddMode : EditorMode
 
     protected override MeshInstance3D? MakeCursor(EditorPoint at) => Context.Objects is { Section: { OnePerClick: true } section, Entry: { } entry }
         ? section.Outline(Context, entry, ObjectPlace.OfCell(at.Cell)) is { } outline
-            ? GroundMarks.CellHexagons(Context, outline.Cells.Select(c => (c, (outline.Fits ? CursorColour : Red) with { A = GroundMarks.InsideAlpha + 0.12f })))
+            ? GroundMarks.CellHexagons(Context, outline.Cells.Select(c => (c, (section.Fits(Context, entry, ObjectPlace.OfCell(at.Cell), Context.Objects.Replace) ? CursorColour : Red) with { A = GroundMarks.InsideAlpha + 0.12f })))
             : ObjectTools.Cursor(Context, at, 0, false, CursorColour)
         : ObjectTools.Cursor(Context, at, Context.Tools.Radius, Context.Objects.Section?.OnVertices == true, CursorColour);
 
@@ -65,7 +68,11 @@ public sealed class AddMode : EditorMode
         var box = new VBoxContainer();
         box.AddChild(ObjectTools.ChosenLabel(Context));
         box.AddChild(ObjectTools.SectionOptions(Context));
-        box.AddChild(OptionRows.Check("!core.mapeditor.add.replace", Context.Objects.Replace, on => Context.Objects.Replace = on));
+        box.AddChild(OptionRows.Check("!core.mapeditor.add.replace", Context.Objects.Replace, on =>
+        {
+            Context.Objects.Replace = on;
+            RedrawCursor();
+        }));
         box.AddChild(OptionRows.Slider("!core.mapeditor.option.radius", 0, ToolOptions.MaxRadius,
             () => Context.Tools.Radius, v => Context.Tools.Radius = v, Context.Tools));
         box.AddChild(OptionRows.Slider("!core.mapeditor.option.probability", 1, 100,
@@ -123,6 +130,8 @@ public sealed class AddMode : EditorMode
         base.Process(delta, at);
         turner.Process(delta);
         if (button != 0 && at is { } p && PlaceOf(p) != last) Apply(p);
+        // no ghost while objects are taken away, picked or turned
+        ghost.Update(button < 0 || Godot.Input.IsKeyPressed(Key.Shift) ? null : at);
     }
 
     FinePos PlaceOf(EditorPoint at) => Context.Objects.Section?.OnVertices == true ? at.Vertex : at.Cell.SampleVertex;
@@ -146,6 +155,7 @@ public sealed class AddMode : EditorMode
         }
         else section.Take(Context, ObjectTools.Area(Context, at, radius, section.OnVertices), id => id == entry.Id);
         Context.Edit.Show();
+        ghost.Changed();
         // whether another fits there has changed
         if (section.OnePerClick) RedrawCursor();
     }
@@ -154,6 +164,7 @@ public sealed class AddMode : EditorMode
     {
         Context.Objects.Changed -= RedrawCursor;
         turner.End();
+        ghost.Dispose();
         base.Dispose();
     }
 }

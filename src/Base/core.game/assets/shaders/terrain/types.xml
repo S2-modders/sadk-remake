@@ -16,6 +16,11 @@
      own shaders, whose planar lookup then finds nothing, so the pattern is drawn without reflection.
        environmentCube="true"  the material gets graphics.xml <Enviroment><Cubemap> as env_cube (has_env_cube false
                                when the file names none)
+     Two say what a layer of the type shows that the light does not multiply, for the ground worked out under another type's
+     layer (terrain/display.gdshaderinc; without them it counts as lit texture, and that seam blends a little too light):
+       glow="r g b"            the mean colour, 0 to 1 on the screen, of what replaces the lit colour where the picture's alpha
+                               is set (the lava's glow, what the ice and the swamp mirror)
+       tinted="true"           the ground fades into the under-water tint with its depth (type 1)
      A pattern whose type has no entry here (a mod's texture whose look its mod does not give) is drawn with the type
      <Default type> names and reported; without a <Default> it is not drawn.
 
@@ -27,12 +32,12 @@
      The seven types are those of the original's terrain_shader.fx (sadk-resurrected docs/sim/rendering.md §3.3). -->
 <TerrainTypes>
   <Type id="0" name="plain" solid="shaders/terrain/plain.gdshader" blend="shaders/terrain/plain_blend.gdshader"/>
-  <Type id="1" name="underwater" solid="shaders/terrain/underwater.gdshader" blend="shaders/terrain/underwater_blend.gdshader"/>
-  <Type id="2" name="swamp" solid="shaders/terrain/swamp.gdshader" blend="shaders/terrain/swamp_blend.gdshader" environmentCube="true"/>
+  <Type id="1" name="underwater" solid="shaders/terrain/underwater.gdshader" blend="shaders/terrain/underwater_blend.gdshader" tinted="true"/>
+  <Type id="2" name="swamp" solid="shaders/terrain/swamp.gdshader" blend="shaders/terrain/swamp_blend.gdshader" environmentCube="true" glow="0.25 0.17 0.09"/>
   <Type id="3" name="specular" solid="shaders/terrain/specular.gdshader" blend="shaders/terrain/specular_blend.gdshader"/>
-  <Type id="4" name="lava0" solid="shaders/terrain/lava0.gdshader" blend="shaders/terrain/lava0_blend.gdshader"/>
-  <Type id="5" name="lava1" solid="shaders/terrain/lava1.gdshader" blend="shaders/terrain/lava1_blend.gdshader"/>
-  <Type id="6" name="ice" solid="shaders/terrain/ice.gdshader" blend="shaders/terrain/ice_blend.gdshader" mirror="true">
+  <Type id="4" name="lava0" solid="shaders/terrain/lava0.gdshader" blend="shaders/terrain/lava0_blend.gdshader" glow="1 0.4 0.1"/>
+  <Type id="5" name="lava1" solid="shaders/terrain/lava1.gdshader" blend="shaders/terrain/lava1_blend.gdshader" glow="1 0.49 0.19"/>
+  <Type id="6" name="ice" solid="shaders/terrain/ice.gdshader" blend="shaders/terrain/ice_blend.gdshader" mirror="true" glow="0.48 0.53 0.69">
     <Reflection mode="ScreenSpace" solid="shaders/terrain/ice_ssr.gdshader" blend="shaders/terrain/ice_ssr_blend.gdshader"/>
   </Type>
   <Default type="plain"/>

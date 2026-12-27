@@ -101,10 +101,17 @@ public sealed class CasernPlacement
     /// the sweep steps on; when it wraps and a best position was found, the casern is ordered there (by cell, priority 30,
     /// <see cref="Sadk.Engine.Content.AiOrdersSection.CasernPriority"/>) and the best is reset. Then the
     /// position under the sweep is scored (<see cref="Score"/>) and becomes the best when it beats it.
+    /// <para>
+    /// [original-bug] S 00598110: a player whose tools stay below 10 never gets a casern, so it never has a soldier again and
+    /// takes no new ground (S 0059abb0), the one way to the iron its tools need. In core.game any tool in stock is enough for the
+    /// first casern of a player without a soldier to send (<see cref="Needs.NeedsArrangement.IsStranded"/>).
+    /// </para>
     /// </summary>
     public void Update()
     {
-        if (CasernType == -1 || !player.CasernPlacementEnabled || Order.IsValid || player.Stock(player.ToolGood) < player.Limits.ToolStock) return;
+        if (CasernType == -1 || !player.CasernPlacementEnabled || Order.IsValid) return;
+        int tools = player.Stock(player.ToolGood);
+        if (tools < player.Limits.ToolStock && (tools == 0 || HasCasern || !player.NeedsArrangement.IsStranded)) return;
         if (Cursor.Advance() && BestPos.X >= 0)
         {
             Order.SetCell(CasernType, BestPos, player.Orders.CasernPriority, player.Now);
@@ -132,7 +139,7 @@ public sealed class CasernPlacement
     {
         var limits = player.Limits;
         if (player.Cells.At(pos) is not { } cell || MinDistanceToOwnCasern(cell.Centre) < limits.CasernSpacing) return -1f;
-        var corner = GridPos.LowResOf(new MapPos(pos.X << 4, pos.Y << 4));
+        var corner = GridPos.LowResOf(pos.CellCorner);
         float sum = 0f;
         for (int dx = 0; dx < 2; dx++)
             for (int dy = 0; dy < 2; dy++)
@@ -141,6 +148,19 @@ public sealed class CasernPlacement
         float score = -sum / (float)(n * n);
         if (player.MinDistanceToEnemyMilitary(cell) > limits.CasernEnemyDistance) score *= 0.5f;
         return score;
+    }
+
+    /// <summary>
+    /// Whether the player has a building of the village's casern list that is no depot, finished or not.
+    /// </summary>
+    public bool HasCasern
+    {
+        get
+        {
+            foreach (var b in player.Village.CasernBuildings)
+                if (b.Owner == player.GamePlayer.Index && !b.Definition.Depot) return true;
+            return false;
+        }
     }
 
     // GameQuery_MinDistanceToOwnBuildingList78 S 005338d0 with skipFlag54: the hex distance (cap 1000) to the player's nearest
@@ -164,7 +184,7 @@ public sealed class CasernPlacement
     /// </summary>
     public void OnOrderFinished(bool couldNotAfford)
     {
-        if (!couldNotAfford) player.TerritoryMap.At(GridPos.LowResOf(new MapPos(Order.CellPos.X << 4, Order.CellPos.Y << 4))).Counters[TerritoryMapElement.Caserns]++;
+        if (!couldNotAfford) player.TerritoryMap.At(GridPos.LowResOf(Order.CellPos.CellCorner)).Counters[TerritoryMapElement.Caserns]++;
         Order.Invalidate();
     }
 }

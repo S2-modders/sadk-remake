@@ -68,8 +68,8 @@ test with its path.
 | `mapSymbols.xml` | 1 | 0 | 0 | 0 | 0 |
 | `cursors.xml` | 4 | 0 | 0 | 0 | 0 |
 | `campaigns.xml` | 1 | 0 | 0 | 0 | 0 |
-| the 32 lobby files | 7 | 7 | 110 | 0 | 3 |
-| **all** | **604** | **189** | **244** | **1** | **147** |
+| the 32 lobby files | 7 | 8 | 109 | 0 | 3 |
+| **all** | **604** | **190** | **243** | **1** | **147** |
 
 ### Missing, in the order a player meets them
 
@@ -86,7 +86,7 @@ Most visible first: what every player sees in every session, then every match, t
     atlas cells), `templates.xml` `overlaySettler` (no settler overlay is ever made), `menugameend.xml` `close` (hidden by
     the layout).
 7. **The lobby** (32 files, scope: lobby): the remake builds the login, the game list (the remakes' rooms only), the game
-    password and the pre-game room with its map and password dialogs (`src/Sadk.Client/Lobby/`); the account and avatar
+    password and the pre-game room with its chat and its map and password dialogs (`src/Sadk.Client/Lobby/`); the account and avatar
     screens, the 3D village, the mail, friends, shop, hall of fame and the mini games are missing.
 8. **Not shown by decision** (the maintainer, 2026-10-19: the options show every setting once): `menuoptions.xml`'s
     graphics combo boxes whose values the remake's finer controls show (`cDisplayMode`, `cGroundDetail`, `cShadowQuality`,
@@ -274,7 +274,7 @@ and their addresses. Gaps that run through many elements:
 
 **menurequester.xml**
 
-- `yes`: !Yes, Enter: the buttons disabled, !Finalizing..., type 1 quits, type 2 returns to the main screen; missing: the network branches (EventUserLeave, the referee's GiveUpGame, the logouts), which do not apply offline
+- `yes`: !Yes, Enter: the buttons disabled, !Finalizing..., type 1 quits, type 2 returns to the main screen; in a network match the session's leave first, then in a lobby match the giving up at the referee and its answer, each with an end to its wait (`MatchExit`); the question back to the lobby names the title screen, where the remake returns to (S 00600300: !Back to Lobby for a network role)
 - `no`: !No, Esc: closes; missing: the cursor warp to the camera's cell on closing in the game screen
 - `autosave`: the in-match !Autosave... box is loaded from the layout only while shown, and the layout hides it, so it never shows; not created
 
@@ -448,7 +448,7 @@ elements and the match's slots, no screen holds a number of its own (`PlayerList
 | The minimap, flags and borders | the player's colour index into the world's palette | unchanged; `PlayerColours` grows with the slots instead of holding eight | — |
 | The end of the match (`menugameend.xml`) | no list; its buttons open the statistics | unchanged | — |
 | Save and load (`menuLoadSave.xml`) | the files, no players | unchanged | — |
-| The online lobby's game list (`lobbyBrowseGameDialog.xml` `PlayerList`) | the names the lobby sends, a line each in a text block of 270 × 108 | unchanged; eight lines of `Body_Arial` fit [inferred: not measured] | — |
+| The online lobby's game list (`lobbyBrowseGameDialog.xml` `PlayerList`) | a line each in a text block of 270 × 108, room for six; the game's description is read to 128 bytes, about five long names | eight lines (core.game's `patches/lobby-players.xml`: the boxes and the dialog 34 pixels higher), the description whole (2048 bytes, `NetMsgSchema`); a list's cell is cut at its column's edge, on the LAN's list too | seen on Forward+ with eight names of 20 characters |
 | The free game's set-up and the room | eight rows (core.game's `free-game-rows.xml`, `lobby-rows.xml`) | the set-up and room lane's | — |
 | The map editor: start positions, the objects' owner, the tribes | by the map's starts and slots (Godot's lists) | unchanged | — |
 | Replays, observers, campaign screens | no player listing | — | — |
@@ -737,7 +737,7 @@ The game screen: `nMenu::Game`, constructed once at start-up (S 005ee5d0); `Game
 | `selection/infoboxBuildingDefault/textWorker` | built | `Selection/InfoBoxMembers.cs` | S 00631ed0, S 00631d80 |  |
 | `selection/infoboxStreet` | built | `Selection/SelectionLayout.cs`, `Selection/InfoBoxView.cs`, `Selection/ActionPanelRules.cs` | S 006167b0 | frame only, as the original; focusedActionButton read |
 | `selection/infoboxCreateFlag` | built | `Selection/SelectionLayout.cs`, `Selection/InfoBoxView.cs`, `Selection/ActionPanelRules.cs` | S 006167b0 | frame only, as the original; focusedActionButton read |
-| `overlayPanel` | partial | `InfoMaps/InfoOverlayPanel.cs`, `InfoMaps/BuildingOverlayView.cs`, `InfoMaps/SoldierOverlayView.cs`, `InfoMaps/FightOverlayView.cs` | S 0061fc60, S 0061f980, S 0061f770, S 0061f830, S 0063d870 | building, soldier and fight overlays, layers and fades built; [inferred] the panel's place under every HUD widget and the overlays' draw order (creation order) |
+| `overlayPanel` | partial | `InfoMaps/InfoOverlayPanel.cs`, `InfoMaps/BaseOverlays.cs`, `InfoMaps/BuildingOverlayView.cs`, `InfoMaps/SoldierOverlayView.cs`, `InfoMaps/FightOverlayView.cs` | S 0061fc60, S 0061f980, S 0061f770, S 0061f830, S 0063d870 | building, soldier and fight overlays, layers and fades built; [inferred] the panel's place under every HUD widget and the overlays' draw order (creation order) |
 | `overlayPanel/alphaPlane` | missing |  | S 0061fc60, S 0061f920 | left out on purpose: the shipped node has no shape, so it draws nothing in the original either |
 | `overlayPanel/overlay` | unused |  |  | no class reads a child named overlay (the only string overlay in the image is read by AnimGraph::ParseXml S 0050fe30), no controltype, and templates.xml has no template overlay |
 | `pause` | built | `PausePanel.cs`, `CurrentMatch.cs`, `Audio/MatchAudio.cs` | S 005ea9b0, S 005ecaf0 | fades 1.0 s in and out (smootherstep), the dim, the band and the text together (SetOpacity S 004a0630, recursive), brought to front, hover and focus released; Sound_PauseAll / Sound_ResumeAll of SetPaused S 005ea9b0 (effects, emitters and voice pause, music and interface sounds play on; Audio/MatchAudio.cs) |
@@ -943,7 +943,7 @@ The requester that asks before `cbMenu` Main Menu and Quit (root element `menuLo
 |---|---|---|---|---|
 | `t_button` | built | Hud/Requester.cs | S 005ffb90 | NormalDialog_BigButton for yes and no |
 | `dialog` | built | Hud/Requester.cs | S 005ffef0 | 480 x 224, centred (CenterDialog), its nine-slice background; opening sounds uiDialog0 (BuildWidgets S 005ffef0 → Overlapped::OnShow S 0062e750) |
-| `yes` | partial | Hud/Requester.cs, MatchMode.cs | S 005ffef0, S 006009b0, S 006008b0 | !Yes, Enter: the buttons disabled, !Finalizing..., type 1 quits, type 2 returns to the main screen; missing: the network branches (EventUserLeave, the referee's GiveUpGame, the logouts), which do not apply offline |
+| `yes` | partial | Hud/Requester.cs, MatchMode.cs | S 005ffef0, S 006009b0, S 006008b0 | !Yes, Enter: the buttons disabled, !Finalizing..., type 1 quits, type 2 returns to the main screen; in a network match the session's leave first, then in a lobby match the giving up at the referee and its answer, each with an end to its wait (`MatchExit`); the question back to the lobby names the title screen, where the remake returns to (S 00600300: !Back to Lobby for a network role) |
 | `no` | partial | Hud/Requester.cs | S 005ffef0, S 006009b0 | !No, Esc: closes; missing: the cursor warp to the camera's cell on closing in the game screen |
 | `title` | built | Hud/Requester.cs | S 005ffef0 | !Request! |
 | `text` | built | Hud/Requester.cs | S 00600300 | !Exit to desktop? (type 1) or !Exit to title? (type 2 offline) |
@@ -1523,9 +1523,9 @@ The templates every layout applies with `template="X"` (ingame-ui.md §3.1.3) an
 | `ov_exclamation1/*` | missing |  |  | users: templates `overlayBuilding`; member exclamation1 of overlayBuilding: created and never shown, its atlas cell is empty (hud-panels.md §3.6.1); the remake leaves it out |
 | `ov_exclamation2/*` | missing |  |  | users: templates `overlayBuilding`; member exclamation2 of overlayBuilding: created and never shown, its atlas cell is empty (hud-panels.md §3.6.1); the remake leaves it out |
 | `overlayBuilding/*` | built | `InfoMaps/BuildingOverlayView.cs` | S 0061fc60, S 0063f550 | applied by name in code: OverlayPanel::LoadFromXml, OverlayBuilding::InitAndAttachToParent; members exclamation0..2, swords, clocksymbol left out (never shown or not referenced by S 006403c0, hud-panels.md §3.6.1); the overlay's fill and behaviour are classified at menuingame.xml overlayPanel |
-| `overlayFight/*` | built | `InfoMaps/FightOverlayView.cs`, `InfoMaps/InfoOverlayPanel.cs` | S 0061f830, S 0063e3b0, S 0063e450, S 0063e190, S 0063e310 | applied by name in code: OverlayFight::InitAndAttachToParent; label, swords and clock bound by name, filled by UpdateDisplay, placed on the fight cell |
+| `overlayFight/*` | built | `InfoMaps/FightOverlayView.cs`, `InfoMaps/BaseOverlays.cs` | S 0061f830, S 0063e3b0, S 0063e450, S 0063e190, S 0063e310 | applied by name in code: OverlayFight::InitAndAttachToParent; label, swords and clock bound by name, filled by UpdateDisplay, placed on the fight cell |
 | `overlaySettler/*` | missing |  | S 0061fc60, S 0064bb50 | applied by name in code: OverlayPanel::LoadFromXml, OverlaySettler::InitAndAttachToParent; never applied in the original: no settler overlay exists (the only caller of OverlaySettler's constructor S 0064b960 is OverlaySoldier's S 0063de90, which sets kind 3, and OverlaySoldier::InitAndAttachToParent S 0063e030 skips OverlaySettler's) |
-| `overlaySoldier/*` | built | `InfoMaps/SoldierOverlayView.cs`, `InfoMaps/InfoOverlayPanel.cs` | S 0061fc60, S 0063e030, S 0063dcb0, S 0063dd30, S 0064ba40 | applied by name in code: OverlayPanel::LoadFromXml, OverlaySoldier::InitAndAttachToParent; health bars by ratio, the owner's colour dot, placed on the character's top |
+| `overlaySoldier/*` | built | `InfoMaps/SoldierOverlayView.cs`, `InfoMaps/BaseOverlays.cs` | S 0061fc60, S 0063e030, S 0063dcb0, S 0063dd30, S 0064ba40 | applied by name in code: OverlayPanel::LoadFromXml, OverlaySoldier::InitAndAttachToParent; health bars by ratio, the owner's colour dot, placed on the character's top |
 | `separator/*` | built | Sadk.Presentation/Ui/UiElement.cs (through its users) |  | users: menuIngameSettings.xml `contSettings/contSpreadingBright/contSpreading/separatorL`; menuIngameSettings.xml `contSettings/contSpreadingBright/contSpreading/separatorR`; menuingame.xml (3), `selection/infoboxCatapult/separator` |
 | `separatorH/*` | built | `Sadk.Presentation/Ui/UiElement.cs`, `Sadk.Presentation/Ui/UiRichTip.cs` |  | applied through the users the remake builds: the rich tips |
 | `slidersubline/*` | built | Sadk.Presentation/Ui/UiElement.cs (through its users) |  | users: menuIngameSettings.xml (18) |
@@ -1605,7 +1605,7 @@ The templates every layout applies with `template="X"` (ingame-ui.md §3.1.3) an
 | `ChatInput/*` | built | `Sadk.Presentation/Ui/UiEdit.cs`, `Hud/ChatPanel.cs` | S 0049e4a0 | the chat's edit field (maxLength 255, clearonesc); users: templates `LobbyChat` |
 | `ChatMinimize/*` | built | `Hud/ChatPanel.cs` | S 004ae670 | the chat's minimise button (MinHeight); users: templates `LobbyChat` |
 | `ChatMaximize/*` | built | `Hud/ChatPanel.cs` | S 004ae670 | the chat's maximise button (MaxHeight); users: templates `LobbyChat` |
-| `LobbyChat/*` | built | `Hud/ChatPanel.cs` | S 004ad150 | applied for menuingame.xml `chat`; the lobby's user (lobbyWorldScreen.xml `Chat`) is not built (no lobby) |
+| `LobbyChat/*` | built | `Hud/ChatPanel.cs` | S 004ad150 | applied for menuingame.xml `chat`; and by `Lobby/RoomChat.cs` for lobbyWorldScreen.xml `Chat` |
 | `EmptyInventorySlot/*` | missing |  |  | users: lobbySelectionInfoDialog.xml (16); lobbyShopDialog.xml (25); scope: lobby |
 | `EditExLabel/*` | unused |  |  | no layout user, no string in the image, no script names it [known: string search] |
 | `XPProgressBar/*` | missing |  |  | users: lobbySelectionInfoDialog.xml `Dialog/XPProgress`; scope: lobby |
@@ -1637,7 +1637,7 @@ The templates every layout applies with `template="X"` (ingame-ui.md §3.1.3) an
 |---|---|---|---|---|
 | `Goods/*` | partial | `Selection/InfoBoxView.cs`, `Sadk.Presentation/Ui/UiWidgets.cs` | S 00611320, S 0060f4f0 | large good icons, EmptyGood, ForesterTree (texture, pos, size as UiIcon_ReadDescFromXml S 0060f4f0); the remake looks the child up ignoring case [inferred]; the original XmlDoc::FindChild S 006e7980 compares exactly (case-sensitive, same length) |
 | `SmallGoods/*` | partial | `Hud/GoodsBar.cs` | S 00611320 | goods bar icons; the remake looks the child up ignoring case [inferred]; the original XmlDoc::FindChild S 006e7980 compares exactly (case-sensitive, same length) |
-| `SmallRedGoods/*` | partial | `InfoMaps/InfoOverlayPanel.cs` | S 00611320 | missing-goods icons of the productivity overlay; the remake looks the child up ignoring case [inferred]; the original XmlDoc::FindChild S 006e7980 compares exactly (case-sensitive, same length) |
+| `SmallRedGoods/*` | partial | `InfoMaps/BaseOverlays.cs` | S 00611320 | missing-goods icons of the productivity overlay; the remake looks the child up ignoring case [inferred]; the original XmlDoc::FindChild S 006e7980 compares exactly (case-sensitive, same length) |
 | `Tactic/*` | unused |  | S 00611320 | tactic0..2 are read into IconConfig (tacticIcon0..2) by S 00611320, but no code reads those fields: only the IconConfig ctor S 00612b50, dtor S 00612990 and LoadFromXml name them [known: search of the decompilation cache] |
 | `BorderDist/*` | built | `Selection/InfoBoxMilitary.cs`, `Selection/InfoBoxView.cs` | S 00611320 | dist0..2 by exact name, as the original |
 | `Good_NotAvailable/*` | unused |  |  | no string Good_NotAvailable in the image (string search); settles the [TODO] of ingame-ui.md §6 |
@@ -2023,11 +2023,11 @@ Scope: lobby. 3 missing.
 
 ### lobbyWorldScreen.xml
 
-Scope: lobby. 7 missing.
+Scope: lobby. 1 partial, 6 missing.
 
 | Element | Status | Remake | Original | Notes |
 |---|---|---|---|---|
-| `Chat/*` | missing |  |  | scope: lobby; the remake has no lobby |
+| `Chat/*` | partial | `Lobby/RoomChat.cs`, `Hud/ChatPanel.cs` | S 004389d0, S 00433480, S 00436860, S 004354d0, S 00437760, S 00431ba0 | the chat beside the pre-game room (LAN and lobby): the room's channel, the players' lines, the notices, Enter, `/` and Esc; missing: the village's channels with their tabs, `/w`, `/r` and `/ac` over the lobby's chat server (S 0047ede0), the emote button (its lines go to the village's channels only; hidden), a click on a player's line (S 004ae670) |
 | `SelectionBackground/*` | missing |  |  | scope: lobby; the remake has no lobby |
 | `Minimap/*` | missing |  |  | scope: lobby; the remake has no lobby |
 | `MainMenu/*` | missing |  |  | scope: lobby; the remake has no lobby |

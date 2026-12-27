@@ -434,6 +434,14 @@ public sealed class StreetKindSet
         return Of(kinds, searches);
     }
 
+    /// <summary>
+    /// The kinds of a mod set for a reader of the presentation: <see cref="Resolve"/>, or the base game's four
+    /// (<see cref="Base"/>) without a mod set or with one that has no street kinds (a test, a tool).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public static StreetKindSet For(NamedImplementations? named) =>
+        named?.Registry(StreetKindNames.Registry) is null ? Base : Resolve(named);
+
     // the checks of Resolve over kinds read from their pieces
     static StreetKindSet Of(List<StreetKind> kinds, IReadOnlyDictionary<string, IStreetSearchRule> searches)
     {

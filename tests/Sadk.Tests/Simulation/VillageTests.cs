@@ -711,14 +711,16 @@ public sealed class VillageTests
 
         // the rules' readers, asked per settler step and production cycle, allocate nothing (a field and an array read)
         float sum = 0;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100_000; i++)
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            int p = i & 7;
-            sum += sacrifices.SettlerSpeedFactor(p, SettlerType.Carrier) + sacrifices.ProductionSpeedFactor(p) + sacrifices.SoldierDamageFactor(p)
-                + sacrifices.TerritoryBonus(p) + (sacrifices.IsPeaceTime(p) ? 1 : 0) + sacrifices.Modifiers(-1).Effective(sacrifices.ModifierKinds.ShipSpeed);
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            sum = 0;
+            for (int i = 0; i < 100_000; i++)
+            {
+                int p = i & 7;
+                sum += sacrifices.SettlerSpeedFactor(p, SettlerType.Carrier) + sacrifices.ProductionSpeedFactor(p) + sacrifices.SoldierDamageFactor(p)
+                    + sacrifices.TerritoryBonus(p) + (sacrifices.IsPeaceTime(p) ? 1 : 0) + sacrifices.Modifiers(-1).Effective(sacrifices.ModifierKinds.ShipSpeed);
+            }
+        }));
         Assert.Equal(100_000 * 4f, sum);
     }
 

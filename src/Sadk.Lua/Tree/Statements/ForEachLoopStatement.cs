@@ -82,11 +82,9 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			int start = bc.GetJumpPointForNextInstruction();
 			bc.Emit_Enter(m_StackFrame);
 
-			// expand the tuple - stack : iterator-tuple, f, var, s
-			bc.Emit_ExpTuple(0);
-
 			// calls f(s, var) - stack : iterator-tuple, iteration result
-			bc.Emit_Call(2, "for..in");
+			// (Sadk.Lua fork: one instruction; upstream expanded the tuple and called)
+			bc.Emit_IterStep("for..in");
 
 			// perform assignment of iteration result- stack : iterator-tuple, iteration result
 			for (int i = 0; i < m_NameExps.Length; i++)

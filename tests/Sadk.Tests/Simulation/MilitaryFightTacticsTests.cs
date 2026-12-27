@@ -47,12 +47,14 @@ public sealed class MilitaryFightTacticsTests(ITestOutputHelper output)
     /// Player 1's guard house of swords at (62, 56), player 0's two at (52, 56) and (53, 60), each on a street to its castle, both
     /// players gods, run until all three are garrisoned; the test mod's types loaded. Null without the converted data.
     /// </summary>
-    internal static (World World, Building Target, List<Building> Own)? Garrisoned(params Type[] types)
+    internal static (World World, Building Target, List<Building> Own)? Garrisoned(params Type[] types) => Garrisoned(null, types);
+
+    internal static (World World, Building Target, List<Building> Own)? Garrisoned(Sadk.Engine.Registry.Registry? registry, params Type[] types)
     {
         if (!MatchKit.Available) return null;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
-        var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0, 1 } },
-            MatchKit.Catalog(Mod(types)));
+        var world = new World(MatchKit.Catalog(Mod(types)), MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0, 1 } },
+            new WorldInputs(registry ?? MatchKit.Registry, loaded.Map));
         var village = world.System<VillageSystem>();
         var military = world.System<MilitarySystem>();
         var net = world.System<StreetNetSystem>();
@@ -135,5 +137,42 @@ public sealed class MilitaryFightTacticsTests(ITestOutputHelper output)
         // four swordsmen against two: the original's plan makes groups of two; the mod's plan keeps them at one
         Assert.Equal(2, plain.LargestGroup);
         Assert.Equal(1, singles.LargestGroup);
+    }
+
+    /// <summary>
+    /// The reach of a sword as data (<c>MilitaryConfigDef.Limits.MeleeReach</c>, the executable's 1 on the fine grid in
+    /// <c>Soldier::Update</c> S 0065a0c4): in the same battle the swords strike with the executable's, and with a mod's 0, which no
+    /// two fighters stand within, none does.
+    /// </summary>
+    [Fact]
+    public void ASwordStrikesWithinTheConfiguredReach()
+    {
+        // the tick of the first strike after the attack, or null within the ticks given
+        int? FirstStrike(Sadk.Engine.Registry.Registry? registry, int ticks)
+        {
+            if (Garrisoned(registry) is not { } scene) return null;
+            var (world, target, _) = scene;
+            Assert.True(world.Execute(new StartAttack(target.Id.Value, 1f), 0).Accepted);
+            int start = world.Tick;
+            bool fighting = false;
+            for (int i = 0; i < ticks; i++)
+            {
+                world.BeginTick();
+                world.UpdateSystems();
+                fighting |= world.System<MilitarySystem>().Groups.Count > 0;
+                foreach (var e in world.TakeEvents())
+                    if (e is StrikeLanded) return world.Tick - start;
+            }
+            Assert.True(fighting, "no fight began");
+            return null;
+        }
+        if (FirstStrike(null, 4000) is not { } first)
+        {
+            Assert.False(MatchKit.Available, "no strike landed");
+            return;
+        }
+        output.WriteLine($"the first strike after {first} ticks");
+        var registry = MatchKit.RegistryWith(r => r.Get(BaseKinds.Config, BaseKinds.MilitaryConfigKey).As<MilitaryConfigDef>().Limits.MeleeReach = 0);
+        Assert.Null(FirstStrike(registry, first + 300));
     }
 }

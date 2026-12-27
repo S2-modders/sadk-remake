@@ -11,6 +11,11 @@ namespace Core.MapEditor;
 /// </summary>
 public sealed partial class MapEditorMod
 {
+    /// <summary>
+    /// The Generate menu's settings, from one map of the editor to the next.
+    /// </summary>
+    internal GeneratorMemory Generators { get; } = new();
+
     partial void LoadGenerate(Registrar to, List<IDisposable> registrations)
     {
         foreach (var k in GeneratorParameterKinds.Own) to.Register(GeneratorParameterKinds.Registry, k);
@@ -37,7 +42,7 @@ public sealed partial class MapEditorMod
             View?.Context?.Say(string.Format(Sadk.Engine.Text.Locale.Fetch("!core.mapeditor.generate.unknown"), generator.Id));
             return;
         }
-        GeneratorMemory.Chosen = generator.Id;
+        Generators.Chosen = generator.Id;
         (View?.Dialog(GeneratorSettingsDialog.DialogId) as GeneratorSettingsDialog)?.Reload();
     }
 
@@ -47,8 +52,8 @@ public sealed partial class MapEditorMod
     [Handler("core.mapeditor.generate.value")]
     void GenerateValue(GeneratorValueParams p)
     {
-        if (GeneratorMemory.ChosenType() is not { } type) return;
-        GeneratorMemory.Set(type.Id, p.Id, p.Value);
+        if (Generators.ChosenType() is not { } type) return;
+        Generators.Set(type.Id, p.Id, p.Value);
         (View?.Dialog(GeneratorSettingsDialog.DialogId) as GeneratorSettingsDialog)?.Reload();
     }
 

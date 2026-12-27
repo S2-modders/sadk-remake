@@ -29,7 +29,17 @@ uniform vec4 overlay_map;                 // overlay u = x * .x + .y, v = z * .z
 varying vec3 wpos;
 #include "tint.gdshaderinc"
 
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#include "below.gdshaderinc"
+varying vec3 water_ground;   // the ground seen through the surface (display values; x below 0: not known)
+#endif
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	water_ground = water_ground_at(wpos, CAMERA_POSITION_WORLD, PROJECTION_MATRIX[3][3] > 0.5, SADK_GROUND_LIGHT[1].rgb);
+#endif
+}
 
 // The shadowed techniques multiply the colour by saturate(shadow + 0.8); everything else the fragment computes itself.
 #ifdef SADK_GODOT_LIGHT
@@ -89,9 +99,9 @@ float water_shore(vec3 p) {
 	return clamp(1.2 - water_overlay(p).b, 0.0, 1.0);
 }
 
-// The water's colour (linear) and alpha from a sample, the mirror M (gamma space), whether a mirror was mixed in at
+// The water's colour (display values) and alpha from a sample, the mirror M (gamma space), whether a mirror was mixed in at
 // all (the original's branches differ), and the shore factor.
-vec4 water_finish(WaterSample s, vec3 M, bool mirrored, float shore) {
+vec4 water_finish_shown(WaterSample s, vec3 M, bool mirrored, float shore) {
 	vec3 rgb = mirrored ? clamp(s.D, 0.0, 1.0) * mix(s.C, M, clamp(reflection_factor * reflection_strength * s.D.r, 0.0, 1.0))
 	                    : s.D * s.C;
 	vec3 h = normalize(normalize(s.L) + s.V);
@@ -103,5 +113,22 @@ vec4 water_finish(WaterSample s, vec3 M, bool mirrored, float shore) {
 	float fa = s.overview ? 1.0 : fow_alpha(s.p);
 	rgb *= fa;
 	a += 1.0 - fa;
-	return vec4(sadk_lin(rgb), clamp(a, 0.0, 1.0));
+	return vec4(rgb, clamp(a, 0.0, 1.0));
+}
+
+// The same with a linear colour, for ALBEDO.
+vec4 water_finish(WaterSample s, vec3 M, bool mirrored, float shore) {
+	vec4 c = water_finish_shown(s, M, mirrored, shore);
+	return vec4(sadk_lin(c.rgb), c.a);
+}
+
+// ALPHA and ALBEDO of a finished water pixel (water_finish_shown: display values and alpha) that Godot's blend of linear light turns into
+// the original's srcAlpha / 1 - srcAlpha of display values over the ground below. The Compatibility renderer blends display values.
+float water_over(WaterSample s, vec4 c, out vec3 albedo) {
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	if (water_ground.x >= 0.0)
+		return ground_over(c.rgb * c.a, water_ground * (s.overview ? 1.0 : fow_alpha(s.p)), c.a, albedo);
+#endif
+	albedo = sadk_lin(c.rgb);
+	return c.a;
 }

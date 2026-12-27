@@ -274,6 +274,15 @@ public sealed partial class UiAlphaFan : Control
     public static Vector2[] Directions(int start, int end)
     {
         var d = new Vector2[Segments + 1];
+        Directions(start, end, d);
+        return d;
+    }
+
+    /// <summary>
+    /// The edge directions of the segments into <paramref name="d"/>, <c>Segments + 1</c> long.
+    /// </summary>
+    static void Directions(int start, int end, Span<Vector2> d)
+    {
         uint accum = 0;
         for (int i = 0; i <= Segments; i++)
         {
@@ -283,15 +292,19 @@ public sealed partial class UiAlphaFan : Control
             d[i] = new Vector2(s, -c);
             accum += (uint)(end - start);
         }
-        return d;
     }
+
+    // one segment's corners, filled again for each (Godot copies them)
+    readonly Vector2[] corners = new Vector2[3], cornerUvs = new Vector2[3];
+    static readonly Color[] White = { Colors.White, Colors.White, Colors.White };
 
     public override void _Draw()
     {
         if (texture is null || Size.X <= 0 || Size.Y <= 0) return;
         var (start, end) = Range(progress, Invert, reverse);
         if (end <= start) return;
-        var dirs = Directions(start, end);
+        Span<Vector2> dirs = stackalloc Vector2[Segments + 1];
+        Directions(start, end, dirs);
         var centre = Size / 2;
         // the radius is max(width, height) in pixels from the widget's centre (position + 0.5 × size) [known: S 004cd4a0,
         // disassembly 004cd5c1..004cd5de]; the widget clips (AlphaFanPicture::Create S 004cdbe0 sets +0x120)
@@ -301,12 +314,11 @@ public sealed partial class UiAlphaFan : Control
         float r = Mathf.Max(Size.X, Size.Y);
         var tex = texture.GetSize();
         Vector2 Uv(Vector2 p) => (region.Position + p / Size * region.Size) / tex;
-        var colours = new[] { Colors.White, Colors.White, Colors.White };
         for (int i = 0; i < Segments; i++)
         {
-            var a = centre + dirs[i] * r;
-            var b = centre + dirs[i + 1] * r;
-            DrawPrimitive(new[] { centre, b, a }, colours, new[] { Uv(centre), Uv(b), Uv(a) }, texture);
+            (corners[0], corners[1], corners[2]) = (centre, centre + dirs[i + 1] * r, centre + dirs[i] * r);
+            for (int k = 0; k < corners.Length; k++) cornerUvs[k] = Uv(corners[k]);
+            DrawPrimitive(corners, White, cornerUvs, texture);
         }
     }
 }

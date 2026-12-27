@@ -15,7 +15,9 @@ namespace Sadk.Game.Screens;
 /// process and loads the ticked one (decision 2026-10-15); "Back" starts again (<c>engine.start</c>, which ends in the
 /// game's own shell when no mod enters a mode). A loaded mod that holds Harmony patches has a badge (how many, how many on
 /// simulation code) and the list of its patches under it, and a client-only mod that patches simulation code says that it
-/// counts as a simulation mod (mod-surface.md §3.2 P7, §7 decision 6; <see cref="ModSet.PatchSummaries"/>). A ticked mod the
+/// counts as a simulation mod (mod-surface.md §3.2 P7, §7 decision 6; <see cref="ModSet.PatchSummaries"/>). A loaded mod whose
+/// sources gave compiler warnings says how many and lists them (<see cref="LoadedMod.SourceWarnings"/>, mods.md §7.5), for its
+/// author: a mod in a folder alone, as nobody writes in a zip. A ticked mod the
 /// load left out (<see cref="GameMods.LeftOut"/>) keeps its tick, stands at the top of the list and says under it why it is out. The status under
 /// the list names the catalog's problems, the enabled mods that are not installed and the mods still in memory; after "Apply", the load's outcome. It holds no
 /// object of a mod, only manifests and names, so it never keeps a mod's code alive.
@@ -23,7 +25,7 @@ namespace Sadk.Game.Screens;
 public partial class ModsScreen : VBoxContainer
 {
     readonly Dictionary<string, CheckBox> boxes = new();
-    // each listed mod's text without its patch badge, and what stands under it: why it is left out, or the list of its patches
+    // each listed mod's text without its badges, and what stands under it: why it is left out, or its patches and warnings
     readonly Dictionary<string, (string Text, RichTextLabel Note)> rows = new();
     readonly RichTextLabel status = new() { CustomMinimumSize = new Vector2(0, 160), FitContent = true, SelectionEnabled = true, BbcodeEnabled = true };
 
@@ -131,12 +133,20 @@ public partial class ModsScreen : VBoxContainer
     static string Escape(string text) => text.Replace("[", "[lb]");
 
     /// <summary>
+    /// The most warnings listed under a mod; the rest is in the log.
+    /// </summary>
+    const int ListedWarnings = 10;
+
+    /// <summary>
     /// What stands under each row: why a ticked mod is left out (<see cref="LeftOutMod.Text"/>), or a loaded mod's patches
-    /// (<see cref="ModSet.PatchSummaries"/>), whose badge follows its text; a mod with neither has nothing.
+    /// (<see cref="ModSet.PatchSummaries"/>) and its sources' warnings (<see cref="LoadedMod.SourceWarnings"/>), whose badges
+    /// follow its text; a mod with none of them has nothing.
     /// </summary>
     void ShowNotes()
     {
         var summaries = GameMods.Current?.PatchSummaries().ToDictionary(s => s.Mod) ?? new Dictionary<string, ModPatchSummary>();
+        var warnings = GameMods.Current?.Mods.Where(m => m.SourceWarnings.Count > 0 && !m.Source.IsZip).ToDictionary(m => m.Id, m => m.SourceWarnings)
+                       ?? new Dictionary<string, List<Diagnostic>>();
         var leftOut = GameMods.LeftOut.ToDictionary(m => m.Id);
         foreach (var (id, (text, note)) in rows)
         {
@@ -147,17 +157,23 @@ public partial class ModsScreen : VBoxContainer
                 note.Visible = true;
                 continue;
             }
-            if (!summaries.TryGetValue(id, out var summary))
+            var row = text;
+            var lines = new List<string>();
+            if (summaries.TryGetValue(id, out var summary))
             {
-                boxes[id].Text = text;
-                note.Visible = false;
-                continue;
+                row += "  ·  " + Locale.Format("!engine.mods.patches", summary.Patches.Count, summary.SimulationCount);
+                lines.AddRange(summary.Patches.Select(p => $"[indent]{Escape(p.ToString())}[/indent]"));
+                if (summary.CountsAsSimulationMod) lines.Add($"[indent][color=orange]{Locale.Fetch("!engine.mods.patchsimmod")}[/color][/indent]");
             }
-            boxes[id].Text = text + "  ·  " + Locale.Format("!engine.mods.patches", summary.Patches.Count, summary.SimulationCount);
-            var lines = summary.Patches.Select(p => $"[indent]{Escape(p.ToString())}[/indent]").ToList();
-            if (summary.CountsAsSimulationMod) lines.Add($"[indent][color=orange]{Locale.Fetch("!engine.mods.patchsimmod")}[/color][/indent]");
+            if (warnings.TryGetValue(id, out var given))
+            {
+                row += "  ·  " + Locale.Format("!engine.mods.warnings", given.Count);
+                lines.AddRange(given.Take(ListedWarnings).Select(w => $"[indent]{Escape($"{w.Source}: {w.Message}")}[/indent]"));
+                if (given.Count > ListedWarnings) lines.Add($"[indent]{Locale.Format("!engine.mods.morewarnings", given.Count - ListedWarnings)}[/indent]");
+            }
+            boxes[id].Text = row;
             note.Text = string.Join("\n", lines);
-            note.Visible = true;
+            note.Visible = lines.Count > 0;
         }
     }
 }

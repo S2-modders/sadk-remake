@@ -1,3 +1,4 @@
+using Core.Game.Map;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
 using Core.Game.Village;
@@ -113,9 +114,19 @@ public interface IWorkBehaviour : ISlotUseCheck
 
     /// <summary>
     /// A building of <paramref name="type"/> is a mine (<c>size == 8 &amp;&amp; workingMode == 6</c>): it eats, links a
-    /// resource cell and has the mine's info box.
+    /// resource cell and has the mine's info box. The answer from the type alone, for the base game's placement classes; the
+    /// match asks with the type's class (<see cref="IsMine(BuildingDef, PlacementClass)"/>).
     /// </summary>
     bool IsMine(BuildingDef type);
+
+    /// <summary>
+    /// A building of <paramref name="type"/>, whose placement class in the match is <paramref name="plot"/>, is a mine: what the
+    /// match asks (<see cref="VillageSystem.IsMine"/>). The producing work says it of every class that is one
+    /// (<see cref="IPlacementClass.Mine"/>), a mod's too; a behaviour or a layer that answers <see cref="IsMine(BuildingDef)"/> in a
+    /// way of its own is taken at its word.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    bool IsMine(BuildingDef type, PlacementClass plot) => IsMine(type);
 
     /// <summary>
     /// The production cannot start with more than 19 animals in the anchor's block (<c>CanStartProduction</c> S 00565bd0, working
@@ -163,6 +174,33 @@ public interface IWorkBehaviour : ISlotUseCheck
     /// A scholar's building (working mode 11), with the scholar's info box.
     /// </summary>
     bool IsScholar { get; }
+
+    /// <summary>
+    /// A farm (working mode 2, <see cref="WorkBehaviourTraits.Farming"/>): its product is doubled while the blessing of the fields
+    /// runs (<c>production.productAmount</c>) and shows the blessing (<see cref="Village.Kernels.CoreGameProductBuff"/>); the
+    /// computer players place it by its fields.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool IsFarming => false;
+
+    /// <summary>
+    /// A fisher (working mode 3, <see cref="WorkBehaviourTraits.Fishing"/>), for the computer players.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool IsFishing => false;
+
+    /// <summary>
+    /// A forester (working mode 0, <see cref="WorkBehaviourTraits.Foresting"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool IsForesting => false;
+
+    /// <summary>
+    /// The worker makes the product at the workplace in the building's production cycle (working mode 6,
+    /// <see cref="WorkBehaviourTraits.Producing"/>): the computer players' working mine is a type of the mine's role that does.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool IsProducing => false;
 }
 
 /// <summary>
@@ -245,6 +283,17 @@ public abstract class WorkBehaviourLayer(IWorkBehaviour below) : Layer<IWorkBeha
     /// <inheritdoc/>
     public virtual bool IsMine(BuildingDef type) => Below.IsMine(type);
 
+    /// <summary>
+    /// The layer's own <see cref="IsMine(BuildingDef)"/> where it differs from the one below, else what the behaviour below says
+    /// of the class.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public virtual bool IsMine(BuildingDef type, PlacementClass plot)
+    {
+        bool own = IsMine(type);
+        return own != Below.IsMine(type) ? own : Below.IsMine(type, plot);
+    }
+
     /// <inheritdoc/>
     public virtual bool LimitsAnimalsInBlock => Below.LimitsAnimalsInBlock;
 
@@ -268,6 +317,22 @@ public abstract class WorkBehaviourLayer(IWorkBehaviour below) : Layer<IWorkBeha
 
     /// <inheritdoc/>
     public virtual bool IsScholar => Below.IsScholar;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsFarming => Below.IsFarming;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsFishing => Below.IsFishing;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsForesting => Below.IsForesting;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsProducing => Below.IsProducing;
 }
 
 /// <summary>
@@ -325,6 +390,10 @@ public abstract class WorkBehaviour : IWorkBehaviour
     public virtual bool IsMine(BuildingDef type) => false;
 
     /// <inheritdoc/>
+    [ModApi(Since = "0.4")]
+    public virtual bool IsMine(BuildingDef type, PlacementClass plot) => IsMine(type);
+
+    /// <inheritdoc/>
     public virtual bool LimitsAnimalsInBlock => false;
 
     /// <inheritdoc/>
@@ -347,4 +416,20 @@ public abstract class WorkBehaviour : IWorkBehaviour
 
     /// <inheritdoc/>
     public virtual bool IsScholar => false;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsFarming => false;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsFishing => false;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsForesting => false;
+
+    /// <inheritdoc/>
+    [ModApi(Since = "0.5")]
+    public virtual bool IsProducing => false;
 }

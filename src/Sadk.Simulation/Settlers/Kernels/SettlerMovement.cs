@@ -25,7 +25,8 @@ public interface IFlagQueue
     /// <summary>
     /// The queued branch of <c>SettlerMovement::Update</c> (S 00658140) once no move is running: the
     /// <see cref="SettlerMovement.FlagWaitState"/> machine (2 count ticks, more than one waiter after more than 10 ticks
-    /// starts <c>WaitForShip</c> → 3; 3 replans when <c>(idLo + tick) % 23 == 0</c> and leaves through
+    /// (<c>SettlerLimitsSection.QueueParkTicks</c>) starts <c>WaitForShip</c> → 3; 3 replans when <c>(idLo + tick) % 23 == 0</c>
+    /// (<c>QueueReplanPeriod</c>) and leaves through
     /// <c>ReturnToLogicGrid</c> → 5 when the next flag changed, → 7 when <c>WaitForShip</c> finished; 5 → 6 with a free
     /// walk (<c>astarMode</c> true) to the flag's cell; 6 → 0 and <see cref="SettlerMovement.Abort"/>).
     /// </summary>
@@ -170,10 +171,10 @@ public sealed partial class SettlerMovement : Movement
     public int WaitForShipStep { get; set; }
 
     /// <summary>
-    /// <c>+0x1cc</c>: 0 none, 2 queued, 3 parked, 4 aboard a ship, 5/6 leaving the queue, 7 done. A change calls
+    /// <c>+0x1cc</c>: where the settler stands in a flag's queue for a ship (<see cref="Kernels.FlagWaitState"/>). A change calls
     /// <see cref="Movement.Changed"/>.
     /// </summary>
-    public int FlagWaitState
+    public FlagWaitState FlagWaitState
     {
         get => flagWaitState;
         set
@@ -184,7 +185,7 @@ public sealed partial class SettlerMovement : Movement
         }
     }
 
-    int flagWaitState;
+    FlagWaitState flagWaitState;
 
     /// <summary>
     /// <c>+0x1d0</c>.
@@ -202,9 +203,9 @@ public sealed partial class SettlerMovement : Movement
     public bool IsQueued => WaitFlag >= 0;
 
     /// <summary>
-    /// Aboard: a valid ship reference and <see cref="FlagWaitState"/> 4.
+    /// Aboard: a valid ship reference and <see cref="FlagWaitState"/> <see cref="FlagWaitState.Aboard"/>.
     /// </summary>
-    public bool IsAboard => Ship >= 0 && FlagWaitState == 4;
+    public bool IsAboard => Ship >= 0 && FlagWaitState == FlagWaitState.Aboard;
 
     /// <summary>
     /// <c>SettlerMovement::IsBusy</c> S 00657570: queued, aboard, or <c>progress &gt;= 0</c>. Leaf walk movies are finished
@@ -214,6 +215,7 @@ public sealed partial class SettlerMovement : Movement
     public bool IsBusy => IsQueued || IsAboard || Interpolator.IsMoving;
 
     // SettlerMovement::ClearPosC8 S 00772f80 and StopMode40_Clear10 S 00772ff0, the prologue of every walk start
+    // [decision: closed — algorithm: the prologue every walk start of this class runs]
     void LeaveCurrentModes()
     {
         if (Fine.Moving) Fine.ClearCurrentCell();
@@ -228,6 +230,7 @@ public sealed partial class SettlerMovement : Movement
     }
 
     // StartMode1_From128 S 00772fc0 / StartMode2_From128 S 00772f90
+    // [decision: closed — algorithm: the prologue every walk start of this class runs]
     void SeatRough(PathMode mode)
     {
         HoldStep = false;
@@ -459,7 +462,7 @@ public sealed partial class SettlerMovement : Movement
 
     /// <summary>
     /// <c>SettlerMovement::BeginWaitAtFlag(flag)</c> S 006571e0, called by the flag when it links the walker into its waiter
-    /// list: the wait flag, <see cref="FlagWaitState"/> 2, <see cref="FlagWaitTicks"/> 0; a street walker remembers
+    /// list: the wait flag, <see cref="FlagWaitState.Queued"/>, <see cref="FlagWaitTicks"/> 0; a street walker remembers
     /// <see cref="StreetMode"/> 1 and leaves the street path mode; with no path mode and no fine move
     /// <see cref="StreetMode"/> becomes 0; a free walker keeps it. The parking spot (<c>FlagParking::FindFreeSpot</c>, one
     /// random draw, and <c>OccupySpot</c>) is the caller's, taken before this call as in the original.
@@ -478,13 +481,13 @@ public sealed partial class SettlerMovement : Movement
             StreetMode = 0;
         }
         FlagWaitTicks = 0;
-        FlagWaitState = 2;
+        FlagWaitState = FlagWaitState.Queued;
     }
 
     /// <summary>
     /// The movement's half of <c>SettlerMovement::DetachFromFlag</c> S 006575c0 (the flag gives the parking spot back first,
     /// <c>FlagParking::ReleaseSpot</c> S 0066d0d0): the wait flag reference cleared, parking spot and cell (−1, −1),
-    /// <see cref="FlagWaitState"/> 0.
+    /// <see cref="FlagWaitState.None"/>.
     /// </summary>
     public void DetachFromFlag()
     {
@@ -492,23 +495,23 @@ public sealed partial class SettlerMovement : Movement
         WaitFlagCell = GridCell.None;
         ParkingSpot = new FinePoint(-1, -1);
         ParkingCell = GridCell.None;
-        FlagWaitState = 0;
+        FlagWaitState = FlagWaitState.None;
     }
 
     /// <summary>
     /// <c>SettlerMovement::RecallFromParkingCell</c> S 00657330 (the call-out of <c>NavyCargo::LoadAtHarbor</c>): the parking cell
-    /// released (−1, −1; the fine spot stays taken), wait state 2 becomes 7. A parked walker's <c>WaitForShip</c> then walks
+    /// released (−1, −1; the fine spot stays taken), a queued walker is done. A parked walker's <c>WaitForShip</c> then walks
     /// back to the flag.
     /// </summary>
     public void RecallFromParkingCell()
     {
         ParkingCell = GridCell.None;
-        if (FlagWaitState == 2) FlagWaitState = 7;
+        if (FlagWaitState == FlagWaitState.Queued) FlagWaitState = FlagWaitState.Done;
     }
 
     /// <summary>
     /// The movement's half of <c>SettlerMovement::EnterShip(ship, unlinkFromFlag)</c> S 00657cd0 (the flag unlink comes first): a
-    /// running move stopped (rough or fine), the path modes left, a set stop distance cleared, <see cref="FlagWaitState"/> 4. The
+    /// running move stopped (rough or fine), the path modes left, a set stop distance cleared, <see cref="FlagWaitState.Aboard"/>. The
     /// ship reference and <see cref="StreetMode"/> are not touched: the cargo links the ship, and <c>DisembarkAt</c> restarts a
     /// street walk from the street mode.
     /// </summary>
@@ -521,7 +524,7 @@ public sealed partial class SettlerMovement : Movement
         }
         LeaveCurrentModes();
         if (HasStopDistance) ClearStopDistance();
-        FlagWaitState = 4;
+        FlagWaitState = FlagWaitState.Aboard;
     }
 
     /// <summary>

@@ -21,6 +21,7 @@ public sealed class SpeedEffectTests
         public bool Alive { get; set; } = true;
         public bool Emits { get; private set; } = true;
         public Transform3D At;
+        public double? Since;
 
         public void SetEmitting(bool on, double now)
         {
@@ -46,7 +47,7 @@ public sealed class SpeedEffectTests
         {
             Assert.Equal("SettlerSpeed", effect);
             Assert.Null(owner);
-            var h = new Handle { At = at };
+            var h = new Handle { At = at, Since = startedAt };
             Started.Add(h);
             return h;
         }
@@ -104,6 +105,20 @@ public sealed class SpeedEffectTests
         Assert.Same(particles.Started[1], fx);
         Assert.Equal(At(3), particles.Started[1].At);
         Assert.Equal(At(1), freed.At);
+    }
+
+    /// <summary>
+    /// A figure that comes into view walking: its effect has run since it walks (the original's was never stopped, and catches
+    /// its particles up when it is seen).
+    /// </summary>
+    [Fact]
+    public void AFigureThatComesIntoViewHasItsEffectSinceItWalks()
+    {
+        var particles = new FakeParticles();
+        CharacterLayer.StepSpeedEffect(particles, null, moving: true, At(1), 8.0, since: 3.0);
+        Assert.Equal(3.0, Assert.Single(particles.Started).Since);
+        CharacterLayer.StepSpeedEffect(particles, null, moving: true, At(1), 8.0);
+        Assert.Null(particles.Started[1].Since);
     }
 
     [Fact]

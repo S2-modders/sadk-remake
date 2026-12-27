@@ -235,6 +235,24 @@ public sealed class MapData : IDisposable
     /// </summary>
     public int BlockColumns => (Map.Width + BlockCells - 1) / BlockCells;
 
+    /// <summary>
+    /// The lowest and highest height sample of <see cref="Blocks"/> (map units), for a box that must hold the ground of many blocks
+    /// without asking each. Heights that change widen it (<see cref="HeightsChanged"/>) and never narrow it, so it always holds
+    /// every block and may be wider than the ground is now.
+    /// </summary>
+    public (int Low, int High) HeightRange
+    {
+        get
+        {
+            if (heightRange is { } known) return known;
+            int low = int.MaxValue, high = int.MinValue;
+            foreach (var b in Blocks) (low, high) = (Math.Min(low, b.LowestHeight), Math.Max(high, b.HighestHeight));
+            heightRange = (low, high);
+            return (low, high);
+        }
+    }
+    (int Low, int High)? heightRange;
+
     List<TerrainBlock> ComputeBlocks()
     {
         var list = new List<TerrainBlock>();
@@ -323,7 +341,11 @@ public sealed class MapData : IDisposable
         var changed = Geometry.Surface.UpdateHeights(Map.Heights, x0, y0, x1, y1);
         if (blocks is null) return changed;
         BlocksOverlapping(Map.Width, Map.Height, Map.VertexWidth, Map.VertexHeight, x0, y0, x1, y1, overlapping);
-        foreach (int i in overlapping) blocks[i] = ComputeBlock(blocks[i].X, blocks[i].Y, blocks[i].PatternIds);
+        foreach (int i in overlapping)
+        {
+            var b = blocks[i] = ComputeBlock(blocks[i].X, blocks[i].Y, blocks[i].PatternIds);
+            if (heightRange is { } r) heightRange = (Math.Min(r.Low, b.LowestHeight), Math.Max(r.High, b.HighestHeight));
+        }
         return changed;
     }
 

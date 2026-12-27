@@ -61,7 +61,7 @@ public sealed partial class GameSettings
 
     /// <summary>
     /// The settings from documents the caller provides by file name (<c>graphics.xml</c>, <c>terrain_static_data.xml</c>,
-    /// <c>map_objects.xml</c>, <c>animals.xml</c>, <c>buildings.xml</c>, <c>local_enviroment.xml</c>): the game passes its mod set's
+    /// <c>map_objects.xml</c>, <c>animals.xml</c>, <c>local_enviroment.xml</c>): the game passes its mod set's
     /// merged and patched presentation documents (<c>game/settings/&lt;name&gt;</c>). A file the function does not have (null)
     /// reads as empty, so its defaults apply; <c>Missing</c> names it. <c>gameData</c> is only for <c>Resolve</c>.
     /// <para>
@@ -85,7 +85,6 @@ public sealed partial class GameSettings
         s.ReadTerrainPatterns(Doc("terrain_static_data.xml"));
         s.ReadLandscapeElements(Doc("map_objects.xml"));
         s.ReadAnimals(Doc("animals.xml"));
-        s.ReadBuildings(Doc("buildings.xml"));
         s.ReadEnvironment(Doc("local_enviroment.xml"));
         foreach (var reader in readers ?? Array.Empty<GameSettingsSection>())
         {

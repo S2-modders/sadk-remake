@@ -50,7 +50,7 @@ public sealed partial class VillageSystem : IComponentView
 
     /// <summary>
     /// Brings a building's components in line with its type: for every component the type lists, in its order, the
-    /// building's state of that name and type is kept, a missing one made (<see cref="IComponentType.Create"/>) once the
+    /// building's state of that name and type is kept (with the type's parameters, <see cref="IComponentType.ParametersChanged"/>), a missing one made (<see cref="IComponentType.Create"/>) once the
     /// building is finished, or already on its construction site when the type asks for it
     /// (<see cref="IComponentType.OnConstructionSite"/>); a component the type no longer lists is dropped. Called where a
     /// building's construction completes, where its type changes (an upgrade), at placement and after a load; for a type

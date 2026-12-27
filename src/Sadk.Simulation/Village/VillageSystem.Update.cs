@@ -155,7 +155,7 @@ public sealed partial class VillageSystem
         UpdateDepositSearch(b);
         UpdateHuntTargetSearch(b);
         var work = WorkOf(d);
-        if (work.IsMine(d)) UpdateResourceSearch(b);
+        if (work.IsMine(d, PlotOf(d))) UpdateResourceSearch(b);
         UpdateSettlerSpawn(b);
         UpdateMilitary(b);
         if (d.Depot || d.Military.Casern) UpdateStockKeeping(b);

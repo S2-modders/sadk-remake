@@ -51,14 +51,16 @@ public sealed partial class MapViewStats : Node
     // the longest process step and the terrain's longest main-thread share of the window
     double worstProcess, worstTerrain;
     // Godot's pipeline compilations by cause (RenderingServer.RenderingInfo: while drawing, building the surface cache, loading
-    // a mesh, optimizing in the background), as counted at the last frame and at the window's start
-    readonly long[] pipelinesNow = new long[4], pipelinesAtWindow = new long[4];
+    // a mesh, optimizing in the background, drawing the interface or the display pass), as counted at the last frame and at the window's start
+    readonly long[] pipelinesNow = new long[PipelineCauses.Length], pipelinesAtWindow = new long[PipelineCauses.Length];
     bool pipelinesRead;
     static readonly RenderingServer.RenderingInfo[] PipelineCauses =
     [
         RenderingServer.RenderingInfo.PipelineCompilationsDraw, RenderingServer.RenderingInfo.PipelineCompilationsSurface,
         RenderingServer.RenderingInfo.PipelineCompilationsMesh, RenderingServer.RenderingInfo.PipelineCompilationsSpecialization,
+        RenderingServer.RenderingInfo.PipelineCompilationsCanvas,
     ];
+    const string PipelineCauseNames = "pipelines draw/surface/mesh/background/canvas=";
     TimeSpan gcPause = GC.GetTotalPauseDuration();
     int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
     long allocated = GC.GetTotalAllocatedBytes();
@@ -79,6 +81,8 @@ public sealed partial class MapViewStats : Node
         this.driver = driver;
         // after every other node's update, so a frame's sample holds the driver's advance of the same frame
         ProcessPriority = int.MaxValue - 1;
+        // from here on, before the renderer enters the tree with its nodes
+        Sadk.Presentation.Diagnostics.LookTrace.On = true;
     }
 
     /// <summary>
@@ -126,6 +130,7 @@ public sealed partial class MapViewStats : Node
     {
         RenderingServer.FramePreDraw -= OnPreDraw;
         RenderingServer.FramePostDraw -= OnPostDraw;
+        Sadk.Presentation.Diagnostics.LookTrace.On = false;
         if (frameLog is { } log)
         {
             frameLog = null;
@@ -158,14 +163,16 @@ public sealed partial class MapViewStats : Node
     /// </summary>
     public const double LongFrameMs = 50;
 
-    // a frame of LongFrameMs or more, or one in which the graphics driver built pipelines while drawing or for the surface
-    // cache (the two causes that hold a frame: a look drawn for the first time): its length, the engine's own times for it
-    // (the set-up before the views are drawn, the two views' drawing on the processor) and the pipelines built by cause.
+    // a frame of LongFrameMs or more, or one in which the graphics driver built pipelines while drawing, for the surface
+    // cache or for a canvas (the causes that hold a frame: a look drawn for the first time): its length, the engine's own times
+    // for it (the set-up before the views are drawn, the two views' drawing on the processor), the pipelines built by cause and
+    // the looks that joined the scene in it for the first time (LookTrace): the ones the pipelines were built for.
     // SLOW FRAME names the driver's share of a frame; this line the engine's, which no section of ours times
     void TakePipelines(double real, double gcMs)
     {
-        Span<long> made = stackalloc long[4];
-        for (int i = 0; i < 4; i++)
+        var looks = Sadk.Presentation.Diagnostics.LookTrace.Take();
+        Span<long> made = stackalloc long[PipelineCauses.Length];
+        for (int i = 0; i < made.Length; i++)
         {
             long total = (long)RenderingServer.GetRenderingInfo(PipelineCauses[i]);
             made[i] = total - pipelinesNow[i];
@@ -177,19 +184,23 @@ public sealed partial class MapViewStats : Node
             pipelinesNow.CopyTo(pipelinesAtWindow, 0);
             return;
         }
-        if (frameWindow.Settling || (made[0] + made[1] == 0 && real * 1000 < LongFrameMs)) return;
+        if (frameWindow.Settling || (made[0] + made[1] + made[4] == 0 && real * 1000 < LongFrameMs)) return;
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"LONG FRAME t={frameWindow.Clock:0.0}s frame={real * 1000:0.0}ms setup={RenderingServer.GetFrameSetupTimeCpu():0.0}ms")
             + string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $" main cpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()):0.0}ms mirror cpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(renderer.Environment.Mirror.GetViewportRid()):0.0}ms")
-            + $" pipelines draw/surface/mesh/background={made[0]}/{made[1]}/{made[2]}/{made[3]}"
-            + string.Create(System.Globalization.CultureInfo.InvariantCulture, $" gc={gcMs:0.0}ms"));
+            + $" {PipelineCauseNames}{made[0]}/{made[1]}/{made[2]}/{made[3]}/{made[4]}"
+            + string.Create(System.Globalization.CultureInfo.InvariantCulture, $" gc={gcMs:0.0}ms")
+            + (looks.Count == 0 ? "" : $" first looks: {string.Join("; ", looks.Take(NamedLooks))}{(looks.Count > NamedLooks ? $"; {looks.Count - NamedLooks} more" : "")}"));
     }
+
+    // how many looks a line names at most
+    const int NamedLooks = 8;
 
     // the window's pipeline compilations by cause
     string PipelinesLine()
     {
-        var line = $" pipelines draw/surface/mesh/background={pipelinesNow[0] - pipelinesAtWindow[0]}/{pipelinesNow[1] - pipelinesAtWindow[1]}/{pipelinesNow[2] - pipelinesAtWindow[2]}/{pipelinesNow[3] - pipelinesAtWindow[3]}";
+        var line = $" {PipelineCauseNames}{string.Join('/', pipelinesNow.Select((n, i) => n - pipelinesAtWindow[i]))}";
         pipelinesNow.CopyTo(pipelinesAtWindow, 0);
         return line;
     }
@@ -223,6 +234,8 @@ public sealed partial class MapViewStats : Node
         return line;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1009",
+        Justification = "a measuring run: its line is printed once a window of several frames")]
     public override void _Process(double delta)
     {
         using var timedFrame = Sadk.Presentation.Simulation.FrameProfile.Time(this, "_Process");

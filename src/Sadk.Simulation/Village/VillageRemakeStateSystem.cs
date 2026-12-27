@@ -29,6 +29,11 @@ namespace Core.Game.Village;
 /// state hash; a save without the record (one written before the marks, or while no order waited) loads with every mark
 /// clear, and the next visit of a waiting order's node announces it again.
 /// </para>
+/// <para>
+/// While a mod's <c>village.territoryRange</c> gave a building another range than the base game's, a last record follows with
+/// those ranges (<see cref="Building.RuledTerritoryRange"/>), and they enter the checksum and the state hash; a save without it
+/// loads with the base game's ranges, with which its land was taken, until a building's range is asked again.
+/// </para>
 /// </summary>
 [SimSystem(SystemId, After = "core.game.village", Before = "core.game.streetnet")]
 [SaveSection(SavePart.Extension)]
@@ -82,6 +87,53 @@ public sealed class VillageRemakeStateSystem : SimSystem, ISaveSection
         SaveJobs(w);
         SaveComponents(w);
         SaveUnservedOrders(w);
+        SaveTerritoryRanges(w);
+    }
+
+    /// <summary>
+    /// The record <c>Remake Territory Ranges</c> v0, only while some building's range is not the base game's: the count, then per
+    /// building in vector order its id and its range.
+    /// </summary>
+    void SaveTerritoryRanges(SaveWriter w)
+    {
+        if (Village is not { } village) return;
+        int n = village.Buildings.Count(b => b.RuledTerritoryRange is not null);
+        if (n == 0) return;
+        w.Section("Remake Territory Ranges", 0);
+        w.Count(n);
+        foreach (var b in village.Buildings)
+        {
+            if (b.RuledTerritoryRange is not { } range) continue;
+            w.Unique(b.Id);
+            w.Int32(range);
+        }
+    }
+
+    void LoadTerritoryRanges(SaveReader r, SaveLoad load, VillageSystem? village)
+    {
+        r.Section("Remake Territory Ranges", 0);
+        // the id record (12 + 8), the range (4)
+        for (int n = r.Count(24); n > 0; n--)
+        {
+            var id = r.Unique();
+            int range = r.Int32();
+            if (range < 0) throw r.Fail($"the territory range {range} of the building {id}");
+            if (village?.ById(id) is { } b) b.RuledTerritoryRange = range;
+            else load.Warn($"the building {id} of a saved territory range is not in the village");
+        }
+    }
+
+    // the ranges as the record holds them, without the section and the count; nothing while no building has one
+    void WriteTerritoryRanges(ChecksumWriter w)
+    {
+        if (Village is not { } village) return;
+        var buildings = village.Buildings;
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            if (buildings[i].RuledTerritoryRange is not { } range) continue;
+            w.Int64(buildings[i].Id.Value);
+            w.Int32(range);
+        }
     }
 
     /// <summary>
@@ -186,13 +238,15 @@ public sealed class VillageRemakeStateSystem : SimSystem, ISaveSection
 
     /// <summary>
     /// The step jobs (the record <c>Remake Work Jobs</c> of <see cref="Save"/>, without the section), only while a worker has
-    /// one; then the components (<see cref="WriteComponents"/>); then the orders that wait without a supplier, while some does.
+    /// one; then the components (<see cref="WriteComponents"/>); then the orders that wait without a supplier, while some does;
+    /// then the territory ranges a mod's rule gave, while a building has one.
     /// </summary>
     public override void WriteChecksum(ChecksumWriter w)
     {
         WriteJobs(w);
         WriteComponents(w, state: false);
         WriteUnservedOrders(w);
+        WriteTerritoryRanges(w);
     }
 
     /// <summary>
@@ -203,6 +257,7 @@ public sealed class VillageRemakeStateSystem : SimSystem, ISaveSection
         WriteJobs(w);
         WriteComponents(w, state: true);
         WriteUnservedOrders(w);
+        WriteTerritoryRanges(w);
     }
 
     /// <summary>
@@ -259,6 +314,7 @@ public sealed class VillageRemakeStateSystem : SimSystem, ISaveSection
         if (r.AtSection("Remake Work Jobs")) LoadJobs(r, load, village);
         if (r.AtSection("Remake Components")) LoadComponents(r, load, village);
         if (r.AtSection("Remake Unserved Orders")) LoadUnservedOrders(r, load, village);
+        if (r.AtSection("Remake Territory Ranges")) LoadTerritoryRanges(r, load, village);
     }
 
     /// <summary>

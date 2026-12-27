@@ -15,9 +15,9 @@ void vertex() {
 	v_normal_len = length(nw);
 	v_direct = original_direct(nw, v_factor, SADK_LIGHT_COLOR);
 	vec3 p = sadk_to_d3d(VERTEX);
-	p.y += 0.07 * sin(p.z * 2.0 + sadk_time * 4.0);
+	p.y += 0.07 * sin(p.z * 2.0 + sadk_sway_time * 4.0);
 	float r = 4.5, fac = 1.3, px = p.x, zr = p.z / r;
-	float c = cos(3.142 - zr - sadk_time * 0.2), sn = sin(3.142 - zr - sadk_time * 0.2) * fac;
+	float c = cos(3.142 - zr - sadk_sway_time * 0.2), sn = sin(3.142 - zr - sadk_sway_time * 0.2) * fac;
 	p.x = r + (r - px) * c;
 	p.z = (r * (1.0 / fac) - px) * sn;
 	VERTEX = sadk_from_d3d(p);

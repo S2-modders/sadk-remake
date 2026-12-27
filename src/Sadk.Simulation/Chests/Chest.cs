@@ -83,7 +83,14 @@ public sealed class Chest : MapEntity
 /// <param name="ContentKind">its <see cref="Chest.ContentKind"/></param>
 /// <param name="Cell">its cell</param>
 [ModApi]
-public sealed record ChestOpened(EntityId Chest, int Player, int ContentKind, MapPos Cell) : SimEvent;
+public sealed record ChestOpened(EntityId Chest, int Player, int ContentKind, MapPos Cell) : SimEvent
+{
+    /// <summary>
+    /// The referee's chest number (<see cref="Chest.ChestId"/>, <c>+0x28</c>), what a network match claims the chest by at the
+    /// lobby's referee (S 00782a60); 0 for a chest with goods, which has none.
+    /// </summary>
+    public uint ChestId { get; init; }
+}
 
 /// <summary>
 /// What <see cref="IChestOpenedRule"/> is asked: a chest that has just opened, its owner the player who opened it.

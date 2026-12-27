@@ -98,16 +98,17 @@ public sealed class EventInterestTests
         Type[] types = [typeof(Pang), typeof(Ping), typeof(Pong), typeof(SpeedChanged)];
         foreach (var t in types) w.Wants(t);
         int yes = 0;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            if (w.Wants<Pang>()) yes++;
-            if (w.Wants<Ping>()) yes++;
-            if (w.Wants<Pong>()) yes++;
-            if (w.Wants<SpeedChanged>()) yes++;
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+            yes = 0;
+            for (int i = 0; i < 10_000; i++)
+            {
+                if (w.Wants<Pang>()) yes++;
+                if (w.Wants<Ping>()) yes++;
+                if (w.Wants<Pong>()) yes++;
+                if (w.Wants<SpeedChanged>()) yes++;
+            }
+        }));
         Assert.Equal(20_000, yes);
     }
 }

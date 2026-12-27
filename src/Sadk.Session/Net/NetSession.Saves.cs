@@ -106,8 +106,8 @@ public sealed partial class NetSession
     /// loaded world to <see cref="ProvideMatchLoad"/>, which sends it to every player as a resync's world; the players load it between
     /// the same two net ticks (<see cref="ResyncWanted"/>) and the lockstep goes on from the save's tick. Only a save of this match's
     /// map whose humans are this match's humans (by player index) is taken: each machine loads it with its own seats. False, and
-    /// nothing held, when this peer is not the host of a running match, the save does not fit, or a resync, a reconnect or another
-    /// load is under way. A load is not one of the resyncs <see cref="NetSessionOptions.Resyncs"/> counts.
+    /// nothing held, when this peer is not the host of a running match or leaves it, the save does not fit, or a resync, a reconnect or
+    /// another load is under way. A load is not one of the resyncs <see cref="NetSessionOptions.Resyncs"/> counts.
     /// </summary>
     /// <param name="save">the save file's bytes (plain, <see cref="SaveGame.ReadPlain"/>)</param>
     /// <param name="running">the setup the host's running world was built on (<c>World.Setup</c>): a room's match has its setup from
@@ -117,7 +117,7 @@ public sealed partial class NetSession
         var (setup, _) = SaveGame.ReadStartOf(save);
         lock (sync)
         {
-            if (!IsHost || state != NetSessionState.GameRunning || matchLoad is not null || resyncHold || resyncing.Count > 0
+            if (!IsHost || state != NetSessionState.GameRunning || leaveRequested || matchLoad is not null || resyncHold || resyncing.Count > 0
                 || reconnectState != ReconnectState.None || pendingLoad is not null)
                 return false;
             if (setup?.Map is not { } map || map.ContentHash != running.Map?.ContentHash) return false;
@@ -131,7 +131,7 @@ public sealed partial class NetSession
                 uint id = description.Slots[slot].PlayerId;
                 if (id == NetIds.None || id == NetIds.Host) continue;
                 resyncing[id] = new ResyncPeer(round, id, slot);
-                SendEvent(new IntEvent(NetEventIds.ResyncHold, round), id);
+                SendEvent(new ResyncHoldEvent(round), id);
             }
             matchLoad = save;
             resyncHold = true;
@@ -146,14 +146,14 @@ public sealed partial class NetSession
     /// The host's save to load into the running match (<see cref="LoadIntoMatch"/>) and the net tick boundary the match holds at, once
     /// every player is held: the host's driver loads the save with its own seats, drives the loaded world from there
     /// (<see cref="SimHost.Resume"/> with the boundary's net tick and the loaded tick), and gives the loaded world as a save to
-    /// <see cref="ProvideMatchLoad"/>. Null while none waits.
+    /// <see cref="ProvideMatchLoad"/>. Null while none waits, and for a host that leaves (<see cref="Leave"/>).
     /// </summary>
     public (NetTickState At, byte[] Save)? MatchLoadWanted
     {
         get
         {
             lock (sync)
-                return matchLoad is { } save && resyncHold && resyncHeldAt is { } at && resyncing.Values.All(p => p.Ready) ? (at, save) : null;
+                return !leaveRequested && matchLoad is { } save && resyncHold && resyncHeldAt is { } at && resyncing.Values.All(p => p.Ready) ? (at, save) : null;
         }
     }
 

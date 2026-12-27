@@ -83,9 +83,12 @@ public static class HoverTipRules
     /// </summary>
     [ReadsWorld]
     public static HoverTip For(IWorldView world, int local, MapPos cell, EntityId settler, EntityId building, Func<EntityId, bool> drawn,
-                               Func<string, string> text, EntityId? ship = null)
+                               Func<string, string> text, EntityId? ship = null, WorldHits? hits = null)
     {
-        var q = new HoverTipQuery(world, local, cell, settler, building, ship ?? EntityId.None, drawn, text);
+        var q = new HoverTipQuery(world, local, cell, settler, building, ship ?? EntityId.None, drawn, text)
+        {
+            Hits = hits ?? new WorldHits(building, ship ?? EntityId.None, EntityId.None),
+        };
         var sources = RegistrySet.Current.Get(HoverTips.Registry).Entries;
         for (int i = 0; i < sources.Count; i++)
             if (sources[i].Value(in q) is { } tip) return tip;
@@ -110,6 +113,19 @@ public static class HoverTipRules
             SettlerType.Soldier => new HoverTip("", false, q.Settler),
             _ => HoverTip.None,
         };
+    }
+
+    /// <summary>
+    /// <c>core.game.hover.selectable</c> [the remake's own]: the tip of the object a click here would select, by its kind
+    /// (<see cref="SelectableKind.Tip"/>). The base game's kinds have none here, their tips are the sources after this one; so
+    /// with them alone nothing is asked.
+    /// </summary>
+    [ReadsWorld]
+    public static HoverTip? SelectableTip(in HoverTipQuery q)
+    {
+        if (SelectableKinds.Now.BaseOnly) return null;
+        var target = SelectionRules.Pick(q.World, q.Local, q.Cell, q.Hits, q.Drawn);
+        return SelectableKinds.Of(target)?.Tip(in q, target.Id);
     }
 
     /// <summary>
@@ -196,11 +212,11 @@ public sealed record HoverQuestion(int Local, MapPos Cell, EntityId Settler, Wor
     /// <inheritdoc/>
     public HoverAnswer Answer(IWorldView live)
     {
-        var drawn = HoverTipRules.For(live, Local, Cell, Settler, Hits.Building, static _ => true, Locale.Fetch, Hits.Ship);
+        var drawn = HoverTipRules.For(live, Local, Cell, Settler, Hits.Building, static _ => true, Locale.Fetch, Hits.Ship, Hits);
         if (Hits.Building.IsValid) return new HoverAnswer(drawn, drawn, EntityId.None);
         var candidate = SelectionRules.BuildingAtOrAdjacent(live, Cell);
         if (!candidate.IsValid) return new HoverAnswer(drawn, drawn, EntityId.None);
-        return new HoverAnswer(drawn, HoverTipRules.For(live, Local, Cell, Settler, Hits.Building, static _ => false, Locale.Fetch, Hits.Ship), candidate);
+        return new HoverAnswer(drawn, HoverTipRules.For(live, Local, Cell, Settler, Hits.Building, static _ => false, Locale.Fetch, Hits.Ship, Hits), candidate);
     }
 }
 
@@ -455,7 +471,14 @@ public sealed partial class WorldTooltip : Control
 /// <param name="Text">looks a text key up in the text tables</param>
 [ModApi(Since = "0.4")]
 public readonly record struct HoverTipQuery(IWorldView World, int Local, MapPos Cell, EntityId Settler, EntityId Building, EntityId Ship,
-                                            Func<EntityId, bool> Drawn, Func<string, string> Text);
+                                            Func<EntityId, bool> Drawn, Func<string, string> Text)
+{
+    /// <summary>
+    /// What the mouse ray hit, the objects of a mod's selectable kinds among it (<see cref="WorldHits.Of"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public WorldHits Hits { get; init; }
+}
 
 /// <summary>
 /// A source of the world hover tooltip, an entry of <see cref="HoverTips.Registry"/>: the tip when the thing it knows is under
@@ -466,8 +489,8 @@ public delegate HoverTip? HoverTipSource(in HoverTipQuery query);
 
 /// <summary>
 /// The sources of the world hover tooltip in their order (docs/remake/mods.md §14.5; <see cref="HoverTipRules"/>): core.game
-/// registers the original's five tests (<see cref="Register"/>, orders 100 to 500); a mod puts its own source between them, or
-/// replaces or wraps one by name:
+/// registers the original's five tests (<see cref="Register"/>, orders 100 to 500) and the selectable kinds' tips after the
+/// first of them; a mod puts its own source between them, or replaces or wraps one by name:
 /// <code><![CDATA[
 /// ctx.Register(HoverTips.Registry, "mymod.hover.well", (in HoverTipQuery q) => IsWell(q.World, q.Cell)
 ///     ? new HoverTip(q.Text("!mymod.well"), false, EntityId.None) : null, before: HoverTips.Flag);
@@ -490,12 +513,19 @@ public static class HoverTips
         Ship = "core.game.hover.ship", Sign = "core.game.hover.sign";
 
     /// <summary>
+    /// The name of the source of a mod's selectable kinds (<see cref="SelectableKind.Tip"/>), between the settler's and the flag's.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public const string Selectable = "core.game.hover.selectable";
+
+    /// <summary>
     /// Registers the base game's sources for <paramref name="to"/> (core.game's client entry point; a test or a tool without a
     /// client mod set for an owner of its choice).
     /// </summary>
     public static void Register(Registrar to)
     {
         to.Register<HoverTipSource>(Registry, Settler, HoverTipRules.SettlerTip, 100);
+        to.Register<HoverTipSource>(Registry, Selectable, HoverTipRules.SelectableTip, 150);
         to.Register<HoverTipSource>(Registry, Flag, HoverTipRules.FlagTip, 200);
         to.Register<HoverTipSource>(Registry, Building, HoverTipRules.BuildingTip, 300);
         to.Register<HoverTipSource>(Registry, Ship, HoverTipRules.ShipTip, 400);

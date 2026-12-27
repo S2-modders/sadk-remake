@@ -125,6 +125,8 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
     HouseDecalSet<ObjectId>? decals;
     readonly Dictionary<ObjectId, (int X, int Y)> decalBlocks = new();
     readonly List<string> decalLog = new();
+    // the particle effects of the objects whose type has one (a gate's fire)
+    ObjectEffects? effects;
     int regionBlocks = 1;
     bool blendedFoliage, useVisibility;
     // the ground's baked occlusion, told what each object occludes (renderer.md §25 item 1)
@@ -220,7 +222,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         useVisibility = renderer.Settings.ObjectVisibility;
         objectVisuals = MapObjectVisuals.Of(rc);
         visuals = new ObjectVisuals(rc, map.Settings, ShaderMap.Of(rc), objectVisuals, blendedFoliage,
-            renderer.Settings.Reflections);
+            renderer.Settings.Reflections, renderer.Display is not null);
         Root = new Node3D { Name = "Objects" };
         renderer.AddChild(Root);
         occlusion = renderer.Services.Get<Terrain.IGroundOcclusion>();
@@ -232,6 +234,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         }
         notifiers = new NotifierSet<MapObjectRecord>(RenderLayers.Objects, renderer.Environment.Sun,
             r => (WorldBoxes.Transformed(r.Transform, r.Visual!.Bounds), r.Transform.Origin.Y), Apply);
+        effects = new ObjectEffects(() => this.renderer?.Services.Get<Particles.IParticles>());
         // the harbour places' decals are drawn as the buildings': the original draws them in the same HouseDecalRenderer
         decals = new HouseDecalSet<ObjectId>(rc, map, Root, decalLog.Add);
 
@@ -276,7 +279,9 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         var sw = Stopwatch.StartNew();
         foreach (var v in visuals.BuildUnused())
         {
-            renderer.Warmup.Add(v.Mesh, RenderLayers.Objects, batched: true);
+            Sadk.Presentation.Diagnostics.LookTrace.Note("warm-up", v.Element.Name, v.Surfaces);
+            if (v.Display.Count == 0) renderer.Warmup.Add(v.Mesh, RenderLayers.Objects, batched: true);
+            else renderer.Display?.Warm(v.Display[0].Mesh.Mesh, v.Display[0].Material.GetRid(), RenderLayers.Objects);
             if (v.ShadowMesh.IsValid) renderer.Warmup.Add(v.ShadowMesh, RenderLayers.Objects, batched: true);
             Warmed++;
         }
@@ -290,11 +295,9 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
     {
         if (placer?.Place(request) is not { } o) return;
         placed++;
-        // D3DX RotationY(yaw) in the left-handed world is a turn by -yaw about Godot's y; the scale is in the model's axes
-        var basis = new Basis(Vector3.Up, -o.Yaw) * Basis.FromScale(new Vector3(o.ScaleX, o.ScaleY, o.ScaleZ));
         // an owned object (a flag) carries its owner's colour in COLOR (S 00682ca0: Player::GetColorEntry)
         Color? colour = request.Owner >= 0 && source is not null ? source.ColourOf(request.Owner) : null;
-        if (!AddObject(o.Id, o.Element, new Transform3D(basis, new Vector3(o.X, o.Y, o.Z)), $"{o.List} {o.Index}", colour,
+        if (!AddObject(o.Id, o.Element, TransformOf(o), $"{o.List} {o.Index}", colour,
             new FinePos(request.Vx, request.Vy))) return;
         var r = records[o.Id];
         r.Yaw = o.Yaw;
@@ -303,6 +306,19 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         r.TypeId = request.TypeId;
         if (hides.Count > 0) SetHidden(r, IsHidden(r));
     }
+
+    // D3DX RotationY(yaw) in the left-handed world is a turn by -yaw about Godot's y; the scale is in the model's axes
+    static Transform3D TransformOf(PlacedObject o) =>
+        new(new Basis(Vector3.Up, -o.Yaw) * Basis.FromScale(new Vector3(o.ScaleX, o.ScaleY, o.ScaleZ)), new Vector3(o.X, o.Y, o.Z));
+
+    /// <summary>
+    /// Where and how the next object the layer places would stand if it were <paramref name="element"/> at a vertex: its place on the
+    /// ground (or the water), the turn and the scales of the draws it would take, which stay untaken (<see cref="MapObjectPlacer.Peek"/>).
+    /// Null for an unknown element, one that is never drawn, and before a map is shown.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Transform3D? NextAt(string element, FinePos vertex) =>
+        placer?.Peek(element, vertex.X, vertex.Y) is { MeshNone: false } o ? TransformOf(o) : null;
 
     // a placed object turned to the direction the map gives it, or back to its draw's: its instance alone changes
     void Turn(ObjectId id, int? direction)
@@ -339,6 +355,8 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         occlusion = null;
         if (fog is not null) fog.Changed -= FogChanged;
         fog = null;
+        effects?.Clear();
+        effects = null;
         decals?.Clear();
         decals = null;
         decalBlocks.Clear();
@@ -372,11 +390,13 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
     public void Frame(double delta)
     {
         if (renderer is null || map is null) return;
+        decals?.Follow();
         long start = Stopwatch.GetTimestamp();
         var scenario = renderer.GetWorld3D().Scenario;
         notifiers?.Frame(scenario);
         SortBlended(-renderer.Camera.GlobalTransform.Basis.Z);
         impostors?.Frame();
+        effects?.Update(fog);
         Band();
         foreach (var b in batches.Values)
         {
@@ -446,6 +466,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
             var (split, triangles) = decals.Split;
             lines.Add($"  ground decals: {decals.Count} objects with one, {split} meshes of {triangles} triangles");
         }
+        if (effects is { Count: { All: > 0 } burning }) lines.Add($"  effects: {burning.Burning} of {burning.All} objects with one burn");
         if (impostors is not null)
         {
             var (made, waiting, ms, mb) = impostors.State;
@@ -453,6 +474,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
                       + (band.Scale > 0 ? $", from {band.Scale:0} × an element's texel" : ", off"));
             foreach (var l in impostors.Log) lines.Add("  " + l);
         }
+        foreach (var l in objectVisuals?.Problems ?? []) lines.Add("  " + l);
         foreach (var l in Log) lines.Add("  " + l);
         foreach (var l in decalLog) lines.Add("  " + l);
     }
@@ -668,6 +690,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         // Harborplace::ctor S 006db7a0: the decal is added with the instance, at its world matrix, mesh or not
         if (objectVisuals?.GroundDecalOf(e?.Type) is { } decal && decals?.Add(id, decal, transform) == true)
             decalBlocks[id] = BlockOf(vertex, transform.Origin);
+        if (objectVisuals?.EffectOf(e?.Type) is { } effect) effects?.Add(id, effect, CentreOf(r), BlockOf(vertex, transform.Origin));
         return true;
     }
 
@@ -682,6 +705,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         occlusion?.RemoveOccluder(new(OcclusionSource, id.Entity, id.Sub));
         // Harborplace::dtor S 006db700: the decal goes with the instance
         if (decals?.Remove(id) == true) decalBlocks.Remove(id);
+        effects?.Remove(id);
         Release(id);
         regionsDirty = true;
         return true;
@@ -713,8 +737,13 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
         Occlude(r);
         // a moved object's decal follows it (Harborplace::UpdateGroundHeight S 006db8d0 lays it again at the new matrix)
         if (relayDecals) decals?.Relay(id, transform);
+        if (effects?.Has(id) == true) effects.Move(id, CentreOf(r), BlockOf(null, transform.Origin));
         return true;
     }
+
+    // the centre of the object's world box (GetWorldBounds, AABB::GetCenter in S 006dc310), its place without a mesh
+    static Vector3 CentreOf(MapObjectRecord r) =>
+        r.Visual is { } v ? WorldBoxes.Transformed(r.Transform, v.Bounds).GetCenter() : r.Transform.Origin;
 
     /// <summary>
     /// Changes an object's instance data (renderer.md §7.4).
@@ -953,7 +982,7 @@ public sealed class ObjectLayer : IMapLayer, IMapChangeListener, IObjectPlaces
     {
         if (!batches.TryGetValue((v, region, shadow), out var b))
         {
-            batches[(v, region, shadow)] = b = new ObjectBatch(v, region, shadow, map!.Geometry.FogBlocksAt)
+            batches[(v, region, shadow)] = b = new ObjectBatch(v, region, shadow, map!.Geometry.FogBlocksAt, renderer!.Display)
                 { ShadowsAllowed = ShadowsAllowed };
             if (!shadow && impostors?.Of(v) is { } imp)
             {

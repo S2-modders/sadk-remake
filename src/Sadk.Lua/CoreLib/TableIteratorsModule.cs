@@ -21,9 +21,13 @@ namespace MoonSharp.Interpreter.CoreLib
 		{
 			DynValue table = args[0];
 
-			DynValue meta = executionContext.GetMetamethodTailCall(table, "__ipairs", args.GetArray());
+			DynValue meta = executionContext.GetMetamethod(table, "__ipairs");
 
-			return meta ?? DynValue.NewTuple(DynValue.NewCallback(__next_i), table, DynValue.NewNumber(0));
+			if (meta != null)
+				return DynValue.NewTailCallReq(meta, args.GetArray());
+
+			// Sadk.Lua fork: the script's one iterator function, as in Lua (upstream: a new one per call)
+			return DynValue.NewTuple(executionContext.GetScript().IndexIterator, table, DynValue.NewNumber(0));
 		}
 
 		// pairs (t)
@@ -38,9 +42,13 @@ namespace MoonSharp.Interpreter.CoreLib
 		{
 			DynValue table = args[0];
 
-			DynValue meta = executionContext.GetMetamethodTailCall(table, "__pairs", args.GetArray());
+			DynValue meta = executionContext.GetMetamethod(table, "__pairs");
 
-			return meta ?? DynValue.NewTuple(DynValue.NewCallback(next), table);
+			if (meta != null)
+				return DynValue.NewTailCallReq(meta, args.GetArray());
+
+			// Sadk.Lua fork: the script's one iterator function, as in Lua (upstream: a new one per call)
+			return DynValue.NewTuple(executionContext.GetScript().KeyIterator, table);
 		}
 
 		// next (table [, index])

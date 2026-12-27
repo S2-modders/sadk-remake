@@ -292,9 +292,10 @@ public abstract partial class Settler : SettlerCore, IListedSettler, ISettlerVie
     /// <list type="bullet">
     /// <item>state 0: <c>LeaveBuilding</c> finished → 1;</item>
     /// <item>state 3: <c>LeaveMap</c> finished → the owner's nearest building of the home list (casern for soldiers, else
-    /// depot) by distance without limit; within hex distance 2 of its anchor → 2 (entered), else <see cref="StartDying"/>;</item>
-    /// <item>state 5: the timer ran out → 6 (dead); else when exactly 14.0 ticks have passed (float32 <c>total − remaining</c>)
-    /// and the configured skeleton doodad exists, the doodad is added at the settler's fine position (the fine mover's
+    /// depot) by distance without limit; within hex distance 1 of its anchor (<see cref="SettlerLimitsSection.HomeReach"/>) → 2
+    /// (entered), else <see cref="StartDying"/>;</item>
+    /// <item>state 5: the timer ran out → 6 (dead); else when exactly 14 ticks (<see cref="SettlerLimitsSection.SkeletonTick"/>)
+    /// have passed (float32 <c>total − remaining</c>) and the configured skeleton doodad exists, the doodad is added at the settler's fine position (the fine mover's
     /// position in fine mode, else the cell's centre) unless a doodad is there.</item>
     /// </list>
     /// </summary>
@@ -310,7 +311,7 @@ public abstract partial class Settler : SettlerCore, IListedSettler, ISettlerVie
                     State = SettlerStates.Dead;
                     return;
                 }
-                if (Timer.Total - Timer.Remaining == 14.0f && System.SkeletonDoodad is { } skeleton)
+                if (Timer.Total - Timer.Remaining == System.Config.Settlers.SkeletonTick && System.SkeletonDoodad is { } skeleton)
                 {
                     var at = Movement.Fine.Moving ? MapGrid.Of(Movement.Fine.CurrentPos) : MapGrid.Of(Movement.World.Grid.CenterOf(Movement.Cell));
                     var doodads = System.World.System<DoodadSystem>();
@@ -320,7 +321,7 @@ public abstract partial class Settler : SettlerCore, IListedSettler, ISettlerVie
             case SettlerStates.GoingHome:
                 if (!LeaveMap.Update()) return;
                 var home = System.FindHome(this, HomeSearchSite.Arrived, Cell, -2, HomeSearch.ByDistance);
-                if (home.Found && HexGrid.Distance(home.Anchor, Cell) < 2) State = SettlerStates.Entered;
+                if (home.Found && HexGrid.Distance(home.Anchor, Cell) <= System.Config.Settlers.HomeReach) State = SettlerStates.Entered;
                 else StartDying();
                 break;
             case SettlerStates.LeavingBuilding:
@@ -444,6 +445,7 @@ public abstract partial class Settler : SettlerCore, IListedSettler, ISettlerVie
     /// base's): the carrier's jobs (<c>Carrier::dtor</c> S 0065afb0), the soldier's (<c>Soldier::dtor</c> S 0065a4e0), the
     /// builder's ship link (<c>Constructor::dtor</c> S 0065e600); nothing for the others. The base's part follows (the carried
     /// package discarded, the home, workplace and flag-queue links released).
+    /// [decision: closed — the class's own links, released under SettlerSystem.RemoveSettler, which a mod calls; the moment is EntityRemoved]
     /// </summary>
     internal virtual void DestroyClass() { }
 

@@ -142,46 +142,55 @@ public interface ILuaTable
 [ModApi]
 public readonly struct LuaArgs
 {
-    readonly object?[] values;
+    readonly object?[]? values;
+
+    /// <summary>
+    /// The arguments as the interpreter's own values, converted when they are read: a call allocates the one array and
+    /// no box per number.
+    /// </summary>
+    readonly DynValue[]? lua;
+    readonly LuaState? state;
 
     public LuaArgs(object?[] values) => this.values = values;
 
-    public int Count => values.Length;
+    internal LuaArgs(DynValue[] lua, LuaState state)
+    {
+        this.lua = lua;
+        this.state = state;
+    }
 
-    public object? Raw(int i) => i < values.Length ? values[i] : null;
+    public int Count => lua?.Length ?? values!.Length;
 
-    public bool IsNil(int i) => Raw(i) is null;
+    public object? Raw(int i) => lua is not null
+        ? i < lua.Length ? LuaValues.ToPlain(lua[i], state!) : null
+        : i < values!.Length ? values[i] : null;
+
+    public bool IsNil(int i) => lua is not null ? i >= lua.Length || lua[i].IsNil() : Raw(i) is null;
 
     /// <summary>
     /// <c>Lua_ToInt</c>: a number truncated toward zero (out of range: <c>int.MinValue</c>, the x86 "integer indefinite"); a
     /// numeric string as its number; nil, booleans, tables and other strings are 0.
     /// </summary>
-    public int Int(int i) => Raw(i) switch
-    {
-        double d => Truncate(d),
-        string s when TryNumber(s, out var d) => Truncate(d),
-        _ => 0,
-    };
+    public int Int(int i) => Number(i, out var d) ? Truncate(d) : 0;
 
     /// <summary>
     /// <c>Lua_ToFloat</c>: the number as single precision; non-numbers 0.
     /// </summary>
-    public float Float(int i) => Raw(i) switch
-    {
-        double d => (float)d,
-        string s when TryNumber(s, out var d) => (float)d,
-        _ => 0f,
-    };
+    public float Float(int i) => Number(i, out var d) ? (float)d : 0f;
 
     /// <summary>
     /// <c>Lua_ToBool</c>: only nil and false are false; <b>0 is true</b>.
     /// </summary>
-    public bool Bool(int i) => Raw(i) switch
+    public bool Bool(int i)
     {
-        null => false,
-        bool b => b,
-        _ => true,
-    };
+        if (lua is not null) return !IsNil(i) && (lua[i].Type != DataType.Boolean || lua[i].Boolean);
+        return Raw(i) switch
+        {
+            null => false,
+            bool b => b,
+            _ => true,
+        };
+    }
 
     /// <summary>
     /// A string; a number is formatted with <c>%.14g</c>. [deviation: crash]: nil is a Lua error where the original crashes.
@@ -195,6 +204,35 @@ public readonly struct LuaArgs
     };
 
     public ILuaTable? Table(int i) => Raw(i) as ILuaTable;
+
+    /// <summary>
+    /// The argument as a number: itself, or what a numeric string says; false for everything else.
+    /// </summary>
+    bool Number(int i, out double number)
+    {
+        if (lua is not null)
+        {
+            if (i < lua.Length && lua[i].Type == DataType.Number)
+            {
+                number = lua[i].Number;
+                return true;
+            }
+            if (i < lua.Length && lua[i].Type == DataType.String) return TryNumber(lua[i].String, out number);
+        }
+        else
+        {
+            switch (Raw(i))
+            {
+                case double d:
+                    number = d;
+                    return true;
+                case string s:
+                    return TryNumber(s, out number);
+            }
+        }
+        number = 0;
+        return false;
+    }
 
     static int Truncate(double d) => double.IsNaN(d) || d >= 2147483648.0 || d < -2147483648.0 ? int.MinValue : (int)Math.Truncate(d);
 
@@ -213,23 +251,63 @@ public readonly struct LuaArgs
 [ModApi]
 public readonly struct LuaResult
 {
-    public object?[] Values { get; }
+    /// <summary>
+    /// What the result holds: a single number or boolean stays unboxed until somebody asks for <see cref="Values"/>.
+    /// </summary>
+    internal enum Shape : byte
+    {
+        None,
+        Number,
+        Boolean,
+        String,
+        Many,
+    }
 
-    LuaResult(object?[] values) => Values = values;
+    readonly double number;
+    readonly object? reference;
 
-    public static LuaResult None { get; } = new(Array.Empty<object?>());
+    LuaResult(Shape kind, double number, object? reference)
+    {
+        Kind = kind;
+        this.number = number;
+        this.reference = reference;
+    }
 
-    public static LuaResult Of(int v) => new(new object?[] { (double)v });
-    public static LuaResult Of(float v) => new(new object?[] { (double)v });
-    public static LuaResult Of(double v) => new(new object?[] { v });
-    public static LuaResult Of(bool v) => new(new object?[] { v });
-    public static LuaResult Of(string? v) => new(new object?[] { v });
+    internal Shape Kind { get; }
+
+    internal double AsNumber => number;
+
+    internal bool AsBoolean => number != 0;
+
+    internal string? AsString => (string?)reference;
+
+    public object?[] Values => Kind switch
+    {
+        Shape.Number => new object?[] { number },
+        Shape.Boolean => new object?[] { AsBoolean },
+        Shape.String => new[] { reference },
+        Shape.Many => (object?[])reference!,
+        _ => Array.Empty<object?>(),
+    };
+
+    public static LuaResult None => default;
+
+    public static LuaResult Of(int v) => new(Shape.Number, v, null);
+    public static LuaResult Of(float v) => new(Shape.Number, v, null);
+    public static LuaResult Of(double v) => new(Shape.Number, v, null);
+    public static LuaResult Of(bool v) => new(Shape.Boolean, v ? 1 : 0, null);
+    public static LuaResult Of(string? v) => new(Shape.String, 0, v);
 
     /// <summary>
     /// Several values: positions as two integers <c>x, y</c>, and the like.
     /// </summary>
-    public static LuaResult Many(params object?[] values) =>
-        new(values.Select(v => v switch { int i => (object?)(double)i, float f => (double)f, _ => v }).ToArray());
+    public static LuaResult Many(params object?[] values)
+    {
+        var plain = new object?[values.Length];
+        for (int i = 0; i < plain.Length; i++)
+            plain[i] = values[i] switch { int n => (double)n, float f => (double)f, var v => v };
+        return new LuaResult(Shape.Many, 0, plain);
+    }
 }
 
 /// <summary>

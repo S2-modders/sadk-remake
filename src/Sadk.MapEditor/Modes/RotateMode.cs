@@ -38,8 +38,6 @@ public sealed class RotateMode : EditorMode
     MapTurn? turn;
     bool held;
     MapCopy? source;
-    // six or three players, kept between sessions and runs (Keep)
-    static int sectorCount = 6;
     OptionButton? sectors;
     readonly List<CheckBox> targetBoxes = new();
     VBoxContainer? targetsBox;
@@ -49,7 +47,7 @@ public sealed class RotateMode : EditorMode
     /// the options Copy, Rotate and Mirror share (<see cref="EditorSettings.KeepPaste"/>).
     /// </summary>
     internal static void Keep(EditorContext c) =>
-        c.Memory.Keep("rotate.players", () => sectorCount, v => sectorCount = v is 3 ? 3 : 6);
+        c.Memory.Keep("rotate.players", () => c.Choices.RotatePlayers, v => c.Choices.RotatePlayers = v);
 
     public RotateMode(EditorContext context) : base(context)
     {
@@ -96,10 +94,9 @@ public sealed class RotateMode : EditorMode
         double side = t.Size / Math.Cos(Math.PI / 6);
         int n = Math.Clamp((int)Math.Ceiling(side / 4), 1, 48);
         int m = t.Step;
-        var mesh = new ImmediateMesh();
+        var mesh = new MarkMesh();
         var outline = new List<(Vector3, Vector3)>();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, GroundMarks.Material(onTop: true));
-        bool any = false;
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, onTop: true);
         for (int k = 0; k < t.Sectors; k++)
         {
             var colour = k == 0 ? Source with { A = GroundMarks.InsideAlpha }
@@ -125,7 +122,6 @@ public sealed class RotateMode : EditorMode
                                 mesh.SurfaceSetColor(colour);
                                 mesh.SurfaceAddVertex(p);
                             }
-                        any = true;
                     }
                 if (k != 0) continue;
                 for (int i = 0; i < n; i++)
@@ -136,12 +132,10 @@ public sealed class RotateMode : EditorMode
                 }
             }
         }
-        if (!any)
-            for (int i = 0; i < 3; i++) mesh.SurfaceAddVertex(c);
         mesh.SurfaceEnd();
         if (outline.Count > 0)
         {
-            mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, GroundMarks.Material(onTop: true));
+            mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, onTop: true);
             foreach (var (a, b) in outline)
             {
                 mesh.SurfaceSetColor(Source);
@@ -151,7 +145,7 @@ public sealed class RotateMode : EditorMode
             }
             mesh.SurfaceEnd();
         }
-        return new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return mesh.Instance();
     }
 
     public override Control? Options()
@@ -162,12 +156,12 @@ public sealed class RotateMode : EditorMode
         sectors = new OptionButton();
         sectors.AddItem(Locale.Fetch("!core.mapeditor.rotate.six"), 6);
         sectors.AddItem(Locale.Fetch("!core.mapeditor.rotate.three"), 3);
-        sectors.Select(sectors.GetItemIndex(sectorCount));
+        sectors.Select(sectors.GetItemIndex(Context.Choices.RotatePlayers));
         sectors.ItemSelected += i =>
         {
             int count = sectors.GetItemId((int)i);
             if (turn is not null) turn.Sectors = count;
-            sectorCount = count;
+            Context.Choices.RotatePlayers = count;
             source = null;
             ShowSource();
             FillTargets();
@@ -199,8 +193,8 @@ public sealed class RotateMode : EditorMode
         if (targetsBox is null) return;
         foreach (var b in targetBoxes) b.QueueFree();
         targetBoxes.Clear();
-        int step = 6 / sectorCount;
-        for (int k = 1; k < sectorCount; k++)
+        int step = 6 / Context.Choices.RotatePlayers;
+        for (int k = 1; k < Context.Choices.RotatePlayers; k++)
         {
             int index = k;
             var b = OptionRows.Check(string.Format(Locale.Fetch("!core.mapeditor.rotate.target"), k * step * 60),
@@ -247,7 +241,7 @@ public sealed class RotateMode : EditorMode
         bool wasHeld = held;
         if (turn is null)
         {
-            turn = new MapTurn { Centre = p.Cell.SampleVertex, Sectors = sectorCount };
+            turn = new MapTurn { Centre = p.Cell.SampleVertex, Sectors = Context.Choices.RotatePlayers };
             for (int k = 1; k < targetBoxes.Count + 1; k++) turn.Targets[k] = targetBoxes[k - 1].ButtonPressed;
             held = false;
             Context.Say("!core.mapeditor.rotate.centre");

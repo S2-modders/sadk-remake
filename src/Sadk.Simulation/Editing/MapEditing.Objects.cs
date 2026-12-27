@@ -107,12 +107,33 @@ public sealed partial class MapEditing
     /// </summary>
     /// <param name="cell">the cell</param>
     /// <param name="type">the deposit's type, or null for one of any type (every vertex it could be drawn at is tested)</param>
-    public bool CanPlaceDepositOnLand(MapPos cell, DepositDef? type)
+    public bool CanPlaceDepositOnLand(MapPos cell, DepositDef? type) => CanPlaceDepositOnLand(cell, type, 0);
+
+    bool CanPlaceDepositOnLand(MapPos cell, DepositDef? type, uint without)
     {
         if (!Settle() || !Map.InMap(cell) || Map.ObjectAt(cell, EntityKind.Flag).IsValid) return false;
         uint taken = GridBits.Street | GridBits.Deposit | GridBits.Building | GridBits.LogicObject | GridBits.Harbour;
-        return (Map.GridStateAt(cell) & taken) == 0 && WhyNotDeposit(cell, type) is null;
+        return (Map.GridStateAt(cell) & ~without & taken) == 0 && WhyNotDeposit(cell, type) is null;
     }
+
+    /// <summary>
+    /// <see cref="CanPlaceDeposit"/> once the deposit of the cell is taken away (Add with "allow replacements"): the bit that deposit
+    /// holds (0x80, <c>Deposit::dtor</c> S 005430a0) is not asked. The same answer without a deposit there.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool CanReplaceDeposit(MapPos cell, RegistryEntry type)
+    {
+        if (!Settle() || type.Definition is not DepositDef def || !Map.InMap(cell)) return false;
+        uint without = resources.DepositAt(cell) is null ? 0 : GridBits.Deposit;
+        return DepositsOnAnyLand ? CanPlaceDepositOnLand(cell, def, without) : resources.CanPlaceDepositWithout(cell, def, without);
+    }
+
+    /// <summary>
+    /// The vertex <see cref="AddDeposit"/> would draw a deposit of the type at now, on the cell
+    /// (<see cref="ResourceSystem.NextVertexOf"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public FinePos NextDepositVertex(RegistryEntry type, MapPos cell) => resources.NextVertexOf(type, cell);
 
     /// <summary>
     /// Why the ground of a cell cannot carry a deposit, by the rule <see cref="CanPlaceDepositOnLand(MapPos, DepositDef?)"/> asks (it
@@ -175,11 +196,23 @@ public sealed partial class MapEditing
     /// nothing of the ground: every doodad goes into the water too (the maintainer's tester, 2026-12-16: water plants, ice floes,
     /// stones on the sea floor).
     /// </summary>
-    public bool CanPlaceDoodad(RegistryEntry type, FinePos at)
+    public bool CanPlaceDoodad(RegistryEntry type, FinePos at) => CanPlaceDoodad(type, at, replace: false);
+
+    /// <summary>
+    /// <see cref="CanPlaceDoodad(RegistryEntry, FinePos)"/> once the doodad of the place (<see cref="DoodadAt"/>) is taken away (Add with
+    /// "allow replacements"). The same answer without a doodad there.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool CanReplaceDoodad(RegistryEntry type, FinePos at) => CanPlaceDoodad(type, at, replace: true);
+
+    bool CanPlaceDoodad(RegistryEntry type, FinePos at, bool replace)
     {
         if (!Settle() || type.Definition is not DoodadDef def || !Map.InVertexGrid(at)) return false;
-        if (def.Blocking && doodads.FindAtCell(HexGrid.NearestCell(at, Map.Width, Map.Height), def.Type) is not null) return false;
-        return doodads.FindAt(def.Blocking ? HexGrid.NearestCell(at, Map.Width, Map.Height).SampleVertex : at) is null;
+        var cell = HexGrid.NearestCell(at, Map.Width, Map.Height);
+        var v = def.Blocking ? cell.SampleVertex : at;
+        var gone = replace ? doodads.FindAt(v) : null;
+        if (def.Blocking && doodads.FindOtherAtCell(cell, def.Type, gone) is not null) return false;
+        return doodads.FindOtherAt(v, gone) is null;
     }
 
     /// <summary>
@@ -194,6 +227,21 @@ public sealed partial class MapEditing
     /// and the cell walkable.
     /// </summary>
     public bool CanPlaceSpawn(MapPos cell) => Map.InMap(cell) && World.System<SpawnPointSystem>().FindSpawnAt(cell) is null && IsWalkable(cell);
+
+    /// <summary>
+    /// <see cref="CanPlaceSpawn"/> once the spawn point and the deposit of the cell are taken away (Add with "allow replacements"): the
+    /// cell walkable (<see cref="IsWalkable"/>) without the bits they hold (a spawn point 0x400, a blocking deposit 0x1). The
+    /// same answer with neither there.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool CanReplaceSpawn(MapPos cell)
+    {
+        if (!Settle() || !Map.InMap(cell)) return false;
+        uint without = World.System<SpawnPointSystem>().FindSpawnAt(cell) is null ? 0 : GridBits.LogicObject;
+        if (resources.DepositAt(cell) is { Type.Definition: DepositDef { Blocking: true } }) without |= GridBits.Blocked;
+        uint closed = GridBits.Blocked | GridBits.Water | GridBits.Cliff | GridBits.Building | GridBits.LogicObject;
+        return (Map.GridStateAt(cell) & ~without & closed) == 0;
+    }
 
     /// <summary>
     /// The ambient tool's rule (S 00604dd0 mode 13): no ambient on the cell (<c>NLogic::Ambients::FindAt</c> S 00536590).

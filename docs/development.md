@@ -22,7 +22,7 @@ and why: [design-principles.md](design-principles.md).
 | `src/Sadk.MainMenu/` | `core.mainmenu`, the main menu (namespace `Core.MainMenu`); an assembly of its own, since each assembly belongs to one mod id. |
 | `src/Sadk.MapEditor/` | `core.mapeditor`, the map editor (namespace `Core.MapEditor`, docs/remake/map-editor.md); its set-up mode lives in core.game's simulation (`src/Sadk.Simulation/Editing/`, `Core.Game.Editing`). |
 | `src/Base/` | The built-in mods' data, `core.game/`, `core.mainmenu/` and `core.mapeditor/` (`mod.xml`, `intents.xml`, `assets/`), copied into the game folder's `base/` and next to the headless runner. Their assets are mod layers directly above the installation and below every other mod; their ids, intents, settings and text keys are those of the mods they were. |
-| `src/Mods/` | The mods that ship with the game, built into `src/Sadk.Game/mods/` (`src/Sdk/README.md` "Mods that already exist" says what each does): the gameplay mods `Alchemy`, `AntiStall`, `Archery`, `BalancePatch`, `BuilderProfession`, `FirstPerson`, `Fleet`, `GarrisonSlots`, `Guild`, `Heralds`, `HighestFirst`, `Hill`, `HumanWave`, `NavalCombatFix`, `Salzfeld` (a building in XML whose worker runs the step list, with a simulation assembly against core.game), `ScotsRoads`, `WarehouseBan`, each off until ticked on the Mods screen (a release ships those of the accessibility rounds as source mods, `tools/export-game.sh`); `Tools.AssetBrowser` (the asset browser), on by default; each project imports the SDK's `src/Sdk/Mod.props`, as a mod outside the repository does (a mod of data alone sets `ModHasCode` false; none at present). |
+| `src/Mods/` | The mods that ship with the game, built into `src/Sadk.Game/mods/` (`src/Sdk/README.md` "Mods that already exist" says what each does): the gameplay mods `Alchemy`, `AntiStall`, `Archery`, `BalancePatch`, `BuilderProfession`, `FirstPerson`, `Fleet`, `GarrisonSlots`, `Guild`, `Heralds`, `HighestFirst`, `Hill`, `HumanWave`, `NavalCombatFix`, `Salzfeld` (a building in XML whose worker runs the step list, with a simulation assembly against core.game), `ScotsRoads`, `WarehouseBan`, each off until ticked on the Mods screen (a release ships those of the accessibility rounds as source mods, `tools/export-game.sh`); `Tools.AssetBrowser` (the asset browser), on by default; each project imports the SDK's `src/Sdk/Mod.props`, as a mod outside the repository does (a mod of data alone sets `ModHasCode` false: `BalancePatch`). |
 | `src/Sdk/` | The mod SDK shipped in the game's `sdk/` folder: `Mod.props` (the one set of build rules of every mod, in a game folder and in this repository), `README.md` (the guide by mechanism, its examples kept equal to built mods by `GuideExcerptTests`), `surface.md` (the marked surface by mechanism, generated), `definitions.md` (every definition field, generated), `api/` (the baseline `modapi.txt`, `breaking.md`, `migrating-0.4.md`: what a mod of 0.3 changes, by symptom), an example mod. |
 | `src/Sadk.Headless/` | Command line without Godot: `convert`, `check`, `verify`, `compare`, `validate-mods`, `reference`, `replay`, `world`, `audit`, `defs` (the reference for modders, mods.md §14.1; `--guide=src/Sdk/definitions.md` after a change to a definition type). |
 | `src/Sadk.Audit/` | The accessibility audit (`Sadk.Headless audit [--out=<file>] [--format=md\|json]`, `docs/remake/mods.md` §14.4): compiles the repository's projects from their sources with Roslyn and lists where the base game does something a mod could not (cross-system non-public calls, closed dispatch over content, sealed and static extension points, entity state, fixed limits, unmarked members the repository's mods use, the events with their emitters and handlers); `tests/Sadk.Tests/Repository/AuditTests.cs` checks known cases. A project's role comes from its MSBuild property `SadkAuditRole` (`Engine`: read for marks, events and as callees; `BaseGame`: audited; `Mod`: what it calls is the surface mods use), set in its project file, in `src/Mods/Mod.props` for the shipped mods or in `tests/TestMods/Directory.Build.props`; a project without one is not read. Its Roslyn is the source-mod compiler's (5.9); the Roslyn components stay on 4.12. |
@@ -49,6 +49,11 @@ concrete type over an interface nothing plugs into, no constant array per call, 
 does it, one lookup instead of two, ...) into warnings for the repository's own code (the vendored `src/Sadk.Lua` keeps
 upstream's; the tests leave out CA1859 and CA1861), and the build stays free of those too: a hit is fixed, or suppressed in
 place with its reason where the interface is the point (the presentation's views of the world).
+The other performance rules stay out of the set: CA1814 (the two-dimensional arrays of `NeedIndex` and the village's orders,
+asked in ticks, were slower flattened: 202 against 144 ns per sweep), CA1822 (about 290 members that could be static, no
+measurable gain), CA1815 and CA1819 (value types without equality, array properties: design). What allocates most gives no
+warning in a build (lists made with LINQ, a `SortedDictionary`'s enumerator, closures); the hot-path rules below and an
+allocation trace find it.
 
 **Open by default.** core.game's simulation is built with `src/Sadk.Analyzers`' `OpenByDefaultAnalyzer` (wired in
 `Directory.Build.props` for a project that sets `SadkOpenByDefault` to true): a method that cites the original (`S
@@ -85,8 +90,8 @@ strings to look up the same labels every frame. `src/Sadk.Analyzers`' `HotPathAn
 - SADK1011: reflection (`System.Type`'s and `System.Reflection`'s methods, `Activator`, `Enum.GetValues`).
 
 The lambdas and local functions inside a hot member are part of it; the methods it calls are not, so a method a hot path calls
-every time carries the mark itself. A throw path (a `throw`, a block that ends in one), code under `#if DEBUG` and the
-arguments of a `[Conditional]` call are not checked. A warning that is acceptable where it stands is suppressed with its
+every time carries the mark itself. A throw path (a `throw`, a block that ends in one), code under `#if DEBUG`, the arguments
+of a `[Conditional]` call and what `??=` makes once and keeps in a field or a property are not checked. A warning that is acceptable where it stands is suppressed with its
 reason, `[SuppressMessage("Sadk.HotPath", "SADK1009", Justification = "…")]` or `#pragma warning disable SADK1009 // …` (the
 reason after it on the line, `#pragma warning restore` after the line); a suppression of one of these rules without a reason
 is the warning SADK1012. The rules are warnings: the editor and the build log show them and the build does not fail on them;
@@ -369,7 +374,8 @@ WAYLAND_DISPLAY=wayland-sadk godot --display-driver wayland --path src/Sadk.Game
     -- --install=$HOME/sadk_game --no-border-scroll --script=flow.txt
 ```
 
-The exit code of the check (`tools.assetbrowser.check?quit=true`) is 0 when every asset loaded. The mode `core.game.match` builds a free game's world from a map in the tick
+The exit code of the check (`tools.assetbrowser.check?quit=true`) is 0 when every asset loaded; it opens every map package
+and loads its environment, script, preview and texts, but does not parse the map's world: headless `verify` does. The mode `core.game.match` builds a free game's world from a map in the tick
 driver (the map's own slots, or `slots=human:bavarians,computer:egyptians::2`; `resources`, `reveal`, `win`; `seed=N` a network
 match's game seed, which distributes the map's chests) and shows it,
 the map objects coming from the world's events. Its ticks run on a thread of their own, paced by that thread's own clock and
@@ -468,10 +474,14 @@ ring following a ship), is timed by `UiFrameProfile` the same way and logged as 
 A left click on the world logs `core.game.select: click at (x, y), ray building <id>: <what it selected>`.
 
 The engine's share of a frame, which no section of ours times, has a line of its own with `--stats`: a frame of 50 ms or
-more, or one in which the graphics driver built pipelines while drawing or for the surface cache (the two causes that hold
-a frame: a look drawn for the first time), is logged as `LONG FRAME t=<s> frame=<ms> setup=<ms> main cpu=<ms> mirror
-cpu=<ms> pipelines draw/surface/mesh/background=<n>/<n>/<n>/<n> gc=<ms>` (`MapViewStats`; Godot's
-`RenderingServer.RenderingInfo.PipelineCompilations*`, also in the `STATS` line per window). `gc` is the collector's pause
+more, or one in which the graphics driver built pipelines while drawing, for the surface cache or for a canvas (the causes
+that hold a frame: a look drawn for the first time), is logged as `LONG FRAME t=<s> frame=<ms> setup=<ms> main cpu=<ms>
+mirror cpu=<ms> pipelines draw/surface/mesh/background/canvas=<n>/<n>/<n>/<n>/<n> gc=<ms> first looks: <layer>: <look>
+(<shader>); ...` (`MapViewStats`; Godot's `RenderingServer.RenderingInfo.PipelineCompilations*`, also in the `STATS` line per
+window). Godot counts its pipelines and names none, so the first looks are the renderer's own knowledge
+(`Sadk.Presentation.Diagnostics.LookTrace`): what joined the scene in that frame with a shader and vertex arrays nothing
+before it had, a node by the end of its path. A canvas pipeline is the interface's or the display pass's and has no name.
+`gc` is the collector's pause
 time since the frame before (`GC.GetTotalPauseDuration`), so the line says whether a long frame was the collector's; the
 `STATS` line has the window's longest pause as `gc` and the pause inside its longest frame as `gc in worst frame`, which
 can be two different frames (`Sadk.Presentation.Diagnostics.FrameWindow`). A look that builds pipelines
@@ -793,6 +803,20 @@ xvfb-run -a godot --path src/Sadk.Game --rendering-driver opengl3 --rendering-me
     --shot-after=14 --shot=gallery.png
 ```
 
+`core.game.displayproof` checks how blended layers are composed (docs/remake/renderer.md §16.2): known layers over known
+grounds, read back and compared with Direct3D 9's arithmetic on 8-bit display values. `parts=` names what it does, comma-separated:
+`colours` (every anti-aliasing and scaling setting, the mirror, an attached view), `passes` (the six particle passes under a sun, in the
+fog, exposed), `sheets` (the additive map objects), `near` (a flat particle and a map object that pass under the eye), `edges` (how much a
+still picture flickers where the scene cuts the layers), `moving` (items that change, with every anti-aliasing setting switched on while
+they are drawn), `garbage` (what a frame allocates on the main thread), `life` (the particles of the 3D scene's way beside the original's update; also
+in the Compatibility renderer); these eight are the default; `cost` measures fields of fires and smoke in the display pass and in the 3D scene (in a release export only). It writes a table
+(`log=<file>`, `PROOF` lines in the output) that ends with `PASSED` or `FAILED`, its pictures (`picture=<file>`), and ends the
+game with the exit code 0 or 1:
+
+```bash
+<the start above> -- --install=$HOME/sadk_game --quit "--emit=core.game.displayproof?log=$PWD/proof.txt&picture=$PWD/proof.png"
+```
+
 The 3D village behind the original's main menu (sadk-resurrected `docs/sim/lobby-world-client.md`, `lobby-rendering.md`) is
 `Sadk.Presentation.Lobby.LobbyWorldView`: one node per zone built from `LobbyData` (the converted `lobby/` folder through
 the virtual file system), objects per class with the class's model and mesh, `instancing="true"` classes as `MultiMesh`
@@ -849,6 +873,8 @@ dotnet run --project src/Sadk.Headless -- world --load=<file.aav> --ticks=3000 -
     # --slow=<ms> prints, for every tick slower than that, its systems' times of 1 ms or more (World.MeasureSystems: where a
     # slow tick's time went; a tick far above the sum of its systems lost the time outside them, to the collector or to
     # another process); --census prints at the end the settlers per owner and each player's buildings, flags and streets;
+    # --ai prints what each computer player waits for (also with --map): its expansion requests with their age, the resource
+    # system's queue, its needs per good (placed, queued, served, stock, own resource cells) and its construction sites;
     # with --ticks it prints the tick times and the bytes the ticks allocated on the tick thread ("allocated a tick": the
     # systems, the net tick check, the records; the first ticks after a load include the searches' map-sized arrays), and the
     # same for the steps after the warm-up ("steady from step 1001"; --steady-from=<steps> sets the warm-up, default 1,000);
@@ -860,7 +886,8 @@ dotnet run --project src/Sadk.Headless -- world --load=<file.aav> --ticks=3000 -
     # none, where the run by default keeps every record for its end report: the same report, for a long run's measurement
 dotnet run --project src/Sadk.Headless -- world --map=C01 --ticks=5000 --game-folder=src/Sadk.Game
     # a campaign map (map type 1, its own slots) with its map script: the quests, messages and script requests per tick,
-    # every cinematic finished at once (core.game.cinematicfinished), the sd_ store and the script's reports at the end
+    # every cinematic finished at once (core.game.cinematicfinished), the sd_ store and the script's reports at the end;
+    # it prints the tick times and the allocated bytes too, and takes --steady-from and --gc
 dotnet run --project src/Sadk.Headless -- world --map=MP_4P_icicles --seed=123456 --ticks=3000 --game-folder=src/Sadk.Game
     # a world with a game seed (decimal or 0x hex; invalid: exit 2): its chests are distributed as in a network match
     # (S 00775dd0), a test setup the original makes only for a network match
@@ -1019,6 +1046,7 @@ dotnet run --project src/Sadk.Headless -- join --game-folder=src/Sadk.Game --com
   second); the joiner needs no address: it listens there and joins the first game it hears of (`--game=<name>`: the one of
   that name), at the address the record came from and the record's game port. The host prints when its announcement closes
   (at the start of the loading).
+- `--say=<text>` says a line in the room once a second human is in it; every line of the chat is printed (`[join] chat [Name] text`).
 - `--rendezvous=<host[:port]> --game-id=<n>` (both sides) runs a lobby game's connection ladder against a lobby's rendezvous
   (UDP 7074 by default): the host registers its socket for the game id, the joiner tries the address, then hole punching,
   then the relay, and prints the way that worked; `--ladder=direct,punch,relay` leaves rungs out. Test against a private copy
@@ -1050,7 +1078,7 @@ listed game (`refresh=true`, `create=true` and `joinip=<ip>:<port>` as the butto
 ready (`map=<name>` chooses the host's map, `save=<name>` a save of the saves folder instead (docs/remake/multiplayer.md §9),
 `picker=true` presses the room's Load save button, `row=<n>&type=<entry>` chooses a row's type, `row=<n>&level=<entry>` a
 computer row's difficulty (the host's: the levels, then the offered profiles that are no level), `row=<n>&more=true` opens the
-row's slot column's rest, `leave=true` leaves). `map=<name>` with `host` or `join` loads that map's mods first
+row's slot column's rest, `chat=<text>` says a line in the room, `leave=true` leaves). `map=<name>` with `host` or `join` loads that map's mods first
 (docs/remake/map-editor.md §6.3); `--map-code=allow` answers the question about its code. The firewall must let in UDP on the
 host port on a host and UDP 6582 on every side. A joiner (LAN and lobby) finds the room's map by the GUID and the room's
 hash among its installed and received maps (`MatchMaps.FindByGuid`); without it, or without a mod of the room's set, it gets
@@ -1065,16 +1093,18 @@ game list, the pre-game room, then the referee's registration and the match. The
 answered with the game seed (`RegisterGameResult 0xDB8`); a failed referee login is tried again up to five times, then the
 start is aborted back to the game list. Unattended steps: `core.game.lobby?host=<ip>&port=<port>&user=<name>&password=<pw>&autoconnect=true`
 logs in, `core.game.lobby.browse?create=true` opens a room as host, `core.game.lobby.browse?select=<row>&join=true` joins a
-listed game, `core.game.lobby.room?ready=true` presses ready (`map=<name>` and `leave=true` as in the LAN's room; the host starts the loading once every slot is ready). The
+listed game, `core.game.lobby.room?ready=true` presses ready (`map=<name>`, `chat=<text>` and `leave=true` as in the LAN's room; the host starts the loading once every slot is ready). The
 rooms are the remake's, as the LAN's (`Lobby/LobbyRooms.cs`): a host opens its room on the remake's protocol with the mod
 set's content hash and the profile's match settings and announces the protocol in the game's description, which the lobby
 server keeps and hands to every browser unread; the game list shows only the rooms with the remake's protocol (an original
 client's game is not listed), and a join speaks it, so the mod sets must match (a refused player is told which mods differ). Two
 games on one machine: start them a while apart (the resource cache race) with a `--script` each. Test against a private
-copy of the lobby stub, never against a public server: copy `lobby/sadk_lobby` to a scratch folder, give its `config.py`
-ports of their own and bind it to 127.0.0.1, and start it with `SADK_ADVERTISE_IP=127.0.0.1` and `SADK_STORE_PATH` in that
-folder; its `config.py`'s `RENDEZVOUS_PORT` (7074) is the rendezvous of the connection ladder (docs/remake/multiplayer.md §3),
-which a joiner reaches at the lobby server's address. In a network match the match logs the session's notices, a stall while it lasts (what the lockstep waits for) and
+copy of the lobby, never against a public server: `tools/local-lobby.py --data <scratch folder> --character <account>` copies the
+Python server of a sadk-resurrected checkout (`SADK_LOBBY`, else beside this repository) into the folder and runs the copy there,
+bound to 127.0.0.1 with its own accounts, until its standard input closes; `--character` makes an account that owns a character,
+which is what a match is paid to (docs/remake/multiplayer.md §10), and `--dump` prints what each account has. On the server's own
+ports, as without `--ports`, its rendezvous (7074) serves the connection ladder (§3), which a joiner reaches at the lobby server's
+address. In a network match the match logs the session's notices, a stall while it lasts (what the lockstep waits for) and
 its state once a minute (`core.game.match: session ...`); the joins, leaves, a kick and the checksum letters also stand in
 the message list as letters, as the original's game screen shows them.
 
@@ -1121,6 +1151,9 @@ minutes each and carry `[Heavy]` (`tests/Sadk.Tests/HeavyAttribute.cs`, trait `C
 - **Compare states once.** `World.ComputeStateHash()` walks the whole world; a test that follows two runs tick by tick takes it
   once per tick and side (`ComputeStateHashes()` when a difference shall name its part), and a test that compares only the end
   only there.
+- **What a hot path allocates.** `Allocation.Of(pass)` and `PerCall` count the bytes of a pass on the test's thread, after a warm
+  run, and take the least of up to three passes: the runtime itself allocates on that thread now and then (a method compiled
+  again, a table of its own grown), which a single measured pass took for the code's.
 - **Texts for a failure only.** `Check.True(condition, $"…")` puts its text together when the condition fails; `Assert.True`
   does it for every call. A test that compares every entity of every tick uses `Check`: the long record-by-record runs took
   35 s with `Assert` and 15 s with `Check`.
@@ -1134,6 +1167,17 @@ minutes each and carry `[Heavy]` (`tests/Sadk.Tests/HeavyAttribute.cs`, trait `C
 `--write` writes `timings.txt` from a full run.
 
 The integration tests (light and heavy) read `~/sadk_game` (or `SADK_INSTALL`, `TestPaths`) and pass without checking anything when it is missing.
+
+**The ladder through NATs.** `tools/nat-test.sh [case ...]` proves the connection ladder (docs/remake/multiplayer.md §3) through
+real NATs on one Linux machine, without root, in about a minute: it builds a network of kernel namespaces per case (the host's
+and the joiner's machine, their routers with nftables NATs, the lobby between them), runs the lobby's own rendezvous there
+(`tools/local-lobby.py --rendezvous`) and lets a headless host and joiner play a match over the ladder. The cases: `punch` (NATs
+that keep a port's number; a joiner without the rendezvous is shut out first), `port` (the host's NAT gives its port another
+number), `relay` (symmetric NATs), `lan` (both behind one NAT) and `forward` (a forwarded port); each checks the way the joiner
+came in and that both ended in sync. `--cut` ends the joiner's connection in the match for 12 seconds, so it also comes back that
+way. Nothing leaves the machine: the namespaces have no way out. It needs a build (`tools/build.sh all`), the game's
+converted data (`SADK_USER_DATA`, `SADK_INSTALL` as for the headless runner's folders) and a sadk-resurrected checkout beside this
+one or in `SADK_LOBBY`; without them, or where the system gives a user no namespaces, it says what is missing and ends with 77.
 
 **The network soak.** With `SADK_NET_SOAK=<seed>` the tests that drive matches over the UDP link on 127.0.0.1 (`RejoinTests`,
 `NetSaveTests`) lose 5 % of the datagrams each node receives and stop one machine now and then for 0.2 to 3 s

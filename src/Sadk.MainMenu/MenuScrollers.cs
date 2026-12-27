@@ -139,9 +139,10 @@ public partial class CreditsScroller : Control
     {
         if (!Visible) return;
         float step = (float)delta * speed * GetViewportRect().Size.Y;
-        foreach (var node in GetChildren())
+        // by index, no list of the children each frame; from the last on, as a line that left the box is taken out
+        for (int i = GetChildCount() - 1; i >= 0; i--)
         {
-            if (node is not Label line) continue;
+            if (GetChild(i) is not Label line) continue;
             float y = line.Position.Y;
             if (y < 0)
             {

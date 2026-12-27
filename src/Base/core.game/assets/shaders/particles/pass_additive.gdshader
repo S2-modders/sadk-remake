@@ -11,6 +11,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = sadk_lin(COLOR.rgb * COLOR.a) * texture(atlas, UV).rgb;
+	ALBEDO = pfx_albedo(COLOR.rgb * texture(atlas, UV).rgb * COLOR.a);
 	ALPHA = 1.0;                              // Godot's blend_add is SrcAlpha / One
 }

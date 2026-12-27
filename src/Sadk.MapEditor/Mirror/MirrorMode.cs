@@ -38,14 +38,8 @@ public sealed class MirrorMode : EditorMode
     internal static readonly Color Target = new(0.35f, 0.6f, 1f);
     const float Faint = 0.07f;
 
-    // kept while the editor runs, as the other modes keep their options
-    static bool turning;
-    static MirrorSymmetry? symmetry;
-    static MapPos? centre;
-    static readonly MirrorRows rows = new();
-    static readonly PartTurn part = new() { From = new MapPos(-1, -1), To = new MapPos(-1, -1) };
-    static bool hasPart;
-
+    // the choices stay with the open editor when another mode is chosen
+    readonly MirrorChoices own;
     readonly PasteOptionsPanel panel;
     readonly Func<int, Color> palette;
     MirrorPlan? plan;
@@ -70,55 +64,51 @@ public sealed class MirrorMode : EditorMode
     CheckBox? inPlace;
 
     /// <summary>
-    /// The widest seam the panel's slider offers, in cells (<see cref="MirrorRows.Seam"/>).
-    /// </summary>
-    public static int MaxSeam { get; set; } = 8;
-
-    /// <summary>
     /// Mirror's choices kept between sessions and runs (<see cref="ToolMemory"/>): what to do, the symmetry, the rows of what it
     /// applies to (start positions, harbours and routes, zones, the seam) and the flips of a part turned over; not the centre and the
     /// rectangle, which belong to one map.
     /// </summary>
     internal static void Keep(EditorContext c)
     {
-        var m = c.Memory;
-        m.Keep("mirror.turnpart", () => turning, v => turning = v);
-        m.Keep("mirror.symmetry", () => symmetry is { } s ? $"{s.Parts},{(s.Turned ? 1 : 0)},{s.Angle}" : null, v =>
+        var (m, own) = (c.Memory, c.Mirror);
+        m.Keep("mirror.turnpart", () => own.Turning, v => own.Turning = v);
+        m.Keep("mirror.symmetry", () => own.Symmetry is { } s ? $"{s.Parts},{(s.Turned ? 1 : 0)},{s.Angle}" : null, v =>
         {
             var f = v.Split(',');
             if (f.Length == 3 && int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int parts)
                 && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int angle)
                 && new MirrorSymmetry(parts, f[1] == "1", angle) is { IsValid: true } s)
-                symmetry = s;
+                own.Symmetry = s;
         });
-        m.Keep("mirror.starts", () => rows.Starts, v => rows.Starts = v);
-        m.Keep("mirror.harbours", () => rows.Harbours, v => rows.Harbours = v);
+        m.Keep("mirror.starts", () => own.Rows.Starts, v => own.Rows.Starts = v);
+        m.Keep("mirror.harbours", () => own.Rows.Harbours, v => own.Rows.Harbours = v);
         foreach (var row in MirrorRowKinds.Registry.All())
-            m.Keep("mirror." + row.Id, () => rows.IsOn(row), v => rows.Set(row.Id, v));
-        m.Keep("mirror.seam", () => rows.Seam, v => rows.Seam = Math.Min(v, MaxSeam));
-        m.Keep("mirror.turn.flipx", () => part.FlipX, v => part.FlipX = v);
-        m.Keep("mirror.turn.flipy", () => part.FlipY, v => part.FlipY = v);
+            m.Keep("mirror." + row.Id, () => own.Rows.IsOn(row), v => own.Rows.Set(row.Id, v));
+        m.Keep("mirror.seam", () => own.Rows.Seam, v => own.Rows.Seam = Math.Min(v, c.MaxSeam));
+        m.Keep("mirror.turn.flipx", () => own.Part.FlipX, v => own.Part.FlipX = v);
+        m.Keep("mirror.turn.flipy", () => own.Part.FlipY, v => own.Part.FlipY = v);
     }
 
     public MirrorMode(EditorContext context) : base(context)
     {
+        own = context.Mirror;
         panel = new PasteOptionsPanel(() => Context.Shaping.Paste, () => { }) { Context = context };
         palette = MatchView.PlayerPalette(context.Render);
         Context.MapEdited += OnMapEdited;
     }
 
-    public override string Help => turning ? "!core.mapeditor.mirror.turn.help" : "!core.mapeditor.mirror.fair.help";
+    public override string Help => own.Turning ? "!core.mapeditor.mirror.turn.help" : "!core.mapeditor.mirror.fair.help";
 
     MirrorPlan Plan
     {
         get
         {
-            if (centre is { } c && !Context.Map.InMap(c)) centre = null;
+            if (own.Centre is { } c && !Context.Map.InMap(c)) own.Centre = null;
             if (plan is null || plan.Width != Context.Map.Width || plan.Height != Context.Map.Height || plan.Symmetry != Chosen
-                || plan.Centre != centre)
+                || plan.Centre != own.Centre)
             {
                 var old = plan;
-                plan = new MirrorPlan(Context.Map.Width, Context.Map.Height, Chosen, centre);
+                plan = new MirrorPlan(Context.Map.Width, Context.Map.Height, Chosen, own.Centre);
                 if (old is not null && old.Parts == plan.Parts)
                 {
                     plan.Original = old.Original;
@@ -147,7 +137,7 @@ public sealed class MirrorMode : EditorMode
     }
 
     // the symmetry chosen, at first the half turn cut so it splits the map's longer side
-    MirrorSymmetry Chosen => symmetry ??= MirrorSymmetry.Of(MirrorPreset.HalfTurn, MirrorPlan.SplitsAcross(Context.Map.Width, Context.Map.Height));
+    MirrorSymmetry Chosen => own.Symmetry ??= MirrorSymmetry.Of(MirrorPreset.HalfTurn, MirrorPlan.SplitsAcross(Context.Map.Width, Context.Map.Height));
 
     // the symmetry a shortcut chooses (MirrorShortcut.For: the half turn keeps its cut when it is the half turn already)
     MirrorSymmetry ShortcutOf(MirrorShortcut shown) => shown.For(Chosen, Context.Map.Width, Context.Map.Height);
@@ -157,7 +147,7 @@ public sealed class MirrorMode : EditorMode
     {
         var p = Plan;
         if (shown == p.Symmetry) return p;
-        var sample = new MirrorPlan(p.Width, p.Height, shown, centre);
+        var sample = new MirrorPlan(p.Width, p.Height, shown, own.Centre);
         if (sample.Parts == p.Parts) sample.Original = p.Original;
         else if (Context.Edit.StartPositions.Count > 0 && sample.PartOf(Context.Edit.StartPositions[0]) is var k and >= 0) sample.Original = k;
         return sample;
@@ -165,7 +155,7 @@ public sealed class MirrorMode : EditorMode
 
     // the ways the chosen symmetry lies: about the chosen centre one, else its ways about the map's middle
     IReadOnlyList<MirrorFit> Fits() =>
-        centre is { } c ? [MirrorFits.At(Chosen, c)] : MirrorFits.Of(Chosen, Context.Map.Width, Context.Map.Height);
+        own.Centre is { } c ? [MirrorFits.At(Chosen, c)] : MirrorFits.Of(Chosen, Context.Map.Width, Context.Map.Height);
 
     // ── The panel ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -173,9 +163,9 @@ public sealed class MirrorMode : EditorMode
     {
         var box = new VBoxContainer();
         box.AddChild(new Label { Text = "!core.mapeditor.mirror.what", AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        whatChoice = DialogRows.Choice(["!core.mapeditor.mirror.fair", "!core.mapeditor.mirror.turn"], turning ? 1 : 0, i =>
+        whatChoice = DialogRows.Choice(["!core.mapeditor.mirror.fair", "!core.mapeditor.mirror.turn"], own.Turning ? 1 : 0, i =>
         {
-            turning = i == 1;
+            own.Turning = i == 1;
             ShowBoxes();
             Changed();
         });
@@ -187,14 +177,14 @@ public sealed class MirrorMode : EditorMode
         box.AddChild(new HSeparator());
         box.AddChild(new Label { Text = "!core.mapeditor.mirror.applies", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         box.AddChild(panel.Build(flips: false, replace: false));
-        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.starts", rows.Starts, on =>
+        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.starts", own.Rows.Starts, on =>
         {
-            rows.Starts = on;
+            own.Rows.Starts = on;
             Changed();
         }));
-        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.harbours", rows.Harbours, on => rows.Harbours = on));
-        foreach (var row in MirrorRowKinds.Registry.All()) box.AddChild(OptionRows.Check(row.Text, rows.IsOn(row), on => rows.Set(row.Id, on)));
-        var seam = OptionRows.Slider("!core.mapeditor.mirror.seam", 0, MaxSeam, () => rows.Seam, v => rows.Seam = v);
+        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.harbours", own.Rows.Harbours, on => own.Rows.Harbours = on));
+        foreach (var row in MirrorRowKinds.Registry.All()) box.AddChild(OptionRows.Check(row.Text, own.Rows.IsOn(row), on => own.Rows.Set(row.Id, on)));
+        var seam = OptionRows.Slider("!core.mapeditor.mirror.seam", 0, Context.MaxSeam, () => own.Rows.Seam, v => own.Rows.Seam = v);
         seam.TooltipText = "!core.mapeditor.mirror.seam.tip";
         box.AddChild(seam);
         var apply = new Button { Text = "!core.mapeditor.mirror.apply" };
@@ -221,8 +211,8 @@ public sealed class MirrorMode : EditorMode
 
     void ShowBoxes()
     {
-        if (fairBox is not null) fairBox.Visible = !turning;
-        if (turnBox is not null) turnBox.Visible = turning;
+        if (fairBox is not null) fairBox.Visible = !own.Turning;
+        if (turnBox is not null) turnBox.Visible = own.Turning;
         listed = null;
         ShowSource();
     }
@@ -293,7 +283,7 @@ public sealed class MirrorMode : EditorMode
         middle = new Button { Text = "!core.mapeditor.mirror.centre.middle", TooltipText = "!core.mapeditor.mirror.centre.tip" };
         middle.Pressed += () =>
         {
-            centre = null;
+            own.Centre = null;
             CentreChanged();
         };
         box.AddChild(middle);
@@ -454,7 +444,7 @@ public sealed class MirrorMode : EditorMode
     void ChooseSymmetry(MirrorSymmetry chosen)
     {
         if (!chosen.IsValid) return;
-        symmetry = chosen;
+        own.Symmetry = chosen;
         FillFair();
         listed = null;
         ShowSource();
@@ -478,7 +468,7 @@ public sealed class MirrorMode : EditorMode
     void CentreTyped()
     {
         if (showingCentre || centreX is null || centreY is null) return;
-        centre = new MapPos((int)centreX.Value, (int)centreY.Value);
+        own.Centre = new MapPos((int)centreX.Value, (int)centreY.Value);
         CentreChanged();
     }
 
@@ -536,7 +526,7 @@ public sealed class MirrorMode : EditorMode
         if (spotsLine is not null) spotsLine.Text = Locale.Fetch(s.KeepsSpots ? "!core.mapeditor.mirror.spots.kept" : "!core.mapeditor.mirror.spots.turned");
         if (centreX is not null && centreY is not null)
         {
-            var shown = centre ?? MirrorFits.Middle(w, h);
+            var shown = own.Centre ?? MirrorFits.Middle(w, h);
             showingCentre = true;
             centreX.MaxValue = w - 1;
             centreY.MaxValue = h - 1;
@@ -544,7 +534,7 @@ public sealed class MirrorMode : EditorMode
             centreY.Value = shown.Y;
             showingCentre = false;
         }
-        if (middle is not null) middle.Disabled = centre is null;
+        if (middle is not null) middle.Disabled = own.Centre is null;
         fitChoice.Clear();
         foreach (var f in fits) fitChoice.AddItem(FitText(f));
         int at = fits.ToList().IndexOf(p.Fit);
@@ -639,33 +629,33 @@ public sealed class MirrorMode : EditorMode
         SpinBox Cell(int max, Action<int> set) => DialogRows.Number(0, max, 1, 0, v =>
         {
             set((int)v);
-            hasPart = true;
+            own.HasPart = true;
             listed = null;
             ShowSource();
             Changed();
         });
         int w = Context.Map.Width - 1, h = Context.Map.Height - 1;
-        fromX = Cell(w, v => part.From = part.From with { X = v });
-        fromY = Cell(h, v => part.From = part.From with { Y = v });
-        toX = Cell(w, v => part.To = part.To with { X = v });
-        toY = Cell(h, v => part.To = part.To with { Y = v });
-        atX = Cell(w, v => part.At = new MapPos(v, part.At?.Y ?? part.Centre.Y));
-        atY = Cell(h, v => part.At = new MapPos(part.At?.X ?? part.Centre.X, v));
+        fromX = Cell(w, v => own.Part.From = own.Part.From with { X = v });
+        fromY = Cell(h, v => own.Part.From = own.Part.From with { Y = v });
+        toX = Cell(w, v => own.Part.To = own.Part.To with { X = v });
+        toY = Cell(h, v => own.Part.To = own.Part.To with { Y = v });
+        atX = Cell(w, v => own.Part.At = new MapPos(v, own.Part.At?.Y ?? own.Part.Centre.Y));
+        atY = Cell(h, v => own.Part.At = new MapPos(own.Part.At?.X ?? own.Part.Centre.X, v));
         box.AddChild(Pair("!core.mapeditor.mirror.turn.from", fromX, fromY));
         box.AddChild(Pair("!core.mapeditor.mirror.turn.to", toX, toY));
-        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.turn.flipx", part.FlipX, on =>
+        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.turn.flipx", own.Part.FlipX, on =>
         {
-            part.FlipX = on;
+            own.Part.FlipX = on;
             Changed();
         }));
-        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.turn.flipy", part.FlipY, on =>
+        box.AddChild(OptionRows.Check("!core.mapeditor.mirror.turn.flipy", own.Part.FlipY, on =>
         {
-            part.FlipY = on;
+            own.Part.FlipY = on;
             Changed();
         }));
-        inPlace = OptionRows.Check("!core.mapeditor.mirror.turn.inplace", part.At is null, on =>
+        inPlace = OptionRows.Check("!core.mapeditor.mirror.turn.inplace", own.Part.At is null, on =>
         {
-            part.At = on ? null : part.Centre;
+            own.Part.At = on ? null : own.Part.Centre;
             FillTurn();
             Changed();
         });
@@ -687,25 +677,25 @@ public sealed class MirrorMode : EditorMode
     {
         if (fromX is null || fromY is null || toX is null || toY is null || atX is null || atY is null || inPlace is null) return;
         Normalise();
-        fromX.SetValueNoSignal(part.From.X);
-        fromY.SetValueNoSignal(part.From.Y);
-        toX.SetValueNoSignal(part.To.X);
-        toY.SetValueNoSignal(part.To.Y);
-        var at = part.At ?? part.Centre;
+        fromX.SetValueNoSignal(own.Part.From.X);
+        fromY.SetValueNoSignal(own.Part.From.Y);
+        toX.SetValueNoSignal(own.Part.To.X);
+        toY.SetValueNoSignal(own.Part.To.Y);
+        var at = own.Part.At ?? own.Part.Centre;
         atX.SetValueNoSignal(at.X);
         atY.SetValueNoSignal(at.Y);
-        atX.Editable = atY.Editable = part.At is not null;
-        inPlace.SetPressedNoSignal(part.At is null);
+        atX.Editable = atY.Editable = own.Part.At is not null;
+        inPlace.SetPressedNoSignal(own.Part.At is null);
     }
 
     // the rectangle with its first cell the smaller one, inside the map
     void Normalise()
     {
         int w = Context.Map.Width - 1, h = Context.Map.Height - 1;
-        var a = part.From;
-        var b = part.To;
-        part.From = new MapPos(Math.Clamp(Math.Min(a.X, b.X), 0, w), Math.Clamp(Math.Min(a.Y, b.Y), 0, h));
-        part.To = new MapPos(Math.Clamp(Math.Max(a.X, b.X), 0, w), Math.Clamp(Math.Max(a.Y, b.Y), 0, h));
+        var a = own.Part.From;
+        var b = own.Part.To;
+        own.Part.From = new MapPos(Math.Clamp(Math.Min(a.X, b.X), 0, w), Math.Clamp(Math.Min(a.Y, b.Y), 0, h));
+        own.Part.To = new MapPos(Math.Clamp(Math.Max(a.X, b.X), 0, w), Math.Clamp(Math.Max(a.Y, b.Y), 0, h));
     }
 
     // what the original part (or the rectangle) holds, listed under the panel's layers; taken again after an edit
@@ -715,14 +705,14 @@ public sealed class MirrorMode : EditorMode
         {
             var world = Context.Session.World;
             var map = Context.Map;
-            if (turning)
+            if (own.Turning)
             {
-                if (hasPart)
+                if (own.HasPart)
                 {
                     var cells = new List<MapPos>();
-                    for (int y = part.From.Y; y <= part.To.Y; y++)
-                        for (int x = part.From.X; x <= part.To.X; x++) cells.Add(new MapPos(x, y));
-                    listed = MapCopy.CaptureCells(world, part.Centre.SampleVertex, cells);
+                    for (int y = own.Part.From.Y; y <= own.Part.To.Y; y++)
+                        for (int x = own.Part.From.X; x <= own.Part.To.X; x++) cells.Add(new MapPos(x, y));
+                    listed = MapCopy.CaptureCells(world, own.Part.Centre.SampleVertex, cells);
                 }
             }
             else
@@ -751,9 +741,9 @@ public sealed class MirrorMode : EditorMode
     public void Fair(MirrorSymmetry chosen, int? fit, int? original, IEnumerable<int> off, MapPos? at = null)
     {
         if (!chosen.IsValid) return;
-        turning = false;
-        symmetry = chosen;
-        centre = at;
+        own.Turning = false;
+        own.Symmetry = chosen;
+        own.Centre = at;
         var p = Plan;
         var fits = Fits();
         if (fit is >= 0 && fit < fits.Count) p.Fit = fits[fit.Value];
@@ -775,13 +765,13 @@ public sealed class MirrorMode : EditorMode
     /// </summary>
     public void Turn(MapPos from, MapPos to, bool flipX, bool flipY, MapPos? at)
     {
-        turning = true;
-        part.From = from;
-        part.To = to;
-        part.FlipX = flipX;
-        part.FlipY = flipY;
-        part.At = at;
-        hasPart = true;
+        own.Turning = true;
+        own.Part.From = from;
+        own.Part.To = to;
+        own.Part.FlipX = flipX;
+        own.Part.FlipY = flipY;
+        own.Part.At = at;
+        own.HasPart = true;
         whatChoice?.Select(1);
         ShowBoxes();
         FillTurn();
@@ -798,22 +788,22 @@ public sealed class MirrorMode : EditorMode
         var map = Context.Map;
         var edit = Context.Edit;
         List<MirrorCopy> copies;
-        if (turning)
+        if (own.Turning)
         {
-            if (!hasPart) return;
+            if (!own.HasPart) return;
             Normalise();
-            copies = [part.Make(map.Width, map.Height, map.VertexWidth, map.VertexHeight, edit.StartPositions)];
-            PartTurn.KeepOrder(rows, edit.StartPositions.Count);
+            copies = [own.Part.Make(map.Width, map.Height, map.VertexWidth, map.VertexHeight, edit.StartPositions)];
+            PartTurn.KeepOrder(own.Rows, edit.StartPositions.Count);
         }
         else
         {
             var p = Plan;
             var originals = Originals();
-            rows.Kept.Clear();
-            for (int i = 0; i < originals.Count; i++) rows.Kept[originals[i]] = numbers.GetValueOrDefault((p.Original, i), i + 1);
+            own.Rows.Kept.Clear();
+            for (int i = 0; i < originals.Count; i++) own.Rows.Kept[originals[i]] = numbers.GetValueOrDefault((p.Original, i), i + 1);
             copies = p.Make(map.VertexWidth, map.VertexHeight);
             foreach (var c in copies) c.Numbers = originals.Select((_, i) => numbers.GetValueOrDefault((c.Part, i), 0)).ToList();
-            var all = rows.Kept.Values.Concat(copies.SelectMany(c => c.Numbers!)).ToList();
+            var all = own.Rows.Kept.Values.Concat(copies.SelectMany(c => c.Numbers!)).ToList();
             if (all.Distinct().Count() != all.Count)
             {
                 Context.Say("!core.mapeditor.mirror.twice");
@@ -830,13 +820,13 @@ public sealed class MirrorMode : EditorMode
         {
             // the source part's objects keep the way they are drawn, so their copies are mirrored from it (map-editor.md §3.4)
             MirrorApply.KeepStanding(edit, copies, id => ObjectTurner.Drawn(Context, id));
-            result = MirrorApply.Run(edit, copies, Context.Shaping.Paste, rows, Context.Cliffs);
+            result = MirrorApply.Run(edit, copies, Context.Shaping.Paste, own.Rows, Context.Cliffs);
             // the rows that are entries (the environment zones, a mod's) inside the edit, so their steps join it: one Undo
-            var plan = turning ? null : Plan;
-            var turn = part.Map;
+            var plan = own.Turning ? null : Plan;
+            var turn = own.Part.Map;
             var applied = new MirrorRowApply(Context, copies, (c, x, y) => plan is null ? turn.ApplyPoint(x, y) : plan.TargetOf(c.Part, x, y), result);
             foreach (var row in MirrorRowKinds.Registry.All())
-                if (rows.IsOn(row)) row.Put(applied);
+                if (own.Rows.IsOn(row)) row.Put(applied);
         })) return;
         Context.Shaping.ContinentsStale = true;
         Context.Say(string.Format(Locale.Fetch("!core.mapeditor.mirror.done"), result.Done, result.LeftOut.Count));
@@ -844,7 +834,7 @@ public sealed class MirrorMode : EditorMode
             report.Text = string.Join("\n", result.LeftOut.Take(12).Select(l =>
                 string.Format(Locale.Fetch(l.Text), l.Cell.X.ToString(CultureInfo.InvariantCulture), l.Cell.Y.ToString(CultureInfo.InvariantCulture))))
                 + (result.LeftOut.Count > 12 ? "\n…" : "");
-        if (!turning) FillPlayers();
+        if (!own.Turning) FillPlayers();
         listed = null;
         ShowSource();
         Changed();
@@ -860,7 +850,7 @@ public sealed class MirrorMode : EditorMode
             return true;
         }
         if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } b) return false;
-        return turning ? TurnInput(b, at) : FairInput(b, at);
+        return own.Turning ? TurnInput(b, at) : FairInput(b, at);
     }
 
     bool FairInput(InputEventMouseButton b, EditorPoint? at)
@@ -885,7 +875,7 @@ public sealed class MirrorMode : EditorMode
         if (b.ButtonIndex == MouseButton.Right)
         {
             if (!b.Pressed) return true;
-            hasPart = false;
+            own.HasPart = false;
             dragFrom = null;
             listed = null;
             ShowSource();
@@ -895,26 +885,26 @@ public sealed class MirrorMode : EditorMode
         if (b.Pressed)
         {
             if (at is not { } p) return false;
-            if (hasPart && part.Contains(p.Cell))
+            if (own.HasPart && own.Part.Contains(p.Cell))
             {
                 Apply();
                 return true;
             }
-            if (hasPart && part.At is not null)
+            if (own.HasPart && own.Part.At is not null)
             {
-                part.At = p.Cell;
+                own.Part.At = p.Cell;
                 FillTurn();
                 Changed();
                 return true;
             }
             dragFrom = p.Cell;
-            part.From = part.To = p.Cell;
-            hasPart = true;
+            own.Part.From = own.Part.To = p.Cell;
+            own.HasPart = true;
             Changed();
             return true;
         }
         if (dragFrom is null) return false;
-        if (at is { } q) part.To = q.Cell;
+        if (at is { } q) own.Part.To = q.Cell;
         dragFrom = null;
         FillTurn();
         listed = null;
@@ -925,10 +915,10 @@ public sealed class MirrorMode : EditorMode
 
     public override void Process(double delta, EditorPoint? at)
     {
-        if (dragFrom is { } from && at is { } p && p.Cell != part.To)
+        if (dragFrom is { } from && at is { } p && p.Cell != own.Part.To)
         {
-            part.From = from;
-            part.To = p.Cell;
+            own.Part.From = from;
+            own.Part.To = p.Cell;
             drawStale = true;
         }
         base.Process(delta, at);
@@ -944,23 +934,22 @@ public sealed class MirrorMode : EditorMode
         drawStale = false;
         drawing?.QueueFree();
         drawing = new Node3D { Name = "Mirror" };
-        var mesh = new ImmediateMesh();
+        var mesh = new MarkMesh();
         var outline = new List<(Vector3, Vector3)>();
         var minimap = new List<(Vector2[], Color)>();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, GroundMarks.Material(onTop: true));
-        int added = 0;
-        if (turning)
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, onTop: true);
+        if (own.Turning)
         {
-            if (hasPart)
+            if (own.HasPart)
             {
-                var (sx0, sy0, sx1, sy1) = Box(part.From, part.To);
-                added += Quad(mesh, sx0, sy0, sx1, sy1, Source with { A = GroundMarks.InsideAlpha }, outline, minimap);
-                if (part.At is not null || part.FlipX || part.FlipY)
+                var (sx0, sy0, sx1, sy1) = Box(own.Part.From, own.Part.To);
+                Quad(mesh, sx0, sy0, sx1, sy1, Source with { A = GroundMarks.InsideAlpha }, outline, minimap);
+                if (own.Part.At is not null || own.Part.FlipX || own.Part.FlipY)
                 {
-                    var m = part.Map;
-                    var (a, bb) = (m.Apply(part.From), m.Apply(part.To));
+                    var m = own.Part.Map;
+                    var (a, bb) = (m.Apply(own.Part.From), m.Apply(own.Part.To));
                     var (tx0, ty0, tx1, ty1) = Box(new MapPos(Math.Min(a.X, bb.X), Math.Min(a.Y, bb.Y)), new MapPos(Math.Max(a.X, bb.X), Math.Max(a.Y, bb.Y)));
-                    if (part.At is not null) added += Quad(mesh, tx0, ty0, tx1, ty1, Target with { A = GroundMarks.InsideAlpha }, outline, minimap);
+                    if (own.Part.At is not null) Quad(mesh, tx0, ty0, tx1, ty1, Target with { A = GroundMarks.InsideAlpha }, outline, minimap);
                 }
             }
         }
@@ -971,15 +960,13 @@ public sealed class MirrorMode : EditorMode
             {
                 var colour = k == p.Original ? Source with { A = GroundMarks.InsideAlpha }
                     : p.Targets[k] ? Target with { A = GroundMarks.InsideAlpha } : Target with { A = Faint };
-                added += Polygon(mesh, p.Outline(k), colour, k == p.Original ? outline : null, minimap);
+                Polygon(mesh, p.Outline(k), colour, k == p.Original ? outline : null, minimap);
             }
         }
-        if (added == 0)
-            for (int i = 0; i < 3; i++) mesh.SurfaceAddVertex(Vector3.Zero);
         mesh.SurfaceEnd();
         if (outline.Count > 0)
         {
-            mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, GroundMarks.Material(onTop: true));
+            mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, onTop: true);
             foreach (var (a, b) in outline)
             {
                 mesh.SurfaceSetColor(Source);
@@ -989,8 +976,8 @@ public sealed class MirrorMode : EditorMode
             }
             mesh.SurfaceEnd();
         }
-        drawing.AddChild(new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        if (rows.Starts) DrawStarts(drawing);
+        drawing.AddChild(mesh.Instance());
+        if (own.Rows.Starts) DrawStarts(drawing);
         Context.Marks.AddChild(drawing);
         Context.MinimapMarks.Set(minimap);
     }
@@ -1000,12 +987,12 @@ public sealed class MirrorMode : EditorMode
     {
         var starts = Context.Edit.StartPositions;
         var marks = new List<(MapPos Cell, string Number)>();
-        if (turning)
+        if (own.Turning)
         {
-            if (!hasPart || part.At is null && !part.FlipX && !part.FlipY) return;
-            var m = part.Map;
+            if (!own.HasPart || own.Part.At is null && !own.Part.FlipX && !own.Part.FlipY) return;
+            var m = own.Part.Map;
             for (int i = 0; i < starts.Count; i++)
-                if (part.Contains(starts[i])) marks.Add((m.Apply(starts[i]), part.At is null ? $"{i + 1}" : "+"));
+                if (own.Part.Contains(starts[i])) marks.Add((m.Apply(starts[i]), own.Part.At is null ? $"{i + 1}" : "+"));
         }
         else
         {
@@ -1019,14 +1006,14 @@ public sealed class MirrorMode : EditorMode
         if (marks.Count == 0) return;
         node.AddChild(GroundMarks.CellHexagons(Context, marks.Select(m => (m.Cell, Target with { A = 0.6f })), onTop: true));
         foreach (var (cell, number) in marks)
-            node.AddChild(new Label3D
+            node.AddChild(MarkLabels.Mark(new Label3D
             {
                 Text = number,
                 Position = GroundMarks.At(Context, cell.SampleVertex) + new Vector3(0, Context.Geometry.StepX * 3, 0),
                 Modulate = Target, OutlineModulate = Colors.Black, FontSize = 96, OutlineSize = 18,
                 PixelSize = Context.Geometry.StepX * 0.02f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true,
                 AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
-            });
+            }));
     }
 
     // a rectangle of cells as a box in half columns, from the first cell's sample vertex to the last cell's far corner
@@ -1038,8 +1025,8 @@ public sealed class MirrorMode : EditorMode
     }
 
     // a box in half columns as a surface on the ground and the water, through the hills, with its outline (when a list is given) and
-    // its corners for the minimap; returns how many triangles it added
-    int Quad(ImmediateMesh mesh, double x0, double y0, double x1, double y1, Color colour, List<(Vector3, Vector3)>? outline,
+    // its corners for the minimap
+    void Quad(MarkMesh mesh, double x0, double y0, double x1, double y1, Color colour, List<(Vector3, Vector3)>? outline,
         List<(Vector2[], Color)> minimap)
     {
         var g = Context.Geometry;
@@ -1075,15 +1062,14 @@ public sealed class MirrorMode : EditorMode
         }
         Vector2 Flat(double x, double y) => new(o.X + (float)(x / 2 * g.StepX), o.Z - (float)(y * g.StepZ));
         minimap.Add(([Flat(x0, y0), Flat(x1, y0), Flat(x1, y1), Flat(x0, y1)], colour with { A = Math.Max(colour.A, 0.12f) }));
-        return 2 * nx * ny;
     }
 
     // a convex polygon in half columns on the ground (a part's outline): its fan's triangles cut into a grid that follows the
     // terrain, as Quad's rectangle
-    int Polygon(ImmediateMesh mesh, IReadOnlyList<(double X, double Y)> points, Color colour, List<(Vector3, Vector3)>? outline,
+    void Polygon(MarkMesh mesh, IReadOnlyList<(double X, double Y)> points, Color colour, List<(Vector3, Vector3)>? outline,
         List<(Vector2[], Color)> minimap)
     {
-        if (points.Count < 3) return 0;
+        if (points.Count < 3) return;
         var g = Context.Geometry;
         var o = g.Vertex(0, 0);
         Vector3 At(double x, double y)
@@ -1095,7 +1081,6 @@ public sealed class MirrorMode : EditorMode
             Math.Clamp((int)Math.Ceiling(Math.Max(Math.Abs(b.X - a.X) / 16, Math.Abs(b.Y - a.Y) / 8)), 1, 48);
         int n = 1;
         for (int i = 0; i < points.Count; i++) n = Math.Max(n, Steps(points[i], points[(i + 1) % points.Count]));
-        int added = 0;
         var a = points[0];
         var grid = new Vector3[n + 1, n + 1];
         for (int t = 1; t + 1 < points.Count; t++)
@@ -1111,7 +1096,6 @@ public sealed class MirrorMode : EditorMode
                     mesh.SurfaceSetColor(colour);
                     mesh.SurfaceAddVertex(v);
                 }
-                added++;
             }
             for (int j = 0; j < n; j++)
                 for (int i = 0; i + j < n; i++)
@@ -1131,7 +1115,6 @@ public sealed class MirrorMode : EditorMode
             }
         Vector2 Flat(double x, double y) => new(o.X + (float)(x / 2 * g.StepX), o.Z - (float)(y * g.StepZ));
         minimap.Add((points.Select(q => Flat(q.X, q.Y)).ToArray(), colour with { A = Math.Max(colour.A, 0.12f) }));
-        return added;
     }
 
     public override void Dispose()

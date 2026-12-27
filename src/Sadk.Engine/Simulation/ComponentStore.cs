@@ -110,9 +110,17 @@ public sealed class ComponentInstance
     /// </summary>
     public ComponentHolder Holder { get; internal set; }
 
-    public SlotUse Use { get; }
+    /// <summary>
+    /// The use that names the type: the one of the holder's definition now, with its parameters.
+    /// </summary>
+    public SlotUse Use { get; internal set; }
     public IComponentType Type { get; }
-    public ComponentState State { get; }
+
+    /// <summary>
+    /// The state; another object after the holder's definition gave the component other parameters
+    /// (<see cref="IComponentType.ParametersChanged"/>).
+    /// </summary>
+    public ComponentState State { get; internal set; }
     public ComponentOrigin Origin { get; internal set; }
 
     /// <summary>
@@ -126,7 +134,7 @@ public sealed class ComponentInstance
     public bool Live { get; internal set; } = true;
 
     // whether the state's class has a tick of its own
-    internal bool Ticks { get; }
+    internal bool Ticks { get; set; }
 
     /// <summary>
     /// What the component's code sees of this instance.
@@ -425,7 +433,8 @@ public sealed class ComponentStore : IComponentView
     /// Brings a holder's components in line with its definition and its kind: for every component the definition lists, in
     /// its order, the holder's state of that name and type is kept and a missing one made; then the same for the types
     /// that attach themselves to the holder's kind; a component an operation attached stays; one the definition no longer
-    /// lists is dropped. With <paramref name="site"/> only the types made for a construction site
+    /// lists is dropped. One the definition gives other parameters than it had takes them, its state going on as
+    /// <see cref="IComponentType.ParametersChanged"/> says. With <paramref name="site"/> only the types made for a construction site
     /// (<see cref="IComponentType.OnConstructionSite"/>) are made or kept. Returns the holder's set, or null when it has no
     /// component. The store calls it for the kinds no system owns.
     /// </summary>
@@ -444,7 +453,7 @@ public sealed class ComponentStore : IComponentView
                 if (site && !type.OnConstructionSite) continue;
                 var c = set?.Get(use.Use);
                 if (c is null || !ReferenceEquals(c.Type, type)) (made ??= new()).Add(c = Make(holder, use, type, ComponentOrigin.Definition));
-                else c.Origin = ComponentOrigin.Definition;
+                else Keep(c, use, ComponentOrigin.Definition);
                 (next ??= new()).Add(c);
             }
         int listed = next?.Count ?? 0;
@@ -454,7 +463,7 @@ public sealed class ComponentStore : IComponentView
                 if (Find(next, listed, use.Use) || (site && !type.OnConstructionSite)) continue;
                 var c = set?.Get(use.Use);
                 if (c is null || !ReferenceEquals(c.Type, type)) (made ??= new()).Add(c = Make(holder, use, type, ComponentOrigin.Kind));
-                else c.Origin = ComponentOrigin.Kind;
+                else Keep(c, use, ComponentOrigin.Kind);
                 (next ??= new()).Add(c);
             }
         if (set is not null)
@@ -485,6 +494,29 @@ public sealed class ComponentStore : IComponentView
             foreach (var c in made) Added(c);
         if (first) NotifyOwner(holder, set);
         return set;
+    }
+
+    // a component that stays: how it is there now, and the parameters it has now
+    void Keep(ComponentInstance c, SlotUse use, ComponentOrigin origin)
+    {
+        c.Origin = origin;
+        if (c.Use.Says(use)) return;
+        var before = c.Use;
+        var state = c.Type.ParametersChanged(c.State, new ComponentContext(world, c.Holder.EntityId, use) { Holder = c.Holder }, before);
+        if (state is null)
+        {
+            state = Made(c.Holder, use, c.Type);
+            var saved = new SaveWriter(0x100);
+            c.State.Save(saved);
+            var r = new SaveReader(saved.ToArray(), world.Registry);
+            state.Load(r, new SaveLoad(world));
+            r.ExpectEnd($"the component {c.Name} of {c.Holder}");
+        }
+        Unlist(c);
+        c.Use = use;
+        c.State = state;
+        c.Ticks = TicksOf(state.GetType());
+        List(c);
     }
 
     static bool Find(List<ComponentInstance>? list, int count, string name)
@@ -610,15 +642,27 @@ public sealed class ComponentStore : IComponentView
 
     ComponentInstance Make(ComponentHolder holder, SlotUse use, IComponentType type, ComponentOrigin origin)
     {
+        var state = Made(holder, use, type);
+        return new ComponentInstance(holder, use, type, state, origin, TicksOf(state.GetType()));
+    }
+
+    // a new state of a type for a holder
+    ComponentState Made(ComponentHolder holder, SlotUse use, IComponentType type)
+    {
         var state = type.Create(new ComponentContext(world, holder.EntityId, use) { Holder = holder });
-        var stateType = state.GetType();
         // its setting properties take the match's values, as a system's do (SimulationCatalog.StateParameters)
-        if (world.Catalog.StateParameters.TryGetValue(stateType, out var parameters))
+        if (world.Catalog.StateParameters.TryGetValue(state.GetType(), out var parameters))
             for (int i = 0; i < parameters.Count; i++) parameters[i].Property.SetValue(state, parameters[i].Value(world.MatchSettings));
+        return state;
+    }
+
+    // whether a state class has a tick of its own
+    bool TicksOf(Type stateType)
+    {
         if (!ticking.TryGetValue(stateType, out bool ticks))
             ticking[stateType] = ticks = stateType.GetMethod(nameof(ComponentState.Tick), BindingFlags.Public | BindingFlags.Instance,
                 [typeof(ComponentContext).MakeByRefType()])!.DeclaringType != typeof(ComponentState);
-        return new ComponentInstance(holder, use, type, state, origin, ticks);
+        return ticks;
     }
 
     ComponentSet SetFor(ComponentHolder holder, out bool first)

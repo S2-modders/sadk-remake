@@ -12,9 +12,16 @@ namespace Sadk.Presentation.Rendering;
 /// The remake's own. Godot builds a surface's pipelines when the surface first joins the scene ("surface cache", counted by
 /// <c>RenderingServer.RenderingInfo.PipelineCompilationsSurface</c>), and the first surface of a shader pays for the
 /// shader: on the maintainer's rig the first crop of a match (the first use of the wheat shader) held a frame for 90 ms
-/// (2026-12-19). A layer that knows looks its world does not show yet, but a match can bring, hands one mesh per shader
-/// here in its <c>Show</c>.
+/// (2026-12-19). A layer that knows looks its world does not show yet, but a match can bring, hands them over here: in its
+/// <c>Show</c>, or where it prepares them for the match. It need not pick: a look whose surfaces are all drawn with the
+/// pipelines of looks handed over before (<see cref="LookSurface.Key"/>) is left out.
 /// </para>
+/// <example>
+/// A layer's flag, whose cloth is one mesh with the material put on the instance:
+/// <code><![CDATA[
+/// renderer.Warmup.Add(flagMesh, RenderLayers.Objects, batched: false, [flagMaterial]);
+/// ]]></code>
+/// </example>
 /// </summary>
 [ModApi(Since = "0.3")]
 public sealed class PipelineWarmup
@@ -36,13 +43,18 @@ public sealed class PipelineWarmup
 
     sealed class Entry
     {
-        public Rid Mesh, Multimesh, Instance;
+        public Rid Mesh, Multimesh, Instance, Skeleton;
         public uint Layers;
-        public bool Batched;
+        public bool Batched, Skinned;
+        // the materials in place of the mesh's own, one per surface or a single one for all, and the mesh: held until it is drawn
+        public IReadOnlyList<Material?>? Materials;
+        public Mesh? Held;
         public int Left = Frames;
     }
 
     readonly List<Entry> entries = new();
+    // the pipelines the looks handed over since the world was shown need
+    readonly HashSet<(ulong, long, bool)> known = new();
 
     /// <summary>
     /// Whether looks are still to be drawn.
@@ -66,6 +78,47 @@ public sealed class PipelineWarmup
     {
         if (!mesh.IsValid) return;
         entries.Add(new Entry { Mesh = mesh, Layers = layers, Batched = batched });
+    }
+
+    /// <summary>
+    /// Asks for a look to be drawn ahead of its use, unless looks handed over before are drawn with the same pipelines. The mesh
+    /// and the materials are held here until it is drawn.
+    /// </summary>
+    /// <param name="mesh">the mesh</param>
+    /// <param name="layers">the render layers its real instances are on (<see cref="RenderLayers"/>)</param>
+    /// <param name="batched">whether the real instances are multimeshes</param>
+    /// <param name="materials">the materials the instances are drawn with in place of the mesh's own: one per surface
+    /// (<c>SetSurfaceOverrideMaterial</c>), or a single one for all of them (<c>MaterialOverride</c>); none for the mesh's own</param>
+    /// <param name="skinned">whether the real instances have a skeleton</param>
+    /// <returns>whether it is drawn</returns>
+    [ModApi(Since = "0.5")]
+    public bool Add(Mesh mesh, uint layers, bool batched, IReadOnlyList<Material?>? materials = null, bool skinned = false)
+    {
+        if (!New(LookSurface.Of(mesh, materials, skinned))) return false;
+        entries.Add(new Entry { Mesh = mesh.GetRid(), Layers = layers, Batched = batched, Skinned = skinned, Materials = materials, Held = mesh });
+        return true;
+    }
+
+    /// <summary>
+    /// As <see cref="Add(Rid, uint, bool)"/>, unless looks handed over before are drawn with the pipelines of
+    /// <paramref name="surfaces"/>.
+    /// </summary>
+    /// <returns>whether it is drawn</returns>
+    [ModApi(Since = "0.5")]
+    public bool Add(Rid mesh, uint layers, bool batched, IReadOnlyList<LookSurface> surfaces)
+    {
+        if (!mesh.IsValid || !New(surfaces)) return false;
+        Add(mesh, layers, batched);
+        return true;
+    }
+
+    // whether a surface needs pipelines no look handed over before does; they are known from now on
+    bool New(IReadOnlyList<LookSurface> surfaces)
+    {
+        bool added = false;
+        foreach (var s in surfaces) added |= s.Material is not null && known.Add(s.Key);
+        Diagnostics.LookTrace.Note("warm-up", "", surfaces);
+        return added;
     }
 
     /// <summary>
@@ -101,6 +154,15 @@ public sealed class PipelineWarmup
                 }
                 e.Instance = RenderingServer.InstanceCreate2(drawn, scenario);
                 RenderingServer.InstanceSetLayerMask(e.Instance, e.Layers);
+                if (e.Materials is { } materials) Dress(e, materials);
+                if (e.Skinned)
+                {
+                    // at rest: a skeleton at all is what gives the instance vertices of its own
+                    e.Skeleton = RenderingServer.SkeletonCreate();
+                    RenderingServer.SkeletonAllocateData(e.Skeleton, Bones);
+                    for (int b = 0; b < Bones; b++) RenderingServer.SkeletonBoneSetTransform(e.Skeleton, b, Transform3D.Identity);
+                    RenderingServer.InstanceAttachSkeleton(e.Instance, e.Skeleton);
+                }
                 // never culled by its size or by a box of its own shader's motion: the point is that it is drawn
                 RenderingServer.InstanceSetIgnoreCulling(e.Instance, true);
             }
@@ -115,12 +177,28 @@ public sealed class PipelineWarmup
     {
         foreach (var e in entries) Free(e);
         entries.Clear();
+        known.Clear();
+    }
+
+    // the bones of a drawn look's skeleton: more than any skin of the game names
+    const int Bones = 256;
+
+    static void Dress(Entry e, IReadOnlyList<Material?> materials)
+    {
+        if (materials.Count == 1)
+        {
+            if (materials[0] is { } all) RenderingServer.InstanceGeometrySetMaterialOverride(e.Instance, all.GetRid());
+            return;
+        }
+        for (int s = 0; s < materials.Count && s < e.Held!.GetSurfaceCount(); s++)
+            if (materials[s] is { } m) RenderingServer.InstanceSetSurfaceOverrideMaterial(e.Instance, s, m.GetRid());
     }
 
     static void Free(Entry e)
     {
         if (e.Instance.IsValid) RenderingServer.FreeRid(e.Instance);
         if (e.Multimesh.IsValid) RenderingServer.FreeRid(e.Multimesh);
-        e.Instance = e.Multimesh = default;
+        if (e.Skeleton.IsValid) RenderingServer.FreeRid(e.Skeleton);
+        e.Instance = e.Multimesh = e.Skeleton = default;
     }
 }

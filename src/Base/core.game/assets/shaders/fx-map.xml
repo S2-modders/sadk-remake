@@ -11,18 +11,23 @@
      a mode without one draws the own shaders, without reflection. impostor="true": the entry's opaque and cutout shaders
      take part in the far pictures (docs/remake/renderer.md §12 "Impostors": they give way to a baked picture far away and
      write the bake's values), so its elements get one when they are drawn from one mesh; an element cut at the water
-     bakes its height for the cut. -->
+     bakes its height for the cut. display="...": the canvas_item shader that adds the elements of the additive state to the
+     finished picture's display values, as the original does (the display pass, docs/remake/renderer.md §16.2); it draws the
+     elements without a shadow on them (shadowReceive="false"), the add shader the others, and all of them where there is
+     no display pass. -->
 <ShaderMap>
   <Fx id="doodads_shader.fx" impostor="true" kind="mapobject.plain"
       opaque="shaders/objects/doodad.gdshader" cutout="shaders/objects/doodad_cutout.gdshader"
-      blend="shaders/objects/doodad_blend.gdshader" add="shaders/objects/doodad_add.gdshader"/>
+      blend="shaders/objects/doodad_blend.gdshader" add="shaders/objects/doodad_add.gdshader"
+      display="shaders/objects/doodad_display.gdshader"/>
   <!-- the route buoy: doodads_shader.fx, moved by RouteBuoy::UpdateAnimation S 006dba70 -->
   <Fx id="doodads_shader.fx:routeBuoy" fx="doodads_shader.fx" type="routeBuoy" kind="mapobject.routebuoy"
       opaque="shaders/objects/routebuoy.gdshader" cutout="shaders/objects/routebuoy_cutout.gdshader"/>
   <!-- signs_shader.fx draws as doodads_shader.fx -->
   <Fx id="signs_shader.fx" impostor="true" kind="mapobject.plain"
       opaque="shaders/objects/doodad.gdshader" cutout="shaders/objects/doodad_cutout.gdshader"
-      blend="shaders/objects/doodad_blend.gdshader" add="shaders/objects/doodad_add.gdshader"/>
+      blend="shaders/objects/doodad_blend.gdshader" add="shaders/objects/doodad_add.gdshader"
+      display="shaders/objects/doodad_display.gdshader"/>
   <Fx id="tree_shader.fx" impostor="true" kind="mapobject.tree"
       opaque="shaders/objects/tree.gdshader" cutout="shaders/objects/tree_cutout.gdshader"/>
   <Fx id="tree_shader2.fx" impostor="true" kind="mapobject.tree" passBlend="true"
@@ -63,6 +68,8 @@
   <Fx id="ships.fx" kind="character.ship" cutout="shaders/characters/ship.gdshader"/>
   <!-- goods (renderer.md §14; ItemRenderer::Render S 006cf8a0): item_shader.fx, alpha tested at 127 -->
   <Fx id="item_shader.fx" kind="item" cutout="shaders/items/item.gdshader"/>
+  <!-- projectiles (renderer.md §16.3; the MeshRenderer, Projectile::ctor S 006a3720): no alpha -->
+  <Fx id="mesh_shader.fx" kind="projectile" opaque="shaders/projectiles/mesh.gdshader"/>
   <!-- streets and their crossings (graphics.xml <Street shader>, StreetRenderer S 006c4290; renderer.md §15.1): blended -->
   <Fx id="street_shader.fx" kind="street" blend="shaders/streets/street.gdshader"/>
   <!-- the buoys of the water streets: street_shader.fx, pass RenderBuoys (depth write on; StreetRenderer::Render S 006c3ab0) -->

@@ -126,7 +126,7 @@ public sealed partial class AiCell
     /// </summary>
     internal void UpdateCentreIfCloser(MapPos pos)
     {
-        var mid = new MapPos(Pos.X * 16 + 8, Pos.Y * 16 + 8);
+        var mid = new MapPos(Pos.X * GridPos.CellSize + GridPos.CellSize / 2, Pos.Y * GridPos.CellSize + GridPos.CellSize / 2);
         if (HexGrid.Distance(pos, mid) < HexGrid.Distance(Centre, mid))
         {
             Centre = pos;
@@ -147,8 +147,8 @@ public sealed partial class AiCell
 
     /// <summary>
     /// <c>NAI_AddBuildingToCell</c> S 005978a0: the building's cell set and its productions filed (<c>AttachToCell</c>
-    /// S 00596e40), then the building filed into exactly one list by priority: military, depot, casern, consumer, working mode
-    /// 7, working mode 9, default. Every list but the depots' and the caserns' recomputes the threat trigger; the depot list
+    /// S 00596e40), then the building filed into exactly one list by priority: military, depot, casern, consumer, hunter
+    /// (working mode 7), sacrifice site (working mode 9), default. Every list but the depots' and the caserns' recomputes the threat trigger; the depot list
     /// disarms the no-depot trigger; all refine the centre.
     /// [decision: closed — the player's mirror of the village, kept by the village's events in the original's order; a call out of that order breaks its links]
     /// </summary>
@@ -165,7 +165,7 @@ public sealed partial class AiCell
         else if (b.IsDepot) { Depots.Add(b); NoDepotTrigger.Stop(); }
         else if (b.IsCasern) Caserns.Add(b);
         else if (b.IsConsumer) { Consumers.Add(b); UpdateThreatTrigger(); }
-        else if (b.Village?.Definition.Production.WorkingMode == Sadk.Engine.Content.BuildingWorkingMode.Hunting) { Kind7.Add(b); UpdateThreatTrigger(); }
+        else if (b.Village is { } v && Player.Data.TraitsOf(v.Definition).Hunting) { Kind7.Add(b); UpdateThreatTrigger(); }
         else if (b.IsKind9) { Kind9.Add(b); UpdateThreatTrigger(); }
         else { Default.Add(b); UpdateThreatTrigger(); }
         UpdateCentreIfCloser(pos);

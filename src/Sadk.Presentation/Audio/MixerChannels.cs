@@ -49,6 +49,16 @@ public sealed class MixerChannels<T> where T : class
     public IEnumerable<(int Id, T Value)> All => slots.Select(s => (s.Key, s.Value.Value));
 
     /// <summary>
+    /// Calls <paramref name="visit"/> with the handle and the value of each channel held, and with <paramref name="with"/>, so
+    /// that the delegate can be static: a loop for every frame, where <see cref="All"/> allocates. The table must not change
+    /// inside it.
+    /// </summary>
+    internal void ForEach<TWith>(Action<int, T, TWith> visit, TWith with)
+    {
+        foreach (var (id, slot) in slots) visit(id, slot.Value, with);
+    }
+
+    /// <summary>
     /// A new channel for <paramref name="value"/>: its handle, or −1 when every channel plays (the ended ones are freed first).
     /// <paramref name="refused"/> is told the count when one is refused.
     /// </summary>

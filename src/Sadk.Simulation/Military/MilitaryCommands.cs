@@ -5,16 +5,20 @@ namespace Core.Game.Military;
 
 /// <summary>
 /// <c>0x2000D GE_Military_StartAttack</c> (<c>EventInt64_1Integer</c>: the target building, the fraction as f32 bits;
-/// <c>HandleStartAttack</c> S 00782cb0): when the target exists and is no fight's target, <see cref="AttackDispatch.StartAttack"/>.
+/// <c>HandleStartAttack</c> S 00782cb0): when the target exists, belongs to an enemy of the sender (<see cref="Player.IsEnemyOf"/>:
+/// <c>players.hostility</c>) and is no fight's target, <see cref="AttackDispatch.StartAttack"/>. [original-bug] S 00782cb0: the
+/// original asks no owner; only its menu offers an attack on enemies alone (<c>SelectionKind.Attack</c>), so a command that does
+/// not come from the menu sends a player's soldiers against its own or an ally's building.
 /// [known] <c>nGame::System::SendStartAttack</c> S 00781a00 sends it for the game selection's building (kind Building, a valid
 /// id); <c>AttackSlider::ExecuteAttack</c> S 00624700 passes <c>max(MinAttackerFraction, slider+0x23c)</c> as raw f32 bits;
 /// S 00782cb0 reads +0x18 as a float.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The military's commands (game-commands.md §3.4, military.md §5). An attack names another player's building, so it checks no
-/// owner, as the original's executor: an attack on an own or allied building is started ([original-bug], a fix candidate; whether
-/// the remake refuses non-enemies is an open decision, spec Q5). A retreat runs only for a fight the sender leads. Where the original would index outside its tables the command is refused ([deviation: crash], each
+/// The military's commands (game-commands.md §3.4, military.md §5). An attack names an enemy's building; a player of a map that
+/// takes no side (no team) is everybody's enemy, so the campaign's neutral buildings stay open to attack. A mod's script or
+/// system starts any other fight through <see cref="AttackDispatch.StartAttack"/>, which asks nobody. A retreat runs only for a
+/// fight the sender leads. Where the original would index outside its tables the command is refused ([deviation: crash], each
 /// command cites its executor).
 /// </para>
 /// </remarks>
@@ -25,12 +29,14 @@ public sealed record StartAttack(long Building, float Fraction) : IGameCommand
     {
         if (!PlayerTable.IsSlot(ctx.Sender)) return CommandResult.Refused("no-such-player");
         if (ctx.World.System<VillageSystem>().ById(new EntityId(Building)) is not { } b) return CommandResult.Refused("no-such-building");
+        if (!ctx.World.System<PlayerTable>().IsEnemy(ctx.Sender, b.Owner)) return CommandResult.Refused("not-an-enemy");
         return b.Fight.IsValid ? CommandResult.Refused("already-attacked") : CommandResult.Ok;
     }
 
     public void Execute(CommandContext ctx)
     {
-        if (ctx.World.System<VillageSystem>().ById(new EntityId(Building)) is { Fight.IsValid: false } b)
+        if (ctx.World.System<VillageSystem>().ById(new EntityId(Building)) is { Fight.IsValid: false } b
+            && ctx.World.System<PlayerTable>().IsEnemy(ctx.Sender, b.Owner))
             ctx.World.System<MilitarySystem>().AttackDispatch.StartAttack(ctx.Sender, b, Fraction);
     }
 }

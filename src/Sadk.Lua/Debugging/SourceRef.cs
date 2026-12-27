@@ -46,9 +46,12 @@ namespace MoonSharp.Interpreter.Debugging
 		/// </summary>
 		public bool CannotBreakpoint { get; private set; }
 
+		// Sadk.Lua fork: one for every call from the CLR (upstream: a new one per call)
+		private static readonly SourceRef s_ClrLocation = new SourceRef(0, 0, 0, 0, 0, false) { IsClrLocation = true };
+
 		internal static SourceRef GetClrLocation()
 		{
-			return new SourceRef(0, 0, 0, 0, 0, false) { IsClrLocation = true };
+			return s_ClrLocation;
 		}
 
 		public SourceRef(SourceRef src, bool isStepStop)

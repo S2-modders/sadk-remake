@@ -1,5 +1,7 @@
 using Core.Game.Editing;
 using Core.Game.Navy;
+using Core.Game.Rendering.Characters;
+using Core.Game.Rendering.Previews;
 using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
@@ -44,6 +46,18 @@ public sealed partial class ShipSection() : ObjectSection(SectionId, "!core.mape
             c.SayWithEdit(string.Format(Locale.Fetch("!core.mapeditor.placed.ship.nocoast"), player + 1, MapEditing.AnchorageReach));
         return true;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) =>
+        c.Edit.TribeOf(c.Objects.Player) is not null
+        && (c.Edit.ShipAt(at.Cell) is { } old ? replace && old.Owner != c.Objects.Player : c.Edit.CanPlaceShip(at.Cell));
+
+    /// <summary>
+    /// The player's tribe's ship at rest, its sail in the player's colour.
+    /// </summary>
+    public override ModelPreview? Ghost(EditorContext c, ObjectEntry entry) => c.Edit.TribeOf(c.Objects.Player) is { } tribe
+        ? new CharacterPreview(c.Renderer, c.Shown, CharacterFamily.Ship, tribe.Name)
+            { Clip = "idle", Heading = ShipFeed.YawOffset, OnWater = true, Value = 1, Colour = c.Edit.PlayerSlots[c.Objects.Player].Colour }
+        : null;
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only)
     {

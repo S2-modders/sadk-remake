@@ -76,9 +76,15 @@ public sealed class ActiveNetworkMatch : IDisposable
 
     public ActiveNetworkMatch(NetSession session, TinCatRefereeClient? referee, Action? onEnded, ResyncLoad? resync = null, bool loadsIntoMatch = false,
                               IReadOnlyList<Sadk.Engine.Simulation.SavedMessage>? messages = null)
+        : this(session, referee, referee is null ? null : new MatchReferee(session, referee, line => Godot.GD.Print($"core.game.match: {line}")),
+            onEnded, resync, loadsIntoMatch, messages) { }
+
+    ActiveNetworkMatch(NetSession session, TinCatRefereeClient? referee, MatchReferee? report, Action? onEnded, ResyncLoad? resync, bool loadsIntoMatch,
+                       IReadOnlyList<Sadk.Engine.Simulation.SavedMessage>? messages)
     {
         Session = session;
         Referee = referee;
+        Report = report;
         this.onEnded = onEnded;
         Resync = resync;
         LoadsIntoMatch = loadsIntoMatch;
@@ -87,6 +93,12 @@ public sealed class ActiveNetworkMatch : IDisposable
 
     public NetSession Session { get; }
     public TinCatRefereeClient? Referee { get; }
+
+    /// <summary>
+    /// What the match tells the referee; null without one (a LAN match, a lobby without a referee). The next view of the match keeps it
+    /// (<see cref="Carry"/>), so nothing is told twice.
+    /// </summary>
+    public MatchReferee? Report { get; }
 
     /// <summary>
     /// The host's world this view of the match loads (a resync, docs/remake/multiplayer.md §5), null for a match's first view.
@@ -117,7 +129,7 @@ public sealed class ActiveNetworkMatch : IDisposable
     public ActiveNetworkMatch Carry(ResyncLoad load, bool loadsIntoMatch = false, IReadOnlyList<Sadk.Engine.Simulation.SavedMessage>? messages = null)
     {
         carried = true;
-        return new ActiveNetworkMatch(Session, Referee, onEnded, load, loadsIntoMatch, messages);
+        return new ActiveNetworkMatch(Session, Referee, Report, onEnded, load, loadsIntoMatch, messages);
     }
 
     public void Dispose()

@@ -194,6 +194,19 @@ public static class HexGrid
     }
 
     /// <summary>
+    /// The cells of the bounding rectangle of two corners, x outer and y inner, ascending: the order of the original's rectangle
+    /// functions.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public static IEnumerable<MapPos> Rectangle(MapPos corner, MapPos opposite)
+    {
+        int x1 = Math.Max(corner.X, opposite.X), y0 = Math.Min(corner.Y, opposite.Y), y1 = Math.Max(corner.Y, opposite.Y);
+        for (int x = Math.Min(corner.X, opposite.X); x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                yield return new MapPos(x, y);
+    }
+
+    /// <summary>
     /// <c>MapPos::GetHexDirectionTo(from, to)</c> S 00675090 (map-resources.md §3.1) on cells: the direction 0..5 of the
     /// angle from one point to another, equal points 0.
     /// </summary>

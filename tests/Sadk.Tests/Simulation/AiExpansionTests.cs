@@ -13,7 +13,7 @@ namespace Sadk.Tests.Simulation;
 
 /// <summary>
 /// The computer player's expansion group (ai-player.md §2.2, §3.2, §3.4, §3.8, §3.11) on MP_2P_steinfjord: the shared resource
-/// maps against a recomputation from the map's grids and deposits, the military map and the (+1, +1) weight of the threat sums,
+/// maps against a recomputation from the map's grids and deposits, the military map and the weights of the threat sums,
 /// a computer player that expands with military buildings and places its resource-bound needs in claimed resource cells, and two
 /// identical worlds staying identical.
 /// </summary>
@@ -131,8 +131,8 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// <summary>
     /// <c>MilitaryMap::UpdateCell</c> S 00586790 after one full sweep: the block of each castle holds its <c>aiScore</c> and its
     /// threat (<c>garrison · (aiThreat / soldierLimit)</c> for a garrisoned territory building that is no depot, else
-    /// <c>aiThreat</c>); the own 3 x 3 sum S 00584d80 weighs the castle's cell 0.5 at the castle's cell and 1.0 one cell up and
-    /// left (the (+1, +1) quirk).
+    /// <c>aiThreat</c>); the own 3 x 3 sum weighs the castle's cell 1.0 at the castle's cell and 0.5 at its neighbours (the
+    /// original's S 00584d80 gives the 1.0 to the cell up and left of the castle).
     /// </summary>
     [Fact]
     public void TheMilitaryMapWeighsTheCastles()
@@ -171,8 +171,8 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
             Assert.Equal(150, e.Score); // bp_setAiScore(castle, 150)
             Assert.Equal(50, e.Threat); // bp_setAiThreat(castle, 50)
             var player = ai.AiPlayers[castle.Owner];
-            Assert.Equal(e.Threat * 0.5f, player.Military.SumOwnGridValue3x3(0, p));
-            Assert.Equal(e.Threat * 1.0f, player.Military.SumOwnGridValue3x3(0, new GridPos(p.X - 1, p.Y - 1)));
+            Assert.Equal(e.Threat * 1.0f, player.Military.SumOwnGridValue3x3(0, p));
+            Assert.Equal(e.Threat * 0.5f, player.Military.SumOwnGridValue3x3(0, new GridPos(p.X - 1, p.Y - 1)));
             Assert.Equal(e.Threat * 0.5f, player.Military.SumOwnGridValue3x3(0, new GridPos(p.X + 1, p.Y + 1)));
         }
     }
@@ -259,6 +259,28 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
         Assert.True(guard.Finished && guard.TerritoryActive);
         Assert.True(territory > startTerritory);
         Assert.True(computer.Cells.All.Count > startCells);
+    }
+
+    /// <summary>
+    /// <c>NAI::Player::Refresh</c> (S 005830d0, after a map script's blocking doodad): the conquered continents are those the
+    /// cells read now, where the original keeps the ids of before the change until its next rebuild.
+    /// </summary>
+    [Fact]
+    public void AfterAScriptsMapChangeTheConqueredContinentsAreTheCellsNewOnes()
+    {
+        if (!MatchKit.Available) return;
+        var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
+        Run(world, 400);
+        var ai = world.System<ComputerPlayerSystem>();
+        var computer = ai.AiPlayers.First(p => p.Active);
+        var id = typeof(AiCell).GetProperty(nameof(AiCell.ContinentId))!;
+        foreach (var c in computer.Cells.All) id.SetValue(c, 12345);    // the ids of before the change
+        computer.Conquered.Rebuild(computer.Cells);
+        Assert.Equal(new[] { 12345 }, computer.Conquered.Ids);
+        ai.RefreshPlayersAndResourceMap();
+        Assert.DoesNotContain(12345, computer.Conquered.Ids);
+        Assert.Equal(computer.Cells.All.Select(c => c.ContinentId).Distinct().Order(), computer.Conquered.Ids);
+        Assert.True(computer.Conquered.Active);
     }
 
     /// <summary>

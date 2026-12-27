@@ -1,3 +1,4 @@
+using Core.Game.Map;
 using Core.Game.Sacrifices;
 using Core.Game.Work;
 using Sadk.Engine;
@@ -68,6 +69,13 @@ public readonly record struct BuffInputs
     /// <c>Military::IsActiveMilitaryBuilding</c> S 0055fea0.
     /// </summary>
     public bool ActiveMilitary { get; }
+
+    /// <summary>
+    /// The placement class of the building's type in the match (<see cref="VillageSystem.PlotOf"/>), which decides what is a
+    /// mine; null: the base game's class of its size mask.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public PlacementClass? Plot { get; init; }
 
     /// <summary>
     /// The building's owner, for the product rule's query.
@@ -210,7 +218,7 @@ public abstract class BuildingBuffKind : IBuildingBuff
 
 /// <summary>
 /// 0: a mine, that is <c>size == 8</c> (<c>SizeMine</c>) and working mode 6 (<c>Producing</c>; S 006abcf0 compares
-/// <c>+0x3c</c> and <c>+0x80</c>; <see cref="IWorkBehaviour.IsMine"/> of the type's work); holds unless <c>MinersNeedFood</c>
+/// <c>+0x3c</c> and <c>+0x80</c>; <see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/> of the type's work); holds unless <c>MinersNeedFood</c>
 /// (S 00663430: <c>flags[7] != 1</c>).
 /// </summary>
 [ModApi(Since = "0.4"), SlotImplementation(BuildingBuffNames.MinersFed)]
@@ -221,7 +229,7 @@ public sealed class CoreGameMinersFedBuff : BuildingBuffKind
 
     /// <inheritdoc/>
     public override bool? Runs(BuildingDef def, IWorkBehaviour work, in BuffInputs at) =>
-        work.IsMine(def) ? at.Flag(at.Modifiers.MinerNeedNoFood) == 1 : null;
+        work.IsMine(def, at.Plot ?? PlacementClassSet.Base.ClassOf(def)) ? at.Flag(at.Modifiers.MinerNeedNoFood) == 1 : null;
 }
 
 /// <summary>
@@ -262,8 +270,8 @@ public sealed class CoreGameTerritoryBuff : BuildingBuffKind
 }
 
 /// <summary>
-/// 3: working mode 2; holds while <c>GetEntryWithModifiers</c> of product slot 0 (S 00661c50, the rule
-/// <c>production.productAmount</c>: the corn doubling) differs from the slot. The test reads the data value, as the rule does.
+/// 3: a farm (<see cref="IWorkBehaviour.IsFarming"/>, working mode 2); holds while <c>GetEntryWithModifiers</c> of product slot 0 (S 00661c50, the rule
+/// <c>production.productAmount</c>: the corn doubling) differs from the slot.
 /// </summary>
 [ModApi(Since = "0.4"), SlotImplementation(BuildingBuffNames.Product)]
 public sealed class CoreGameProductBuff : BuildingBuffKind
@@ -274,11 +282,10 @@ public sealed class CoreGameProductBuff : BuildingBuffKind
     /// <inheritdoc/>
     public override bool? Runs(BuildingDef def, IWorkBehaviour work, in BuffInputs at)
     {
-        var p = def.Production;
-        if (p.WorkingMode != BuildingWorkingMode.Farming) return null;
+        if (!work.IsFarming) return null;
         return ProductionRules.ProductOutput(def, 0, at.Owner, at.Flag(at.Modifiers.CornDoubleProduction),
-                   at.ProductAmount ?? Core.Game.Rules.CoreGameProductAmount.Instance) is { } o
-               && o.Amount != p.Product.Amount;
+                   at.ProductAmount ?? Core.Game.Rules.CoreGameProductAmount.Instance, WorkTraits.Of(def, work, work.IsMine(def, at.Plot ?? PlacementClassSet.Base.ClassOf(def)))) is { } o
+               && o.Amount != def.Production.Product.Amount;
     }
 }
 

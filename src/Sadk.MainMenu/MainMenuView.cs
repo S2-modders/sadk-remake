@@ -807,7 +807,9 @@ public partial class MainMenuView : Control, IPreparingView
         if (requester is { Visible: true } || messageBox is { Visible: true }) return;
         int code = MainMenuRules.CharCode(k.Unicode, k.Keycode);
         if (code < 0) return;
+#pragma warning disable SADK1010 // once for each key pressed
         foreach (var b in AllButtons())
+#pragma warning restore SADK1010
             if (b.Hotkey == code && !b.Disabled && b.IsVisibleInTree())
             {
                 GetViewport().SetInputAsHandled();

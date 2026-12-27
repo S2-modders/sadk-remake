@@ -421,7 +421,7 @@ public sealed partial class AiPlayer
         // [deviation: crash] S 005969e0: the original resolves the village building unchecked
         if (building.Village is not { } v) return;
         var def = v.Definition;
-        if (!AiData.HasProduct(def, 0) || (def.Production.IgnoreGoodCosts && def.Production.WorkingMode != BuildingWorkingMode.Hunting)) return;
+        if (!AiData.HasProduct(def, 0) || (def.Production.IgnoreGoodCosts && !Data.TraitsOf(def).Hunting)) return;
         if (Data.Good(AiData.Product(def, 0).Good) is not { } product) return;
         foreach (var cost in product.Costs)
         {
@@ -606,14 +606,21 @@ public sealed partial class AiPlayer
             }
             return true;
         }
+    }
 
-        static int AmountOf(GoodAmountList list, int id)
-        {
-            int sum = 0;
-            foreach (var c in list)
-                if (AiData.IdOf(c.Good) == id) sum += c.Amount;
-            return sum;
-        }
+    /// <summary>
+    /// Whether the stock has less of a good than the two cost lists of a building need of it together, times
+    /// <paramref name="times"/>; false for a good that is in neither.
+    /// </summary>
+    internal bool StockLacksForCost(BuildingDef type, int times, int good) =>
+        Stock(good) < (AmountOf(type.Construction.FrameCost, good) + AmountOf(type.Construction.Cost, good)) * times;
+
+    static int AmountOf(GoodAmountList list, int id)
+    {
+        int sum = 0;
+        foreach (var c in list)
+            if (AiData.IdOf(c.Good) == id) sum += c.Amount;
+        return sum;
     }
 
     /// <summary>

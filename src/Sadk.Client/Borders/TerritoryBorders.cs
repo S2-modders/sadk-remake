@@ -4,7 +4,8 @@ using Sadk.Formats.Map;
 namespace Core.Game.Rendering.Borders;
 
 /// <summary>
-/// One territory border post: the cell, its owner and whether it stands in water (a buoy) or on land (a post).
+/// One territory border post: the cell, its owner and whether it stands in water (a buoy) or on land (a post); its kind is the
+/// rule's answer (<see cref="IBorderPostKindRule"/>).
 /// </summary>
 public readonly record struct BorderPoint(int X, int Y, int Owner, bool Water);
 

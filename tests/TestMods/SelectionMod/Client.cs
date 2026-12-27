@@ -1,3 +1,4 @@
+using Core.Game.Rendering.InfoMaps;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
 using Sadk.Engine.Mods;
@@ -9,7 +10,9 @@ namespace SelectionMod;
 /// A mod's own info box and actions (mods.md §14.3): the box <c>selectionmod.cutter</c> for the local player's wood cutters,
 /// chosen by the mod's layer of <c>selection.box</c> over the original's rule (<see cref="CutterBox"/>), built from the default
 /// box's element with a part of its own; its action <c>selectionmod.toggle</c>, which sends core.game's typed production toggle;
-/// and the same action added to the base game's store box.
+/// and the same action added to the base game's store box. Beside the base game's kinds it registers a selectable kind
+/// (<see cref="AnimalSelectable"/>) with its box, and an info overlay kind (<see cref="StockOverlays"/>), and it lays a layer over
+/// one of the base game's of each (<see cref="CutterTip"/>, <see cref="MilitaryLayer"/>).
 /// </summary>
 public sealed class ClientEntry : IClientMod
 {
@@ -30,6 +33,11 @@ public sealed class ClientEntry : IClientMod
             Availability = s => s.World.TryGet<IBuildingView>(s.Target.Id, out _) ? (true, 0) : (false, 1),
             Command = s => new ToggleProduction(s.Target.Id.Value),
         }, SelectionKind.Depot);
+        ctx.Register(SelectableKinds.Registry, AnimalSelectable.Name, new AnimalSelectable(), after: SelectableKinds.Street);
+        ctx.Register<IInfoBox>(InfoBoxes.Registry, AnimalSelectable.BoxName, new InfoBox(AnimalSelectable.BoxName, "infoboxBuildingDefault", () => new AnimalPart()));
+        ctx.Wrap(SelectableKinds.Registry, SelectableKinds.Building, below => new CutterTip(below));
+        ctx.Wrap(InfoOverlayKinds.Registry, InfoOverlayKinds.Building, below => () => new MilitaryLayer(below()));
+        ctx.Register<Func<InfoOverlayKind>>(InfoOverlayKinds.Registry, StockOverlays.Name, () => new StockOverlays(), after: InfoOverlayKinds.Soldier);
     }
 
     public void OnUnload(ModContext ctx) { }

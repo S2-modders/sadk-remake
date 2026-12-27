@@ -602,6 +602,8 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
 
     void Note(string line)
     {
-        if (!log.Contains(line)) log.Add(line);
+        if (log.Contains(line)) return;
+        log.Add(line);
+        renderer?.Context.LogProblems(line);
     }
 }

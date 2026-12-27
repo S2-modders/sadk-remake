@@ -4,6 +4,7 @@ using Core.Game.Rendering.Objects;
 using Core.Game.Rendering.Particles;
 using Core.Game.Rendering.Terrain;
 using Godot;
+using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 
@@ -27,6 +28,8 @@ namespace Core.Game.Rendering.Buildings;
 /// <item><description>Door and work clips on two animation players with their events (<see cref="BuildingClips"/>), switched
 /// off by the building's visibility notifier (<see cref="NotifierSet{TKey}"/>) while no camera sees it and set to the clock's
 /// point when it comes back.</description></item>
+/// <item><description>A catapult's frame turns to its aim and its arm throws what lies in it (<see cref="CatapultArm"/>, <c>visuals/buildings.xml
+/// &lt;Catapult&gt;</c>; the projectile is the projectile layer's, <see cref="Projectiles.IProjectiles"/>).</description></item>
 /// <item><description>Military flag at the <c>MILFLAG</c> bone (<see cref="BuildingFlag"/>); demolition sink with its dust; the fires at the fire points
 /// by the hit points, and the work clip's particle events (chimney smoke, sparkles), through the particle layer
 /// (renderer.md §16).</description></item>
@@ -34,7 +37,7 @@ namespace Core.Game.Rendering.Buildings;
 /// fog flag is set (<see cref="FogOfWar.FogOfWarLayer"/>); the shaders darken it.</description></item>
 /// </list>
 /// </summary>
-public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener, IBuildingPlaces, Characters.IWorkplaceAnimations,
+public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener, IBuildingPlaces, Characters.IWorkplaceAnimations,
     Characters.IBuildingEntrances
 {
     sealed class Record
@@ -52,6 +55,8 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         public readonly BuildingFlag Flag = new();
         // CatapultBuilding +firing: a shot's sound was played (CatapultBuilding::Update S 006d6000)
         public bool Firing;
+        // a catapult's turn and arm, null for any other building
+        public Catapult? Catapult;
         public float Demolition = -1;
         public bool Gone;
         // the fire points in the node's space (InitFirePoints S 006ac510) and their emitters (UpdateFireEffects S 006abbb0)
@@ -196,6 +201,13 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         map is not null && visuals is not null && DescriptorName(BaseKinds.Building, type, tribe) is { } n && visuals.Get(n) is { } v
             ? v.Bounds : null;
 
+    /// <summary>
+    /// The <c>buildings.xml</c> name of a building type's look for a tribe (its registry keys), the default look's when it has none of
+    /// its own; null when it cannot be drawn (reported).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public string? DescriptorOf(string type, string tribe) => map is null ? null : DescriptorName(BaseKinds.Building, type, tribe);
+
     public int Count => records.Count;
     public IEnumerable<BuildingNode> Nodes => records.Values.Select(r => r.Node);
     public BuildingNode? Node(long id) => records.GetValueOrDefault(id)?.Node;
@@ -321,6 +333,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         occlusion = renderer.Services.Get<IGroundOcclusion>();
         particles = renderer.Services.Get<IParticles>();
         clipContext = new ClipEventContext(Sounds, particles, renderer.Services, Report);
+        projectiles = renderer.Services.Get<Projectiles.IProjectiles>();
         fog = renderer.Services.Get<FogOfWar.IFogOfWar>();
         if (fog is not null)
         {
@@ -349,6 +362,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         notifiers?.Clear();
         notifiers = null;
         particles = null;
+        projectiles = null;
         clipContext = null;
         fog = null;
         if (ownSounds)
@@ -372,6 +386,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
     public void Frame(double delta)
     {
         if (renderer is null || map is null) return;
+        decals?.Follow();
         double now = clock.Game;
         // this frame's view for the hidden flag (the cull runs in the frame, before the next logic tick reads the flag), read
         // when a hidden flag is first asked for
@@ -383,17 +398,20 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
             var r = leaving[i];
             if (r.Gone)
             {
-                // the instance goes on the frame after the sink ended (the original: on the next logic tick); its clips' events
-                // and its notifier with it
+                // the instance goes on the frame after the sink ended (the original: on the next logic tick), with it its clips'
+                // events, its notifier, and what burns, smokes or plays on it (Building::dtor S 006ab040)
                 r.Clips?.EndEvents();
                 notifiers?.Untrack(r);
                 if (r.Slot > 0) slots.Return(r.Slot);
+                particles?.LetGo(r.Node);
+                if (r.Catapult is not null) projectiles?.Drop(r.Id);
                 r.Node.QueueFree();
                 leaving.RemoveAt(i);
                 continue;
             }
             // the sinking model is still updated (Building::UpdateTransform S 006aaab0), and with it its clips' events
             TickClipEvents(r, now);
+            Pose(r, now);
             r.Demolition = Math.Min(1, r.Demolition + (float)delta * BuildingRules.DemolitionRate);
             r.Node.Demolition = r.Demolition;
             r.Node.Position = r.Base - new Vector3(0, BuildingRules.DemolitionDepth(r.Visual.ModelHeight, r.Demolition), 0);
@@ -462,6 +480,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         r.Construction.Frame = FrameNode(r.Node, v, "Frame");
         r.Clips = new BuildingClips(r.Node, r.Parts, v, animationSpeed,
             clip => clipContext is { } c ? ClipEventRunner.Of(clip.Events, c, r.Clips!, r.Id) : null);
+        MakeCatapult(r, spawn.State);
         r.Construction.Begin(spawn.State);
         Apply(r, spawn.State, clock.Game);
         added++;
@@ -516,6 +535,8 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
             r.Clips?.EndEvents();
             notifiers?.Untrack(r);
             if (r.Slot > 0) slots.Return(r.Slot);
+            particles?.LetGo(r.Node);
+            if (r.Catapult is not null) projectiles?.Drop(id);
             r.Node.QueueFree();
             return true;
         }
@@ -529,6 +550,8 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         r.Demolition = 0;
         r.Node.Demolition = 0;
         leaving.Add(r);
+        // no tick reaches a sinking catapult's arm (S 006d6000 runs until the demolition): a shot already on its way leaves it now
+        if (r.Catapult is not null) projectiles?.Release(id);
         return true;
     }
 
@@ -579,8 +602,8 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
     /// </summary>
     public float? Yaw(long id) => records.TryGetValue(id, out var r) ? Mathf.DegToRad(r.Node.Heading) : null;
 
-    // Building::PlayOneShotAnimation S 006aa6f0 (BuildingClips.StartWork). The catapult's override (S 006d6510: the shot's
-    // projectile) is SceneEffects' business.
+    // Building::PlayOneShotAnimation S 006aa6f0 (BuildingClips.StartWork); with the action's kind, which a catapult reads
+    // (S 006d6510): Work(id, kind, …)
     public bool Work(long id, float duration, float offset = 0, float speed = 1)
     {
         if (!records.TryGetValue(id, out var r) || r.Demolition >= 0 || r.Clips is not { } clips) return false;
@@ -665,12 +688,37 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
             seen.Clear();
         }
         visuals.PrepareFlags();
+        if (renderer is not null) WarmLooks(renderer.Warmup, visuals);
+    }
+
+    // every way a prepared type can be drawn, once under the loading panel (PipelineWarmup, which leaves out what is drawn with
+    // the same pipelines): the house whole and cut, a ruin, the construction frame, the plot, the military flags
+    void WarmLooks(PipelineWarmup warmup, BuildingVisuals visuals)
+    {
+        foreach (var v in visuals.Resolved)
+        {
+            foreach (var part in v.Parts)
+            {
+                // as BuildingParts binds it
+                bool skinned = part.Skin is not null && v.Skeleton is not null && !v.Ruin;
+                warmup.Add(part.Mesh, RenderLayers.Buildings, batched: false, part.Whole, skinned);
+                warmup.Add(part.Mesh, RenderLayers.Buildings, batched: false, part.Cut, skinned);
+            }
+            if (v.Frame is { } frame) warmup.Add(frame, RenderLayers.Buildings, batched: false);
+        }
+        for (int i = 0; i < visuals.Looks.FlagMeshes.Count; i++)
+            if (visuals.FlagMesh(i, out float unit) is { } flag && visuals.FlagMaterial(0, unit) is { } cloth)
+                warmup.Add(flag, RenderLayers.Objects, batched: false, [cloth]);
+        decals?.Warm(warmup);
     }
 
     // a prepared type's ground decal mesh, split now (HouseDecalSet.Prepare), and its construction frame's stage materials
     void PrepareDecal(BuildingVisual? visual, string name)
     {
-        if (visual?.Decal is { } decal) decals?.Prepare(decal, name);
+        // turned as Make turns a building without a heading of its own; every cell's middle lies on the grid alike
+        if (visual?.Decal is { } decal)
+            decals?.Prepare(decal, name, new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(visual.Descriptor.Heading)),
+                map!.Geometry.CellCenter(new Sadk.Formats.Map.Cell(0, 0))));
         visual?.PrepareFrames();
     }
 
@@ -701,7 +749,10 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
         var stand = kind == BaseKinds.Remains ? visuals.Looks.DefaultRuin : visuals.Looks.DefaultBuilding;
         if (stand is not null && $"{tribe.Name}_{stand}" is var standIn && visuals.Describes(standIn))
         {
-            Report($"{name}: no <Building> in buildings.xml: drawn as {standIn} (visuals/buildings.xml <Default>)");
+            string line = $"{name}: no <Building> in buildings.xml: drawn as {standIn} (visuals/buildings.xml <Default>)";
+            // a type of the original's own data without one is nobody's mistake
+            if (e.Owner == "core.game") Note(line);
+            else Report(line);
             return standIn;
         }
         return name;
@@ -803,6 +854,7 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
     void Step(Record r, double now, double delta)
     {
         var s = r.State;
+        Pose(r, now);
         // the cut moves within the tick after each write
         if (r.Demolition < 0 && r.Construction.Gliding(s, now, tick)) r.Construction.Shape(r.Node, r.Parts, r.Visual, s, now, tick);
         if (r.Clips is not { } clips) return;
@@ -824,12 +876,17 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
     /// The logic tick's part of <c>Building::Update</c> S 006abcf0 (vftable slot 11, every building that is not being
     /// demolished, from <c>BuildingRenderer::UpdateInstances</c> in <c>CMapRenderer::SyncLogicTick</c> S 006882c0, which
     /// <c>Scene::SyncLogicTick</c> S 00680550 runs before the characters' logic of the tick): the work clip's countdown loses
-    /// one tick length (<c>timeInfo[2]</c>, <c>Scene +0x50</c>). Call it once per logic tick, before the settlers' work of
+    /// one tick length (<c>timeInfo[2]</c>, <c>Scene +0x50</c>), and a catapult's turn and arm take their step
+    /// (<c>CatapultBuilding::Update</c> S 006d6000). Call it once per logic tick, before the settlers' work of
     /// that tick.
     /// </summary>
     public void LogicTick(float tickLength)
     {
-        foreach (var r in records.Values) r.Clips?.CountDown(tickLength);
+        foreach (var r in records.Values)
+        {
+            TickCatapult(r, tickLength);
+            r.Clips?.CountDown(tickLength);
+        }
     }
 
     // ── the clips' events (EventBase::Tick S 006b00f0; audio.md §3.9, particles.md §3.13) ──────────────────────────────
@@ -1079,6 +1136,14 @@ public sealed class BuildingLayer : IMapLayer, IBuildingSink, IMapChangeListener
 
     void Report(string line)
     {
-        if (reported.Add(line)) log.Add(line);
+        if (Note(line)) renderer?.Context.LogProblems(line);
+    }
+
+    // for the debug panel alone: a fact of the shipped data, which nobody can mend; false: known already
+    bool Note(string line)
+    {
+        if (!reported.Add(line)) return false;
+        log.Add(line);
+        return true;
     }
 }

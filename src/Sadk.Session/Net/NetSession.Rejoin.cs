@@ -112,9 +112,12 @@ public sealed partial class NetSession
     double probeUntil, nextProbe;
     readonly Dictionary<NetGuid, (IPEndPoint To, LinkPath Path)> hostEndPoints = new();
 
-    // Expected, Left: the host's view of the lockstep at its world, the checks it expects and the players gone for good
+    // Left: the players gone for good when the host sent its world
     sealed record ResyncState(int Round, NetTickState At, int BaseTick, int NetTickLength, int SendFrom, NetTickCheck Checksum, IReadOnlyList<byte[]> Packages,
-        int Expected, IReadOnlyList<NetGuid> Left);
+        IReadOnlyList<NetGuid> Left);
+
+    // a player: those the host said are gone for good since it holds this one for its world, which may be older than the word
+    readonly HashSet<NetGuid> leftSinceHold = new();
 
     /// <summary>
     /// Resyncs in this match: those this peer started as the host and those it loaded as a player (a player that became the host
@@ -174,8 +177,8 @@ public sealed partial class NetSession
 
     /// <summary>
     /// The host's world as a save at <paramref name="at"/> (<see cref="ResyncSaveWanted"/>): it goes to every player that waits for
-    /// it, with the host's tick counters, its checksum of the net tick, the merged packages still to run there and its view of the
-    /// lockstep (the checks it expects, the players gone for good), which the player takes with the world. For a package the
+    /// it, with the host's tick counters, its checksum of the net tick, the merged packages still to run there and the players gone
+    /// for good, which the player takes with the world. For a package the
     /// host lacks of such a player below the host's net tick, the host puts in one with its own checksum, and the player sends from
     /// the first one at or after the host's net tick that the host lacks. The host goes on once every player of the resync has its
     /// save.
@@ -235,7 +238,6 @@ public sealed partial class NetSession
             foreach (var p in packages) w.Block(p);
             w.Int32(save.Length);
             w.Block(packed);
-            w.Int32(connectedHumans);
             w.VarUInt((ulong)leftPlayers.Count);
             foreach (var g in leftPlayers) NetWire.Guid(w, g);
             link.Send(peer.Id, NetChannel.File, w.ToArray());
@@ -279,7 +281,7 @@ public sealed partial class NetSession
             uint id = description.Slots[slot].PlayerId;
             if (id == NetIds.None || id == NetIds.Host) continue;
             resyncing[id] = new ResyncPeer(round, id, slot);
-            SendEvent(new IntEvent(NetEventIds.ResyncHold, round), id);
+            SendEvent(new ResyncHoldEvent(round, e.Checksum.FirstDifference(mine.Checksum, checkParts) ?? ""), id);
             names.Add(description.Slots[slot].Name);
         }
         if (names.Count == 0) return;
@@ -306,9 +308,11 @@ public sealed partial class NetSession
 
     /// <summary>
     /// The host's world to load (a resync), null while none waits: the driver builds the world from <see cref="ResyncLoad.Save"/>,
-    /// drives it with <see cref="SimHost.Resume"/> from <see cref="ResyncLoad.At"/>, then calls <see cref="ResyncDone"/>.
+    /// drives it with <see cref="SimHost.Resume"/> from <see cref="ResyncLoad.At"/>, then calls <see cref="ResyncDone"/>. A player
+    /// that leaves (<see cref="Leave"/>, a kick) takes no world any more: one that comes while its leave is answered stays unloaded,
+    /// and the match is held for it until it is gone.
     /// </summary>
-    public ResyncLoad? ResyncWanted { get { lock (sync) return pendingLoad; } }
+    public ResyncLoad? ResyncWanted { get { lock (sync) return leaveRequested ? null : pendingLoad; } }
 
     /// <summary>
     /// The player's driver loaded the host's world of the round: the session goes on from the host's net tick with the host's
@@ -348,11 +352,12 @@ public sealed partial class NetSession
                 Notice(SessionNoticeKind.ResyncDone, $"the old host's world loaded on the new host: tick {s.At.Tick}, net tick {h}");
                 return;
             }
-            // the host's view of the lockstep comes with its world: what this player held of its own (a host that gave way, a player
-            // that followed it, its count of checks expected and the players it removed) is the host's again
-            connectedHumans = s.Expected;
+            // the players gone for good are the host's: what this player held of its own (a host that gave way, a player that followed
+            // it, and those it removed) goes. The world went out when the host sent it and is loaded later, and the host's word of a
+            // removal travels beside it: one that came since the host holds this player stands, whatever the world says
             leftPlayers.Clear();
             leftPlayers.UnionWith(s.Left);
+            leftPlayers.UnionWith(leftSinceHold);
             // a player back with a host goes on from the host's world (a new host that still waits for the others sends no package
             // before its 0x3000f, so the player waits at its gate); one that lost the host before the world loaded stands at the
             // world's tick while it comes back again
@@ -383,11 +388,10 @@ public sealed partial class NetSession
             int raw = r.Int32();
             var packed = r.Block();
             byte[] save = Unpack(packed.Bytes(packed.Remaining), raw);
-            int expected = r.Int32();
             int lefts = r.Count(16);
             var left = new List<NetGuid>(lefts);
             for (int i = 0; i < lefts; i++) left.Add(NetWire.Guid(r));
-            pendingState = new ResyncState(round, at, baseAt, length, from, checksum, packages, expected, left);
+            pendingState = new ResyncState(round, at, baseAt, length, from, checksum, packages, left);
             pendingLoad = new ResyncLoad(round, save, at);
             resyncWait = round;
             Notice(SessionNoticeKind.ResyncStarted, $"the host's world arrived: tick {at.Tick}, net tick {at.NetTick} ({data.Length} bytes)");
@@ -400,20 +404,37 @@ public sealed partial class NetSession
 
     // ---- what arrives ----
 
+    void HandleResyncHold(ResyncHoldEvent e)
+    {
+        if (IsHost || e.SenderId != NetIds.Host) return;
+        // who went before this hold is in the world the host sends after it
+        leftSinceHold.Clear();
+        // stop: the packages sent so far are with the host before this answer
+        resyncWait = e.Round;
+        SendEvent(new IntEvent(NetEventIds.ResyncReady, e.Round), NetIds.Host);
+        if (reconnectState != ReconnectState.None)
+        {
+            Notice(SessionNoticeKind.ResyncStarted, "this player came back: it waits for the host's world");
+            return;
+        }
+        if (e.Part.Length > 0 && inSync)
+        {
+            // held before its own check of the net tick, which it now never makes: the host's finding is its letter
+            inSync = false;
+            desyncPart = e.Part;
+            lastReport = $"the host's check differs from this player's ({e.Part})";
+            Notice(SessionNoticeKind.Desync, $"!DESYNC DETECTED by the host after net tick {netTick}: {e.Part}", message: SessionMessage.SyncStatus("!DESYNC DETECTED", e.Part));
+        }
+        Notice(SessionNoticeKind.ResyncStarted, e.Part.Length > 0
+                ? $"the host resyncs this player (round {e.Round}): its world differs from the host's ({e.Part})"
+                : $"the host holds this player for its world (round {e.Round})",
+            message: SessionMessage.SyncStatus(ResyncHangKey));
+    }
+
     void HandleResyncEvent(IntEvent e)
     {
         switch (e.Type)
         {
-            case NetEventIds.ResyncHold when !IsHost && e.SenderId == NetIds.Host:
-                // stop: the packages sent so far are with the host before this answer
-                resyncWait = e.Value;
-                SendEvent(new IntEvent(NetEventIds.ResyncReady, e.Value), NetIds.Host);
-                if (reconnectState != ReconnectState.None)
-                    Notice(SessionNoticeKind.ResyncStarted, "this player came back: it waits for the host's world");
-                else
-                    Notice(SessionNoticeKind.ResyncStarted, $"the host resyncs this player (round {e.Value}): its world differs from the host's",
-                        message: SessionMessage.SyncStatus(ResyncHangKey));
-                break;
             case NetEventIds.ResyncReady when IsHost:
                 if (resyncing.TryGetValue(e.SenderId, out var ready) && ready.Round == e.Value) ready.Ready = true;
                 break;
@@ -472,11 +493,7 @@ public sealed partial class NetSession
     {
         var s = description.Slots[slot];
         int index = description.SlotPlayerIndex(slot);
-        if (s.Owner.IsValid)
-        {
-            if (leftPlayers.Add(s.Owner)) connectedHumans = Math.Max(0, connectedHumans - 1);
-            checksums.RemoveByGuid(s.Owner);
-        }
+        if (s.Owner.IsValid) GoneForGood(s.Owner);
         if (!s.LeftNoticeShown)
         {
             Notice(SessionNoticeKind.Left, $"{s.Name} <!Player left game>", slot, SessionMessage.PlayerNotice(s.Name, SessionMessage.PlayerLeftKey));
@@ -530,7 +547,7 @@ public sealed partial class NetSession
             resyncHeldAt = null;
             // the player waits for the host's world: a new host's 0x3000f (after it on the same lane) would let it run on from a world of
             // its own until the world comes
-            SendEvent(new IntEvent(NetEventIds.ResyncHold, 0), rejoin.SenderId);
+            SendEvent(new ResyncHoldEvent(0), rejoin.SenderId);
         }
         BroadcastGameInfo();
         SendPeerAddresses();
@@ -981,8 +998,8 @@ public sealed partial class NetSession
     /// <summary>
     /// <c>Reconnector_RestartAsServer_DoAction</c> S 0040b700: the socket becomes the host's, the old host's slot and the slots left
     /// stay left, the own slot is the host's, every other human slot is dropped until its player comes back (the remake's: with its
-    /// 60 s from now, <see cref="NetSessionOptions.ReconnectSeconds"/>); the common reset; one checksum expected; the wait of
-    /// <c>timeHostWaitForClients</c>; and the remake's rule 3, the old host and the players before this one in the order tried
+    /// 60 s from now, <see cref="NetSessionOptions.ReconnectSeconds"/>); the common reset; the wait of
+    /// <c>timeHostWaitForClients</c> (one checksum expected in the original meanwhile, which no net tick reads); and the remake's rule 3, the old host and the players before this one in the order tried
     /// (<see cref="PumpProbes"/>).
     /// </summary>
     void BecomeHost(double now)
@@ -1020,7 +1037,6 @@ public sealed partial class NetSession
             }
         }
         CommonReset();
-        connectedHumans = 1;
         reconnectTimer = options.Reconnector.HostWaitForClients;
         reconnectState = ReconnectState.HostWaitingOnClients;
         probeSlots.Clear();
@@ -1080,12 +1096,11 @@ public sealed partial class NetSession
             if (s.Kind != SlotKindNet.Human || s.Owner.IsValid && s.State == SlotState.Occupied && s.PlayerId != NetIds.None) continue;
             if (s.State == SlotState.Dropped && s.Owner.IsValid && !leftPlayers.Contains(s.Owner)) continue;
             int index = description.SlotPlayerIndex(i);
-            if (s.Owner.IsValid && leftPlayers.Add(s.Owner)) checksums.RemoveByGuid(s.Owner);
+            if (s.Owner.IsValid) GoneForGood(s.Owner);
             s.State = SlotState.Left;
             s.PlayerId = NetIds.None;
             if (index >= 0) QueuePlayerLeft(index);
         }
-        connectedHumans = ExpectedHumans();
         var copy = WireDescription();
         description.SettingsCrc = copy.SettingsCrc;
         descriptionDirty = true;
@@ -1095,7 +1110,7 @@ public sealed partial class NetSession
 
     /// <summary>
     /// 0x3000f on every peer (S 0040e560): the human slots of the event not filled whose player was not noticed leaving are noticed
-    /// now; the session is the event's; the expected checksums the connected humans; the reconnect is over.
+    /// now; the session is the event's; the reconnect is over.
     /// </summary>
     void HandleHostRestart(SessionDescription d)
     {
@@ -1106,22 +1121,42 @@ public sealed partial class NetSession
             // a dropped player is waited for (the remake's)
             if (s.State == SlotState.Dropped) continue;
             // the host's left players are this player's (whether or not their notice was shown)
-            if (s.Owner.IsValid && leftPlayers.Add(s.Owner)) checksums.RemoveByGuid(s.Owner);
+            if (s.Owner.IsValid) GoneForGood(s.Owner);
             if (description.Slots[i].LeftNoticeShown || s.LeftNoticeShown) { s.LeftNoticeShown = true; continue; }
             Notice(SessionNoticeKind.Left, $"{s.Name} <!Player left game>", i, SessionMessage.PlayerNotice(s.Name, SessionMessage.PlayerLeftKey));
             s.LeftNoticeShown = true;
         }
         description = d;
         descriptionDirty = true;
-        connectedHumans = ExpectedHumans();
         reconnectState = ReconnectState.None;
         frozenAt = null;
         targets.Clear();
         Notice(SessionNoticeKind.HostChanged, "the new host goes on with the match");
     }
 
-    // the humans whose checks a net tick waits for: those playing and those dropped who may come back (a dropped player of an
-    // ordinary drop stays counted as well)
-    int ExpectedHumans() => description.Slots.Count(s => s.Kind == SlotKindNet.Human && s.Owner.IsValid && !leftPlayers.Contains(s.Owner)
-        && (s.State == SlotState.Dropped || s.State == SlotState.Occupied && s.PlayerId != NetIds.None));
+    /// <summary>
+    /// A player is gone for good (it left, or did not come back in its time): its checks count no more. While the host holds this
+    /// player for its world, the word is kept beside the world's own list (<see cref="ResyncDone"/>).
+    /// </summary>
+    void GoneForGood(NetGuid guid)
+    {
+        leftPlayers.Add(guid);
+        checksums.RemoveByGuid(guid);
+        if (resyncWait >= 0 || pendingState is not null) leftSinceHold.Add(guid);
+    }
+
+    /// <summary>
+    /// The players whose checks a net tick waits for (the original counts them, manager +0x28, up at the start and down with each
+    /// leaver): the humans of the description that play or are dropped and may come back, without those gone for good. Read from
+    /// what the host says whenever it is asked for, so a machine that changed hosts, gave way or loaded the host's world counts as
+    /// the host does.
+    /// </summary>
+    int ExpectedHumans()
+    {
+        int count = 0;
+        foreach (var s in description.Slots)
+            if (s.Kind == SlotKindNet.Human && s.Owner.IsValid && !leftPlayers.Contains(s.Owner)
+                && (s.State == SlotState.Dropped || s.State == SlotState.Occupied && s.PlayerId != NetIds.None)) count++;
+        return count;
+    }
 }

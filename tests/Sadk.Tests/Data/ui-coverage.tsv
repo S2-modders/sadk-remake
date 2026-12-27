@@ -1180,7 +1180,7 @@ lobbySetupGameDialog.xml	Title/*	built
 lobbyShopDialog.xml	Dialog/*	missing
 lobbyShopDialog.xml	Grabber/*	missing
 lobbyShopDialog.xml	Title/*	missing
-lobbyWorldScreen.xml	Chat/*	missing
+lobbyWorldScreen.xml	Chat/*	partial
 lobbyWorldScreen.xml	SelectionBackground/*	missing
 lobbyWorldScreen.xml	Minimap/*	missing
 lobbyWorldScreen.xml	MainMenu/*	missing

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What core.game shows on a figure, a ship or a building while a buff of it holds (docs/remake/renderer.md §16.1), a
+     presentation document: a mod patches a look, or adds the look of its own buff under the buff's name (BuffLooks.cs).
+     The simulation tests the buffs (the registries settlers.settlerBuff, navy.shipBuff and village.buildingBuff).
+     <Look buff>: the look of a buff:
+       effect             the particle effect (a file of particles.xml <Effects folder>); empty: nothing shows
+       bone               the bone of a figure's skeleton it stands on and turns with; without one (and for a skeleton
+                          without the bone) it stands at the figure's or the ship's place, turned with it
+       whileMoving        "true": it emits only while the figure walks or the ship is under way
+     A building's buff names its effect itself; a <Look> of its name replaces that (bone and whileMoving are not read).
+     <Default>: the look of a settler's or a ship's buff without a <Look>; without one such a buff shows nothing
+     (reported once).
+     <Wake effect>: the wake of a ship under way (Ship::UpdateVisuals S 006a5cc0); empty: none.
+     The soldiers' four: CharacterSoldier::Update S 006c7f80, UpdateAttachedItem S 006c7b50, the bones of the
+     constructor S 006c7d90; the ships' two: S 006a5cc0, UpdateFxEmitter S 006a4a20. -->
+<BuffLooks>
+  <Look buff="settlers.buff.soldierDamage" effect="SoldierDamage" bone="Bip01 R Hand"/>
+  <Look buff="settlers.buff.soldierDefense" effect="SoldierDefense"/>
+  <Look buff="settlers.buff.blindSoldier" effect="BlindSoldier" bone="Bip01 Head"/>
+  <Look buff="settlers.buff.archerSpeed" effect="ArcherSpeed"/>
+  <Look buff="navy.buff.speedUp" effect="ShipSpeedUp" whileMoving="true"/>
+  <Look buff="navy.buff.speedDown" effect="ShipSpeedDown" whileMoving="true"/>
+  <Wake effect="ShipFX"/>
+</BuffLooks>

@@ -172,7 +172,7 @@ public sealed partial class ChestSystem : SimSystem, IEntityProvider
             c.OpenProgress = 0;
             if (owner != -1)
             {
-                SendToAllExcept(players, owner, "!Player is trying to open a chest!", NameOf(players, owner), c.Cell);
+                players.TellOthers(owner, "!Player is trying to open a chest!", NameOf(players, owner), MessageType, c.Cell);
                 Send(owner, "!chest found", "", c.Cell);
             }
         }
@@ -188,12 +188,12 @@ public sealed partial class ChestSystem : SimSystem, IEntityProvider
     void Open(Chest c, PlayerTable players)
     {
         Opened.Open(new ChestOpenedQuery(c, this));
-        World.Emit(new ChestOpened(c.Id, c.Owner, c.ContentKind, c.Cell));
+        World.Emit(new ChestOpened(c.Id, c.Owner, c.ContentKind, c.Cell) { ChestId = c.ChestId });
         World.Emit(c.Removed(RemoveReason.TypeChanged));
         SetLook(c);
         World.Emit(c.Added(AddReason.TypeChanged));
         Send(c.Owner, "!chest opened!", "", c.Cell);
-        SendToAllExcept(players, c.Owner, "!chest opened by Player!", NameOf(players, c.Owner), c.Cell);
+        players.TellOthers(c.Owner, "!chest opened by Player!", NameOf(players, c.Owner), MessageType, c.Cell);
     }
 
     void SetLook(Chest c)
@@ -210,15 +210,6 @@ public sealed partial class ChestSystem : SimSystem, IEntityProvider
     /// </summary>
     void Send(int player, string key, string arg, MapPos cell) =>
         World.Emit(new MessagePosted(player, key, MessageType, cell) { Args = new[] { arg } });
-
-    /// <summary>
-    /// <c>PlayerMessages_SendToAllExcept(5, except, key, arg, cell)</c> S 005c0120: every active player but one.
-    /// </summary>
-    void SendToAllExcept(PlayerTable players, int except, string key, string arg, MapPos cell)
-    {
-        for (int i = 0; i < PlayerTable.SlotCount; i++)
-            if (i != except && players[i].Active) Send(i, key, arg, cell);
-    }
 
     /// <summary>
     /// The chests' state for the state hash; not in the lockstep checksum (logic-core.md §3.6).

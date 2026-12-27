@@ -49,6 +49,13 @@ public readonly partial record struct SettlerRenderInputs(
     bool PresentInBuilding)
 {
     /// <summary>
+    /// The buffs the settler has (core.game's <c>settlers.settlerBuff</c>: a soldier's damage, armour, hit chance and strike time
+    /// under its owner's sacrifices, <c>CharacterSoldier::Update</c> S 006c7f80, and a mod's); none by default.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public CarriedBuffs Buffs { get; init; }
+
+    /// <summary>
     /// Nothing to read: what a settler has before its first <see cref="SettlerRenderInputsChanged"/>, and what the presentation
     /// assumes for a new figure.
     /// </summary>

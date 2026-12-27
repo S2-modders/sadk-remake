@@ -78,10 +78,17 @@ public sealed class LockstepTests
         return (hub, host, joined);
     }
 
+    // how much faster than the real clock the threads' own runs
+    const int FastClock = 50;
+
     static void Build(Peer p, Func<long>? timestamp = null, Func<World, int, NetTickCheck>? check = null, SimulationCatalog? catalog = null)
     {
         p.World = new World(catalog ?? Catalog, p.Session.LocalSetup, new WorldInputs { MatchSettings = p.Session.MatchSettings });
-        p.Host = new SimHost(p.World, p.Session, SimKit.Options() with { LocalPlayer = p.Session.LocalPlayer, Timestamp = timestamp, LongestSleepMilliseconds = timestamp is null ? 50 : 1, Check = check });
+        var options = SimKit.Options() with { LocalPlayer = p.Session.LocalPlayer, Check = check };
+        // by a clock that runs faster than the real one the thread sleeps shorter, and the session hangs (and drops the player's
+        // commands) after the game's 2 s of real time, not of that clock: 40 ms without a turn are common on a busy machine
+        if (timestamp is not null) options = options with { Timestamp = timestamp, LongestSleepMilliseconds = 1, HangSeconds = options.HangSeconds * FastClock };
+        p.Host = new SimHost(p.World, p.Session, options);
         p.Session.StateHashes = p.World.ComputeStateHashes;
         p.Session.CheckParts = p.World.CheckParts;
     }
@@ -150,7 +157,7 @@ public sealed class LockstepTests
     public void TwoPeersOnThreadsOfTheirOwnStayEqual()
     {
         // each simulation thread by a clock 50 times the real one: 400 ticks a second
-        var (_, host, clients) = Start(1, timestamp: () => System.Diagnostics.Stopwatch.GetTimestamp() * 50);
+        var (_, host, clients) = Start(1, timestamp: () => System.Diagnostics.Stopwatch.GetTimestamp() * FastClock);
         var client = clients[0];
         var peers = new[] { host, client };
         int main = Environment.CurrentManagedThreadId, elsewhere = 0;
@@ -395,6 +402,39 @@ public sealed class LockstepTests
         int taken = first + (part - first % parts.Count + parts.Count) % parts.Count;
         Assert.InRange(taken - first, 0, parts.Count - 1);
         Assert.Equal(taken + 2 + 1, host.Session.DesyncReports[0].NetTick);
+    }
+
+    /// <summary>
+    /// A player whose world parted is told so once, with the part's name, whether its own check comes before the host's hold (it runs
+    /// first) or never comes, because the hold is there first (docs/remake/multiplayer.md §6).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APlayerHeldForAResyncIsToldThePartOnce(bool hostFirst)
+    {
+        const string Part = "core.game.village";
+        var parts = new World(Catalog, Setup(2), new WorldInputs()).CheckParts;
+        var (_, host, clients) = Start(1, Options("host") with { Resyncs = 3 }, clientCheck: (w, n) =>
+        {
+            var c = w.ComputeNetTickCheck(n);
+            return n >= 30 && parts[c.Part] == Part ? c with { Hash = ~c.Hash } : c;
+        });
+        var player = clients[0];
+        var peers = hostFirst ? new[] { host, player } : new[] { player, host };
+        bool Held(SessionNotice n) => n.Kind == SessionNoticeKind.ResyncStarted;
+        for (int i = 0; i < 100_000 && !player.Session.Notices.Any(Held); i++)
+            foreach (var p in peers) p.Host!.Step(1);
+        // it stands: what its own check could still say would have come by now
+        for (int i = 0; i < 20; i++)
+            foreach (var p in peers) p.Host!.Step(1);
+
+        var desync = Assert.Single(player.Session.Notices, n => n.Kind == SessionNoticeKind.Desync);
+        Assert.Equal(new[] { Part }, desync.Message!.Args);
+        Assert.Equal(Part, player.Session.DesyncPart);
+        Assert.False(player.Session.InSync);
+        Assert.Contains(Part, Assert.Single(player.Session.Notices, Held).Text);
+        Assert.Equal(hostFirst, desync.Text.Contains("by the host"));
     }
 
     /// <summary>

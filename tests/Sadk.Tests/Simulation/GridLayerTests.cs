@@ -389,9 +389,10 @@ public sealed class GridLayerTests
             foreach (int k in parts) world.ComputePartHash(k);
         }
         for (int t = 0; t < 50; t++) Round(t);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int t = 50; t < 250; t++) Round(t);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            for (int t = 50; t < 250; t++) Round(t);
+        }));
         Assert.NotEqual(0, total);
     }
 }

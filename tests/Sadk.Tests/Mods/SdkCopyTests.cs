@@ -56,23 +56,29 @@ public sealed class SdkCopyTests : IDisposable
     }
 
     /// <summary>
-    /// A mod that ships with the game imports the same file: its definitions, its data stage and its assembly land in the game's
-    /// <c>mods/&lt;id&gt;/</c> as the example's do.
+    /// The mods that ship with the game import the same file: a mod's definitions, its data stage and its assembly land in the
+    /// game's <c>mods/&lt;id&gt;/</c> as the example's do (Alchemy); the balance patch, data alone, brings no <c>bin/</c>.
     /// </summary>
     [Heavy]
     [Fact]
     public void AShippedModIsCopiedByTheSameRules()
     {
-        var project = Path.Combine(Repository(), "src", "Mods", "BalancePatch", "BalancePatch.csproj");
         var game = Path.Combine(root, "game");
         Directory.CreateDirectory(game);
-        MsBuild(project, "-t:CopyModToGame", $"-p:GameFolder={game}", $"-p:Configuration={Configuration}");
+        void Copy(params string[] project) => MsBuild(Path.Combine(new[] { Repository(), "src", "Mods" }.Concat(project).ToArray()),
+            "-t:CopyModToGame", $"-p:GameFolder={game}", $"-p:Configuration={Configuration}");
+        Copy("Alchemy", "AlchemyMod.csproj");
+        Copy("BalancePatch", "BalancePatch.csproj");
 
+        var alchemy = Path.Combine(game, "mods", "alchemy");
+        Assert.True(File.Exists(Path.Combine(alchemy, "mod.xml")));
+        Assert.NotEmpty(Directory.GetFiles(Path.Combine(alchemy, "defs"), "*.xml"));
+        Assert.True(File.Exists(Path.Combine(alchemy, "bin", "AlchemyMod.dll")));
         var copied = Path.Combine(game, "mods", "balance-patch");
         Assert.True(File.Exists(Path.Combine(copied, "mod.xml")));
         Assert.True(File.Exists(Path.Combine(copied, "defs", "gatherers.xml")));
         Assert.True(File.Exists(Path.Combine(copied, "data", "data-updates.lua")));
-        Assert.True(File.Exists(Path.Combine(copied, "bin", "BalancePatch.dll")));
+        Assert.False(Directory.Exists(Path.Combine(copied, "bin")));
     }
 
     /// <summary>

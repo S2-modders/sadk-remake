@@ -13,6 +13,7 @@ public partial class Npc
     /// <summary>
     /// <c>NPC::Store</c> S 0065dc60: the tag <c>SettlersNPC</c> v0, the target cell, the target vertex, byte active, then the
     /// base.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {

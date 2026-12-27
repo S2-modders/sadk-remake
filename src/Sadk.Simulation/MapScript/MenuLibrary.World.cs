@@ -82,32 +82,32 @@ public sealed partial class MenuLibrary
     public LuaResult CreateBuilding(LuaArgs a)
     {
         var owner = SlotPlayer(a);
-        if (Placeable(a) is { } type) MapOperations.CreateBuilding(World, owner, type, Cell(a, 2));
+        if (Placeable(a) is { } type) Sys<VillageSystem>()?.PlaceFinished(owner, type, Cell(a, 2));
         return LuaResult.None;
     }
 
     /// <summary>
     /// <c>menu.createBuildingWithSettler(p, type, x, y [, soldierGood])</c> S 005d9ac0: the building completed with its worker, a
-    /// territory building with three soldiers of the 5th argument (<see cref="MapOperations.CreateMannedBuilding"/>). A soldier good
+    /// territory building with three soldiers of the 5th argument (<see cref="VillageSystem.PlaceManned"/>). A soldier good
     /// the registry lacks is a Lua error (the original constructs a soldier of an unknown property).
     /// </summary>
     [LuaFunction("createBuildingWithSettler", Class = BindingClass.Sim)]
     public LuaResult CreateBuildingWithSettler(LuaArgs a)
     {
         var owner = SlotPlayer(a);
-        if (Placeable(a) is { } type) MapOperations.CreateMannedBuilding(World, owner, type, Cell(a, 2), () => Entry(BaseKinds.Good, a.Int(4), "soldier good"));
+        if (Placeable(a) is { } type) Sys<VillageSystem>()?.PlaceManned(owner, type, Cell(a, 2), () => Entry(BaseKinds.Good, a.Int(4), "soldier good"));
         return LuaResult.None;
     }
 
     /// <summary>
     /// <c>menu.createStreet(p, x1, y1, x2, y2)</c> S 005dada0: a land street from the player's flag on the first cell to the second
-    /// (<see cref="MapOperations.CreateStreet"/>).
+    /// (<see cref="StreetNetSystem.BuildStreetTo"/>).
     /// </summary>
     [LuaFunction("createStreet", Class = BindingClass.Sim)]
     public LuaResult CreateStreet(LuaArgs a)
     {
         var owner = SlotPlayer(a);
-        MapOperations.CreateStreet(World, owner.Index, Cell(a, 1), Cell(a, 3));
+        Sys<StreetNetSystem>()?.BuildStreetTo(owner.Index, Cell(a, 1), Cell(a, 3));
         return LuaResult.None;
     }
 

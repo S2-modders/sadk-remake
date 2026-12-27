@@ -50,6 +50,7 @@ public sealed partial class PackageStack<TPackage>
     /// <c>Package Container</c> v0, the bool <c>active</c>, the i32 count, each package reference). The container's
     /// <c>active</c> is always 1 on a flag (<c>PackageStack::Activate</c> S 00671360 from <c>FlagPackageStacks::Init</c>
     /// S 0066b640; the container's constructor S 0064df40 leaves it 0): the remake does not keep it.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w, Func<TPackage, EntityId> idOf)
     {

@@ -1,5 +1,6 @@
 using Core.Game.Chests;
 using Core.Game.Editing;
+using Core.Game.Rendering.Previews;
 using Godot;
 using Sadk.Engine;
 using Sadk.Engine.Content;
@@ -43,15 +44,22 @@ public sealed partial class ChestSection() : RegistrySection(SectionId, "!core.m
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } good || !BuildingSection.OnlyRemake(c)) return false;
-        int amount = c.Objects.ChestAmount;
-        if (c.Edit.ChestAt(at.Cell) is { } old)
-        {
-            if (!replace || old.GoodId == good.Id && old.GoodCount == amount) return false;
-            c.Edit.Remove(old.Id);
-        }
-        return c.Edit.AddChest(good, amount, at.Cell).IsValid;
+        if (entry.Entry is not { } good || !BuildingSection.OnlyRemake(c) || !Fits(c, entry, at, replace)) return false;
+        if (c.Edit.ChestAt(at.Cell) is { } old) c.Edit.Remove(old.Id);
+        return c.Edit.AddChest(good, c.Objects.ChestAmount, at.Cell).IsValid;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => entry.Entry is { } good
+        && (c.Edit.ChestAt(at.Cell) is { } old
+            ? replace && !(old.GoodId == good.Id && old.GoodCount == c.Objects.ChestAmount) && c.Edit.CanReplaceChest(at.Cell)
+            : c.Edit.CanPlaceChest(at.Cell));
+
+    /// <summary>
+    /// The closed chest of the game config (<c>cfg_setChestDoodadId</c>), which every chest shows on the map.
+    /// </summary>
+    public override ModelPreview? Ghost(EditorContext c, ObjectEntry entry) =>
+        c.Edit.World.Config<GameConfigDef>(BaseKinds.GameConfigKey)?.ChestDoodad?.Entry?.Definition is DoodadDef { GfxName.Length: > 0 } chest
+            ? new MapObjectPreview(c.Renderer, c.Shown, chest.GfxName) : null;
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only)
     {

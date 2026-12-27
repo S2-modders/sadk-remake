@@ -141,7 +141,18 @@ public static class LuaValues
     /// </summary>
     public static DynValue FromResult(LuaResult result, Script script)
     {
-        var values = result.Values ?? Array.Empty<object?>();
+        switch (result.Kind)
+        {
+            case LuaResult.Shape.None:
+                return DynValue.Void;
+            case LuaResult.Shape.Number:
+                return DynValue.NewNumber(result.AsNumber);
+            case LuaResult.Shape.Boolean:
+                return DynValue.NewBoolean(result.AsBoolean);
+            case LuaResult.Shape.String:
+                return result.AsString is { } text ? DynValue.NewString(text) : DynValue.Nil;
+        }
+        var values = result.Values;
         switch (values.Length)
         {
             case 0:

@@ -4,7 +4,4 @@
     <Dependencies>
         <Requires id="core.game" version="^0.4"/>
     </Dependencies>
-    <Assemblies>
-        <Simulation>bin/BalancePatch.dll</Simulation>
-    </Assemblies>
 </Mod>

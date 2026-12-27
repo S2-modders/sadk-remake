@@ -1,5 +1,6 @@
 using Core.Game.Rendering.Objects;
 using Godot;
+using Sadk.Presentation.Diagnostics;
 
 namespace Core.Game.Rendering.Goods;
 
@@ -105,6 +106,7 @@ public sealed class ItemBatch
         if (!instance.IsValid)
         {
             instance = RenderingServer.InstanceCreate2(multimesh, scenario);
+            LookTrace.Note("goods", Visual.Type.Name, Visual.Surfaces);
             RenderingServer.InstanceSetLayerMask(instance, RenderLayers.Objects);
             // items are shadow casters of the scene (rendering.md §4.1 step 9)
             RenderingServer.InstanceGeometrySetCastShadowsSetting(instance, RenderingServer.ShadowCastingSetting.On);
@@ -156,14 +158,21 @@ public sealed class ItemBatch
 
     void Write(int slot, Transform3D t)
     {
-        int o = slot * Stride;
-        var b = t.Basis;
-        buffer[o] = b.X.X; buffer[o + 1] = b.Y.X; buffer[o + 2] = b.Z.X; buffer[o + 3] = t.Origin.X;
-        buffer[o + 4] = b.X.Y; buffer[o + 5] = b.Y.Y; buffer[o + 6] = b.Z.Y; buffer[o + 7] = t.Origin.Y;
-        buffer[o + 8] = b.X.Z; buffer[o + 9] = b.Y.Z; buffer[o + 10] = b.Z.Z; buffer[o + 11] = t.Origin.Z;
+        WriteTransform(buffer, slot * Stride, t);
         if (blocksOf is not null && blocks.Add(blocksOf(t.Origin))) FogStale = true;
         var w = WorldBoxes.Transformed(t, Visual.Bounds);
         box = hasBox ? box.Merge(w) : w;
         hasBox = true;
+    }
+
+    /// <summary>
+    /// Writes a transform into a multimesh buffer at <paramref name="at"/>: its three rows, twelve numbers.
+    /// </summary>
+    internal static void WriteTransform(float[] buffer, int at, in Transform3D t)
+    {
+        var b = t.Basis;
+        buffer[at] = b.X.X; buffer[at + 1] = b.Y.X; buffer[at + 2] = b.Z.X; buffer[at + 3] = t.Origin.X;
+        buffer[at + 4] = b.X.Y; buffer[at + 5] = b.Y.Y; buffer[at + 6] = b.Z.Y; buffer[at + 7] = t.Origin.Y;
+        buffer[at + 8] = b.X.Z; buffer[at + 9] = b.Y.Z; buffer[at + 10] = b.Z.Z; buffer[at + 11] = t.Origin.Z;
     }
 }

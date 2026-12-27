@@ -136,10 +136,7 @@ public sealed partial class ResourceSystem
     {
         var map = Map;
         var d = NewDeposit(type, cell);
-        uint rnd = World.Random.Next();
-        var sample = cell.SampleVertex;
-        var stepped = HexGrid.Step(sample, (int)(rnd % 6));
-        d.FinePos = map.InVertexGrid(stepped) && DefOf(d).RandomFinePosOffsetState ? stepped : sample;
+        d.FinePos = VertexOf(cell, DefOf(d), World.Random.Next());
         Place(d);
         if (full) SetAmountFull(d, reason);
         depositById.Put(d);
@@ -148,6 +145,26 @@ public sealed partial class ResourceSystem
         World.MapBatch.CheckDoodadsAt(d.FinePos);
         World.MapBatch.InvalidateConstructionAround(cell, map.Width, map.Height);
         return d;
+    }
+
+    /// <summary>
+    /// The vertex <see cref="CreateDeposit"/> would draw a deposit of the type at now, on the cell: the world's next draw, looked at
+    /// and not taken.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public FinePos NextVertexOf(RegistryEntry type, MapPos cell) =>
+        type.Definition is DepositDef def ? VertexOf(cell, def, World.Random.Peek()) : cell.SampleVertex;
+
+    /// <summary>
+    /// The vertex a draw puts a new deposit of the type at, on the cell (<c>Deposit::ctor_AtCell</c> S 005432d0): one step from the
+    /// cell's sample vertex in the direction <c>draw % 6</c>, for a type of a random offset and inside the vertex grid; else the
+    /// sample vertex.
+    /// </summary>
+    public FinePos VertexOf(MapPos cell, DepositDef def, uint draw)
+    {
+        var sample = cell.SampleVertex;
+        var stepped = HexGrid.Step(sample, (int)(draw % 6));
+        return Map.InVertexGrid(stepped) && def.RandomFinePosOffsetState ? stepped : sample;
     }
 
     /// <summary>
@@ -402,6 +419,17 @@ public sealed partial class ResourceSystem
     }
 
     /// <summary>
+    /// The deposits in the rectangle of two corners killed, x outer and y inner (<c>logic.map_killDeposits</c> S 005afc80): each that is
+    /// not already being removed (<c>depletedTicks</c> +0x50 is 0) and is of the type, −1 for any (<see cref="KillDepositAt"/>).
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public void KillDepositsIn(MapPos corner, MapPos opposite, int typeId = -1)
+    {
+        foreach (var c in HexGrid.Rectangle(corner, opposite))
+            if (DepositAt(c) is { DepletedTicks: 0 } d && (typeId == -1 || typeId == d.TypeId)) KillDepositAt(c);
+    }
+
+    /// <summary>
     /// <c>NResources::System::SetDepositTtl</c> S 00540740 (a woodcutter's <c>Working::Start</c>: <c>workDuration + 5</c>): the
     /// time-to-live is set; a deposit that is not depleting, grown and had none goes onto the active list first.
     /// </summary>
@@ -514,13 +542,19 @@ public sealed partial class ResourceSystem
     /// plantable pattern a pattern for planting.
     /// </summary>
     [ModApi]
-    public bool CanPlaceDepositAt(MapPos cell, DepositDef type)
+    public bool CanPlaceDepositAt(MapPos cell, DepositDef type) => CanPlaceDepositWithout(cell, type, 0);
+
+    /// <summary>
+    /// <see cref="CanPlaceDepositAt"/> as if the cell had none of the bits <paramref name="without"/>: the rule once
+    /// an object that holds them is gone (<see cref="Core.Game.Editing.MapEditing.CanReplaceDeposit"/>).
+    /// </summary>
+    internal bool CanPlaceDepositWithout(MapPos cell, DepositDef type, uint without)
     {
         var map = Map;
         if (!map.InMap(cell) || map.ObjectAt(cell, EntityKind.Flag).IsValid) return false;
         uint forbidden = GridBits.Street | GridBits.Water | GridBits.Shore | GridBits.Cliff | GridBits.Deposit | GridBits.Building
                          | GridBits.LogicObject | GridBits.Harbour;
-        if ((map.GridStateAt(cell) & forbidden) != 0) return false;
+        if ((map.GridStateAt(cell) & ~without & forbidden) != 0) return false;
         var p = PatternOf(map.PatternAt(cell));
         if (p.Blocked || p.ForMining || p.ForShip) return false;
         if (type.TreeTypes.Count > 0 && p.TreeType == -1) return false;

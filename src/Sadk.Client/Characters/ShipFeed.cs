@@ -150,6 +150,7 @@ public sealed class ShipSwell
 /// clip plane of its fade value <c>1 − remainingMain</c> (the instance value <see cref="ShipConstruction.InstanceValue"/>,
 /// eased over the tick by <see cref="Frame"/>), and its frame drawn up to the stage of <c>remainingFrame</c> through
 /// <see cref="IShipFrameTarget"/>; both go when the ship is finished (<c>!Ship constructed</c>);</item>
+/// <item>its wake and its buffs' effects (<see cref="ShipEffects"/>, <see cref="Effects"/>);</item>
 /// <item><c>EntityRemoved</c> of a ship → <see cref="ICharacterTarget.Remove"/> (and its frame's removal).</item>
 /// </list>
 /// The ship's state and construction come with the records (<see cref="ShipRenderInputsChanged"/>, docs/remake/sim-boundary.md
@@ -177,6 +178,8 @@ public sealed class ShipFeed : IShipInputs
         public string Clip = "";
         public float Swell = -1;
         public bool Moving;
+        // the logic cell, for the fog of war
+        public MapPos Cell;
         // on the slipway: the fade values of the last two ticks and the tick of the newer, the frame's subset count (−1 none
         // shown) and stage
         public bool Unfinished;
@@ -219,6 +222,11 @@ public sealed class ShipFeed : IShipInputs
         this.frames = frames;
         this.swell = swell ?? new ShipSwell();
     }
+
+    /// <summary>
+    /// The effects the ships carry (<c>Ship::UpdateVisuals</c> S 006a5cc0): told every ship's state after a tick; null: none.
+    /// </summary>
+    public ShipEffects? Effects { get; set; }
 
     /// <summary>
     /// The ships the feed knows.
@@ -305,6 +313,7 @@ public sealed class ShipFeed : IShipInputs
         foreach (var (id, h) in hulls)
             if (h.Stages >= 0) frames?.Remove(id);
         hulls.Clear();
+        Effects?.Clear();
     }
 
     /// <summary>
@@ -330,6 +339,7 @@ public sealed class ShipFeed : IShipInputs
                     if (hulls.Remove(r.Id.Value, out var gone))
                     {
                         if (gone.Stages >= 0) frames?.Remove(r.Id.Value);
+                        Effects?.Remove(r.Id.Value);
                         layer.Remove(r.Id.Value);
                     }
                     break;
@@ -343,6 +353,7 @@ public sealed class ShipFeed : IShipInputs
             // Ship::Update S 006a54c0: under way the two cells' world points lerped by the progress (unclamped), else the cell's
             h.Ground = m.Moving ? vertex(m.From).Lerp(vertex(m.To), m.Progress) : vertex(m.From);
             h.Moving = m.Moving;
+            h.Cell = m.Cell;
             h.Placed = true;
             // Ship::Update S 006a54c0: a step between two cells sets the yaw target (GetHexDirectionTo, the yaw table)
             if (m.Moving && m.From != m.To)
@@ -362,6 +373,7 @@ public sealed class ShipFeed : IShipInputs
                 h.Placed = false;
             }
             Animate(id, h, tick);
+            Effects?.Update(id, h.Moving, h.Inputs?.Buffs ?? default, h.Cell);
         }
     }
 
@@ -369,7 +381,7 @@ public sealed class ShipFeed : IShipInputs
     {
         var (colour, tribe) = players.GetValueOrDefault(a.Owner, (-1, null));
         string type = (tribe?.Definition as TribeDef)?.Name ?? "";
-        var h = new Hull { Pose = new CharacterPose(Water(a.FinePos), YawOffset), Type = type, Ground = vertex(a.FinePos) };
+        var h = new Hull { Pose = new CharacterPose(Water(a.FinePos), YawOffset), Type = type, Ground = vertex(a.FinePos), Cell = a.Cell };
         if (!layer.Add(a.Id.Value, new CharacterSpec(CharacterFamily.Ship, type, colour, tribe?.Id), tick, h.Pose)) return;
         // the constructor takes the global's phase (S 006a547b) for every S2CG::Ship, in the order the ships come
         h.Phase = swell.Take();
@@ -408,10 +420,6 @@ public sealed class ShipFeed : IShipInputs
             // [TODO] S 006a5cc0: the status overlay mesh of a finished ship (kind 1 while the logic ship's +0x30 object's flag
             // +8 is set, else 0 while its cargo +0x38 is not empty, else 2 while +0x40's flag +8 is set; ShipMgr +0x6c meshes
             // on the ship's node matrices, swapped when the kind changes) is not built
-            // [TODO] S 006a5cc0: the particle emitters are not built: ShipFX while under way, ShipSpeedUp / ShipSpeedDown
-            // while the ship's fast (+0xfc) / slow (+0xfd) flag is set (Ship_SpawnParticleEffect S 006a5bf0, placed by
-            // S 006a4a20 at the yaw; released when the speed state ends or the ship is disabled or not visible), and the
-            // sacrifice effects' emitter transforms (+0x104 / +0x10c, EffectList::UpdateEmitterTransforms)
         }
     }
 

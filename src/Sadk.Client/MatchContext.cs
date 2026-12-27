@@ -220,6 +220,11 @@ public sealed record MatchContext
     public Sadk.Session.Net.NetSession? Network { get; init; }
 
     /// <summary>
+    /// What a lobby match tells the referee, for the part <see cref="BaseMatchParts.Referee"/>; null in any other match.
+    /// </summary>
+    internal Lobby.MatchReferee? Referee { get; init; }
+
+    /// <summary>
     /// The panels' builder (<c>templates.xml</c>), shared by the settings panel and the HUD's panels.
     /// </summary>
     public required UiBuilder PanelUi { get; init; }

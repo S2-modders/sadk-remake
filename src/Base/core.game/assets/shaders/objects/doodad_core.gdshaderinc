@@ -6,6 +6,10 @@
 #include "vfs://shaders/objects/ground_occlusion.gdshaderinc"
 #include "vfs://shaders/sadk/light_original_model.gdshaderinc"
 
+#ifdef OBJECT_ADDITIVE
+varying float v_add_fade;                 // the additive state's distance fade (objects/pass_add.gdshaderinc)
+#endif
+
 void vertex() {
 	vec3 nw = sadk_object_normal(MODEL_MATRIX, NORMAL);
 	v_factor = vec3(1.0);
@@ -15,6 +19,10 @@ void vertex() {
 	VERTEX = fow_vertex(object_shown(MODEL_MATRIX, CAMERA_VISIBLE_LAYERS), VERTEX);   // fog of war: not drawn in a block not revealed; nor wholly far
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_ground_occlusion = sadk_object_ground_occlusion(world_pos, MODEL_MATRIX);
+#ifdef OBJECT_ADDITIVE
+	// (a picture without fog has no fade either: the overview, the map editor's object pictures)
+	v_add_fade = sadk_is_overview_pass(CAMERA_VISIBLE_LAYERS) ? 1.0 : clamp(sadk_distance_fade(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD), 0.0, 1.0);
+#endif
 }
 
 vec3 object_colour(vec4 texel, vec4 vertex_colour) { return texel.rgb * v_ground_occlusion; }

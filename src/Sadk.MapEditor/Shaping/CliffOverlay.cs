@@ -61,17 +61,17 @@ public sealed class CliffOverlay : IEditorOverlay
     /// </summary>
     public static MeshInstance3D? Draw(EditorContext c, IEnumerable<(MapPos Cell, int Dir)> edges, Color colour)
     {
-        var mesh = new ImmediateMesh();
+        var mesh = new MarkMesh();
         bool any = false;
         foreach (var (cell, dir) in edges)
         {
-            if (!any) mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, GroundMarks.Material(false));
+            if (!any) mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
             any = true;
             Band(c, mesh, cell, HexGrid.Step(cell, dir), colour);
         }
         if (!any) return null;
         mesh.SurfaceEnd();
-        return new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return mesh.Instance();
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed class CliffOverlay : IEditorOverlay
     }
 
     // a band of four pieces along the edge, a fifth of a cell wide, on the ground or the water
-    static void Band(EditorContext c, ImmediateMesh mesh, MapPos a, MapPos b, Color colour)
+    static void Band(EditorContext c, MarkMesh mesh, MapPos a, MapPos b, Color colour)
     {
         var (p0, p1) = EdgeEnds(c, a, b);
         var g = c.Geometry;

@@ -33,9 +33,11 @@ public interface IUiWidget
 /// A combo box of a layout (<c>ComboBoxNew</c>, template <c>comboboxSettings</c>; ingame-ui.md §3.1.9): its box (the shape,
 /// a nine-slice), the chosen entry's text on it (the header button's caption, fitted with <c>...</c>), the member <c>button</c> (the arrow) and a drop-down of the member <c>item</c>,
 /// one per entry, <c>dropdownoffset</c> below the box's top. The entries are the layout's <c>string0..</c> (<c>size</c> of them,
-/// text keys) and those code adds; <c>selection</c> is chosen first. The drop-down goes into <see cref="PopupLayer"/> (the
-/// screen's last child, so it draws over the rows below and takes the clicks first), stands where <see cref="DropDownRules"/>
-/// puts it and closes on a choice or a click elsewhere. The original's keyboard handling of the list is left out.
+/// text keys) and those code adds; <c>selection</c> is chosen first. The drop-down goes into <see cref="PopupLayer"/> as a
+/// top-level control over the whole screen, so it draws over every other control of its canvas layer and takes the clicks first
+/// (the original's list box comes to the front and captures the input, <c>DropDownMenu::Open</c> S 004b2690); it stands where
+/// <see cref="DropDownRules"/> puts it and closes on a choice or a click elsewhere. The original's keyboard handling of the list
+/// is left out.
 /// </summary>
 public sealed partial class UiCombo : Control, IUiWidget
 {
@@ -63,7 +65,8 @@ public sealed partial class UiCombo : Control, IUiWidget
     int? fontSize;
 
     /// <summary>
-    /// Where the drop-down opens: the screen's top control (the combo itself when unset).
+    /// The control the drop-down opens in (the combo itself when unset): the list has its theme, and hides and goes with it. Where
+    /// the list draws does not depend on it, since the list is a top-level control.
     /// </summary>
     public Control? PopupLayer { get; set; }
 
@@ -261,8 +264,9 @@ public sealed partial class UiCombo : Control, IUiWidget
         if (dropdown is not null) { CloseDropdown(); return; }
         if (!enabled || ui is null || element is null || entries.Count == 0) return;
         var layer = PopupLayer ?? this;
-        // a full-screen catcher below the rows: a click beside them closes the drop-down
-        var catcher = new Control { Name = "ComboDropdown", MouseFilter = MouseFilterEnum.Stop };
+        // a catcher below the rows, as large as the screen: a click beside them closes the drop-down. Top-level: over whatever
+        // stands beside or above the layer (the HUD's top bar over the statistics panel), drawn and clicked, whatever clips it
+        var catcher = new Control { Name = "ComboDropdown", MouseFilter = MouseFilterEnum.Stop, TopLevel = true };
         catcher.SetAnchorsPreset(LayoutPreset.FullRect);
         catcher.GuiInput += ev =>
         {
@@ -270,9 +274,11 @@ public sealed partial class UiCombo : Control, IUiWidget
         };
         layer.AddChild(catcher);
         dropdown = catcher;
-        var at = GetGlobalRect().Position - layer.GetGlobalRect().Position + new Vector2(0, dropOffset);
+        var at = GetGlobalRect().Position + new Vector2(0, dropOffset);
         var template = element.Child("item");
         var rows = new List<Control>(entries.Count);
+        // the right end of the longest text in its row, with the room before the text kept after it
+        float reach = 0;
         for (int i = 0; i < entries.Count; i++)
         {
             int index = i;
@@ -286,9 +292,15 @@ public sealed partial class UiCombo : Control, IUiWidget
             var label = row.Label ?? Fallback(row);
             label.Text = entries[i];
             if (fontSize is { } fs) label.AddThemeFontSizeOverride("font_size", fs);
+            if (label.HorizontalAlignment == HorizontalAlignment.Left)
+                reach = MathF.Max(reach, label.GetCombinedMinimumSize().X + 2 * MathF.Max(label.Position.X, 0));
             row.Pressed += () => Choose(index);
         }
-        LayOut(layer, catcher, rows, at);
+        var (left, right) = ScreenSpanX(catcher);
+        (at.X, float width) = DropDownRules.Across(at.X, rows.Max(r => r.Size.X), reach, left, right);
+        foreach (var row in rows)
+            if (row.Size.X < width) row.Size = new Vector2(width, row.Size.Y);
+        LayOut(catcher, rows, at);
     }
 
     /// <summary>
@@ -316,15 +328,15 @@ public sealed partial class UiCombo : Control, IUiWidget
     /// </summary>
     public UiSliderEx? DropdownScroll { get; private set; }
 
-    // the rows where DropDownRules puts them, in the layer's units: all of them, or the screen's worth with the scroll bar at
+    // the rows where DropDownRules puts them, in the catcher's units: all of them, or the screen's worth with the scroll bar at
     // their right and the wheel over them stepping it; the chosen entry among the rows shown first. Each row stays its entry's:
     // a click on a shown row chooses that entry
-    void LayOut(Control layer, Control catcher, List<Control> rows, Vector2 at)
+    void LayOut(Control catcher, List<Control> rows, Vector2 at)
     {
         DropdownScroll = null;
         if (rows.Count == 0) return;
         float rowHeight = rows[0].Size.Y;
-        var (top, bottom) = ScreenSpan(layer);
+        var (top, bottom) = ScreenSpan(catcher);
         var place = DropDownRules.Place(at.Y, rowHeight, rows.Count, top, bottom);
         if (place.Visible >= rows.Count)
         {
@@ -358,12 +370,20 @@ public sealed partial class UiCombo : Control, IUiWidget
             };
     }
 
-    // the viewport's top and bottom in the layer's units (its transform with the canvas's: a scaled or moved layer too)
-    static (float Top, float Bottom) ScreenSpan(Control layer)
+    // the viewport's top and bottom in the control's units (its transform with the canvas's: a scaled or moved canvas layer too)
+    static (float Top, float Bottom) ScreenSpan(Control control)
     {
-        var toLayer = layer.GetGlobalTransformWithCanvas().AffineInverse();
-        var screen = layer.GetViewportRect();
-        return ((toLayer * screen.Position).Y, (toLayer * screen.End).Y);
+        var toControl = control.GetGlobalTransformWithCanvas().AffineInverse();
+        var screen = control.GetViewportRect();
+        return ((toControl * screen.Position).Y, (toControl * screen.End).Y);
+    }
+
+    // its left and right
+    static (float Left, float Right) ScreenSpanX(Control control)
+    {
+        var toControl = control.GetGlobalTransformWithCanvas().AffineInverse();
+        var screen = control.GetViewportRect();
+        return ((toControl * screen.Position).X, (toControl * screen.End).X);
     }
 
     // the scroll bar of the template, its track as high as the rows less its arrows above and below it (the template's arrows
@@ -410,7 +430,10 @@ public sealed partial class UiCombo : Control, IUiWidget
 /// <item><description>a list taller than the screen [the remake's own: the original lifts it too, and its first rows leave the
 /// screen's top, out of reach] shows as many rows as the screen holds, ending on its bottom, with the layouts' vertical scroll
 /// bar (<see cref="UiCombo.ScrollTemplate"/>) and the wheel stepping it a row at a time; it opens with the chosen entry among
-/// them.</description></item>
+/// them;</description></item>
+/// <item><description>as wide as its longest text needs, at least as its box [the remake's own: the original's entries fit
+/// their rows, a longer text would run out of them], and moved left where that would pass the screen's right
+/// (<see cref="Across"/>).</description></item>
 /// </list>
 /// </summary>
 public static class DropDownRules
@@ -419,6 +442,17 @@ public static class DropDownRules
     /// The list's top and how many of its rows show (<paramref name="count"/> when it needs no scroll bar).
     /// </summary>
     public readonly record struct Placement(float Top, int Visible);
+
+    /// <summary>
+    /// The list's left and width: rows of <paramref name="row"/> that would start at <paramref name="at"/>, whose longest text
+    /// needs <paramref name="text"/>, on a screen from <paramref name="screenLeft"/> to <paramref name="screenRight"/>.
+    /// </summary>
+    public static (float Left, float Width) Across(float at, float row, float text, float screenLeft, float screenRight)
+    {
+        if (text <= row) return (at, row);
+        float width = MathF.Min(MathF.Ceiling(text), MathF.Max(screenRight - screenLeft, row));
+        return (MathF.Max(MathF.Min(at, screenRight - width), MathF.Min(at, screenLeft)), width);
+    }
 
     /// <summary>
     /// The place of a list of <paramref name="count"/> rows of <paramref name="rowHeight"/> that would start at

@@ -33,6 +33,12 @@ public interface ITransportVillage
     Work.IWorkBehaviour WorkOf(Building b);
 
     /// <summary>
+    /// The properties of that behaviour (<see cref="VillageSystem.TraitsOf"/>), which the product amount's rule is asked with.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    WorkBehaviourTraits TraitsOf(Building b) => Work.WorkTraits.Of(b.Definition, WorkOf(b), WorkOf(b).IsMine(b.Definition));
+
+    /// <summary>
     /// The depot's good flag for the good is enabled (<c>GoodFlags::IsEnabled</c>, after the second-carrier redirect).
     /// </summary>
     bool IsGoodFlagEnabled(Building b, RegistryEntry good);

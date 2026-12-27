@@ -11,7 +11,21 @@ namespace Core.Game.Village;
 /// levelled (<paramref name="Type"/>, <paramref name="Building"/> its definition): the placed type, or an upgrade's target.
 /// </summary>
 [ModApi]
-public readonly record struct LevelPlotQuery(MapPos Anchor, RegistryEntry Type, BuildingDef Building);
+public readonly record struct LevelPlotQuery(MapPos Anchor, RegistryEntry Type, BuildingDef Building)
+{
+    readonly PlacementClass? plot;
+
+    /// <summary>
+    /// The placement class of the type in the match (<see cref="PlacementClassSet.ClassOf(BuildingDef)"/>); the base game's
+    /// class of the size mask while the asker names none.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public PlacementClass Plot
+    {
+        get => plot ?? PlacementClassSet.Base.ClassOf(Building);
+        init => plot = value;
+    }
+}
 
 /// <summary>
 /// <c>village.levelPlot</c>: whether levelling a building's plot (<c>Bulldozing::Begin</c> S 00568040, at the placement and at
@@ -34,8 +48,9 @@ public interface ILevelPlotRule
 }
 
 /// <summary>
-/// core.game's <c>village.levelPlot</c>: the neighbours of every large type are levelled (<see cref="GameQuery.IsLarge"/>: the
-/// size masks 4 and 0x44, the four-cell plots).
+/// core.game's <c>village.levelPlot</c>: the neighbours of every type whose placement class says so are levelled
+/// (<see cref="IPlacementClass.LevelsNeighbours"/>: the four-cell plots, the size masks 4 and 0x44, and a mod's class that
+/// reaches beyond its anchor).
 /// <para>
 /// [original-bug] S 00567f70: the original tests the size mask for exactly 4 (<c>typeDef+0x3c == 4</c>), while every other
 /// rule of a large plot asks <c>BuildingSize_IsLarge</c> S 0052d900 (the four-cell footprint, no other large building within
@@ -50,5 +65,5 @@ public interface ILevelPlotRule
 public class CoreGameLevelPlot : ILevelPlotRule
 {
     /// <inheritdoc/>
-    public virtual bool LevelsNeighbours(in LevelPlotQuery query) => GameQuery.IsLarge(query.Building.Size);
+    public virtual bool LevelsNeighbours(in LevelPlotQuery query) => query.Plot.LevelsNeighbours;
 }

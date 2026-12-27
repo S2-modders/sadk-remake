@@ -159,8 +159,10 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
         navy.Navigation.UpdateMovement(s);
         if (!m.LyingStill)
         {
-            if (m.Cell != previous && navy.Map.HasUnexploredInRadius(m.Cell, s.Owner, 3)) navy.Map.ExploreArea(m.Cell, 3, s.Owner);
-            if (s.State == ShipStates.Unloading && navy.Phase(s, 11)) navy.Cargo.AssignWaitingSettlers(s);
+            var limits = s.Type.Values.Limits;
+            int radius = limits.ExploreRadius;
+            if (m.Cell != previous && navy.Map.HasUnexploredInRadius(m.Cell, s.Owner, radius)) navy.Map.ExploreArea(m.Cell, radius, s.Owner);
+            if (s.State == ShipStates.Unloading && navy.Phase(s, limits.BoardingPeriod)) navy.Cargo.AssignWaitingSettlers(s);
             return;
         }
         if (s.State == ShipStates.SinkScheduled)
@@ -223,7 +225,8 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
 
     /// <summary>
     /// State 0: an active expedition (4) or mission (5) taken up; else, holding an anchorage, one passenger set ashore per tick,
-    /// and after 100 still ticks the nearest own route (<see cref="NavySystem.ReturnToOwnHarbour"/>).
+    /// and after <see cref="Sadk.Engine.Content.ShipLimitsSection.IdleReturnTicks"/> (100) still ticks the nearest own route
+    /// (<see cref="NavySystem.ReturnToOwnHarbour"/>).
     /// </summary>
     protected virtual void OnSearchShipRoute(in FerryContext c)
     {
@@ -245,7 +248,7 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
         }
         if (s.Movement.MarkedTile.IsNone) return;
         c.Navy.Cargo.DisembarkOneSettler(s);
-        if (s.StateCountdown > 100)
+        if (s.StateCountdown > s.Type.Values.Limits.IdleReturnTicks)
         {
             s.StateCountdown = 0;
             c.Navy.ReturnToOwnHarbour(s);
@@ -255,7 +258,7 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
     }
 
     /// <summary>
-    /// State 1: every 102 ticks, cargo pending here for the other end or aboard → loading (2); else cargo pending there for
+    /// State 1: after <see cref="Sadk.Engine.Content.ShipLimitsSection.CargoLookTicks"/> (100; every 102 ticks), cargo pending here for the other end or aboard → loading (2); else cargo pending there for
     /// here → to the other end, unloading (3).
     /// </summary>
     protected virtual void OnWaitForPassengers(in FerryContext c)
@@ -268,7 +271,7 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
         var navy = c.Navy;
         var s = c.Ship;
         var m = s.Movement;
-        if (s.StateCountdown < 101)
+        if (s.StateCountdown <= s.Type.Values.Limits.CargoLookTicks)
         {
             s.StateCountdown++;
             return;
@@ -320,7 +323,8 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
     }
 
     /// <summary>
-    /// State 3: unloading step by step; done → waiting (1) with the countdown at 100.
+    /// State 3: unloading step by step; done → waiting (1) with the countdown at
+    /// <see cref="Sadk.Engine.Content.ShipLimitsSection.CargoLookTicks"/>, so the next look comes at once.
     /// </summary>
     protected virtual void OnUnloading(in FerryContext c)
     {
@@ -333,7 +337,7 @@ public class ShipFerry : StackedPiece<ShipFerry, IShipFerry>, IShipFerry
         if (!c.Navy.Cargo.UnloadStep(s))
         {
             s.State = ShipStates.WaitForPassengers;
-            s.StateCountdown = 100;
+            s.StateCountdown = s.Type.Values.Limits.CargoLookTicks;
         }
     }
 

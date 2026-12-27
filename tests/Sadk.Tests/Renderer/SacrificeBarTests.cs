@@ -242,11 +242,10 @@ public sealed class SacrificeBarTests
         v.Incoming.Add(Running(200, 10, curse, 400, owner: 1));
         Func<EntityId, int?> owner = Owner;
         var frame = new SacrificeBarFrame();
-        for (int i = 0; i < 5; i++) SacrificeBarModel.Update(v, owner, 0, Shipped, 50, 61, frame);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++) SacrificeBarModel.Update(v, owner, 0, Shipped, 50, 61, frame);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            for (int i = 0; i < 100; i++) SacrificeBarModel.Update(v, owner, 0, Shipped, 50, 61, frame);
+        }));
         Assert.Equal(4, frame.Sacrifices.Count(s => s is not null));
         Assert.Equal(SacrificeSlotState.Ordered, frame.Sacrifices[3]!.Value.State);
         Assert.Single(frame.Incoming, s => s is not null);

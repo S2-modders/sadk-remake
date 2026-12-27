@@ -56,6 +56,7 @@ public sealed partial class TransportSystem : ISaveSection
     /// <summary>
     /// <c>NTransport::System::Store</c> S 0064cdd0 (see <see cref="Save"/>), without the remake's open-need index: the save
     /// writes it, and the checksum hashes it in the untagged form (<see cref="WriteChecksum"/>).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     void WriteRecord(SaveWriter w)
     {
@@ -266,6 +267,7 @@ public sealed partial class TransportSystem : ISaveSection
     /// <summary>
     /// The carrier's job movies when it has them (made at first use, <see cref="MoviesOf"/>), for the carrier's save record
     /// (<c>Carrier::Store</c> S 0065a840 writes them as the carrier's members).
+    /// [decision: closed — the carrier's save record; a mod reads the movies through CarrierContext]
     /// </summary>
     internal CarrierMovies? ExistingMoviesOf(Carrier c) => movies.GetValueOrDefault(c.Id);
 

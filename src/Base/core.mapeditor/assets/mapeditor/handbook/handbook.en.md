@@ -298,6 +298,7 @@ the right button does the opposite or a second action. **Ctrl + wheel** changes 
 
 Places the chosen entry of the object list. **Left**: place; **Shift + left**: take over what lies there (the entry is chosen, a ground resource keeps its amount);
 **right**: remove the chosen kind; **Shift + wheel**: turn the object under the cursor (deposits, doodads, caves and animals have a direction of their own).
+The object a click places is shown at the cursor as it will stand: light where it may, red where it may not (**View, Ghost object** switches it off).
 Options: the radius, the amount of a ground resource, the probability, and **Allow replacements** (the new object may take the place of one that is there).
 Trees, stones and animals do not go on a blocking texture, a cliff or into the water, and a tree not where it would stand in the sea at the coast;
 doodads go anywhere, the water included.
@@ -353,7 +354,8 @@ See the first map above. A harbour's **Facing** turns it towards the sea; routes
 
 ### Rotate (O) and Mirror (I)
 
-Both make copies of a part of the map for more players, and both carry the drawn cliffs.
+Both make copies of a part of the map for more players, and both carry the drawn cliffs. What faces a way is turned or mirrored with the ground: a fingerpost
+that points east points west in a copy mirrored from left to right. A map in the Original format keeps no directions, so there only the fingerposts follow, each copy as the kind that points the new way.
 
 **Rotate** turns a part: click to set the centre, turn the white triangle with the mouse and click to hold it, click blue triangles to switch their copies
 on or off, then click the white triangle or press Enter to copy it onto the blue ones. The **Players** choice (six or three) says how many
@@ -462,7 +464,7 @@ The **View** menu draws the layers of the map over the ground. They show what th
 | Resources | The ground resources, each in its colour: salt white, coal black, iron ore rust, gold yellow, stone grey, gems teal, water blue, fish silver-blue |
 | Building spots | Where a building of each size can stand, with the game's building icons; blue marks are water that a waterway may cross |
 | Logical grid, Detailed grid | The grid of the cells (textures, resources, deposits, ...) and the grid of the vertices (heights, doodads) |
-| Ghost object | The object that Add is about to place, at the cursor |
+| Ghost object | The object that Add is about to place, at the cursor, turned and as large as it will be: light where it may stand, red where it may not |
 | Fog | The map's fog |
 | Overlays through the hills | Draws the overlays through the hills instead of on them |
 

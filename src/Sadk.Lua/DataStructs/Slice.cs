@@ -31,6 +31,17 @@ namespace MoonSharp.Interpreter.DataStructs
 		}
 
 		/// <summary>
+		/// Sadk.Lua fork: the view of another part of a list, for a call frame that uses one slice for every call (FORK.md 8).
+		/// </summary>
+		internal void Set(IList<T> list, int from, int length)
+		{
+			m_SourceList = list;
+			m_From = from;
+			m_Length = length;
+			m_Reversed = false;
+		}
+
+		/// <summary>
 		/// Gets or sets the element at the specified index.
 		/// </summary>
 		/// <param name="index">The index.</param>

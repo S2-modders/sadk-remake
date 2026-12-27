@@ -23,6 +23,7 @@ public partial class SimulationNamespaceTests
         ["CellSystem"] = ("AI", new[] { "AI/Economy", "AI/Expansion" }),
         ["ComputerPlayerSystem"] = ("AI", new[] { "AI/Expansion", "AI/Military", "AI/Streets" }),
         ["ConstructionSystem"] = ("AI/Construction", new[] { "AI/Economy", "AI/Streets" }),
+        ["MilitarySystem"] = ("Military", new[] { "MapScript" }),
         ["NeedsArrangement"] = ("AI/Needs", new[] { "AI/Expansion" }),
         ["NeedsConstruction"] = ("AI/Needs", new[] { "AI/Expansion" }),
         ["Building"] = ("Village", new[] { "Military", "Military/Barracks" }),

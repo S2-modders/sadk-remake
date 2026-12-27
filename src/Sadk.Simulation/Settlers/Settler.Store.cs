@@ -32,6 +32,7 @@ public abstract partial class Settler
 
     /// <summary>
     /// What the post-load sets again that is not stored (the dig reservation of <c>Worker::PostLoad</c> S 0065cac0).
+    /// [decision: closed — a step of the settlers' load, in the order save-format.md §3.6 fixes; a mod's settler class keeps its state in [Saved] members]
     /// </summary>
     internal virtual void PostLoad(SaveLoad load) { }
 
@@ -200,7 +201,7 @@ public abstract partial class Settler
         w.Int32(m.WaitForShipStep);
         w.Int32(m.ParkingCell.X); w.Int32(m.ParkingCell.Y);
         w.Int32(m.ParkingSpot.X); w.Int32(m.ParkingSpot.Y);
-        w.Int32(m.FlagWaitState);
+        w.Int32((int)m.FlagWaitState);
         w.Int32(m.FlagWaitTicks);
         w.UInt32((uint)m.StreetStopDistance);
         w.Int32(ProfessionId);

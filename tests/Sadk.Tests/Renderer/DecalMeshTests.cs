@@ -10,10 +10,10 @@ using Xunit.Abstractions;
 namespace Sadk.Tests.Renderer;
 
 /// <summary>
-/// A ground decal's mesh as it is drawn (<see cref="DecalMeshes.Subdivide"/>, renderer.md §13.1 "Ground decal"): split into
-/// triangles small enough that, with every vertex on the terrain level drawn under it (<c>shaders/terrain/drawn.gdshaderinc</c>,
-/// <see cref="TerrainSurface.LevelHeight"/> on the CPU), the mesh stays within its pull toward the eye of the terrain's
-/// triangles between its vertices.
+/// A ground decal's mesh as it is drawn (<see cref="DecalMeshes.Split"/>, renderer.md §13.1 "Ground decal"): split along
+/// the terrain's triangles, so that with every vertex on the terrain level drawn under it (<c>shaders/terrain/drawn.gdshaderinc</c>,
+/// <see cref="TerrainSurface.LevelHeight"/> on the CPU), the mesh lies on the drawn ground between its
+/// vertices too.
 /// </summary>
 public sealed class DecalMeshTests(ITestOutputHelper output)
 {
@@ -33,25 +33,53 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
         return a;
     }
 
-    [Theory]
-    [InlineData(9f, 0.75f)]
-    [InlineData(9f, 2f)]
-    [InlineData(1f, 0.3f)]
-    [InlineData(0.5f, 0.75f)]
-    public void NoEdgeIsLongerAndTheMeshCoversTheSameGround(float side, float maxEdge)
+    static Transform3D Placed(float turn, float x, float z) => new(new Basis(Vector3.Up, turn), new Vector3(x, 0, z));
+
+    // no vertex of a mesh lies inside an edge of another of its triangles: the mesh is closed
+    static void AssertClosed(Vector3[] sp)
     {
-        var (p, uv, n) = Square(side);
-        var (sp, suv, sn) = DecalMeshes.Subdivide(p, uv, n, maxEdge);
-        Assert.Equal(0, sp.Length % 3);
-        Assert.Equal(sp.Length, suv.Length);
-        Assert.Equal(sp.Length, sn.Length);
+        var vertices = sp.Distinct().ToArray();
         for (int i = 0; i < sp.Length; i += 3)
             for (int e = 0; e < 3; e++)
             {
-                var d = sp[i + (e + 1) % 3] - sp[i + e];
-                Assert.True(MathF.Sqrt(d.X * d.X + d.Z * d.Z) <= maxEdge + 1e-4f, $"an edge of {d.Length()} over {maxEdge}");
+                Vector3 a = sp[i + e], b = sp[i + (e + 1) % 3];
+                // where an edge runs past a lattice point the cuts lie closer together than the tolerance below
+                if ((a - b).LengthSquared() < 1e-4f) continue;
+                foreach (var v in vertices)
+                {
+                    if (v == a || v == b) continue;
+                    float t = (v - a).Dot(b - a) / (b - a).LengthSquared();
+                    if (t <= 1e-3f || t >= 1 - 1e-3f) continue;
+                    Assert.True((a + (b - a) * t - v).Length() > 1e-4f, $"vertex {v} lies inside the edge {a} .. {b}");
+                }
             }
+    }
+
+    [Theory]
+    [InlineData(9f, 0f, 0f, 0f)]
+    [InlineData(9f, 0.9f, 1.3f, -2.1f)]
+    [InlineData(1f, 2.5f, 0.4f, 0.2f)]
+    [InlineData(0.2f, 0f, 0.5f, 0.3f)]
+    public void ThePiecesCoverTheSameGroundAndNoneCrossesALineOfTheLattice(float side, float turn, float x, float z)
+    {
+        var g = new MapGeometry(Hills(), Scaling);
+        var (p, uv, n) = Square(side);
+        var lattice = new DecalLattice(g, Placed(turn, x, z));
+        var (sp, suv, sn) = DecalMeshes.Split(p, uv, n, lattice);
+        Assert.Equal(0, sp.Length % 3);
+        Assert.Equal(sp.Length, suv.Length);
+        Assert.Equal(sp.Length, sn.Length);
         Assert.Equal(side * side, Area(sp), 3);
+        AssertClosed(sp);
+        for (int i = 0; i < sp.Length; i += 3)
+        {
+            var at = Enumerable.Range(i, 3).Select(k => lattice.At(sp[k])).ToArray();
+            foreach (var along in new Func<(double U, double V), double>[] { c => c.U, c => c.V, c => c.U + c.V })
+            {
+                double low = at.Min(along), high = at.Max(along);
+                Assert.True(high - Math.Floor(low + 2e-3) <= 1 + 2e-3, $"a piece from {low} to {high} lattice lines");
+            }
+        }
         // the square maps u along x and v along z: every vertex keeps that
         for (int i = 0; i < sp.Length; i++)
         {
@@ -59,102 +87,114 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
             Assert.Equal(sp[i].Z / side, suv[i].Y, 4);
             Assert.Equal(Vector3.Up, sn[i]);
         }
-        // a mesh already fine enough comes back as it is
-        if (maxEdge >= side * 1.5f) Assert.Equal(p, sp);
     }
 
     [Fact]
-    public void TwoTrianglesSplitTheirSharedEdgeAlike()
+    public void TwoTrianglesCutTheirSharedEdgeAlike()
     {
-        // a long thin triangle beside a small one: only the long one's own edges need many cuts
+        // a long thin triangle beside a small one
         var p = new[]
         {
             new Vector3(0, 0, 0), new Vector3(8, 0, 0), new Vector3(0, 0, 1),
             new Vector3(8, 0, 0), new Vector3(8.5f, 0, 1), new Vector3(0, 0, 1),
         };
         var uv = p.Select(v => new Vector2(v.X, v.Z)).ToArray();
-        var (sp, _, _) = DecalMeshes.Subdivide(p, uv, Enumerable.Repeat(Vector3.Up, 6).ToArray(), 0.75f);
-        // no vertex of the result lies inside an edge of another triangle: the mesh is closed
-        var vertices = sp.Distinct().ToArray();
-        for (int i = 0; i < sp.Length; i += 3)
-            for (int e = 0; e < 3; e++)
-            {
-                Vector3 a = sp[i + e], b = sp[i + (e + 1) % 3];
-                foreach (var v in vertices)
-                {
-                    if (v == a || v == b) continue;
-                    float t = (v - a).Dot(b - a) / (b - a).LengthSquared();
-                    if (t <= 1e-4f || t >= 1 - 1e-4f) continue;
-                    Assert.True((a + (b - a) * t - v).Length() > 1e-4f, $"vertex {v} lies inside the edge {a} .. {b}");
-                }
-            }
+        var (sp, _, _) = DecalMeshes.Split(p, uv, Enumerable.Repeat(Vector3.Up, 6).ToArray(),
+            new DecalLattice(new MapGeometry(Hills(), Scaling), Placed(0.3f, 2.2f, 1.7f)));
+        AssertClosed(sp);
         Assert.Equal(Area(p), Area(sp), 3);
     }
 
+    /// <summary>
+    /// The owners whose plots lie on the grid alike share one split mesh: a building type's on every cell; another turn or a
+    /// place between the vertices has its own.
+    /// </summary>
     [Fact]
-    public void ALongestEdgeMustBePositive() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => { var (p, uv, n) = Square(1); DecalMeshes.Subdivide(p, uv, n, 0); });
+    public void PlotsOnEveryCellLieOnTheGridAlike()
+    {
+        var g = new MapGeometry(Hills(), Scaling);
+        DecalLattice Of(int x, int y, float turn, Vector3 off = default) =>
+            new(g, new Transform3D(new Basis(Vector3.Up, turn), g.CellCenter(new Cell(x, y)) + off));
+        var first = Of(0, 0, 0.7f);
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 8; x++)
+                Assert.Equal(first, Of(x, y, 0.7f));
+        Assert.NotEqual(first, Of(0, 0, 0.8f));
+        Assert.NotEqual(first, Of(0, 0, 0.7f, new Vector3(0.4f, 0, 0)));
+        g.Lod = TerrainLodChain.For(TerrainDetail.VeryHigh, 50, Scaling.X, Scaling.Z);
+        Assert.NotEqual(first, Of(0, 0, 0.7f));
+    }
 
-    // 8 × 8 cells of rolling hills (KeptGroundTests' ground without its levelled plot)
-    static S2mMap Hills()
+    // 8 × 8 cells of rolling hills (KeptGroundTests' ground without its levelled plot); spiky: every vertex up to 1.5 units
+    // from its neighbours, as the ground of a harbour place, which nobody levels, can be
+    static S2mMap Hills(bool spiky = false)
     {
         const int w = 8, h = 8;
         var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
         m.Heights = new int[m.VertexWidth * m.VertexHeight];
+        var rng = new Random(5);
         for (int vy = 0; vy < m.VertexHeight; vy++)
             for (int vx = 0; vx < m.VertexWidth; vx++)
-                m.Heights[vy * m.VertexWidth + vx] = (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx;
+                m.Heights[vy * m.VertexWidth + vx] = (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx + (spiky ? rng.Next(1500) : 0);
         m.Patterns = new int[w * h];
         Array.Fill(m.Patterns, 1);
         return m;
     }
 
     /// <summary>
-    /// A plot of 9 by 9 units split as it is drawn, every vertex on a terrain level: between its vertices (the triangles'
-    /// centres and edge middles) it leaves that level's surface by less than the decal shader's pull toward the eye
-    /// (<c>depth_bias</c> 0.1), on hills steeper than a plot's rim meets, at every level of every terrain detail.
+    /// A plot of 9 by 9 units split as it is drawn, every vertex on a terrain level: between its vertices it lies in the
+    /// level's own triangles, on ground as sharp as a map has it, at every level of every terrain detail.
     /// </summary>
     [Theory]
-    [InlineData(TerrainDetail.Faithful)]
-    [InlineData(TerrainDetail.Low)]
-    [InlineData(TerrainDetail.Moderate)]
-    [InlineData(TerrainDetail.High)]
-    [InlineData(TerrainDetail.VeryHigh)]
-    public void BetweenItsVerticesTheMeshStaysWithinItsPull(TerrainDetail detail)
+    [InlineData(TerrainDetail.Faithful, false)]
+    [InlineData(TerrainDetail.Faithful, true)]
+    [InlineData(TerrainDetail.Low, true)]
+    [InlineData(TerrainDetail.Moderate, true)]
+    [InlineData(TerrainDetail.High, false)]
+    [InlineData(TerrainDetail.High, true)]
+    [InlineData(TerrainDetail.VeryHigh, false)]
+    [InlineData(TerrainDetail.VeryHigh, true)]
+    public void BetweenItsVerticesTheMeshLiesOnTheDrawnGround(TerrainDetail detail, bool spiky)
     {
-        var g = new MapGeometry(Hills(), Scaling);
+        var g = new MapGeometry(Hills(spiky), Scaling);
         var s = g.Surface;
         var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        g.Lod = chain;
         var (p, uv, n) = Square(9);
-        var (sp, _, _) = DecalMeshes.Subdivide(p, uv, n, DecalMeshes.EdgeSteps * g.StepX);
         var (x0, x1, z0, z1) = g.Extent;
         Span<System.Numerics.Vector2> corners = stackalloc System.Numerics.Vector2[3];
         Span<float> weights = stackalloc float[3];
-        float worst = 0;
         foreach (int resolution in chain.Resolutions)
         {
             var mode = resolution <= TerrainLayer.FineResolution ? SurfaceMode.Flat : chain.Mode;
+            float worst = 0;
+            int triangles = 0;
             float Height(Vector3 at, Span<System.Numerics.Vector2> c, Span<float> w) => s.LevelHeight(s.ToGrid(at.X, at.Z), resolution, mode, c, w);
-            // the plot at three places of the hills
-            foreach (var origin in new[] { new Vector3(x0 + 6, 0, z0 + 6), new Vector3((x0 + x1) / 2 - 4.5f, 0, (z0 + z1) / 2 - 4.5f), new Vector3(x1 - 16, 0, z1 - 17) })
+            // the plot at three places of the ground, turned
+            foreach (var (origin, turn) in new[] { (new Vector3(x0 + 6, 0, z0 + 15), 0.9f), (new Vector3((x0 + x1) / 2 - 4.5f, 0, (z0 + z1) / 2 - 4.5f), 0f), (new Vector3(x1 - 20, 0, z1 - 17), 0.3f) })
+            {
+                var toWorld = new Transform3D(new Basis(Vector3.Up, turn), origin);
+                var (sp, _, _) = DecalMeshes.Split(p, uv, n, new DecalLattice(g, toWorld));
+                triangles = sp.Length / 3;
                 for (int i = 0; i < sp.Length; i += 3)
                 {
-                    Vector3 a = sp[i] + origin, b = sp[i + 1] + origin, c = sp[i + 2] + origin;
+                    Vector3 a = toWorld * sp[i], b = toWorld * sp[i + 1], c = toWorld * sp[i + 2];
                     float ha = Height(a, corners, weights), hb = Height(b, corners, weights), hc = Height(c, corners, weights);
-                    void At(float wa, float wb, float wc, Span<System.Numerics.Vector2> cs, Span<float> ws)
+                    foreach (var (wa, wb, wc) in Inside)
                     {
                         var q = a * wa + b * wb + c * wc;
-                        worst = MathF.Max(worst, MathF.Abs(wa * ha + wb * hb + wc * hc - Height(q, cs, ws)));
+                        worst = MathF.Max(worst, MathF.Abs(wa * ha + wb * hb + wc * hc - Height(q, corners, weights)));
                     }
-                    At(1 / 3f, 1 / 3f, 1 / 3f, corners, weights);
-                    At(0.5f, 0.5f, 0, corners, weights);
-                    At(0, 0.5f, 0.5f, corners, weights);
-                    At(0.5f, 0, 0.5f, corners, weights);
                 }
+            }
+            output.WriteLine($"{detail}, level {resolution}: {triangles} triangles a plot of 9 x 9, at most {worst:0.0000} from the level's surface between vertices");
+            // the turn to 1/10,000 and the place to 1/1,000 of a step: a few thousandths of a unit at a spike
+            Assert.True(worst < 0.01f, $"{detail}, level {resolution}: {worst} from the drawn level between the mesh's vertices");
         }
-        output.WriteLine($"{detail}: {sp.Length / 3} triangles a plot of 9 x 9, at most {worst:0.0000} from the level's surface between vertices");
-        Assert.True(worst < 0.1f, $"{detail}: {worst} from the drawn level between the mesh's vertices");
     }
+
+    static readonly (float A, float B, float C)[] Inside =
+        { (1 / 3f, 1 / 3f, 1 / 3f), (0.5f, 0.5f, 0), (0, 0.5f, 0.5f), (0.5f, 0, 0.5f), (0.7f, 0.2f, 0.1f), (0.1f, 0.7f, 0.2f), (0.2f, 0.1f, 0.7f) };
 
     [Theory]
     [InlineData(TerrainDetail.Faithful)]

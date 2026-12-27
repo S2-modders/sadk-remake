@@ -2,10 +2,12 @@ using System.Runtime.CompilerServices;
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Navy;
+using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
 using Core.Game.Statistics;
 using Core.Game.Village;
+using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using States = Core.Game.Military.MilitarySystem.States;
 
@@ -39,23 +41,62 @@ public sealed class SoldierJobs : MilitaryPart
     public bool HasLinks(Soldier soldier) => soldier.Building.IsValid || soldier.OrderBuilding.IsValid || soldier.FightState.IsInFight;
 
     /// <summary>
-    /// <c>Soldier::TryCompleteOrderAtCurrentPos</c> S 0065a340 (from <c>MoveToHome::Start</c>): a homeless soldier at an own
-    /// building or flag takes an open order there (<c>OrderSystem::FindOrderForSoldier</c>). [TODO] S 0065a340: not ported;
-    /// it never completes one, so the soldier walks on to a barracks.
+    /// <c>Soldier::TryCompleteOrderAtCurrentPos</c> S 0065a340, complete (from <c>MoveToHome::Start</c> S 007776f0 for a soldier
+    /// without a home): the flag it stands at (<see cref="OrderFlagAt"/>); an open order of that flag's network the soldier can
+    /// fulfil (<see cref="VillageSystem.FindOrderForSoldier"/>); the order served by this soldier as if a supplier had released
+    /// it (<see cref="VillageSystem.ServeOrderWith"/>, S 00562580). Then a soldier the order gave neither a home building, an
+    /// order building nor a ship (a barracks' order: its home reference is set) starts home again (state 3); one that stood at a
+    /// building leaves it first (state 0x11); any other goes to its working place or ship (<see cref="TryStartGoToWorkplace(Soldier, bool)"/>,
+    /// the ship state 0x36). False: no flag or no order, so the soldier walks on to a barracks.
     /// </summary>
-    public bool TryCompleteOrderAtCurrentPos(Soldier soldier) => false;
+    public bool TryCompleteOrderAtCurrentPos(Soldier soldier)
+    {
+        if (OrderFlagAt(soldier, out bool atBuilding) is not { } flag || Village.FindOrderForSoldier(soldier, flag) is not { } order) return false;
+        Village.ServeOrderWith(soldier, order);
+        if (!soldier.Building.IsValid && !soldier.OrderBuilding.IsValid && !soldier.Ship.IsValid) soldier.StopAndSetState3();
+        else if (atBuilding) soldier.SetStateAndStartMovie(soldier.OwnLeaveBuilding, States.LeavingSupplier);
+        else TryStartGoToWorkplace(soldier, true);
+        return true;
+    }
+
+    /// <summary>
+    /// The flag whose orders a homeless soldier can take where it stands (S 0065a340): the entrance flag of its player's building
+    /// on its cell, or of the building whose door is on its cell (the original asks the neighbour cell in direction 1 for a
+    /// building with a door offset of the soldier's tribe, which every offset of its data, <c>DoorOffsetNorthWest</c>, leads
+    /// to; here the neighbour each offset leads from); else its player's flag on its cell. <paramref name="atBuilding"/>: a
+    /// building was found, of any player, as the original keeps it.
+    /// [decision: closed — the first step of <see cref="TryCompleteOrderAtCurrentPos"/>; <see cref="VillageSystem.FindOrderForSoldier"/> takes any flag]
+    /// </summary>
+    Flag? OrderFlagAt(Soldier soldier, out bool atBuilding)
+    {
+        var at = Village.BuildingAt(soldier.Cell) ?? BuildingWithDoorAt(soldier);
+        atBuilding = at is not null;
+        if (at is not null && at.Owner == soldier.Player) return Village.EntranceFlagOf(at);
+        return World.TryGetSystem<StreetNetSystem>(out var net) ? net.FindFlagAt(soldier.Player, soldier.Cell) : null;
+    }
+
+    Building? BuildingWithDoorAt(Soldier soldier)
+    {
+        if (Garrisons.TribeOf(soldier.Player)?.Definition is not TribeDef tribe) return null;
+        for (int offset = 0; offset < 6; offset++)
+            if (Village.BuildingAt(HexGrid.Step(soldier.Cell, (offset + 3) % 6)) is { } b
+                && b.Definition.Construction.DoorOffsetDirection.TryGetValue(tribe, out int dir) && dir == offset)
+                return b;
+        return null;
+    }
 
     /// <summary>
     /// The exploration of <c>Soldier::Update</c>: while moving, a changed cell with an unexplored cell of the owner within
-    /// radius 2 of the cell it left explores that area (<see cref="MapSystem.HasUnexploredInRadius"/>,
-    /// <c>MapModifier::ExploreArea</c> S 00674800).
+    /// <see cref="MilitaryLimitsSection.SoldierExploreRadius"/> (2) of the cell it left explores that area
+    /// (<see cref="MapSystem.HasUnexploredInRadius"/>, <c>MapModifier::ExploreArea</c> S 00674800).
     /// </summary>
     public void Explore(Soldier soldier, MapPos previousCell)
     {
         if (!soldier.Movement.IsBusy || soldier.Cell == previousCell || !PlayerTable.IsSlot(soldier.Player)) return;
         var map = Map;
         if (!map.InMap(previousCell)) return;
-        if (map.HasUnexploredInRadius(previousCell, soldier.Player, 2)) map.ExploreArea(previousCell, 2, soldier.Player);
+        int radius = Config.Limits.SoldierExploreRadius;
+        if (map.HasUnexploredInRadius(previousCell, soldier.Player, radius)) map.ExploreArea(previousCell, radius, soldier.Player);
     }
 
     /// <summary>
@@ -208,12 +249,17 @@ public sealed class SoldierJobs : MilitaryPart
     }
 
     /// <summary>
-    /// <c>Soldier::TryStartGoToWorkplace</c> S 00658d40: a ship goes first (state 0x26); without a home and an order building it
-    /// fails; else <c>GoToWorkingPlace</c> in state 4.
+    /// <see cref="TryStartGoToWorkplace(Soldier, bool)"/> from a supplier's door (state 0x26 to a ship).
     /// </summary>
-    public bool TryStartGoToWorkplace(Soldier s)
+    public bool TryStartGoToWorkplace(Soldier s) => TryStartGoToWorkplace(s, false);
+
+    /// <summary>
+    /// <c>Soldier::TryStartGoToWorkplace</c> S 00658d40: a ship goes first (state 0x26, 0x36 with <paramref name="onTheWay"/>, an
+    /// order taken on the way home); without a home and an order building it fails; else <c>GoToWorkingPlace</c> in state 4.
+    /// </summary>
+    public bool TryStartGoToWorkplace(Soldier s, bool onTheWay)
     {
-        if (s.Ship.IsValid) return StartMoveToShip(s, ShipBoarding);
+        if (s.Ship.IsValid) return StartMoveToShip(s, onTheWay ? ShipBoardingAlt : ShipBoarding);
         if (!s.Building.IsValid && !s.OrderBuilding.IsValid) return false;
         return s.SetStateAndStartMovie(s.GoToWorkingPlaceMovie, States.ToBuilding);
     }
@@ -368,7 +414,7 @@ public sealed class SoldierJobs : MilitaryPart
     }
 
     /// <summary>
-    /// State 0x11 (S 006594a0): out of its supplier, to its workplace (<see cref="TryStartGoToWorkplace"/>), else it stops (3).
+    /// State 0x11 (S 006594a0): out of its supplier, to its workplace (<see cref="TryStartGoToWorkplace(Soldier)"/>), else it stops (3).
     /// </summary>
     public void UpdateLeavingSupplier(Soldier s)
     {
@@ -786,7 +832,8 @@ public sealed class SoldierJobs : MilitaryPart
     }
 
     /// <summary>
-    /// State 0x2e (S 006594a0, military.md §3.7).
+    /// State 0x2e (S 006594a0, military.md §3.7): a sword fighter strikes a standing opponent within
+    /// <see cref="MilitaryLimitsSection.MeleeReach"/> on the fine grid, a bow within its good's <c>BowRange</c>.
     /// </summary>
     public void UpdateFighting(Soldier s)
     {
@@ -812,7 +859,7 @@ public sealed class SoldierJobs : MilitaryPart
         if (s.Timer.Remaining > 0f) return;
         if (!s.IsRanged)
         {
-            if (!o.Movement.IsBusy && HexGrid.Distance(o.FinePos, s.FinePos) < 2)
+            if (!o.Movement.IsBusy && HexGrid.Distance(o.FinePos, s.FinePos) <= Config.Limits.MeleeReach)
             {
                 s.SetStateAndStartMovie(s.StrikeMovie, States.Striking);
                 return;

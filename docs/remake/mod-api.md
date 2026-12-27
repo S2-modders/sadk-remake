@@ -85,7 +85,7 @@ test, and no handover costs more as the world grows.
 | M9 | **Commands** | add a player action, or wrap one | built; one wire form [implemented, api-42]; ownership as a declaration [TODO] |
 | M10 | **Settings** (one declaration, one descriptor) | make a value a startup, match, slot or user choice | built (api-10 in part: the engine screen's rows) |
 | M11 | **Presentation registries and services** (scoped, owned) | add, replace or wrap a presentation part | built (api-11, api-12; the order's constraints, refused registrations and the shader globals, api-35) |
-| M12 | **Layouts, widgets, intents and looks** | change or add UI elements and how kinds of things look | layouts, intents, widget kinds and theme data built (api-26); clip events, figures, the minimap's parts and symbols, the exploration source and the looks of streets, borders, buildings, flags and the ground built (api-35); buff looks [TODO] |
+| M12 | **Layouts, widgets, intents and looks** | change or add UI elements and how kinds of things look | layouts, intents, widget kinds and theme data built (api-26); clip events, figures, the minimap's parts and symbols, the exploration source and the looks of streets, borders, buildings, flags and the ground built (api-35), the buffs' (`visuals/buffs.xml`) |
 | M13 | **Lifecycle and packaging** | load, get ready, unload; ship code, data and assets | built (api-9, api-43) |
 | M14 | **Surface stability and tooling** | know what is stable; be told when it breaks | built (api-1 to api-3; the generated reference and the guide by mechanism, api-43) |
 
@@ -130,25 +130,32 @@ fought with; decision 5) and, as data, to the ship types (`ShipTypeDef` entries 
 - **Defaults as data** [implemented, api-19]: the executable's constants are sections of the definitions they belong to,
   each field's initial value the original's with its address: `MilitaryConfigDef.Limits` (the zone limits, the release
   cooldown, the upkeep, message, distance and allocation periods, the flag's soldier cap, the replacement's health divisor,
-  the path cache's lifetime, the fight's target weights, the sea reach, the strike pause), `GameConfigDef.Gatherers`,
-  `.Settlers`, `.Buildings`, `.Animals`, `AnimalDef.Limits`, and per computer-player profile `AiProfileDef.Periods` (the
+  the path cache's lifetime, the fight's target weights, the sea reach, the strike pause, a walking soldier's exploring, a
+  sword's reach, the end of a fight that lost its target), `GameConfigDef.Gatherers`, `.Settlers` (with the skeleton's tick,
+  a home's reach and the queue at a harbour's flag), `.Buildings`, `.Animals`, `AnimalDef.Limits`, `ShipConfigDef.Limits`
+  (a ship type's periods of loading, setting ashore and looking for cargo, its exploring and its search for an anchorage), and per computer-player profile `AiProfileDef.Periods` (the
   period of every piece of the player's work; 0 turns it off), `AiProfileDef.BuildOrder` (the needs' stage times),
   `AiProfileDef.Orders` (the priorities and radii of the modules' construction requests) and `AiProfileDef.Limits` (the
   stock limits, distances, counts and search bounds inside the tasks). `[OmitWhenDefault]` (`Sadk.Engine/Registry/Def.cs`) leaves
   a field or section out of the registry checksum while it equals a new instance's, so the base checksum stays; a mod's
   change enters it. A constant that is part of a rule's formula stays in the rule's base implementation (the strike's
   moving penalty and superiority, `military.hitThreshold`, `military.groupSuperiority`; the attack reach's falloff,
-  `military.attackReach`; the computer players' scoring weights, `ai.siteScore`, `ai.attack`, `ai.attackTargeting` and the
-  named task steps, while their thresholds are `AiProfileDef.Limits`); roundings, sentinels and the fine grid's geometry stay
-  code (`[decision: closed — algorithm]`).
+  `military.attackReach`; the computer players' weights below, while their thresholds are `AiProfileDef.Limits`); roundings,
+  sentinels and the fine grid's geometry stay code (`[decision: closed — algorithm]`).
+- **The computer players' formulas** keep their weights in the rule or the named task step that runs them, at their
+  addresses; a mod replaces the formula whole: the site score's factors and floors (0.2, 0.5, 0.4, 0.1, a full deposit
+  counting 7; `ai.siteScore`), the expansion's candidate cost (threat · 6 + distance · 30, 360 twice, 1200 − cost,
+  S 0058abe0) and the cells' threat trigger (military · 5, / 100, S 00594b20), the military allocation's factors (1/128 of
+  the territory, 8/3, 0.3, 10/3 · 1.25, the clamps to 0.25..1, S 005c0980; `ai.military.allocation`), the attack's
+  superiority 0.2 and guards 0.1 and 0.5, its draws' percent and 20 per marked cell (S 005a0910, S 0059e930, S 0059eb70;
+  `ai.attack`, `ai.attackTargeting`), the catapult's site weights and sweep divisor (S 005913f0, S 005991a0), the sacrifice
+  score's start of 100 (S 0059cbc0), the street plans' step costs and the optimizer's 4 (S 005895f0, S 005896d0,
+  S 005a4f30), the food arrangement's weights (S 0058ced0, S 00593ea0) and the shared resource maps' sweep (S 00588aa0,
+  cells / 600: no player's decision).
 
 **[TODO].**
 - The kinds still closed as enums or integer codes: api-16's remainder (a full abstract order target); the statistics
   screen's view of a mod's series (the client's).
-- Defaults as data (api-19): the computer players' scoring formulas' constants (the site score, the expansion's and the
-  military allocation's scores, the military ranking, the construction score, the attack's mode factors) are code in the
-  formulas, to go to the rules of api-32 (A8) with them; the shared resource maps' sweep (S 00588aa0) and the radii of the
-  site scores' own searches are code too (`docs/known-bugs.md` "The executable's constants still in code").
 - core.game's literal-id tables are C# (`GoodRulesDef.AttachOriginalRules`, `AiGoodRolesDef.AttachOriginalRoles`, called
   from `CoreGameMod`): they become data-stage records keyed by key.
 
@@ -365,13 +372,17 @@ operations, `ChangeProfession` (mod-surface.md §2, §4).
 **Rules** (`../design-principles.md` §4.7, mod-surface.md P14). Everything is public, with the state roles of P14: a
 **transition** is an operation that emits its event; a **link** is a pair of operations that set both sides; **free
 state** has a public setter; a **cache** is `[Derived]` and private; a **cursor** is readable, its order opened as a
-slot. An operation lives on the system that owns the state, with a friendly form on the object; static bags of
-operations (`MapOperations`) move onto their owners. Ambient modes become parameters (`PlaceOptions` for placing).
+slot. An operation lives on the system that owns the state, with a friendly form on the object; there are no static bags of
+operations. Ambient modes are parameters (`PlaceOptions` for placing).
 
-**[TODO].** The sweep, area by area, removing lines from the analyzer's suppression file (api-27 to api-33): the
-editor's set-up operations and `MapOperations` (`Sadk.Simulation/MapScript/MapOperations.cs`) are still internal
-statics (the asset transfer moved onto its owner, `PlayerTable.TransferAssets`, with api-33); placing keeps its ambient
-fields.
+**The map scripts' operations** [implemented, 0.4.1] are their systems', and both hosts call them, the Lua tables and the C#
+scripts: `DoodadSystem.Place`, `RemoveAround`, `CellsAround`; `ResourceSystem.KillDepositsIn` (the cells `HexGrid.Rectangle`);
+`VillageSystem.PlaceFinished`, `PlaceManned`, `TakeFromDepots`, `HoldsTerritoryOn`, `HasSacrificeBuildingOn`;
+`StreetNetSystem.BuildStreetTo`; `MilitarySystem.BuildingUnderAttack`; `SacrificeSystem.SacrificeStartedOnContinent`;
+`PlayerTable.TellOthers` (the chests' and the sacrifices' messages go through it too).
+
+**[TODO].** The rest of the sweep: the ports still closed without a reason are the lines of the analyzer's suppression file
+(`src/Sadk.Analyzers/OpenByDefault.suppressions.txt`).
 
 ### M7. Attached state
 
@@ -511,7 +522,7 @@ replaces, so a player meets a mod's setting type in the panel, whose control kin
   `before:` as constraints (`RegistryAnchors.Constraints`, the world layers') sorts stably by order and constraints; a key's
   `Conflict` refuses a registration beside the one below it. A missing name, a cycle and a refused registration are the
   registry's problems, named with the owners (`Registry.Problems`, `RegistrySet.Problems()`, the game's log, the renderer's
-  report). core.game's fifteen map layers carry the constraints their orders keep (`RendererMod.RegisterLayers`,
+  report). core.game's sixteen map layers carry the constraints their orders keep (`RendererMod.RegisterLayers`,
   `MapLayers.Fog` … `.BuildOverlay`; `WorldRendererTests` pins the order).
 - **Shader globals by declaration** [implemented, 0.4.0, api-35]: `engine.shaderGlobals` (`RenderGlobals.Registry`, a
   `ShaderGlobal` of type and default by name), the engine's in the process's scope, core.game's
@@ -546,11 +557,12 @@ replaces, so a player meets a mod's setting type in the panel, whose control kin
 action, a C# event subscription).
 
 **[TODO].**
-- The statics that still stand beside the registries, each with its reason (`docs/known-bugs.md` "Statics beside the open
-  registries"): `InputActions.Declare`, `AudioBuses.ByType`, the built-in
-  registries"): `RenderGlobals.Declare`, `InputActions.Declare`, the built-in
-  kinds under `EditObjectKinds`, `LogicBase`'s grid flags and `AssetKinds`, `CoreGameSettings.Current`,
-  `UserProfile.Current` (the host's profile, which core.game's match code reads where it has no mod context).
+- The statics that still stand beside the registries, each with its reason in `docs/known-bugs.md` ("Statics beside the open
+  registries"): the input actions (`InputActions.Declare`, with `CameraActions.Declare` and `CurrentMatch.DeclareActions`
+  over it: Godot's own input map); the built-in lists under `EditObjectKinds`, `AssetKinds` and `LogicBase`'s grid flags (a
+  registered entry covers one, none takes one away); `CoreGameSettings.Current`; `UserProfile.Current` (the host's profile,
+  which core.game's match code reads where it has no mod context). A sound type's bus (`AudioBuses.Routes`) and a shader's
+  global value (`RenderGlobals.Registry`) are registry entries.
 - The lobby's object details (`LobbyObjectRules.CategoriesAtDetails`, the exe's switch over the option's three values,
   S 005006e0) stay code: a level of a mod's own would need the option too.
 - The match view's own wiring after the parts.
@@ -611,7 +623,9 @@ api-26) builds every layout of every screen:
 - Looks as documents keyed by kind [implemented, 0.4.0, api-35]: a street draws by its kind's look by name
   (`visuals/streets.xml`, `StreetLooks`; the street layer, the walking figures and the carriers' boats find it by the
   street's number through the match's kinds, `StreetLookTable`), a border post by its kind's look (`visuals/borders.xml`,
-  `BorderLooks`), a map object by its type's kind (`visuals/map-objects.xml`). A kind without a look is drawn with the
+  `BorderLooks`; the kind is the presentation rule `borders.postKind`'s answer, core.game's the original's land and water), a map object by its type's kind (`visuals/map-objects.xml`), a buff by its name (`visuals/buffs.xml`,
+  `BuffLooks`; without a look and a default it shows nothing and is reported), and the effect of a scene callback by the
+  callback's (`visuals/scene-effects.xml`, `SceneEffectLooks`). Any other kind without a look is drawn with the
   document's default and reported once, never dropped: a street kind by `<Default>`, a building or remains type without a
   descriptor as the same tribe's `visuals/buildings.xml <Default building ruin>`, a ground pattern without its type by
   `shaders/terrain/types.xml <Default>`. The base game's documents say the original's rule (`StreetLooks.Original`,
@@ -629,9 +643,6 @@ api-26) builds every layout of every screen:
   by name where a screen asks for it (the cinematic's mission text), not for the kind, and the tips lay their text blocks
   out in Godot's rich text (`docs/ui-coverage.md` `tipGood/*`); `nUi::ShapedObject` and `nUi::InventoryButton` are not
   read.
-- Looks as documents keyed by kind (api-35, api-36), left: buffs. A kind the simulation adds (M1) gets
-  its look from an entry of the same name; an unknown kind falls back to a default look, never dropped. A border post's
-  kind is the original's rule (land or water); a kind of a mod's needs a rule that chooses it.
 
 ### M13. Lifecycle and packaging
 
@@ -1140,7 +1151,7 @@ Sizes: S an hour, M a day, L several days, XL a round. The dependencies are thos
 
 | Gap | Ph | What | Size | Depends on | State |
 |---|---|---|---|---|---|
-| api-1 | A | `[ModApi]` in the lowest assembly, class marks, closure test | M | — | done, 527f81c8; 241 closure exceptions left |
+| api-1 | A | `[ModApi]` in the lowest assembly, class marks, closure test | M | — | done, 527f81c8; 236 closure exceptions left |
 | api-2 | A | shipped mods on the surface; P4 baseline; P6 reference check | M | api-1 | done: tests and baseline 527f81c8, P6 e7a44760; 5 allowed references left (0.4.0, api-35 marked the render classes), none of a gameplay mod |
 | api-3 | A | open-by-default analyzer and dispositions | M | api-1 | done, 527f81c8; 864 closed ports left (the sweep is api-27 to api-33) |
 | api-4 | B | one event dispatcher | M | — | done, 72621dd0 |
@@ -1155,10 +1166,10 @@ Sizes: S an hour, M a day, L several days, XL a round. The dependencies are thos
 | api-13 | C | components on every entity, player and the world | L | api-4 | done, 72621dd0; components on screen done (§5.6) |
 | api-14 | C | mod states by name | M | api-6 | done, 72621dd0; the soldiers with api-30 (`military.soldierJobs`) |
 | api-15 | C | declared grid layers | XL | — (the grid patches exist) | done: `map.gridLayer`, the world's store (`World.GridLayers`), saved, hashed, in check parts and grid patches by declaration, the map's grids listed by name with the declared ones, `IMapView.Layer<T>`, object layers by entity kind (`MapLayer.ObjectsOf`, `IMapView.ObjectAt(cell, kind)`, core.game's and the client's readers by kind); the base game's per-player grids sized to the match (a plane per slot that holds one, the save's `Map Exploration` v2), a layer in a map file (a section per layer) and through the editor's Resize; left (backlog rows): the editor's Copy and Mirror of a layer, its drawing (M7 [TODO]) |
-| api-16 | C | the kinds pattern and the simple simulation kinds | L | api-1 | partly (6b8e9edb): order categories, sacrifice modifiers, building buffs, expansion producers, statistics series (on the statistics screen's filter after the eight, 0.4.0), projectile ends (a mod's aimed at a cell, a settler or a building), chest contents; left (backlog row): the client's |
-| api-17 | C | placement classes and street kinds | L | api-16 | done in the simulation (`placement.class`, `net.streetKind`, `net.streetSearch`); left (backlog rows): the client's plot-class vocabulary and street looks, the size mask's bits still read in the AI and the work code |
+| api-16 | C | the kinds pattern and the simple simulation kinds | L | api-1 | partly (6b8e9edb): order categories, sacrifice modifiers, building buffs, settler and ship buffs, expansion producers, statistics series (on the statistics screen's filter after the eight, 0.4.0), projectile ends (a mod's aimed at a cell, a settler or a building), chest contents; left (backlog row): the client's |
+| api-17 | C | placement classes and street kinds | L | api-16 | done in the simulation (`placement.class`, `net.streetKind`, `net.streetSearch`); left (backlog rows): the street looks, the size mask's bits still read by the computer players |
 | api-18 | C | soldier kinds and ship types | XL | api-16 | done: soldier kinds, ship types; a mod type's look and the base interface's view of the kinds and types in known-bugs.md |
-| api-19 | C | defaults as data | L | api-16 | done: `[OmitWhenDefault]`, the military's, gatherers', settlers', buildings' and animals' constants, the computer players' periods, build-order stages, request priorities and radii and their tasks' limits; left (backlog): the computer players' scoring formulas' constants, with the rules of api-32 |
+| api-19 | C | defaults as data | L | api-16 | done: `[OmitWhenDefault]`, the military's, gatherers', settlers', buildings' and animals' constants, the computer players' periods, build-order stages, request priorities and radii and their tasks' limits; the computer players' scoring weights stay in the formulas' rules and steps (M1) |
 | api-20 | D | the match's host: `IMatchHost`, `IMatchDriver`, wiring off the surface | M | api-12, api-24 | done (§5.2); `MatchContext` stays marked by member, a reviewed closure exception |
 | api-21 | D | a route per marked view; change streams from the generator; work views as members | L | api-13 | done: the route per marked view and its tests; the stream generator, its engine types and the test mod; core.game's three render inputs on it; the work views as members; the builder's finish as a piece and the attack query by id and view; the view publication retired (§5.8 q4); §5.3 |
 | api-22 | D | questions for availability, placement, planner, box choice | M | — | done, 395c3631, 2c766e60; `MatchContext.Watch` with api-20 |
@@ -1167,15 +1178,15 @@ Sizes: S an hour, M a day, L several days, XL a round. The dependencies are thos
 | api-25 | E | HUD services, in-game menu, typed commands | M | api-12 | done |
 | api-26 | E | one layout interpreter: global widget kinds, open widgets, theme data | L | api-11 | done: every kind global, `IUiWidget` open, `action="intent"`, fonts and button styles as registries (M12); left: the theme data as a document, three original kinds unported (M12 [TODO]) |
 | api-27 | F | operations and events sweep | XL | api-3, api-4 | partly: moments made while wanted (`World.Wants`, `EventInterest`); M5's list of moments, each at its address (M5); open: M6's leftovers in the area rows (api-28 to api-33, M6's [TODO]) |
-| api-28 | F | settlers | L | api-5, api-6 | partly (§5.8 question 5 built in api-21: the piece `construction.builder`; the leftovers in docs/known-bugs.md, "what api-28 leaves": the services by slot, the working mode read beside the traits, the closed ports of `Settlers/**`): the step library's steps as step kinds (`work.step.*`, `LibrarySteps`) and its queries as the piece registry `work.targetQuery` (E10); work behaviours on the layer base (`WorkBehaviourLayer`), the base game's unsealed (E5); `work.area` over the original's five searches and `work.restTime` (E6); the rule `settlers.home` over the settler code's five home searches; the six settler classes open, a derived class's state saved in a block after its base's; `resources.depositGrowth` (E7) and the carriers' periods and the deposit removal as data; `Package`'s state by P14 role (`AssignToNeed` opened); the resource system's closed ports opened or closed with a reason |
+| api-28 | F | settlers | L | api-5, api-6 | partly (§5.8 question 5 built in api-21: the piece `construction.builder`; the leftover in docs/known-bugs.md, "The settlers' hot path": the services by slot, the change events' allocations): the step library's steps as step kinds (`work.step.*`, `LibrarySteps`) and its queries as the piece registry `work.targetQuery` (E10); work behaviours on the layer base (`WorkBehaviourLayer`), the base game's unsealed (E5); `work.area` over the original's five searches and `work.restTime` (E6); the rule `settlers.home` over the settler code's five home searches; the six settler classes open, a derived class's state saved in a block after its base's; `resources.depositGrowth` (E7) and the carriers' periods and the deposit removal as data; `Package`'s state by P14 role (`AssignToNeed` opened); the closed ports of the resource system, the settlers and the transport opened or closed with a reason; the behaviour's traits (`WorkBehaviourTraits`) read by the rules, the blessings and the computer players in the place of the working mode |
 | api-29 | F | village and economy | XL | api-5, api-16 | partly: the production cycle per building type (`ProductionSection.Cycle`, the barracks' `village.training`), the sacrifice checks as rules, `village.upgradeTarget`, `production.mustEat` (`IMustEatRule`, asked only while layered and only for a mine), `PlaceOptions`; the closed ports swept (the format and the placement's steps closed; the sacrifices': their effects' operations and `RemoveSacrifice` open; the village's: the order code's original selectors, the soldier counts, the building's places and `RemoveRemains` open; the tick's steps and caches closed with reasons); `transport.goodsOrders` built in api-28's lane (`IGoodsOrders`, `GoodsOrderService`, E1); the services between the systems by name, asked once at the start (M2 "Services between systems"); `sacrifice.targets` with `SacrificeDef.TargetGroup` (mod-surface.md A14), asked by the computer players' base policy too |
 | api-30 | F | military and navy | XL | api-18, api-14 | partly: `military.fight` (`FightTactics`: target kind, score, group plan, cells, leaving, conquest; `Retreat`, `LinkToFight`), `military.attack` (`AttackPolicy`: target state, availability, who provides, who goes), `military.catapult` (`CatapultPolicy`: target, candidates, choice, hit; event `BuildingHit`), `military.soldierJobs` (`SoldierStateMachine`: a handler per state, mod states, the match's state table), the rule `military.regeneration`, `navy.seaStreet` (`SeaStreet`), the rule `navy.shipCapacity`, `Fight` and `Ship` state by P14 role (their links and transitions public); the menu's path cache out of the state hash; the victory system marked whole (`VictorySystem`, `VictoryConditions`, `VictoryEntry`; `CheckPlayerEliminated` opened, the tick's progress step closed); the military's and the navy's closed ports swept (the garrison's links, `ReleaseAttackers`, `Shoot`, the ship's movement operations, the route links and the harbour queries open; the format, the tick's steps and the one-sided links closed with reasons); left (known-bugs.md "The military and the navy: what api-30 leaves"): the lobby's gate by a condition's sides (mod-surface.md A11, the client's), the base game's look of the new events and states |
-| api-31 | F | world, transport and routing | L | api-17, api-13 | done: `net.routing` (the street net's searches over a struct provider), `terrain.walk` (one table per world), the animals' behaviour piece, `map.siteTest`, `map.cellOwner`, `map.resourceConsume`, the flag's and street's state by role, the files' suppression lines gone; left in other areas' files: docs/known-bugs.md |
+| api-31 | F | world, transport and routing | L | api-17, api-13 | done: `net.routing` (the street net's searches over a struct provider), `terrain.walk` (one table per world), the animals' behaviour piece, `map.siteTest`, `map.cellOwner`, `village.territoryRange` (a range in force until it is asked again), the net's continents by `net.routing`'s usable answers, `map.resourceConsume`, the flag's and street's state by role, the files' suppression lines gone; left: docs/known-bugs.md |
 | api-32 | F | computer players | XL | api-3, api-19 | partly: the bundled base tasks as named steps with the profile's periods (`AiTaskNames.StepsOf`, `AiPlayer.RunSteps`, a profile's task after a step); `ai.siteScore`, `ai.streetKind`; `ai.buildingRole` and good roles by name; the upgrade target by `village.upgradeTarget`, the site search's bound by the world's walking table; the construction's order owners by name (`aiOrderOwner`, `IAiOrderOwner`, `AiProfileDef.OrderOwners`); the tasks' priorities, radii and limits as data (`AiProfileDef.Orders`, `.Limits`); `ai.profile` (a mod's choice; the base game's per-slot choice in the set-ups' difficulty list, `AiDifficulties`: the levels, then every offered profile that is no level, the campaign's three withdrawn); the pure rules of A8 (`ai.constructionScore`, `ai.militaryRanking`, `ai.siteRank`, `ai.soldierKind`); the closed ports of `AI/**` swept (71 opened, 221 closed with a reason); the pieces A5–A7 (`ai.buildOrder`, `ai.attackTargeting`, `ai.sacrificePolicy`); left: the other formulas' constants (`docs/known-bugs.md` "Computer players: what api-32 left") |
-| api-33 | F | players, match, statistics, cheats, editor set-up | L | api-13, api-16 | done: `players.hostility` with the relations table, `players.startLevel`, `match.playerStart`, `players.lowStock`, `PlayerTable.TransferAssets`, the capabilities `ICinematicPause` and `IEditorSetUp`, the cheats as the piece registry `debug.cheat`, which the god mode's sight and top-up go through (`IGoodsCheat`); the area's ports open or closed; the mines obey `MinesNeedFood` (api-29's `production.mustEat`); `StatisticsSystem`, `PlayerStatistics` and `ProductivityTable` marked; the client shows the rule's answer (`PlayerRow.IsEnemyOf`, `IPlayerView.IsEnemyOf`); left: known-bugs.md's api-33 row (the god mode unmarked, the rest of `MapOperations`) |
-| api-34 | G | selection and build mode | L | api-12, api-22 | partly: `selection.box` and `selection.actions` as presentation rules (`SelectionDecisions`); the hover tips' sources ordered in `core.game.hoverTips`; the placement classes' looks by name (`core.game.plotLooks`: tab, icon, help, lift, dust, the extent's pick) and the street preview by the kind's `OnWater`; left the selectable-kind registry (backlog row) |
-| api-35 | G | entities and world rendering | XL | api-23, api-21, api-12 | done: the character families as render classes with their flags (`CharacterClass`, the base game's `CoreGame…Class`), the clip event kinds (`core.game.clipEventKinds`), a building's clips by name (`BuildingClip`, `IBuildingPlaces.PlayClip`), the render classes the shipped mods use marked (`MapRenderer`, the effect and model classes), looks as documents keyed by kind with a default (`visuals/streets.xml`, `visuals/borders.xml`, the defaults of `visuals/buildings.xml` and `shaders/terrain/types.xml`), the minimap's parts by registration (`core.game.minimapContributors`) and symbols by name, the exploration source (`IExplorationSource`), a soldier kind's flag, the map's environment as a service (`IMapEnvironment`, the editor through it), the map layers' order as constraints by name (`RegistryAnchors.Constraints`, `MapLayers.Fog` … `.BuildOverlay`), the shader globals as declarations with owners and a type check (`engine.shaderGlobals`, `ShaderGlobalServer`); left as backlog rows: buff looks, a mod's border post kind, the editor's street kinds, the scene effects' names, the upgraded street's type (`docs/known-bugs.md`) |
-| api-36 | G | HUD content kinds and match screen rules | L | api-11, api-16, api-25 | partly: message kinds (`core.game.messageKinds`), the map scripts' interface handlers (`core.game.scriptUiHandlers`), the camera modes by name (`core.game.cameraModes`); the match outcome a service (api-25) and the options sections (api-10); the statistics over api-16's series (`IStatisticsView.ModSeries`, `StatisticsSeriesFilter`); left the overlay kinds and the graphics presets (backlog rows) |
+| api-33 | F | players, match, statistics, cheats, editor set-up | L | api-13, api-16 | done: `players.hostility` with the relations table, `players.startLevel`, `match.playerStart`, `players.lowStock`, `PlayerTable.TransferAssets`, the capabilities `ICinematicPause` and `IEditorSetUp`, the cheats as the piece registry `debug.cheat`, which the god mode's sight and top-up go through (`IGoodsCheat`); the area's ports open or closed; the mines obey `MinesNeedFood` (api-29's `production.mustEat`); `StatisticsSystem`, `PlayerStatistics` and `ProductivityTable` marked; the client shows the rule's answer (`PlayerRow.IsEnemyOf`, `IPlayerView.IsEnemyOf`); the scripts' operations on their systems (M6); the god mode stays unmarked, a debug feature (sim-boundary.md §6.19) |
+| api-34 | G | selection and build mode | L | api-12, api-22 | done: `selection.box` and `selection.actions` as presentation rules (`SelectionDecisions`); the hover tips' sources ordered in `core.game.hoverTips`; the placement classes' looks by name (`core.game.plotLooks`: tab, icon, help, lift, dust, the extent's pick) and the street preview by the kind's `OnWater`; the selectable kinds as entries (`core.game.selectableKinds`) |
+| api-35 | G | entities and world rendering | XL | api-23, api-21, api-12 | done: the character families as render classes with their flags (`CharacterClass`, the base game's `CoreGame…Class`), the clip event kinds (`core.game.clipEventKinds`), a building's clips by name (`BuildingClip`, `IBuildingPlaces.PlayClip`), the render classes the shipped mods use marked (`MapRenderer`, the effect and model classes), looks as documents keyed by kind with a default (`visuals/streets.xml`, `visuals/borders.xml`, the defaults of `visuals/buildings.xml` and `shaders/terrain/types.xml`), the minimap's parts by registration (`core.game.minimapContributors`) and symbols by name, the exploration source (`IExplorationSource`), a soldier kind's flag, the map's environment as a service (`IMapEnvironment`, the editor through it), the map layers' order as constraints by name (`RegistryAnchors.Constraints`, `MapLayers.Fog` … `.BuildOverlay`), the shader globals as declarations with owners and a type check (`engine.shaderGlobals`, `ShaderGlobalServer`); a border post's kind as the presentation rule `borders.postKind`, the editor's shown map with its mod set's street kinds (`StreetKindSet.For`) |
+| api-36 | G | HUD content kinds and match screen rules | L | api-11, api-16, api-25 | partly: message kinds (`core.game.messageKinds`), the map scripts' interface handlers (`core.game.scriptUiHandlers`), the camera modes by name (`core.game.cameraModes`); the match outcome a service (api-25) and the options sections (api-10); the statistics over api-16's series (`IStatisticsView.ModSeries`, `StatisticsSeriesFilter`); the info overlay's kinds as entries (`core.game.infoOverlayKinds`); left the graphics presets (backlog row) |
 | api-37 | G | audio | M | api-12 | done: the audio system marked; `audio.audible`, `audio.emitterTarget`, `audio.ducking`, `audio.pickTrack`, `audio.battleMusic` as presentation rules (M2) with core.game's `CoreGame…` bases; `SoundStarted` through the registry `SoundEvents.Started`; the interface sounds by role (`audio/ui.xml`); `AudioService` in the set's services (`ModHost.ProvideServices`) and the match's |
 | api-38 | G | profile, host and menu | L | api-11 | done: the profile a service with sections, the set's consumers as a registry, panel controllers by name, the lobby's presets and classes as registries (M11, M13); left: the object details as data (M11 [TODO]) |
 | api-39 | H | map content kinds and section capabilities | XL | api-11 | done, b1e11432 |
@@ -1200,16 +1211,9 @@ members, entries or behaviour and changes no marked line; the deferrals the main
 | A mod's kind in the base game's look | api-18, api-30, api-31, api-16 (a chest content) | drawn as the base game's (the ship model, the two soldier rows, no hit effect, no movie for a mod's soldier state, no animal animation) | looks by the kind's name (M12): additive (approved) |
 | The original's `textblock`, `shapedobject`, `inventorybutton` | api-26 | built as a plain node | parity work (approved) |
 | The theme as a document; the panels' readers by element | api-26 | fonts and button styles are registries; `BuildMenuLayout`, `SelectionLayout`, `OptionsLayout` pick their elements in code | additive |
-| The selectable kinds | api-34 | `GameSelection` (marked, in `SelectionTarget`) holds the base game's six | additive when a mod's kind takes a value from a registry beside the base values (as the statistics series from 8); replacing the enum by names would be a break |
-| The info overlay's kinds; the graphics presets | api-36 | `InfoOverlayPanel.OverlayKind`, `GraphicsPresets` (both unmarked) | additive |
-| The working mode read beside the behaviour's traits | api-28, api-32 | the computer players, the farming buff, the product amount and `BuildingDef` read the mode: a mod's behaviour with a gatherer's traits is no gatherer there | behaviour, no marked line |
-| Closed ports without a reason | api-3, api-28, M6 | 119 on the suppression list (`Settlers` 49, `Transport` 29, `MapScript` 18, `Chests` 9, `Map` 8, `Entities` 5, `Logic` 1); `MapOperations` internal | each opened or closed: additive |
-| `village.territoryRange` (E8) | api-29, api-31 | `RefreshTerritory` with the type's range | a rule: additive |
-| The lobby's gate by a condition's sides | api-30 (mod-surface.md A11) | the start button's "more than one side" | additive (the client) |
-| The continents by the routing's `Usable` | api-31 | `NetContinent` keeps `Street.IsUsable`: a mod that refuses a link changes the searches, not which flags count as connected | behaviour, no marked line |
-| A mod's placement class as a mine; a large class's levelling | api-17 ("Placement classes") | `ProductionWork.IsMine` by `MineRules.MineSize`, `village.levelPlot` by `GameQuery.IsLarge` | a class field or role: additive |
+| The graphics presets | api-36 | `GraphicsPresets` (unmarked) | additive |
+| Closed ports without a reason | api-3, M6 | 27 on the suppression list (`Chests` 8, `Map` 8, `Entities` 5, `MapScript` 5, `Logic` 1) | each opened or closed: additive |
 | Declared grid layers in the editor and on screen | api-15 | Copy and Mirror leave a layer, no tool draws one, the Original format drops it; a mod draws its layer from the mirror | additive |
-| A component's parameters across an upgrade | M7 ("Components: an upgrade keeps…") | the state and its use kept as they were | behaviour: a new type's parameters taken |
 | The match view's own wiring | M11 | the failure screen, the stats readout and `Finished` wired by `MatchView` after the parts | base parts: additive |
 | The lobby's object details | api-38 | the exe's switch over the option's three values | additive |
 | The lobby's rooms on a mod's link | api-42 | a LAN room whole on a mod's link; the lobby's ladder on UDP's socket | a contract for the ladder: additive, a scope question |
@@ -1278,7 +1282,7 @@ What each open gap changes (the review's findings, in short; the files are those
   original's, S 00534830, for the place search and the demolition) and `ai.streetKind` (`IAiStreetKindRule`: the kind of
   every street a computer player lays, S 005a3050), each asked only while layered]; building roles and good roles by name
   [implemented, 0.4.0: `ai.buildingRole` (`IAiBuildingRoleRule`, `AiRoleNames`: the original's tests of the tribe finders
-  S 0059f580 .. S 0059fb80 and of the mine size) and `AiGoodRolesDef.Has`/`Names`; the producer rule's normal map asks the role `mine` too
+  S 0059f580 .. S 0059fb80 and of the mine, by the type's work and placement class in the match) and `AiGoodRolesDef.Has`/`Names`; the producer rule's normal map asks the role `mine` too
   (`AiProducerQuery.Roles`, `OriginalAiProducer.IsNormal(BuildingDef, IAiBuildingRoleRule)`)]; order owners and expansion producers by name [expansion producers implemented (6b8e9edb);
   order owners implemented, 0.4.0: the piece registry `aiOrderOwner` (`IAiOrderOwner`, `AiOrderOwner`: `Id`, `RequestOf`,
   `Placed`, `Finished`), the original's nine as `CoreGame…Orders` under `AiOrderOwnerNames` polled by every player in the
@@ -1321,8 +1325,13 @@ What each open gap changes (the review's findings, in short; the files are those
   `CoreGameSelectionBox` and `CoreGameSelectionActions`, handed to the menu selection as `SelectionDecisions`), the
   hover tips' sources (`HoverTips.Registry`), the placement classes' looks (`PlotLooks.Registry`, read through a
   `PlotLookSet` of the world's classes) and the street preview's water by the kind. The markers are drawn by the
-  selection ring's shader and the plots as meshes on the terrain (decided 2026-12-19), not as pooled decals. [TODO] the
-  selectable-kind registry.
+  selection ring's shader and the plots as meshes on the terrain (decided 2026-12-19), not as pooled decals. The selectable
+  kinds are entries of `SelectableKinds.Registry` (`SelectableKind`): the click (`SelectionRules.Pick`) asks them in order,
+  `Exists`, `Resolve` and `Compute` ask the target's kind, the pointer hands each its ray (`WorldPointer.Hits`), and the
+  ring, the preview and the hover tip draw what the kind says. `GameSelection` keeps its six values with their numbers and
+  gains one, `Other`, for an object of a mod's kind; its name is `SelectionTarget.KindName`, `SelectionTarget.Of` makes a
+  target by name, and a name of the base game's gives the enum's value, so a mod of 0.4.0 that tests the enum sees what it
+  saw. A kind's object lives in no save (the selection is the view's).
 - **api-35** `Characters/*.cs`, `Buildings/*.cs`, `Clips/*.cs`, `Particles/*.cs`, `Objects/*.cs`, `Streets/*.cs`,
   `Borders/*.cs`, `Minimap/*.cs`, `FogOfWar/*.cs`, `Environment/*.cs`, `Terrain/*.cs`, `Sadk.Presentation/Rendering/*`:
   render classes and clip-event kinds as registries [implemented, 0.4.0: `CharacterFamilies` of `CharacterClass` with the
@@ -1345,7 +1354,11 @@ What each open gap changes (the review's findings, in short; the files are those
   registries or documents. Built: the message kinds (`MessageKinds.Registry`: icon, sound, minimap symbol, filter entry
   per type), the script interface's handlers (`ScriptUiHandlers.Registry`, by the request's function) and the camera's
   modes (`CameraModes.Registry`: the original's four by name over their ported steps, a mod's own entered by name); the
-  match outcome is a service (api-25), the options sections a registry (api-10), and the statistics screen lists a match's series after the original's eight (`IStatisticsView.ModSeries`, `StatisticsSeriesFilter`, the title the text `!<name>`). [TODO] the overlay kinds, the graphics presets (the settings model).
+  match outcome is a service (api-25), the options sections a registry (api-10), and the statistics screen lists a match's series after the original's eight (`IStatisticsView.ModSeries`, `StatisticsSeriesFilter`, the title the text `!<name>`). The info overlay's kinds
+  are entries of `InfoOverlayKinds.Registry` (`InfoOverlayKind`, one object per match): the panel keeps the layers, the
+  placement and the fades, a kind makes and removes its overlays from the events, places them, and answers its part of the
+  one standing question; a mod's content goes by the kind's name (`OverlayContent.Of<T>`, `OverlayWanted.Others`) beside the
+  base game's tables, which stay as they were. [TODO] the graphics presets (the settings model).
 - **api-37** `Sadk.Presentation/Audio/*.cs`: the system marked whole; presentation slots for audibility, the emitter, the
   track and the battle music; a `SoundStarted` event; the interface sounds' names as data. Proof: a `--trace-audio` run
   before and after.

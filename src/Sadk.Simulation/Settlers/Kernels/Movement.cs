@@ -108,6 +108,7 @@ public sealed partial class RoughMover
     /// <c>Rough::BeginStep(next)</c> S 00773a40: <c>progress = carry</c>; the step goes from the current cell to
     /// <paramref name="next"/>; false for distance 0; else the step rate of <see cref="StepRate.Cell"/> with the land
     /// slope factor and the walker's speed.
+    /// [decision: closed — hot path, one call per cell a settler walks; the speed is movement.stepSpeed's answer, the slopes the walk settings' data]
     /// </summary>
     bool BeginStep(GridCell next)
     {
@@ -254,6 +255,7 @@ public sealed partial class FineMover
     }
 
     // Fine::BeginStep S 00773ec0
+    // [decision: closed — hot path, one call per fine step; the speed is movement.stepSpeed's answer, the slopes the walk settings' data]
     bool BeginStep(FinePoint next)
     {
         m.Interpolator.SyncValue();

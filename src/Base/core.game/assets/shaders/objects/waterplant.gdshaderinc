@@ -16,8 +16,8 @@ void vertex() {
 	v_direct = original_direct(nw, v_factor, SADK_LIGHT_COLOR);
 	vec3 p0 = sadk_to_d3d(VERTEX);
 	vec3 p = p0;
-	p.y += 0.12 * sin(sadk_time) * p0.x;
-	p.x += 0.12 * sin(sadk_time) * p0.y;
+	p.y += 0.12 * sin(sadk_sway_time) * p0.x;
+	p.x += 0.12 * sin(sadk_sway_time) * p0.y;
 	VERTEX = sadk_from_d3d(p);
 	VERTEX = fow_vertex(object_shown(MODEL_MATRIX, CAMERA_VISIBLE_LAYERS), VERTEX);   // fog of war: not drawn in a block not revealed; nor wholly far
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

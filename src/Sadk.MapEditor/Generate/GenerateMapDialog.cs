@@ -106,16 +106,16 @@ public sealed class GenerateMapDialog(EditorContext context, Func<EditorView?> v
     void ShowGenerator()
     {
         if (generatorLine is null) return;
-        var t = GeneratorMemory.ChosenType();
+        var t = Context.Generators.ChosenType();
         generatorLine.Text = string.Format(Locale.Fetch("!core.mapeditor.generate.map.generator"),
             t is null ? Locale.Fetch("!core.mapeditor.generate.none") : Locale.Fetch(t.Text));
     }
 
     protected override string? Apply(EditScope where)
     {
-        if (GeneratorMemory.ChosenType() is not { } type) return "!core.mapeditor.generate.none";
+        if (Context.Generators.ChosenType() is not { } type) return "!core.mapeditor.generate.none";
         var generator = type.Create();
-        var values = GeneratorMemory.ValuesOf(type.Id, generator);
+        var values = Context.Generators.ValuesOf(type.Id, generator);
         if (!newMap)
         {
             var run = new GeneratorRun(Context.Edit, where, values, Context.Registry, VertexFrame.Of(Context.Geometry), GeneratorImages.Load);

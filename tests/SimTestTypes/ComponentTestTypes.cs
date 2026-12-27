@@ -190,3 +190,36 @@ public sealed class DescribedState : ComponentState, IInspectable
         rows.Add(new ComponentText("!DESCRIBED_ROW"));
     }
 }
+
+/// <summary>
+/// A stock with a limit it saves itself: it answers a change of its parameters (<see cref="IComponentType.ParametersChanged"/>)
+/// with the state it has, the limit set to the new one and the stock cut to it.
+/// </summary>
+[SlotImplementation(Name)]
+public sealed class LimitedType : IComponentType
+{
+    public const string Name = "test.limited";
+
+    public IEnumerable<string> CheckParameters(SlotUse use, Registry registry) => Array.Empty<string>();
+
+    public ComponentState Create(in ComponentContext component) => new LimitedState { Limit = component.Use.Int("limit", 10) };
+
+    public ComponentState? ParametersChanged(ComponentState state, in ComponentContext component, SlotUse before)
+    {
+        var limited = (LimitedState)state;
+        limited.Limit = component.Use.Int("limit", 10);
+        limited.Stock = Math.Min(limited.Stock, limited.Limit);
+        limited.Told = $"{before} -> {component.Use}";
+        return limited;
+    }
+}
+
+/// <summary>
+/// The limited stock's state.
+/// </summary>
+public sealed class LimitedState : SavedComponentState
+{
+    [Saved] public int Limit { get; set; }
+    [Saved] public int Stock { get; set; }
+    public string Told = "";
+}

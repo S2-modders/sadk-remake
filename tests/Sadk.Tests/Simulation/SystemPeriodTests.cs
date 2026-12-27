@@ -39,9 +39,8 @@ public sealed class SystemPeriodTests
         var w = World();
         var named = w.Capabilities<INamesItself>();
         Assert.Equal(new[] { "third", "every" }, named.Select(n => n.Name));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        var again = w.Capabilities<INamesItself>();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        IReadOnlyList<INamesItself>? again = null;
+        Assert.Equal(0, Allocation.Of(() => again = w.Capabilities<INamesItself>()));
         Assert.Same(named, again);
         Assert.Throws<InvalidOperationException>(() => w.Capabilities<INotACapability>());
     }

@@ -1,5 +1,6 @@
 using System.Buffers;
 using Godot;
+using Sadk.Presentation.Diagnostics;
 
 namespace Core.Game.Rendering.Objects;
 
@@ -26,11 +27,19 @@ namespace Core.Game.Rendering.Objects;
 /// <c>object_far</c>: the band scales with the element's texel size and each object's scale, which the batch keeps the
 /// least and the most of).
 /// </para>
+/// <para>
+/// A visual with surfaces for the display pass (<see cref="ObjectVisual.Display"/>, renderer.md §16.2) has no instance in the
+/// scenario: the same slots go to a <see cref="DisplayItem"/> per surface, the transform as the item's first twelve floats
+/// and <c>INSTANCE_CUSTOM</c> as its last four.
+/// </para>
 /// </summary>
 public sealed class ObjectBatch
 {
     const int Stride = 12 + 4 + 4;
 
+    // the display pass's items in place of the drawing instance, and their buffer
+    readonly DisplayItem[] items = [];
+    float[] itemBuffer = [];
     readonly DenseSlots<ObjectId> slots = new();
     readonly Rid multimesh;
     readonly Rid mesh;
@@ -117,10 +126,15 @@ public sealed class ObjectBatch
     /// The batch's render layers: the objects', and the minimap overview's when its element is drawn there
     /// (<see cref="ObjectVisual.InOverview"/>; a shadow-only copy never, the overview has no shadows).
     /// </summary>
-    public uint LayerMask => RenderLayers.Objects | (!ShadowOnly && Visual.InOverview ? RenderLayers.Overview : 0u);
+    public uint LayerMask => RenderLayers.Objects | (!ShadowOnly && InOverview && Visual.InOverview ? RenderLayers.Overview : 0u);
+
+    /// <summary>
+    /// Whether the minimap's overview draws the batch when its element is drawn there; false for what is not on the map (a preview).
+    /// </summary>
+    public bool InOverview { get; init; } = true;
 
     public ObjectBatch(ObjectVisual visual, (int X, int Y) region, bool shadowOnly,
-        Func<Vector3, FogOfWar.FogBlockSpan>? blocksOf = null)
+        Func<Vector3, FogOfWar.FogBlockSpan>? blocksOf = null, DisplayPass? display = null)
     {
         this.blocksOf = blocksOf;
         Visual = visual;
@@ -130,6 +144,8 @@ public sealed class ObjectBatch
         meshBounds = visual.Bounds;
         multimesh = RenderingServer.MultimeshCreate();
         RenderingServer.MultimeshSetMesh(multimesh, mesh);
+        if (display is not null && !shadowOnly && visual.Display.Count > 0)
+            items = visual.Display.Select(s => display.Add(s.Mesh.Mesh, s.Material.GetRid(), DrawOrder.DisplaySheets, LayerMask)).ToArray();
     }
 
     /// <summary>
@@ -163,6 +179,7 @@ public sealed class ObjectBatch
         FogStale = false;
         if (hidden == fogHidden) return;
         fogHidden = hidden;
+        foreach (var i in items) i.Visible = !hidden;
         if (instance.IsValid) RenderingServer.InstanceSetVisible(instance, !hidden);
         if (farInstance.IsValid) RenderingServer.InstanceSetVisible(farInstance, farOn && !hidden);
     }
@@ -304,9 +321,11 @@ public sealed class ObjectBatch
     /// </summary>
     public bool Flush(Rid scenario)
     {
+        if (items.Length > 0) return FlushItems();
         if (!instance.IsValid)
         {
             instance = RenderingServer.InstanceCreate2(multimesh, scenario);
+            LookTrace.Note("map objects", Visual.Element.Name, Visual.Surfaces);
             RenderingServer.InstanceSetLayerMask(instance, LayerMask);
             RenderingServer.InstanceGeometrySetCastShadowsSetting(instance, CastSetting);
             if (fogHidden) RenderingServer.InstanceSetVisible(instance, false);
@@ -343,6 +362,24 @@ public sealed class ObjectBatch
         return uploaded;
     }
 
+    bool FlushItems()
+    {
+        if (!dirty) return false;
+        dirty = reallocate = false;
+        if (itemBuffer.Length != capacity * DisplayItem.Stride) itemBuffer = new float[capacity * DisplayItem.Stride];
+        for (int s = 0; s < slots.Count; s++)
+        {
+            Array.Copy(buffer, s * Stride, itemBuffer, s * DisplayItem.Stride, 12);
+            Array.Copy(buffer, s * Stride + 16, itemBuffer, s * DisplayItem.Stride + 12, 4);
+        }
+        foreach (var i in items)
+        {
+            if (hasBox) i.Cover([box]);
+            i.Set(itemBuffer, slots.Count);
+        }
+        return true;
+    }
+
     // what the visibility ranges add to the box's half diagonal: the mirror's camera, which measures from below the water,
     // finds the objects farther than the main camera, which places the band (the remake's own)
     const float RangeSlack = 60f;
@@ -371,6 +408,7 @@ public sealed class ObjectBatch
     /// </summary>
     public void Free()
     {
+        foreach (var i in items) i.Free();
         if (instance.IsValid) RenderingServer.FreeRid(instance);
         RenderingServer.FreeRid(multimesh);
         instance = default;

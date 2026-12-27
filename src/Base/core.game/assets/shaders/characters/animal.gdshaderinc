@@ -10,6 +10,7 @@
 // animals).
 #include "vfs://shaders/characters/common.gdshaderinc"
 #include "vfs://shaders/sadk/light_original.gdshaderinc"
+#include "vfs://shaders/sadk/tint.gdshaderinc"
 uniform sampler2D albedo_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec3 v_owner;      // the owner's colour (ships; white for the others)
 varying float v_cut;            // above 0 below the instance's cut (character_cut); a fragment at or above it is cut away
@@ -41,4 +42,7 @@ void vertex() {
 	UV += 0.5 / vec2(textureSize(albedo_tex, 0));
 }
 
-vec4 character_texel(vec2 uv) { return texture(albedo_tex, uv); }
+vec4 character_texel(vec2 uv) {
+	vec4 t = texture(albedo_tex, uv);
+	return vec4(sadk_tint(t.rgb), t.a);
+}

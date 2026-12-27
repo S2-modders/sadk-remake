@@ -17,7 +17,8 @@ namespace Sadk.Engine.Simulation;
 /// <param name="Owner">The shooter's player.</param>
 /// <param name="Cell">The cell it starts from.</param>
 /// <param name="FinePos">The fine position it starts from.</param>
-/// <param name="ProjectileType">The original's projectile type: 0 arrow, 1 catapult stone, 2 bolt, 3 sling stone.</param>
+/// <param name="ProjectileType">The original's projectile type: 0 arrow, 1 catapult stone, 2 bolt, 3 sling stone; or a mod's own
+/// number, whose look is its entry of <c>visuals/projectiles.xml</c>.</param>
 /// <param name="Source">The shooting soldier or catapult building.</param>
 /// <param name="Target">The soldier or building it flies at; none for a position.</param>
 /// <param name="TargetCell">The cell it lands on.</param>

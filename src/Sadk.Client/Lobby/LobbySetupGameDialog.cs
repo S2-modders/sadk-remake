@@ -751,7 +751,7 @@ public sealed partial class LobbySetupGameDialog : Control
         // SetupGameDialog::Update S 00457c4f: once every slot is ready, host immediately broadcasts StartLoading (0x30012).
         if (isHost && !session.LoadingRequested && desc.AreAllSlotsReady() && desc.ArePlayerIndicesUnique() && desc.AreColorsUnique() && parties)
         {
-            SetStatus("All players ready — starting match...", isError: false);
+            SetStatus(Locale.Fetch("!core.game.lobby.starting"), isError: false);
             session.StartLoading();
         }
     }

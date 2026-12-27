@@ -41,6 +41,14 @@ float sadk_fog_amount(float depth, float distance) {
 	                       : sadk_linear_fog(depth, sadk_fog_range.x, sadk_fog_range.y);
 }
 
+// What stands for the fog where the original draws without it: the alpha of a particle (FillVertices S 004f0530) and of an
+// additive map object (RenderPerInstance S 006b8600) falls with the squared distance from the eye to its middle, from 1 at the
+// fog's start to 0 at its end. Not limited to 0..1: the original limits the alpha it is multiplied to.
+float sadk_distance_fade(vec3 from_eye) {
+	vec2 range = sadk_fog_range * sadk_fog_range;
+	return range.y > range.x ? 1.0 - (dot(from_eye, from_eye) - range.x) / (range.y - range.x) : 1.0;
+}
+
 // The fog colour: the background colour, linear like every colour handed to Godot.
 vec3 sadk_fog_color() { return sadk_lin(sadk_sky_background); }
 

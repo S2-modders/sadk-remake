@@ -201,22 +201,43 @@ public static class MapPartSections
 [ModApi]
 public sealed class SaveLoad
 {
+    readonly WorldBuild? build;
+    readonly SaveGame? save;
+
     internal SaveLoad(World world, WorldBuild build, SaveGame save)
     {
         World = world;
-        Build = build;
-        Save = save;
+        this.build = build;
+        this.save = save;
     }
 
+    /// <summary>
+    /// In play: a component's state read back into one with other parameters (<see cref="IComponentType.ParametersChanged"/>).
+    /// </summary>
+    internal SaveLoad(World world) => World = world;
+
     public World World { get; }
-    public WorldBuild Build { get; }
-    public SaveGame Save { get; }
-    public Registry.Registry Registry => Build.Registry;
+
+    /// <summary>
+    /// The build of the world the save is loaded into. There is none, an <see cref="InvalidOperationException"/>, while a
+    /// component's state is read in play (<see cref="IComponentType.ParametersChanged"/>).
+    /// </summary>
+    public WorldBuild Build => build ?? throw InPlay();
+
+    /// <summary>
+    /// The save; none in play, as <see cref="Build"/>.
+    /// </summary>
+    public SaveGame Save => save ?? throw InPlay();
+
+    static InvalidOperationException InPlay() =>
+        new("a component's state is read in play, for its new parameters (IComponentType.ParametersChanged): there is no save and no build");
+
+    public Registry.Registry Registry => World.Registry ?? throw new InvalidOperationException("the world has no registry");
 
     /// <summary>
     /// The version of the <c>Game File Logic</c> tag (6 for every save of this build and the original's last patch).
     /// </summary>
-    public int LogicVersion => Save.LogicVersion;
+    public int LogicVersion => save?.LogicVersion ?? 6;
 
     // the former sections an upgrade took
     internal HashSet<string> FormerRead { get; } = new(StringComparer.Ordinal);
@@ -237,5 +258,5 @@ public sealed class SaveLoad
     /// <summary>
     /// Notes something the load worked around (<see cref="World.BuildWarnings"/>).
     /// </summary>
-    public void Warn(string message) => Build.Warn(message);
+    public void Warn(string message) => World.AddBuildWarning(message);
 }

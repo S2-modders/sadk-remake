@@ -47,6 +47,13 @@ public sealed record FxEntry(string Id, string Fx, string? Type, string Kind, bo
     public bool Impostor { get; init; }
 
     /// <summary>
+    /// <c>display="..."</c>: the <c>canvas_item</c> shader that draws the additive state in the display pass
+    /// (<see cref="Sadk.Presentation.Rendering.DisplayPass"/>, renderer.md §16.2), where the original's addition is exact; null:
+    /// the additive state stays in the 3D scene (<see cref="ObjectPass.Add"/>).
+    /// </summary>
+    public string? Display { get; init; }
+
+    /// <summary>
     /// The shader for a render state, falling back to the nearest state the entry has: a cutout draws opaque when the
     /// kind has no cutout file and the other way round; a blended or additive state falls back to the cutout.
     /// </summary>
@@ -99,7 +106,8 @@ public sealed record FxEntry(string Id, string Fx, string? Type, string Kind, bo
 /// </ShaderMap>
 /// ]]></code>
 /// <c>fx</c> defaults to the id; an entry with a <c>type</c> applies to elements of that type and wins over the entry
-/// without one; <c>mirror="true"</c> says the shaders read the mirror picture. The state attributes are the shaders of
+/// without one; <c>mirror="true"</c> says the shaders read the mirror picture; <c>display</c> names the
+/// additive state's shader in the display pass. The state attributes are the shaders of
 /// the planar reflection mode; a <c>&lt;Reflection mode="ScreenSpace" cutout="..."/&gt;</c> child names a reflecting
 /// entry's shaders in another mode (<see cref="ReflectionVariants"/>).
 /// </summary>
@@ -123,7 +131,29 @@ public sealed class ShaderMap
     /// <c>shaders/fx-map.xml</c> of a render context, parsed once for every layer of every map it shows.
     /// </summary>
     public static ShaderMap Of(Sadk.Presentation.Rendering.RenderContext rc) =>
-        rc.Shared(() => Parse(rc.Document("shaders/fx-map.xml")));
+        rc.Shared(() => Parse(rc.Document("shaders/fx-map.xml")).Overrule(rc.Vfs));
+
+    /// <summary>
+    /// Takes the display shader from every entry whose additive shader a mod changed alone, by the document or by a file: its
+    /// elements are then drawn in the 3D scene, by the mod's shader (<see cref="DisplayShaders"/>; reported).
+    /// </summary>
+    public ShaderMap Overrule(Sadk.Engine.Assets.VirtualFileSystem vfs)
+    {
+        ShaderMap? shipped = null;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            if (e.Display is not { } display || e.ShaderFor(ObjectPass.Add) is not { } scene) continue;
+            shipped ??= Parse(DisplayShaders.Shipped(vfs, "shaders/fx-map.xml"));
+            var own = shipped.entries.Find(s => s.Id == e.Id);
+            var why = own is not null && own.Display == display && own.ShaderFor(ObjectPass.Add) != scene
+                ? $"shaders/fx-map.xml names {scene}, and no display shader beside it" : DisplayShaders.Overruled(vfs, display, scene);
+            if (why is null) continue;
+            entries[i] = e with { Display = null };
+            Problems.Add($"shader map entry {e.Id}: its additive elements are drawn in the 3D scene, without the original's blending: {why}");
+        }
+        return this;
+    }
 
     public static ShaderMap Parse(XDocument? doc)
     {
@@ -140,6 +170,7 @@ public sealed class ShaderMap
                 shaders, ReflectionVariants.Read(e, $"shaders/fx-map.xml: <Fx id=\"{id}\">", map.Problems))
             {
                 Impostor = (bool?)e.Attribute("impostor") ?? false,
+                Display = (string?)e.Attribute("display"),
             });
         }
         return map;

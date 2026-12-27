@@ -181,6 +181,9 @@ public sealed partial class ItemLayer : IMapLayer
             visuals.Get(type);
             yield return type.Name;
         }
+        // the paddle of the water streets' carriers, an item by its model
+        visuals.Model(Core.Game.Rendering.Characters.CarrierBoats.PaddleModel, Core.Game.Rendering.Characters.CarrierBoats.PaddleTexture);
+        foreach (var v in visuals.Resolved) renderer!.Warmup.Add(v.Mesh, RenderLayers.Objects, batched: true, v.Surfaces);
     }
 
     public ItemRecord? Get(long id) => records.GetValueOrDefault(id);

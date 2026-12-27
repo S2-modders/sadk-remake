@@ -58,7 +58,7 @@ public class GameSettingsTests
         Assert.Null(s.StreetWidth);
         Assert.Empty(s.Patterns);
         Assert.Contains("graphics.xml: <Map scaling>", s.Problems);
-        Assert.Equal(new[] { "terrain_static_data.xml", "map_objects.xml", "animals.xml", "buildings.xml", "local_enviroment.xml" }, s.Missing);
+        Assert.Equal(new[] { "terrain_static_data.xml", "map_objects.xml", "animals.xml", "local_enviroment.xml" }, s.Missing);
     }
 
     [Fact]

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The room's chat (docs/remake/multiplayer.md §2 "The room's chat") is the Chat of the lobby's world screen, whose template
+     LobbyChat puts it into the screen's top left corner. The remake's rooms stand over the main menu, which writes the game's
+     version there: the chat stands under that line. -->
+<Patches>
+  <Patch file="lobby/ui/layout/lobbyWorldScreen.xml">
+    <Add xpath="/worldScreen2/Chat">
+      <deployment offset="4 32" />
+    </Add>
+  </Patch>
+</Patches>

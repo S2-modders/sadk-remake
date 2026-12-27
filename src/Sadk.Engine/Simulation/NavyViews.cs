@@ -146,7 +146,7 @@ public interface IShipRouteView : IEntityView
 /// <summary>
 /// What the drawing reads of a logic ship besides its motion (docs/remake/sim-boundary.md §4.4, §6.2): the original's render
 /// ship reads these of the logic ship every tick (<c>S2CG::Ship::Update</c> S 006a54c0: the state for the sinking clip, the
-/// two remaining-work values for the slipway's frame and the hull's fade). The simulation hands them over as a value
+/// two remaining-work values for the slipway's frame and the hull's fade, the speed for its effects). The simulation hands them over as a value
 /// (<see cref="ShipRenderInputsChanged"/>, the change stream <c>ship.renderInputs</c>, docs/remake/mod-api.md §5.3), so the
 /// presentation keeps them with its ship and reads nothing of the world. A new ship announces its own; while a ship is built
 /// its remaining work changes with the work, so the event comes in every tick its constructor works.
@@ -162,6 +162,13 @@ public readonly partial record struct ShipRenderInputs(int State, float Remainin
     /// <see cref="IShipView.Finished"/>: both remaining-work values are at or below 0.
     /// </summary>
     public bool Finished => RemainingMain <= 0f && RemainingFrame <= 0f;
+
+    /// <summary>
+    /// The buffs the ship has (core.game's <c>navy.shipBuff</c>: faster or slower than its type under its owner's sacrifices,
+    /// <c>S2CG::Ship::Update</c> S 006a54c0, and a mod's); none by default.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public CarriedBuffs Buffs { get; init; }
 }
 
 /// <summary>

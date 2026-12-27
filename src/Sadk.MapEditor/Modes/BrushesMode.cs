@@ -26,22 +26,18 @@ public sealed class BrushesMode : EditorMode
     static readonly Color Orange = new(1f, 0.6f, 0.15f);
 
     /// <summary>
-    /// The categories (section ids) switched off for the strokes, kept while the editor runs.
-    /// </summary>
-    public static HashSet<string> SwitchedOff { get; } = new(StringComparer.Ordinal);
-
-    /// <summary>
     /// The Brushes mode's choices kept between sessions and runs (<see cref="ToolMemory"/>): the brush chosen and the categories
     /// switched off. The radius, the probability and "allow replacements" are kept with the options the modes share
     /// (<see cref="EditorSettings.KeepTools"/>).
     /// </summary>
     internal static void Keep(EditorContext c)
     {
+        var off = c.Choices.BrushesWithout;
         c.Memory.Keep("brushes.chosen", () => c.Pick.Brush, v => c.Pick.Brush = v.Length > 0 ? c.Brushes.Follow(v) : null);
-        c.Memory.Keep("brushes.off", () => string.Join("|", SwitchedOff.Order(StringComparer.Ordinal)), v =>
+        c.Memory.Keep("brushes.off", () => string.Join("|", off.Order(StringComparer.Ordinal)), v =>
         {
-            SwitchedOff.Clear();
-            foreach (var id in v.Split('|', StringSplitOptions.RemoveEmptyEntries)) SwitchedOff.Add(id);
+            off.Clear();
+            foreach (var id in v.Split('|', StringSplitOptions.RemoveEmptyEntries)) off.Add(id);
         });
     }
 
@@ -108,10 +104,10 @@ public sealed class BrushesMode : EditorMode
         foreach (var section in Groups(b, all: true).Select(g => g.Section).Distinct())
         {
             var id = section.Id;
-            categories.AddChild(OptionRows.Check(section.Text, !SwitchedOff.Contains(id), on =>
+            categories.AddChild(OptionRows.Check(section.Text, !Context.Choices.BrushesWithout.Contains(id), on =>
             {
-                if (on) SwitchedOff.Remove(id);
-                else SwitchedOff.Add(id);
+                if (on) Context.Choices.BrushesWithout.Remove(id);
+                else Context.Choices.BrushesWithout.Add(id);
             }));
         }
     }
@@ -188,7 +184,7 @@ public sealed class BrushesMode : EditorMode
     /// has is left out.
     /// </summary>
     List<(ObjectSection Section, List<(ObjectEntry Entry, float Weight)> Entries)> Groups(Brush brush, bool all) =>
-        BrushGroups.Of(Context, brush).Where(g => all || !SwitchedOff.Contains(g.Section.Id)).ToList();
+        BrushGroups.Of(Context, brush).Where(g => all || !Context.Choices.BrushesWithout.Contains(g.Section.Id)).ToList();
 
     public override void Dispose()
     {

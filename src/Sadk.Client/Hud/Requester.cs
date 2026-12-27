@@ -136,7 +136,9 @@ public sealed partial class Requester : Control
     }
 
     /// <summary>
-    /// Yes (Enter): the buttons disabled, <c>!Finalizing...</c>, and the request run.
+    /// Yes (Enter): the buttons disabled, <c>!Finalizing...</c>, and the request run (<see cref="Confirmed"/>). In a network match the
+    /// session's leave and the referee's <c>GiveUpGame</c> (S 006009b0, S 006008b0) come before the match is left
+    /// (<see cref="MatchView.LeaveMatch"/>), the request standing meanwhile.
     /// </summary>
     public void Yes()
     {
@@ -144,8 +146,6 @@ public sealed partial class Requester : Control
         foreach (var b in new[] { yes, no })
             if (b is not null) b.Disabled = true;
         if (text is not null) text.Text = "!Finalizing...";
-        // [TODO] S 006009b0 / S 006008b0: the network branches (the session's EventUserLeave and the wait for its completion,
-        // the referee's GiveUpGame in a lobby match, the referee and lobby logouts) do not apply offline and are not built
         Confirmed?.Invoke(Type);
     }
 

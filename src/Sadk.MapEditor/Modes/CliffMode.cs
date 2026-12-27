@@ -21,12 +21,6 @@ public sealed class CliffMode : EditorMode
     /// </summary>
     public const string Id = "core.mapeditor.cliffs";
 
-    // the tool of the left button (Add cliff or Remove cliff), kept between sessions and runs (Keep)
-    static bool removing;
-
-    // the eraser's own radius, not the tools' shared one: at 0 it takes the one edge nearest to the cursor (the maintainer's tester,
-    // 2026-12-13: with the shared radius of the height tools, removing one cliff removed its neighbours too); kept as the tool is
-    static int eraseRadius;
     Godot.Range? radiusSlider;
     Label? radiusValue;
 
@@ -36,8 +30,8 @@ public sealed class CliffMode : EditorMode
     /// </summary>
     internal static void Keep(EditorContext c)
     {
-        c.Memory.Keep("cliffs.remove", () => removing, v => removing = v);
-        c.Memory.Keep("cliffs.radius", () => eraseRadius, v => eraseRadius = Math.Clamp(v, 0, ToolOptions.MaxRadius));
+        c.Memory.Keep("cliffs.remove", () => c.Choices.RemoveCliffs, v => c.Choices.RemoveCliffs = v);
+        c.Memory.Keep("cliffs.radius", () => c.Choices.CliffEraseRadius, v => c.Choices.CliffEraseRadius = v);
     }
     int button;   // 0 none, 1 left, 2 right
     CliffChange? change;
@@ -52,12 +46,12 @@ public sealed class CliffMode : EditorMode
     /// </summary>
     public override int Radius
     {
-        get => eraseRadius;
+        get => Context.Choices.CliffEraseRadius;
         set
         {
-            eraseRadius = Math.Clamp(value, 0, ToolOptions.MaxRadius);
-            radiusSlider?.SetValueNoSignal(eraseRadius);
-            if (radiusValue is not null) radiusValue.Text = eraseRadius.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Context.Choices.CliffEraseRadius = value;
+            radiusSlider?.SetValueNoSignal(Context.Choices.CliffEraseRadius);
+            if (radiusValue is not null) radiusValue.Text = Context.Choices.CliffEraseRadius.ToString(System.Globalization.CultureInfo.InvariantCulture);
             RedrawCursor();
         }
     }
@@ -70,10 +64,10 @@ public sealed class CliffMode : EditorMode
     {
         var box = new VBoxContainer();
         var group = new ButtonGroup();
-        var add = new CheckBox { Text = "!core.mapeditor.cliffs.add", ButtonGroup = group, ButtonPressed = !removing };
-        var remove = new CheckBox { Text = "!core.mapeditor.cliffs.remove", ButtonGroup = group, ButtonPressed = removing };
-        add.Toggled += on => { if (on) { removing = false; RedrawCursor(); } };
-        remove.Toggled += on => { if (on) { removing = true; RedrawCursor(); } };
+        var add = new CheckBox { Text = "!core.mapeditor.cliffs.add", ButtonGroup = group, ButtonPressed = !Context.Choices.RemoveCliffs };
+        var remove = new CheckBox { Text = "!core.mapeditor.cliffs.remove", ButtonGroup = group, ButtonPressed = Context.Choices.RemoveCliffs };
+        add.Toggled += on => { if (on) { Context.Choices.RemoveCliffs = false; RedrawCursor(); } };
+        remove.Toggled += on => { if (on) { Context.Choices.RemoveCliffs = true; RedrawCursor(); } };
         box.AddChild(add);
         box.AddChild(remove);
         var radiusRow = OptionRows.Slider("!core.mapeditor.cliffs.radius", 0, ToolOptions.MaxRadius, () => Radius, v => Radius = v);
@@ -103,7 +97,7 @@ public sealed class CliffMode : EditorMode
     }
 
     // the tool the held button uses: the chosen one with the left button, the other with the right
-    bool Adding => button == 2 ? removing : !removing;
+    bool Adding => button == 2 ? Context.Choices.RemoveCliffs : !Context.Choices.RemoveCliffs;
 
     public override void Process(double delta, EditorPoint? at)
     {
@@ -183,7 +177,7 @@ public sealed class CliffMode : EditorMode
 
     protected override MeshInstance3D? MakeCursor(EditorPoint at)
     {
-        if (!removing || Radius == 0)
+        if (!Context.Choices.RemoveCliffs || Radius == 0)
             return NearestEdge(Context, at.Position) is { } e
                 ? CliffOverlay.Draw(Context, new[] { Context.Cliffs.Edge(e.Cell, e.Dir)!.Value }, new Color(1f, 0.75f, 0.2f))
                 : null;

@@ -383,6 +383,7 @@ All a mod's `defs/*.xml` can state, made from the code's own types. How the file
 | `WaitTime` | whole number | `40` | `sh_setWaitTime`: ticks; default 40. |
 | `SinkingTime` | whole number | `30` | `sh_setSinkingTime`: ticks; default 30. |
 | `ExpeditionBuilding` | per tribe (`key="…"`): key of a building, or empty |  | `sh_setExpeditionBuilding(tribe, b)`; the tribe key must exist (`GetExpeditionBuilding` S 00555510). |
+| `Limits` | [ShipLimitsSection](#shiplimitssection) |  | The ships' constants the executable compiled into its code, as data (docs/remake/mod-api.md M1). |
 | `Components` | list of: a use of code by name: `use="…"` with its parameters |  | The components of the type by name (mods.md §14.2), in their written order: each a use of a component type (`IComponentType`, registered by name; `<Components><Component use="brewery.yeast" limit="6"/></Components>`) with its parameters, of which the simulation makes one state per instance. Building types only so far. Empty for every type of the original, whose canonical form it leaves as it was. |
 | `Attached` | list of: [attached section](#attached-sections) |  | The typed sections code attached (`AttachedSection`), in the order they were added. The canonical form writes them under the name `Components` (`CanonicalNameAttribute`), which keeps the base records' canonical form and the base game's registry checksum. |
 
@@ -401,6 +402,7 @@ A ship type of a mod (core.game's ship types, docs/remake/mods.md §14.6): an en
 | `WaitTime` | whole number | `40` | `sh_setWaitTime`: ticks; default 40. |
 | `SinkingTime` | whole number | `30` | `sh_setSinkingTime`: ticks; default 30. |
 | `ExpeditionBuilding` | per tribe (`key="…"`): key of a building, or empty |  | `sh_setExpeditionBuilding(tribe, b)`; the tribe key must exist (`GetExpeditionBuilding` S 00555510). |
+| `Limits` | [ShipLimitsSection](#shiplimitssection) |  | The ships' constants the executable compiled into its code, as data (docs/remake/mod-api.md M1). |
 | `Components` | list of: a use of code by name: `use="…"` with its parameters |  | The components of the type by name (mods.md §14.2), in their written order: each a use of a component type (`IComponentType`, registered by name; `<Components><Component use="brewery.yeast" limit="6"/></Components>`) with its parameters, of which the simulation makes one state per instance. Building types only so far. Empty for every type of the original, whose canonical form it leaves as it was. |
 | `Attached` | list of: [attached section](#attached-sections) |  | The typed sections code attached (`AttachedSection`), in the order they were added. The canonical form writes them under the name `Components` (`CanonicalNameAttribute`), which keeps the base records' canonical form and the base game's registry checksum. |
 
@@ -899,7 +901,7 @@ The gatherers' constants of the executable (settlers-jobs.md; docs/remake/mod-ap
 <a id="settlerlimitssection"></a>
 ### SettlerLimitsSection
 
-The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs/remake/mod-api.md M1, "defaults as data"), each field's initial value the original's (but `BreedingFallbackLimit`, core.game's own).
+The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs/remake/mod-api.md M1, "defaults as data"), each field's initial value the original's.
 
 | Field | Takes | Default | Meaning |
 |---|---|---|---|
@@ -908,6 +910,10 @@ The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs
 | `CarrierLookPeriod` | whole number | `20` | The phase period of a waiting street carrier's look for a package at his working position (`WaitForPackage::Update` S 0077ac50: `(tick + id) mod 20`, `PhaseSchedule`); default 20, at least 1. |
 | `CarrierRetryPeriod` | whole number | `10` | The phase period of a carrier's flag test again when the flag he carries to was full (`GoToPackageTarget::Update` S 0077a2f0, step 0x14: every 10th tick of his phase); default 10, at least 1. |
 | `CarrierSwapPeriod` | whole number | `200` | The phase period of the street swap after a failed flag test (`GoToPackageTarget::Update` S 0077a2f0: every 200th tick of his phase); default 200, at least 1. |
+| `SkeletonTick` | whole number | `14` | The tick of a settler's dying time (`GameConfigDef.SettlerDyingTime`) at which its skeleton is laid (`Settler::Update` S 00656ec0 compares the ticks passed with the double 14.0 of S 007f83f8, at S 00656f0c); default 14. A tick the dying time does not reach lays none. |
+| `HomeReach` | whole number | `1` | The hex distance to a home's anchor up to which a settler that ended its way home enters it; farther away it dies (`Settler::Update` S 00656ec0: `CMP EAX,1; JG` at S 00657009); default 1. |
+| `QueueParkTicks` | whole number | `10` | The ticks a settler queued at a flag for a ship stands on it before it walks to a parking spot; it parks after more than this many, when another settler waits too (`SettlerMovement::Update` S 00658140, state 2: `CMP 0xa; JLE` at S 006581de); default 10. |
+| `QueueReplanPeriod` | whole number | `23` | The phase period of a parked settler's new look at its way (`SettlerMovement::Update` S 00658140, state 3: `(tick + id) mod 23`, `MOV ECX,0x17` at S 00658243): it leaves the queue when its next flag changed; default 23, at least 1. |
 
 <a id="buildingtimingssection"></a>
 ### BuildingTimingsSection
@@ -964,6 +970,28 @@ The military's constants of the executable (military.md §3; docs/remake/mod-api
 | `TargetScoreInBuilding` | whole number | `100` | The distance a candidate inside a building counts beyond its own in the target score (S 00577340); default 100. |
 | `SeaReach` | whole number | `24` | An attack by sea reaches a building when the attacker's harbour lies closer than this to it (`CMP EAX,0x18; JL` at S 00575dab); default 24. |
 | `StrikePauseRandom` | whole number | `10` | The random part of a soldier's pause after a strike, `rand % n` on the good's attack wait time (`MOV ECX,0xa; IDIV` at S 0065a1e1); default 10, at least 1. |
+| `SoldierExploreRadius` | whole number | `2` | The radius a walking soldier explores around each cell it leaves (`Soldier::Update` S 006594a0: `PUSH 0x2` at S 0065954c for the test, at S 00659561 for `MapModifier::ExploreArea`); default 2. |
+| `MeleeReach` | whole number | `1` | The distance on the fine grid up to which a sword fighter strikes its standing opponent (`Soldier::Update` S 006594a0, state 0x2e: `CMP EAX,1; JLE` at S 0065a0c4); default 1. A bow's is its good's `BowRange`. |
+| `TargetLostDelayDivisor` | whole number | `10` | What `MilitaryConfigDef.ActionsInFightDelayTime` is divided by for the end of a fight whose target building goes while a defender still stands (`Fight::ReleaseTargetBuilding` S 00571720: the division by 10 at S 00571761 to S 00571770); default 10, at least 1. |
+
+<a id="shiplimitssection"></a>
+### ShipLimitsSection
+
+The ships' constants of the executable (navy.md §3; docs/remake/mod-api.md M1, "defaults as data"): each field's initial value is the original's, with the address that holds it. A ship type of a mod (`ShipTypeDef`) has its own; those that concern no single ship (`ShipLimitsSection.HarbourExploreRadius`) are read from the `ship` entry. The phases count `(tick + ship id) mod period`.
+
+| Field | Takes | Default | Meaning |
+|---|---|---|---|
+| `ExploreRadius` | whole number | `3` | The radius a sailing ship explores around each cell it reaches (`Ship::Update` S 005bb500: `PUSH 0x3` at S 005bb5dc for the test, at S 005bb5f3 for `MapModifier::ExploreArea`); default 3. |
+| `HarbourExploreRadius` | whole number | `1` | The radius explored around every exit of a harbour that gets its flag (`Harbor::PlaceFlagAndRevealExitsForCellOwner` S 005b5670: `PUSH 0x1` at S 005b5793); default 1. |
+| `CargoPeriod` | whole number | `3` | The phase period of a ship's step of loading and unloading at a harbour (`NavyCargo::LoadAtHarbor` S 005bd4e0: `PUSH 0x3` at S 005bd528; `UnloadOnePackage` S 005bcea0 at S 005bcec7; `UnloadStep` S 005bcfa0 at S 005bcfc1); default 3, at least 1. |
+| `DisembarkPeriod` | whole number | `5` | The phase period at which a ship without a route, or on a military mission, sets one settler ashore (`NavyCargo::DisembarkOneSettler` S 005bcd10: `PUSH 0x5` at S 005bcd31); default 5, at least 1. |
+| `BoardingPeriod` | whole number | `11` | The phase period at which a ship under way to unload takes note of the settlers that wait for it (`Ship::Update` S 005bb500: `PUSH 0xb` at S 005bb622, `NavyCargo::AssignWaitingSettlers` S 005bd270); default 11, at least 1. |
+| `IdleReturnTicks` | whole number | `100` | The still ticks after which an anchored ship without a route looks for its nearest own harbour (`Ship::Update` S 005bb500, state 0: `CMP 0x64; JLE` at S 005bb718); default 100. |
+| `CargoLookTicks` | whole number | `100` | The still ticks a ship on a route waits between two looks for cargo at the route's ends (`Ship::Update` S 005bb500, state 1: `CMP 0x64; JLE` at S 005bb732); after unloading the count starts at this value, so the first look comes at once (`0x64` at S 005bb866); default 100. |
+| `ScheduledSinkingTicks` | whole number | `30` | The still ticks from the order to sink (the sacrifice "destroy ships") to the sinking (`Ship::ScheduleSinking` S 005bb210: `0x1e` at S 005bb212); default 30. The sinking itself takes `ShipConfigDef.SinkingTime`. |
+| `AnchorageTestPeriod` | whole number | `111` | The phase period at which an anchored ship tests that its cell still lies at its owner's coast (`NNavy::Movement::Update` S 005b9b90: `PUSH 0x6f` at S 005b9c08); default 111, at least 1. |
+| `AnchorageSearchRadius` | whole number | `30` | The cells a ship without a route and an anchorage looks for one (S 005b9b90: `PUSH 0x1e` at S 005b9c67); default 30. |
+| `AnchorageSearchPause` | whole number | `100` | The ticks between two such searches (S 005b9b90: `0x64` at S 005b9c8c); default 100. |
 
 <a id="signlist"></a>
 ### SignList

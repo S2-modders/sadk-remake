@@ -175,6 +175,7 @@ public sealed class MoveToHome : Movie
         StartTowardsHome() || settler.System.Homeless.OnNoHome(new NoHomeContext(settler.System, settler));
 
     // S 007776f0: the searches and the walk; false = no home to start for
+    // [decision: closed — the body of Start; its searches are the rule settlers.home, its failure the piece settlers.noHome]
     bool StartTowardsHome()
     {
         var system = settler.System;

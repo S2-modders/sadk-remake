@@ -52,29 +52,40 @@ public static class GeneratorImages
 }
 
 /// <summary>
-/// The generators' settings while the game runs (Generate, Settings): the generator chosen and each generator's values, as text
-/// only (no type of a mod is kept, so a mod's generator unloads with its mod). The editor's next map, a generated one included,
-/// takes them up again; presets keep them for good.
+/// The Generate menu's settings while the game runs (<see cref="EditorContext.Generators"/>): the generator chosen and each
+/// generator's values, as text only (no type of a mod is kept, so a mod's generator unloads with its mod), and Apply heightmap's
+/// picture and heights. The editor's next map, a generated one included, takes them up again; presets keep them for good.
 /// </summary>
-public static class GeneratorMemory
+[ModApi(Since = "0.5")]
+public sealed class GeneratorMemory
 {
-    static readonly Dictionary<string, Dictionary<string, string>> values = new(StringComparer.Ordinal);
+    readonly Dictionary<string, Dictionary<string, string>> values = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The generator chosen in Settings (the first registered while none is).
     /// </summary>
-    public static string? Chosen { get; set; }
+    public string? Chosen { get; set; }
+
+    /// <summary>
+    /// The picture Apply heightmap was last given (empty: none).
+    /// </summary>
+    public string HeightmapFile { get; set; } = "";
+
+    /// <summary>
+    /// The heights of black and white Apply heightmap was last given; null before (<see cref="EditorContext.HeightmapStartHeights"/>).
+    /// </summary>
+    public (int Black, int White)? HeightmapHeights { get; set; }
 
     /// <summary>
     /// The chosen generator's registration, or the first one; null when none is registered.
     /// </summary>
-    public static MapGeneratorType? ChosenType() =>
+    public MapGeneratorType? ChosenType() =>
         (Chosen is { } id ? MapGenerators.Registry.Get(id) : null) ?? (MapGenerators.Registry.All() is { Count: > 0 } all ? all[0] : null);
 
     /// <summary>
     /// A generator's values as they were last set, kept up to date from now on.
     /// </summary>
-    public static GeneratorValues ValuesOf(string generator, MapGenerator g)
+    public GeneratorValues ValuesOf(string generator, MapGenerator g)
     {
         var v = new GeneratorValues(g.Parameters);
         if (values.TryGetValue(generator, out var kept))
@@ -87,7 +98,7 @@ public static class GeneratorMemory
     /// <summary>
     /// Sets one value of a generator (as its row does).
     /// </summary>
-    public static void Set(string generator, string parameter, string value)
+    public void Set(string generator, string parameter, string value)
     {
         if (!values.TryGetValue(generator, out var kept)) values[generator] = kept = new(StringComparer.Ordinal);
         kept[parameter] = value;

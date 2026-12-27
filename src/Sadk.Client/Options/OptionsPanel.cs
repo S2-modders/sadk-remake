@@ -168,8 +168,8 @@ public sealed partial class OptionsPanel : Control
 
     static List<string> Languages() => Locale.Current?.Languages.ToList() ?? new List<string>();
 
-    static List<string> LanguageEntries() =>
-        Languages().Select(code => Locale.Current!.GameTable(code).TryGetValue("!engine.language.name", out var n) ? $"{n} ({code})" : code).ToList();
+    // a language that lacks texts or voices of the installation's says so in its entry
+    static List<string> LanguageEntries() => Languages().Select(code => LanguageList.Entry(Locale.Current!, code)).ToList();
 
     void Build(OptionsPlan p)
     {
@@ -423,9 +423,12 @@ public sealed partial class OptionsPanel : Control
             };
             refreshers.Add(() =>
             {
+                // the word for a partial language is in the chosen language
+                language.Clear();
+                foreach (var entry in LanguageEntries()) language.Add(entry);
                 language.Selected = codes.IndexOf(Locale.Current?.Language ?? "");
-                // who translated the original's texts into the chosen language, as the box's tip [the remake's own]
-                language.TooltipText = Locale.Current is { } text && text.GameTable(text.Language).TryGetValue("!engine.language.credit", out var credit) ? credit : "";
+                // what the chosen language lacks and who translated the original's texts into it, as the box's tip [the remake's own]
+                language.TooltipText = Locale.Current is { } text ? LanguageList.Tip(text, text.Language) : "";
             });
         }
         foreach (var box in FindChildren("key*", "", true, false).OfType<KeyBindingBox>())

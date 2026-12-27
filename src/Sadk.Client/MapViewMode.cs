@@ -171,7 +171,9 @@ public sealed partial class MapView : Node3D
         elapsed += real;
         if (switchTo is { } to && elapsed >= switchAt && renderer.Settings.TerrainDetail != to)
         {
+#pragma warning disable SADK1009 // once, at the time the run asked for
             GD.Print($"map view: terrain detail {renderer.Settings.TerrainDetail} -> {to}");
+#pragma warning restore SADK1009
             renderer.Settings.TerrainDetail = to;
             renderer.Settings.NotifyChanged();
         }

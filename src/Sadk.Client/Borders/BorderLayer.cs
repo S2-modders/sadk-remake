@@ -11,7 +11,7 @@ namespace Core.Game.Rendering.Borders;
 /// border posts of every player (<see cref="TerritoryBorders"/>), the land posts with the <c>limes</c> model and the water
 /// posts with the <c>buoy</c> model (<c>BorderMgr::ctor</c> S 006b3290), one instance per post without rotation or scale,
 /// tinted with the owner's colour (<c>Render_GetPlayerColorOrWhite</c> S 006d8d00, <see cref="MapData.Players"/>). Drawn as
-/// one MultiMesh per region and set, the owner's colour per instance (INSTANCE_CUSTOM), on the objects' render layer.
+/// one MultiMesh per region and kind, the owner's colour per instance (INSTANCE_CUSTOM), on the objects' render layer.
 /// The posts cast shadows only from shadow quality level 5 (<see cref="ShadowCasters.Borders"/>) [known]:
 /// <c>BorderMgr::RenderWithEffect</c> S 006b2d80 draws both sets into the shadow map, called only by
 /// <c>CMapRenderer::RenderWithExternalEffect</c> S 006884a0 (the <c>IShadowCaster</c> face, called by
@@ -26,19 +26,22 @@ namespace Core.Game.Rendering.Borders;
 /// remake does not keep.
 /// </para>
 /// <para>
-/// The posts' models, shaders and heights are their kind's look (<see cref="BorderLooks"/>, <c>visuals/borders.xml</c> over the
-/// original's code constants), which a mod replaces.
+/// A post's kind is what the rule <c>borders.postKind</c> answers (<see cref="IBorderPostKindRule"/>: the base game's land and
+/// water, a mod's own); its model, shader and height are the kind's look (<see cref="BorderLooks"/>, <c>visuals/borders.xml</c>
+/// over the original's code constants), a kind without one drawn with the document's default and reported once.
 /// </para>
 /// </summary>
 public sealed class BorderLayer : IMapLayer, IMapChangeListener
 {
     const int Stride = 12 + 4;
 
-    sealed class Set
+    // a post kind's look and its model as drawn
+    sealed class Set(BorderPostLook look)
     {
+        public readonly BorderPostLook Look = look;
         public Rid Mesh;
         public Aabb Bounds;
-        public readonly List<Material> Materials = new();
+        public readonly List<LookSurface> Surfaces = new();
     }
 
     sealed class Batch
@@ -47,15 +50,21 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         public int Count;
     }
 
-    readonly Set?[] sets = new Set?[2];
-    // the two sets' looks, land and water
-    readonly BorderPostLook?[] setLooks = new BorderPostLook?[2];
-    readonly Dictionary<(int X, int Y, int Set), Batch> batches = new();
+    static readonly IBorderPostKindRule baseRule = new CoreGameBorderPostKind();
+
+    // by kind: the kinds with a look from the start, any other when its first post is laid. Never null for the layer; without a
+    // mesh when its model cannot be drawn
+    readonly Dictionary<string, Set> sets = new(StringComparer.Ordinal);
+    readonly Dictionary<(int X, int Y, string Kind), Batch> batches = new();
+    // the posts of the region being built, by kind; kept from region to region
+    readonly Dictionary<string, List<(Vector3 Position, Color Colour)>> laid = new(StringComparer.Ordinal);
     readonly HashSet<(int X, int Y)> dirty = new();
     readonly List<string> log = new();
     MapRenderer? renderer;
     MapData? map;
     PlayerColours? colours;
+    BorderLooks? looks;
+    IBorderPostKindRule rule = baseRule;
     int regionBlocks = 1, regionsX, regionsY;
     int rebuilt;
     double rebuildMs;
@@ -64,9 +73,16 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
     public string Name => "core.game.borders";
 
     /// <summary>
-    /// The posts drawn now: land and water.
+    /// The posts drawn now, by kind.
     /// </summary>
-    public (int Land, int Water) Posts => (batches.Where(b => b.Key.Set == 0).Sum(b => b.Value.Count), batches.Where(b => b.Key.Set == 1).Sum(b => b.Value.Count));
+    public IReadOnlyDictionary<string, int> Posts =>
+        batches.GroupBy(b => b.Key.Kind).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(b => b.Value.Count));
+
+    /// <summary>
+    /// The map the kind's rule may read (<see cref="BorderPostQuery.Map"/>): a match's grid mirror, set by its feeds; null without
+    /// a world.
+    /// </summary>
+    public Func<IMapView?>? Grids { get; set; }
 
     /// <summary>
     /// The regions rebuilt since the map was shown, and the milliseconds that took.
@@ -81,12 +97,15 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         int side = MapGeometry.BlockCells * regionBlocks;
         regionsX = (m.Map.Width + side - 1) / side;
         regionsY = (m.Map.Height + side - 1) / side;
-        var looks = BorderLooks.Of(r.Context);
+        looks = BorderLooks.Of(r.Context);
         foreach (var p in looks.Problems) Note(p);
-        setLooks[0] = looks.Of(BorderLooks.Land);
-        setLooks[1] = looks.Of(BorderLooks.Water);
-        sets[0] = Load(setLooks[0]!.Model, setLooks[0]!.Shader);
-        sets[1] = Load(setLooks[1]!.Model, setLooks[1]!.Shader);
+        rule = r.Context.Rules.TryGet<IBorderPostKindRule>(out var top) ? top : baseRule;
+        // a territory without a coast shows no water post until its border reaches one
+        foreach (var look in looks.ByKind.Values)
+        {
+            var set = sets[look.Kind] = Load(look);
+            if (set.Mesh.IsValid) r.Warmup.Add(set.Mesh, RenderLayers.Objects, batched: true, set.Surfaces);
+        }
         colours = m.Players;
         if (colours is not null) colours.Changed += ColourChanged;
         castShadows = ShadowCasters.Casts(r.Settings.ShadowQuality, ShadowCasters.Borders);
@@ -103,10 +122,13 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         foreach (var b in batches.Values) Free(b);
         batches.Clear();
         dirty.Clear();
-        foreach (var s in sets)
-            if (s is not null && s.Mesh.IsValid) RenderingServer.FreeRid(s.Mesh);
-        Array.Clear(sets);
-        Array.Clear(setLooks);
+        foreach (var s in sets.Values)
+            if (s.Mesh.IsValid) RenderingServer.FreeRid(s.Mesh);
+        sets.Clear();
+        laid.Clear();
+        looks = null;
+        rule = baseRule;
+        Grids = null;
         log.Clear();
         rebuilt = 0;
         rebuildMs = 0;
@@ -164,26 +186,38 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         rebuildMs += sw.Elapsed.TotalMilliseconds;
     }
 
-    // one region's posts of both sets, in place of what it had
+    // the set of a kind: a kind without a look has one of its own with the default's (reported once)
+    Set SetOf(string kind)
+    {
+        if (sets.TryGetValue(kind, out var set)) return set;
+        Note($"borders: post kind {kind}: no <Post> in {BorderLooks.Path}: drawn with the default look");
+        return sets[kind] = Load(looks!.Default with { Kind = kind });
+    }
+
+    // one region's posts of every kind, in place of what it had
     void Build((int X, int Y) region, Rid scenario)
     {
         var m = map!;
         var g = m.Geometry;
         int side = MapGeometry.BlockCells * regionBlocks;
         var cells = new GridRect(region.X * side, region.Y * side, region.X * side + side - 1, region.Y * side + side - 1);
-        var posts = new List<(Vector3 Position, Color Colour)>[] { new(), new() };
+        var grids = Grids?.Invoke();
+        foreach (var list in laid.Values) list.Clear();
         foreach (var p in TerritoryBorders.Points(m.Map, cells))
         {
             var at = g.CellCenter(new MapPos(p.X, p.Y));
-            int s = p.Water ? 1 : 0;
+            var kind = rule.Kind(new BorderPostQuery { Cell = new MapPos(p.X, p.Y), Owner = p.Owner, Water = p.Water, Map = grids });
             // the water posts stand at the water level (TerrainGrid::GetSeaLevelHeight S 00687050), bobbing in the shader
-            if (setLooks[s]?.AtSeaLevel == true) at.Y = g.WaterY;
-            posts[s].Add((at, colours?.Of(p.Owner) ?? Colors.White));
+            if (SetOf(kind).Look.AtSeaLevel) at.Y = g.WaterY;
+            if (!laid.TryGetValue(kind, out var posts)) laid[kind] = posts = new();
+            posts.Add((at, colours?.Of(p.Owner) ?? Colors.White));
         }
-        for (int s = 0; s < 2; s++)
+        // every kind met so far, so a region's last post of a kind takes its batch with it
+        foreach (var (kind, list) in laid)
         {
-            var key = (region.X, region.Y, s);
-            if (posts[s].Count == 0 || sets[s] is not { } set)
+            var key = (region.X, region.Y, kind);
+            var set = sets[kind];
+            if (list.Count == 0 || !set.Mesh.IsValid)
             {
                 if (batches.Remove(key, out var gone)) Free(gone);
                 continue;
@@ -193,11 +227,11 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
                 b = new Batch { Multimesh = RenderingServer.MultimeshCreate() };
                 RenderingServer.MultimeshSetMesh(b.Multimesh, set.Mesh);
                 b.Instance = RenderingServer.InstanceCreate2(b.Multimesh, scenario);
+                Sadk.Presentation.Diagnostics.LookTrace.Note("borders", kind, set.Surfaces);
                 RenderingServer.InstanceSetLayerMask(b.Instance, RenderLayers.Objects);
                 RenderingServer.InstanceGeometrySetCastShadowsSetting(b.Instance, CastSetting);
                 batches[key] = b;
             }
-            var list = posts[s];
             var buffer = new float[list.Count * Stride];
             Aabb? box = null;
             for (int i = 0; i < list.Count; i++)
@@ -225,22 +259,23 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         if (b.Multimesh.IsValid) RenderingServer.FreeRid(b.Multimesh);
     }
 
-    // a set's model with its materials (every mesh of the file with a diffuse texture, as the map objects); null when it
-    // cannot be drawn (reported)
-    Set? Load(string reference, string shaderPath)
+    // a kind's model with its materials (every mesh of the file with a diffuse texture, as the map objects); without a mesh when
+    // it cannot be drawn (reported)
+    Set Load(BorderPostLook look)
     {
+        var set = new Set(look);
+        var reference = look.Model;
         var rc = renderer!.Context;
-        if (rc.Find(reference, AssetKinds.Model) is not { } entry) { Note($"borders: model {reference} not found: those posts are not drawn"); return null; }
+        if (rc.Find(reference, AssetKinds.Model) is not { } entry) { Note($"borders: model {reference} not found: those posts are not drawn"); return set; }
         ModelAsset model;
         Shader shader;
         try
         {
-            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is not ModelAsset ma) { Note($"borders: {entry.Path} is not a model"); return null; }
+            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is not ModelAsset ma) { Note($"borders: {entry.Path} is not a model"); return set; }
             model = ma;
-            shader = rc.Assets.Load<Shader>(shaderPath, AssetKinds.Shader);
+            shader = rc.Assets.Load<Shader>(look.Shader, AssetKinds.Shader);
         }
-        catch (AssetLoadException x) { Note($"borders: {x.Message}"); return null; }
-        var set = new Set();
+        catch (AssetLoadException x) { Note($"borders: {x.Message}"); return set; }
         int surfaces = 0;
         bool first = true;
         foreach (var m in model.Data.Meshes)
@@ -259,7 +294,7 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
                 mat.SetShaderParameter("albedo_tex", tex);
                 mat.SetShaderParameter("normal_scale", model.Data.Source?.UnitScale ?? 1f);
                 mat.SetShaderParameter("receive_shadow", true);
-                set.Materials.Add(mat);
+                set.Surfaces.Add(new LookSurface(mat, (long)arrayMesh.SurfaceGetFormat(si)));
                 if (!set.Mesh.IsValid) set.Mesh = RenderingServer.MeshCreate();
                 model.AddSurfaceTo(set.Mesh, m.Name, si);
                 RenderingServer.MeshSurfaceSetMaterial(set.Mesh, surfaces++, mat.GetRid());
@@ -267,22 +302,23 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
                 first = false;
             }
         }
-        if (set.Mesh.IsValid) return set;
-        Note($"borders: nothing of {entry.Path} can be drawn");
-        return null;
+        if (!set.Mesh.IsValid) Note($"borders: nothing of {entry.Path} can be drawn");
+        return set;
     }
 
     public void Report(List<string> lines)
     {
         if (map is null) return;
-        var (land, water) = Posts;
+        var posts = Posts.Count == 0 ? "no" : string.Join(", ", Posts.Select(p => $"{p.Value} {p.Key}"));
         var c = System.Globalization.CultureInfo.InvariantCulture;
-        lines.Add(string.Create(c, $"territory borders: {land} land and {water} water posts in {batches.Count} batches; {rebuilt} regions built in {rebuildMs:0.0} ms"));
+        lines.Add(string.Create(c, $"territory borders: {posts} posts in {batches.Count} batches; {rebuilt} regions built in {rebuildMs:0.0} ms"));
         lines.AddRange(log);
     }
 
     void Note(string line)
     {
-        if (!log.Contains(line)) log.Add(line);
+        if (log.Contains(line)) return;
+        log.Add(line);
+        renderer?.Context.LogProblems(line);
     }
 }

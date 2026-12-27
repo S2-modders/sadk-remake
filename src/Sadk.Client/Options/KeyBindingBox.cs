@@ -97,18 +97,16 @@ public sealed partial class KeyBindingBox : Control, IUiWidget
             GetViewport().SetInputAsHandled();
             return;
         }
+#pragma warning disable SADK1007 // one event for each binding the player makes
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
             GetViewport().SetInputAsHandled();
             waiting = false;
             if (key.PhysicalKeycode != Key.Escape && key.Keycode != Key.Escape)
-                InputActions.Rebind(Action, new InputEvent[]
+                Bind(new InputEventKey
                 {
-                    new InputEventKey
-                    {
-                        PhysicalKeycode = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode,
-                        ShiftPressed = key.ShiftPressed, CtrlPressed = key.CtrlPressed, AltPressed = key.AltPressed, MetaPressed = key.MetaPressed,
-                    },
+                    PhysicalKeycode = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode,
+                    ShiftPressed = key.ShiftPressed, CtrlPressed = key.CtrlPressed, AltPressed = key.AltPressed, MetaPressed = key.MetaPressed,
                 });
             Refresh();
         }
@@ -116,8 +114,11 @@ public sealed partial class KeyBindingBox : Control, IUiWidget
         {
             GetViewport().SetInputAsHandled();
             waiting = false;
-            InputActions.Rebind(Action, new InputEvent[] { new InputEventMouseButton { ButtonIndex = mb.ButtonIndex } });
+            Bind(new InputEventMouseButton { ButtonIndex = mb.ButtonIndex });
             Refresh();
         }
+#pragma warning restore SADK1007
     }
+
+    void Bind(InputEvent e) => InputActions.Rebind(Action, new[] { e });
 }

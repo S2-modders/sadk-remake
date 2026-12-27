@@ -21,34 +21,11 @@
 // its stitch bits (bit s: side s takes the coarser neighbour's edge), the quad in the block (row · 4 + column).
 
 #include "vfs://shaders/terrain/surface.gdshaderinc"
+#include "vfs://shaders/terrain/layers.gdshaderinc"
 global uniform sampler2DArray sadk_tg_normals : filter_nearest, repeat_disable;   // tiled as sadk_tg_heights
-global uniform sampler2DArray sadk_tg_layers : filter_nearest, repeat_disable;    // tiled along the chunks (tg_layer_texel)
-global uniform ivec4 sadk_tg_layer_tiles;  // its tiles' shape (TileLayout.Shape)
-global uniform sampler2D sadk_tg_patterns : filter_nearest, repeat_disable;
 global uniform sampler2DArray sadk_tg_scales : filter_nearest, repeat_disable;    // tiled along the chunks
 global uniform ivec4 sadk_tg_scale_tiles;  // its tiles' shape (TileLayout.Shape)
 global uniform bool sadk_tg_scaled;        // some block's bands reach further than the chain's (TerrainLodScales)
-global uniform vec4 sadk_tg_tint_shallow;  // the under-water tint (TerrainMesher.Tint): shallow colour, w 1 when tinted
-global uniform vec4 sadk_tg_tint_deep;     // deep colour
-// The patterns' pictures, one array per size and format (TerrainGpu.Pictures: a compressed picture of at least 512 × 512
-// texels as the file has it, a smaller or uncompressed one as RGBA8, which is exact); a layer's table row names array and layer.
-global uniform sampler2DArray sadk_tg_pictures0 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures1 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures2 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures3 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures4 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures5 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures6 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures7 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures8 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures9 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures10 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures11 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures12 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures13 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures14 : filter_linear_mipmap_anisotropic, repeat_enable;
-global uniform sampler2DArray sadk_tg_pictures15 : filter_linear_mipmap_anisotropic, repeat_enable;
-
 uniform int run_slot;   // which run of a cell triangle this material draws: 0 the first, opaque; then the blended ones
 uniform int run_type;   // the terrain type it draws (types.xml id)
 // The chain of levels (TerrainLodChain), finest first, and their count: x how often a level splits a cell triangle's edges, y
@@ -58,61 +35,18 @@ uniform int tg_levels = 1;
 const float TG_NEVER = 60000.0;   // TerrainLodChain.Never
 
 const int TG_LAYERS = 4;
-varying flat ivec4 tg_pattern;   // the run's layers' dense pattern indices in drawing order, -1 after the last
-varying flat ivec4 tg_kind;      // 0 the solid layer, 1 a blend layer held at one corner, 2 held at two
+varying flat ivec4 tg_pattern;   // the layers' dense pattern indices in drawing order, -1 after the last: a blended run's lower
+                                 // layers first (the ground it lies on), then the run's own
+varying flat ivec4 tg_kind;      // 0 the solid layer, 1 a blend layer held at one corner, 2 held at two; + TG_BELOW: a lower layer
+const int TG_BELOW = 4;
 varying flat vec4 tg_corner01;   // the blend corners (world x, z) of layers 0 and 1
 varying flat vec4 tg_corner23;   // and of layers 2 and 3
 varying vec2 terrain_spec;       // the run's specular intensity and power, mixed by coverage (light/specular.gdshaderinc)
 
-// A picture of the arrays: (array, layer) at a texture coordinate; nothing for array -1.
-vec4 tg_picture(ivec2 at, vec2 uv) {
-	vec3 c = vec3(uv, float(at.y));
-	switch (at.x) {
-		case 0: return texture(sadk_tg_pictures0, c);
-		case 1: return texture(sadk_tg_pictures1, c);
-		case 2: return texture(sadk_tg_pictures2, c);
-		case 3: return texture(sadk_tg_pictures3, c);
-		case 4: return texture(sadk_tg_pictures4, c);
-		case 5: return texture(sadk_tg_pictures5, c);
-		case 6: return texture(sadk_tg_pictures6, c);
-		case 7: return texture(sadk_tg_pictures7, c);
-		case 8: return texture(sadk_tg_pictures8, c);
-		case 9: return texture(sadk_tg_pictures9, c);
-		case 10: return texture(sadk_tg_pictures10, c);
-		case 11: return texture(sadk_tg_pictures11, c);
-		case 12: return texture(sadk_tg_pictures12, c);
-		case 13: return texture(sadk_tg_pictures13, c);
-		case 14: return texture(sadk_tg_pictures14, c);
-		case 15: return texture(sadk_tg_pictures15, c);
-	}
-	return vec4(1.0);   // no picture: white, as an unset sampler of the patch meshes' materials
-}
+vec2 tg_corner_of(int i) { return i == 0 ? tg_corner01.xy : i == 1 ? tg_corner01.zw : i == 2 ? tg_corner23.xy : tg_corner23.zw; }
 
-vec4 tg_picture_grad(ivec2 at, vec2 uv, vec2 gx, vec2 gy) {
-	vec3 c = vec3(uv, float(at.y));
-	switch (at.x) {
-		case 0: return textureGrad(sadk_tg_pictures0, c, gx, gy);
-		case 1: return textureGrad(sadk_tg_pictures1, c, gx, gy);
-		case 2: return textureGrad(sadk_tg_pictures2, c, gx, gy);
-		case 3: return textureGrad(sadk_tg_pictures3, c, gx, gy);
-		case 4: return textureGrad(sadk_tg_pictures4, c, gx, gy);
-		case 5: return textureGrad(sadk_tg_pictures5, c, gx, gy);
-		case 6: return textureGrad(sadk_tg_pictures6, c, gx, gy);
-		case 7: return textureGrad(sadk_tg_pictures7, c, gx, gy);
-		case 8: return textureGrad(sadk_tg_pictures8, c, gx, gy);
-		case 9: return textureGrad(sadk_tg_pictures9, c, gx, gy);
-		case 10: return textureGrad(sadk_tg_pictures10, c, gx, gy);
-		case 11: return textureGrad(sadk_tg_pictures11, c, gx, gy);
-		case 12: return textureGrad(sadk_tg_pictures12, c, gx, gy);
-		case 13: return textureGrad(sadk_tg_pictures13, c, gx, gy);
-		case 14: return textureGrad(sadk_tg_pictures14, c, gx, gy);
-		case 15: return textureGrad(sadk_tg_pictures15, c, gx, gy);
-	}
-	return vec4(1.0);
-}
-
-// A pattern's row of the table (TerrainGpu.WriteRow, five texels): where its pictures lie, its scales and values (the layer);
-// then its mask's half texel.
+// A pattern's row of the table (TerrainGpu.WriteRow, eight texels): where its pictures lie, its scales and values (the layer);
+// then its mask (tg_mask), its material maps, what it shows unlit and what a run over it reads (tg_ground_layer).
 TerrainLayer tg_layer(int pattern) {
 	vec4 t0 = texelFetch(sadk_tg_patterns, ivec2(0, pattern), 0);
 	vec4 t1 = texelFetch(sadk_tg_patterns, ivec2(1, pattern), 0);
@@ -123,26 +57,18 @@ TerrainLayer tg_layer(int pattern) {
 // the material maps beside the pattern's picture (sadk/material.gdshaderinc), read under Godot's light: the normal map's
 // array and layer in x and y, the surface map's in z and w (array -1: none)
 ivec4 tg_material(int pattern) { return ivec4(floor(texelFetch(sadk_tg_patterns, ivec2(5, pattern), 0) + 0.5)); }
-// the transition mask's half texel (u, v)
-vec2 tg_mask_half(int pattern) { return texelFetch(sadk_tg_patterns, ivec2(4, pattern), 0).xy; }
 
 vec4 terrain_layer_normal_tex(TerrainLayer layer, vec2 uv) { return tg_picture(layer.pictures.zw, uv); }
-vec4 terrain_normal(TerrainLayer layer, vec3 p) {
-	return layer.pictures.z >= 0 ? tg_picture(layer.pictures.zw, p.xz * layer.scales.zw) : vec4(0.5, 0.5, 1.0, 0.0);
+vec4 terrain_normal_at(TerrainLayer layer, vec2 uv) {
+	return layer.pictures.z >= 0 ? tg_picture(layer.pictures.zw, uv) : vec4(0.5, 0.5, 1.0, 0.0);
 }
 bool terrain_has_depth(TerrainLayer layer) { return layer.more.x >= 0; }
 float terrain_depth_at(TerrainLayer layer, vec2 uv, vec2 gx, vec2 gy) { return tg_picture_grad(layer.more.xy, uv, gx, gy).r; }
 
 // ── The surface ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-// A cell sample's fine vertex in grid space (TerrainMesher.Corner).
-vec2 tg_fine(ivec2 cell) { return vec2(4.0 * float(cell.x) + 2.0 * float(cell.y & 1), 4.0 * float(cell.y)); }
-
 // A fine vertex's stored normal (the original's at the faithful look, the smooth surface's at the refined details).
 vec3 tg_normal_of(ivec2 v) { return normalize(texelFetch(sadk_tg_normals, sadk_tile_texel(v, sadk_tg_tiles, 0), 0).rgb * 2.0 - 1.0); }
-
-// A layer texel (column quad · 4 + texel, row quad row), from its tile.
-vec4 tg_layer_texel(ivec2 t) { return texelFetch(sadk_tg_layers, sadk_tile_texel(t, sadk_tg_layer_tiles, 0), 0); }
 
 // The PN-triangle mid-edge normal (TerrainSurface.NormalField).
 vec3 tg_pn_mid(vec3 p0, vec3 n0, vec3 p1, vec3 n1) {
@@ -279,23 +205,30 @@ void tg_refined_stitch(vec2 p0, vec2 p1, float t, ivec2 c0, ivec2 c1, int level,
 	dist = mix(dist, d1, f);
 }
 
-// The under-water tint of a height (TerrainMesher.Tint): rgb the tint, a the share of the ground's own colour.
-vec4 tg_tint(float y) {
-	if (sadk_tg_tint_shallow.w < 0.5) return vec4(1.0);
-	float d = (y + 0.05) / 7.0;
-	if (d >= 0.0) return vec4(1.0);
-	if (d <= -1.0) return vec4(0.0);
-	float t = clamp(-sin(d * PI / 2.0), 0.0, 1.0);
-	if (y > -10.0) t *= 0.97;
-	if (y < -0.1) t = clamp(t, 0.07, 1.0);
-	return vec4(mix(sadk_tg_tint_shallow.rgb, sadk_tg_tint_deep.rgb, t), 1.0 - t);
-}
-
 // The block side (0: x − 1, 1: x + 1, 2: y − 1, 3: y + 1) a cell triangle edge between cells p and q lies on, −1 for none
 // (TerrainMesher.AddTriangle SideOf; cells from the block's first).
 int tg_side_of(ivec2 p, ivec2 q) {
 	return p.x == 0 && q.x == 0 ? 0 : p.x == 4 && q.x == 4 ? 1 : p.y == 0 && q.y == 0 ? 2 : p.y == 4 && q.y == 4 ? 3 : -1;
 }
+
+#ifdef TERRAIN_SWAY
+// The type's sway (common.gdshaderinc) at a grid point of height h: a fine vertex's own; between them, where a level splits the
+// fine grid's triangles, the straight line the original's card draws.
+vec4 tg_fine_sway(ivec2 v) {
+	vec2 xz = tg_world_xz(tg_grid_point(v));
+	return terrain_sway(vec3(xz.x, tg_height_texel(v).r, -xz.y));
+}
+vec4 tg_sway(vec2 g, float h) {
+	if (tg_on_vertex(g)) {
+		vec2 xz = tg_world_xz(g);
+		return terrain_sway(vec3(xz.x, h, -xz.y));
+	}
+	ivec2 a, b, c;
+	vec3 w;
+	tg_locate(g, tg_size(), a, b, c, w);
+	return tg_fine_sway(a) * w.x + tg_fine_sway(b) * w.y + tg_fine_sway(c) * w.z;
+}
+#endif
 
 void vertex() {
 	ivec2 bxy = ivec2(INSTANCE_CUSTOM.xy + 0.5);
@@ -305,23 +238,17 @@ void vertex() {
 	int i = int(VERTEX.x + 0.5), t = int(VERTEX.y + 0.5), j = int(VERTEX.z + 0.5);
 	ivec2 cell0 = bxy * 4;
 	ivec2 quad = cell0 + ivec2(quad_index & 3, quad_index >> 2);
-	// the triangle's corner cells (TerrainMesher.Triangle, tables S 007fad68 / S 007fad80)
-	bool odd = (quad.y & 1) == 1;
-	ivec2 k[3] = ivec2[3](quad, quad + ivec2(1, 0), quad + (odd ? ivec2(1, 1) : ivec2(0, 1)));
-	if (t == 1) {
-		k[0] = odd ? quad + ivec2(1, 1) : quad + ivec2(0, 1);
-		k[1] = odd ? quad + ivec2(0, 1) : quad + ivec2(1, 0);
-		k[2] = odd ? quad : quad + ivec2(1, 1);
-	}
+	ivec2 k[3] = ivec2[3](tg_corner(quad, t, 0), tg_corner(quad, t, 1), tg_corner(quad, t, 2));
 
 	// the cell triangle's layers in drawing order, worked out on the CPU (TerrainGpu.Classify): two texels per triangle, the
 	// layers' dense patterns (-1: none) and per layer kind + 4 corner + 16 run + 64 terrain type. This draw takes the layers of
-	// run run_slot when it is of run_type
+	// run run_slot when it is of run_type, and before them the layers of the runs below, which it is blended over
 	tg_pattern = ivec4(-1);
 	tg_kind = ivec4(0);
 	tg_corner01 = vec4(0.0);
 	tg_corner23 = vec4(0.0);
 	int taken = 0;
+	bool own = false;
 	{
 		int x = quad.x * 4 + t * 2;
 		vec4 patterns = tg_layer_texel(ivec2(x, quad.y));
@@ -329,9 +256,11 @@ void vertex() {
 		for (int l = 0; l < TG_LAYERS; l++) {
 			if (patterns[l] < -0.5) continue;
 			int bits = int(kinds[l] + 0.5);
-			if (((bits >> 4) & 3) != run_slot || (bits >> 6) != run_type) continue;
+			int run = (bits >> 4) & 3;
+			if (run > run_slot || (run == run_slot && (bits >> 6) != run_type)) continue;
+			own = own || run == run_slot;
 			tg_pattern[taken] = int(patterns[l] + 0.5);
-			tg_kind[taken] = bits & 3;
+			tg_kind[taken] = (bits & 3) + (run < run_slot ? TG_BELOW : 0);
 			vec2 corner = tg_world_xz(tg_fine(k[(bits >> 2) & 3]));
 			if (taken == 0) tg_corner01.xy = corner;
 			else if (taken == 1) tg_corner01.zw = corner;
@@ -342,7 +271,10 @@ void vertex() {
 	}
 	baked_weight = 0.0;
 	UV = vec2(float(level), 0.0);
-	if (taken == 0) {
+#ifdef TERRAIN_SWAY
+	terrain_swayed = vec4(0.0);
+#endif
+	if (!own) {
 		// not this draw's: a degenerate triangle
 		VERTEX = vec3(0.0);
 	} else {
@@ -353,6 +285,9 @@ void vertex() {
 		vec3 nrm;
 		tg_surface(g, h, nrm);
 		COLOR = tg_tint(h);
+#ifdef TERRAIN_SWAY
+		terrain_swayed = tg_sway(g, h);
+#endif
 		// the tangent (n x X) x n from the vertex's own normal, which a stitched vertex keeps (TerrainMesher, S 006c0410)
 		vec3 tangent = normalize(cross(cross(nrm, vec3(1.0, 0.0, 0.0)), nrm));
 		vec2 xz = tg_world_xz(g);
@@ -400,13 +335,4 @@ void vertex() {
 #ifdef TERRAIN_BLEND_PASS
 	POSITION = sadk_pulled_position(MODELVIEW_MATRIX, PROJECTION_MATRIX, VERTEX, 0.05);
 #endif
-}
-
-// The transition mask's coordinates at a world point around a blend corner (TerrainMesher.AddTriangle, S 006bd940): two
-// masks side by side, centred on the corner, the left for a pattern at two corners, the right for one at one corner.
-vec2 tg_mask_uv(vec3 world, vec2 corner, bool one_corner, float half_texel_u, float half_texel_v) {
-	float inv = 1.0 / (4.0 * sadk_tg_grid.x);
-	float u = ((world.x - corner.x) * inv + 1.0) * 0.25 + (one_corner ? 0.5 : 0.0);
-	float v = ((-world.z + corner.y) * inv + 1.0) * 0.5;
-	return vec2(u + half_texel_u, v + half_texel_v);
 }

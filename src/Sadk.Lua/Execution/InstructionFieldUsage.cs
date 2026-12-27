@@ -86,6 +86,7 @@ namespace MoonSharp.Interpreter.Execution
 					return InstructionFieldUsage.SymbolList | InstructionFieldUsage.NumVal;
 				case OpCode.Nop:
 				case OpCode.Debug:
+				case OpCode.IterStep:
 				case OpCode.Invalid:
 					return InstructionFieldUsage.Name;
 				case OpCode.Call:

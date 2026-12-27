@@ -123,9 +123,15 @@ public sealed class CatapultState
     public int Direction { get; set; } = 1;
 
     /// <summary>
-    /// <c>+0x24</c>: the direction the running rotation goes to; 8 from the constructor.
+    /// <see cref="PendingDirection"/> while no rotation runs.
     /// </summary>
-    public int PendingDirection { get; set; } = 8;
+    public const int NoDirection = 8;
+
+    /// <summary>
+    /// <c>+0x24</c>: the direction the running rotation goes to; <see cref="NoDirection"/> from the constructor and once a
+    /// rotation is done (S 005675d0).
+    /// </summary>
+    public int PendingDirection { get; set; } = NoDirection;
 
     /// <summary>
     /// <c>+0x28</c>: the projectile in the air.

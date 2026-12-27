@@ -56,8 +56,8 @@ public sealed partial class NeedsConstruction
         var roles = player.Data.BuildingRoles;
         foreach (int good in player.Data.GoodsOf(tribe))
         {
-            if (rule.Producer(new AiProducerQuery(tribe, good, false, roles)) is { } normal) typeMaps[0][good] = AiData.IdOf(normal);
-            if (rule.Producer(new AiProducerQuery(tribe, good, true, roles)) is { } special) typeMaps[1][good] = AiData.IdOf(special);
+            if (rule.Producer(new AiProducerQuery(tribe, good, false, roles) { Data = player.Data }) is { } normal) typeMaps[0][good] = AiData.IdOf(normal);
+            if (rule.Producer(new AiProducerQuery(tribe, good, true, roles) { Data = player.Data }) is { } special) typeMaps[1][good] = AiData.IdOf(special);
         }
     }
 
@@ -82,6 +82,13 @@ public sealed partial class NeedsConstruction
     /// the highest score above 0 wins (strictly; the score is <c>ai.constructionScore</c>'s, <see cref="IAiConstructionScoreRule"/>,
     /// while a mod layers it). Its first need in <c>needsA</c> with a cell and without a production becomes the request
     /// (<see cref="TryStartRequest"/>); a refused one has its claim released and leaves its cell.
+    /// <para>
+    /// [original-bug] S 00593190, S 00592b30: a building the stock cannot pay for (S 005a1ac0: twice its cost) ends its order
+    /// without a trace, and the next selection finds the same good best, so no other need has a turn until the stock can pay.
+    /// A player with two stone left asks for a smithy for good while the stone pits it has places for, which cost planks alone,
+    /// are never built. In core.game a placed need for a good that the building's cost lacks goes first, the best scored of
+    /// them, when the stock can pay for its own building.
+    /// </para>
     /// [decision: closed — a step of the computer player's tasks in the original's order; a mod wraps or replaces the task by its name (ai.task)]
     /// </summary>
     internal void SelectConstruction()
@@ -105,28 +112,56 @@ public sealed partial class NeedsConstruction
         var rule = player.System.ConstructionScoreRule;
         for (int i = 0; i < planned.Count; i++)
         {
-            int good = planned.GetKeyAtIndex(i), count = planned.GetValueAtIndex(i);
-            var g = player.Data.Good(good);
-            if (g is null || !IsProductionWanted(g) || !CanStaffProducer(good)) continue;
-            int priority = player.Tribe is { } t ? player.System.GoodPriorityRule.Priority(new AiGoodPriorityQuery(player.Slot, t, g)) : 0;
-            int ex = existing.GetValueOrDefault(good);
-            int stock = player.MobileStock(good) + player.Stock(good);
-            var query = new AiConstructionScoreQuery(player.Slot, g, count, ex, priority, stock, AverageProductivity(good));
-            float score = rule is null ? CoreGameAiConstructionScore.Original(query) : rule.Score(query);
+            int good = planned.GetKeyAtIndex(i);
+            float score = Score(good, planned.GetValueAtIndex(i));
             if (score <= bestScore) continue;
             bestType = good;
             bestScore = score;
         }
         if (bestType == -1) return;
-        AiNeed? need = null;
-        for (int i = 0; i < needs.Count && need is null; i++)
-            if (needs.GetValueAtIndex(i) is { Cell: not null, Production: null } n && n.GoodId == bestType) need = n;
+        var need = FirstUnserved(bestType);
+        if (need is not null && Producer(need) is { } wanted && !player.StockHasCost(wanted, 2))
+        {
+            // what the building lacks, from a building the stock can pay for
+            float payableScore = 0f;
+            for (int i = 0; i < planned.Count; i++)
+            {
+                int good = planned.GetKeyAtIndex(i);
+                if (!player.StockLacksForCost(wanted, 2, good) || FirstUnserved(good) is not { } other
+                    || Producer(other) is not { } payable || !player.StockHasCost(payable, 2)) continue;
+                float score = Score(good, planned.GetValueAtIndex(i));
+                if (score <= payableScore) continue;
+                need = other;
+                payableScore = score;
+            }
+        }
         if (need?.Cell is not { } cell) return;
         if (!TryStartRequest(cell, need))
         {
             if (need.ResourcePos.X >= 0) player.ReleaseResourceClaim(need);
             AiPlayer.UnlinkNeedCell(need, cell);
         }
+
+        // the score of a good with that many placed needs, 0 for one that production control does not want or that has no worker
+        float Score(int good, int count)
+        {
+            var g = player.Data.Good(good);
+            if (g is null || !IsProductionWanted(g) || !CanStaffProducer(good)) return 0f;
+            int priority = player.Tribe is { } t ? player.System.GoodPriorityRule.Priority(new AiGoodPriorityQuery(player.Slot, t, g)) : 0;
+            int stock = player.MobileStock(good) + player.Stock(good);
+            var query = new AiConstructionScoreQuery(player.Slot, g, count, existing.GetValueOrDefault(good), priority, stock, AverageProductivity(good));
+            return rule is null ? CoreGameAiConstructionScore.Original(query) : rule.Score(query);
+        }
+
+        // the first need of the good that is filed in a cell and has no production
+        AiNeed? FirstUnserved(int good)
+        {
+            for (int i = 0; i < needs.Count; i++)
+                if (needs.GetValueAtIndex(i) is { Cell: not null, Production: null } n && n.GoodId == good) return n;
+            return null;
+        }
+
+        BuildingDef? Producer(AiNeed n) => player.Data.Building(ProducerType(n.GoodId, IsSpecial(n)));
     }
 
     /// <summary>
@@ -191,12 +226,14 @@ public sealed partial class NeedsConstruction
     /// </summary>
     public bool TryStartRequest(AiCell cell, AiNeed need)
     {
-        bool special = need.ResourcePos.X >= 0 && IsSpecialResource(need);
+        bool special = IsSpecial(need);
         if (!special && need.EnableFields && !need.EnableDeposits) return false;
         Order.SetCell(ProducerType(need.GoodId, special), cell.Pos, player.Orders.NeedsPriority, player.Now);
         Target = need.Id;
         return true;
     }
+
+    bool IsSpecial(AiNeed need) => need.ResourcePos.X >= 0 && IsSpecialResource(need);
 
     /// <summary>
     /// Slot 1 S 00592b10: the order and the target reset.

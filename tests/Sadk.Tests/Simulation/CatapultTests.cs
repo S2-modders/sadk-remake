@@ -44,6 +44,7 @@ public sealed class CatapultTests(ITestOutputHelper output)
             {
                 World.BeginTick();
                 World.UpdateSystems();
+                Village.AnnounceMarkedRenderInputs();            // as the session publishes a tick
                 foreach (var e in World.TakeEvents()) Events.Add((World.Tick, e));
                 if (until?.Invoke() == true) return;
             }
@@ -168,7 +169,9 @@ public sealed class CatapultTests(ITestOutputHelper output)
             Assert.DoesNotContain(p.Id, incoming[end.Tick]);
             int cleared = changes.First(c => c.Tick > launch && c.C.Aim == MapPos.None).Tick;
             Assert.Equal(launch + 25, cleared);
-            int home = changes.First(c => c.Tick > cleared && c.C.Direction == 1 && c.C.PendingDirection == 1).Tick;
+            // the rotation done, the direction is the pending one and none is pending (CommitPendingDirection S 005675d0)
+            int home = changes.First(c => c.Tick > cleared && c.C is { Direction: 1, PendingDirection: CatapultState.NoDirection }).Tick;
+            Assert.Contains(changes, c => c.Tick == launch && c.C.Direction == direction && c.C.PendingDirection == CatapultState.NoDirection);
             Assert.Equal(cleared + back, home);
             // the rest: state 0x1e from the end of the attack for 55 ticks
             Assert.Contains((home, SettlerStates.SecondWork), states);
@@ -204,8 +207,61 @@ public sealed class CatapultTests(ITestOutputHelper output)
         int hitAt = m.Events.FindIndex(e => e.Event == buildingHits[^1]);
         Assert.True(hitAt < m.Events.FindIndex(e => e.Event == removed), "the last hit's event comes before the removal");
         Assert.Equal(launches.Count, hits);
+        TheDrawnCatapultThrowsEveryStoneSixTicksAfterItsShot(m, cat0, launches, there, back, direction);
         Assert.Equal(EntityId.None, cat1.Military.Catapult.Projectile);
         output.WriteLine($"{launches.Count} shots, guard house hit points after each hit {string.Join(" ", launches.Select(l => hitpoints[l.P.ImpactTick - 1]))}");
+    }
+
+    // The renderer's catapult (CatapultBuilding::Update S 006d6000) over the match's own records: it stands at its aim when the shot
+    // starts, lets the stone go six ticks later, with the arm at 80 degrees, and is back at rest before the next shot
+    static void TheDrawnCatapultThrowsEveryStoneSixTicksAfterItsShot(Match m, Building catapult, List<(int Tick, ProjectileAdded P)> launches,
+        int there, int back, int direction)
+    {
+        var look = TestPaths.BaseBuildingLooks.Catapult!;
+        var feed = new Core.Game.Rendering.Buildings.SimulationBuildings(_ => Godot.Colors.White);
+        var arm = new Core.Game.Rendering.Buildings.CatapultArm(look, 1);
+        var seen = new Seen(catapult.Id.Value);
+        feed.Connect(seen);
+        var releases = new List<int>();
+        const float Aim = 100;                                   // any yaw: the target's is measured by the layer
+        var byTick = m.Events.ToLookup(e => e.Tick, e => e.Event);
+        for (int tick = m.Events[0].Tick, last = launches[^1].Tick + 60; tick <= last; tick++)
+        {
+            var before = seen.State?.Catapult;
+            foreach (var e in byTick[tick]) feed.Apply(e);
+            if (seen.State is not { Catapult: { } now } state) continue;
+            bool turning = now.PendingDirection != CatapultState.NoDirection;
+            if (arm.Tick(0.1f, turning, state.CatapultFiring)) releases.Add(tick);
+            if (launches.Any(l => l.Tick == tick)) Assert.Equal(Aim, arm.Yaw);
+            // the worker's rotation starts: Building::PlayOneShotAnimation after the building's own update
+            if (turning && before?.PendingDirection == CatapultState.NoDirection)
+            {
+                Assert.Equal(0f, arm.Angle);
+                arm.Aim(now.Aim != MapPos.None ? Aim : Core.Game.Rendering.Buildings.CatapultArm.HexYaw(now.PendingDirection),
+                    0.1f * (now.PendingDirection == direction ? there : back));
+            }
+        }
+        Assert.Equal(launches.Select(l => l.Tick + 6), releases);
+    }
+
+    // a building layer's stand-in: one building's state as the feed says it
+    sealed class Seen(long id) : Core.Game.Rendering.Buildings.IBuildingSink
+    {
+        public Core.Game.Rendering.Buildings.BuildingState? State;
+        public bool Add(Core.Game.Rendering.Buildings.BuildingSpawn spawn)
+        {
+            if (spawn.Id == id) State = spawn.State;
+            return true;
+        }
+        public bool Update(long building, Core.Game.Rendering.Buildings.BuildingState state)
+        {
+            if (building == id) State = state;
+            return true;
+        }
+        public bool Remove(long building, Core.Game.Rendering.Buildings.BuildingExit exit) => true;
+        public bool AddRemains(Core.Game.Rendering.Buildings.RemainsSpawn spawn) => true;
+        public bool Door(long building) => true;
+        public bool Work(long building, float duration, float offset = 0, float speed = 1) => true;
     }
 
     /// <summary>

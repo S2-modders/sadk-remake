@@ -2,6 +2,7 @@ using Core.Game.Entities;
 using Core.Game.Map;
 using Core.Game.Settlers.Kernels;
 using Core.Game.Village;
+using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -205,15 +206,18 @@ public sealed partial class GoDigging : MoviePackage
     }
 
     // MapModifier::SetDigReservationAtCell S 006738c0: object layer 4 holds the settler's id
+    // [decision: closed — one side of the dig cell, which SetDigPosition sets and ReleaseDigPosition clears]
     void Reserve(MapPos cell)
     {
         if (cell.X != -1) settler.System.World.System<MapSystem>().SetObject(cell, CellLayer.DigReservation, settler.Id);
     }
 
     /// <summary>
-    /// <c>GoDigging::SetDigPosition</c> S 0077b0f0: the cell reserved and kept as the dig cell.
+    /// <c>GoDigging::SetDigPosition</c> S 0077b0f0: the cell reserved and kept as the dig cell. A mod's work that digs where it
+    /// chooses releases the last cell first (<see cref="ReleaseDigPosition"/>).
     /// </summary>
-    void SetDigPosition(MapPos cell)
+    [ModApi(Since = "0.5")]
+    public void SetDigPosition(MapPos cell)
     {
         Reserve(cell);
         DigCell = cell;
@@ -253,7 +257,8 @@ public sealed partial class GoDigging : MoviePackage
     /// (<c>doodads.lua</c>) has no id −1 (<c>ffffffff</c>).
     /// </para>
     /// </summary>
-    void PlaceResourceSignAndNotify()
+    [ModApi(Since = "0.5")]
+    public void PlaceResourceSignAndNotify()
     {
         var world = settler.System.World;
         var map = world.System<MapSystem>();
@@ -280,6 +285,7 @@ public sealed partial class GoDigging : MoviePackage
 
     // [deviation: crash] S 00556d70: a good without a sign list terminates the original (-> _invalid_parameter_noinfo); here
     // it gets no sign
+    // [decision: closed — a guard of PlaceResourceSignAndNotify, which a mod calls; the signs are the sign table's data]
     static bool HasSigns(SignTableDef table, GoodDef? good) =>
         table.Goods.Any(l => ReferenceEquals(l.Good?.Entry?.Definition, good));
 

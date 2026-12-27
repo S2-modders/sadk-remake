@@ -20,7 +20,8 @@ namespace Sadk.Analyzers;
 /// statistics panel open made 13 KB a frame, most of it Godot names looked up by string). Each rule is its own warning,
 /// <see cref="NameLookupId"/> to <see cref="ReflectionId"/>; the lambdas and local functions inside a hot member are part of
 /// it, the methods it calls are not (they carry the mark themselves). A throw path (a <c>throw</c>, a block that ends in one),
-/// code under <c>#if DEBUG</c> and the arguments of a <c>[Conditional]</c> call are not checked.
+/// code under <c>#if DEBUG</c>, the arguments of a <c>[Conditional]</c> call and what <c>??=</c> makes once and keeps in a field
+/// or a property are not checked.
 /// <para>
 /// A warning that is acceptable where it stands is suppressed with its reason: <c>[SuppressMessage("Sadk.HotPath", "SADK1009",
 /// Justification = "…")]</c>, or <c>#pragma warning disable SADK1009 // …</c> with the reason after it on the line. A
@@ -279,6 +280,8 @@ public sealed class HotPathAnalyzer : DiagnosticAnalyzer
             if (op is IThrowOperation || op is IBlockOperation block && EndsInThrow(block)) return;
             if (op is IInvocationOperation call && call.TargetMethod.GetAttributes().Any(a => a.AttributeClass?.Name == "ConditionalAttribute")) return;
             if (!debug.IsEmpty && op.Syntax is { } s && debug.Any(span => span.Contains(s.Span))) return;
+            // field ??= value: made once and kept, which is what the rules ask for
+            if (op is ICoalesceAssignmentOperation { Target: IFieldReferenceOperation or IPropertyReferenceOperation }) return;
             Check(op);
             foreach (var child in op.ChildOperations) Visit(child);
         }

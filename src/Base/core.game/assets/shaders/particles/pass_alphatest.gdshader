@@ -1,7 +1,7 @@
 shader_type spatial;
 // Pass 5 FlatDecalAlphaTest of particle_shader.fx (sadk-resurrected docs/sim/particles.md §3.11; no shipped effect uses
 // it): not blended, alpha test >= 128, the colour as pass 0.
-render_mode unshaded, depth_draw_opaque, cull_disabled, fog_disabled, skip_vertex_transform;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, skip_vertex_transform;
 #include "vfs://shaders/particles/particle.gdshaderinc"
 
 void vertex() {
@@ -14,5 +14,6 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(atlas, UV);
 	if (COLOR.a * t.a < 128.0 / 255.0) discard;
-	ALBEDO = sadk_lin(COLOR.rgb) * t.rgb;
+	ALPHA = 1.0;                              // among the other particles, without writing a depth, as the original draws it
+	ALBEDO = pfx_albedo(COLOR.rgb * t.rgb);
 }

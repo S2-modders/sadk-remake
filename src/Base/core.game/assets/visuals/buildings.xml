@@ -12,6 +12,11 @@
      without meshes shows (the original shows the bowmen's for any kind but 0).
      <Lod margin>: the refined LOD switch's hysteresis in world units, the remake's own value (the faithful switch has
      none).
+     <Catapult>: how a catapult building (bp_setCatapult) moves and what lies in its arm (CatapultBuilding, S 006d65c0,
+     S 006d6000, S 006d6510): turn, arm and load name the model's bones it turns on, swings and lays the projectile on;
+     armLimit the angle in radians at which the projectile leaves (S 0088dfd4: 80°), raise and lower the arm's speeds in
+     radians a second (S 006d5f00: 3.0, −1.0), projectile the type laid in it (visuals/projectiles.xml <Type number>).
+     Without it a catapult stands still and its projectile leaves from the middle of the building.
      <Default building ruin>: a building type whose <tribe>_<gfx> has no <Building> in buildings.xml (a mod's type whose
      mod gives it no look) is drawn with the descriptor of the same tribe and the gfx name building, a remains type's ruin
      with the gfx name ruin, each reported once; the original leaves such a type undrawn (BuildingRenderer::AddBuilding
@@ -50,5 +55,6 @@
     <Default kind="0"/>
   </MilitaryFlags>
   <Lod margin="6"/>
+  <Catapult turn="ROTATE" arm="ARM_ROTATE" load="BULLET_POS" armLimit="1.3962634" raise="3" lower="1" projectile="1"/>
   <Default building="Depot" ruin="RuinSmall01"/>
 </BuildingLooks>

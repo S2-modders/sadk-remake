@@ -230,8 +230,8 @@ public sealed class ZonesMode : EditorMode
             float gz = -z;
             return new Vector3(x, MathF.Max(g.HeightAt(x, gz), g.WaterY) + 2 * GroundMarks.Lift, gz);
         }
-        var mesh = new ImmediateMesh();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, GroundMarks.Material(onTop: true));
+        var mesh = new MarkMesh();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, onTop: true);
         void Line(Vector3 a, Vector3 b, Color colour)
         {
             mesh.SurfaceSetColor(colour);
@@ -274,7 +274,7 @@ public sealed class ZonesMode : EditorMode
         Line(Ground(ax, az), Ground(ax - head * (ux - 0.5f * uz), az - head * (uz + 0.5f * ux)), sun);
         Circle(sx, sz, Tolerance, sun);
         mesh.SurfaceEnd();
-        return new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return mesh.Instance();
     }
 
     public override void Dispose()

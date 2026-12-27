@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eight players in the online game list's details, a remake addition (docs/remake/multiplayer.md §2 "The slot count"): the
+     original's list shows the players of the selected game a line each in a text of 108 pixels, room for its session's six. A
+     line is 17 pixels, so the two lower boxes (the settings, the players) grow by two lines, the dialog with them (536 to 570,
+     on a screen of 720 and more). -->
+<Patches>
+  <Patch file="lobby/ui/layout/lobbyBrowseGameDialog.xml">
+    <SetAttribute xpath="/*/Dialog/deployment" name="size" value="660 570"/>
+    <SetAttribute xpath="//Dialog/containerJoin/deployment" name="size" value="600 394"/>
+    <SetAttribute xpath="//containerJoin/GameSettingsContainer/deployment" name="size" value="280 152"/>
+    <SetAttribute xpath="//GameSettingsContainer/GameSettings/deployment" name="size" value="270 142"/>
+    <SetAttribute xpath="//containerJoin/PlayerListContainer/deployment" name="size" value="280 152"/>
+    <SetAttribute xpath="//PlayerListContainer/PlayerList/deployment" name="size" value="270 142"/>
+  </Patch>
+</Patches>

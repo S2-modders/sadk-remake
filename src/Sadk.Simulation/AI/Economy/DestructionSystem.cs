@@ -125,7 +125,8 @@ public sealed class DestructionSystem
         if (b.Village is not { } v) return false;
         var d = v.Definition;
         if (!AiData.HasProduct(d, 0) || d.Military.Catapult) return false;
-        bool hunting = d.Production.WorkingMode == BuildingWorkingMode.Hunting;
+        var work = player.Data.TraitsOf(d);
+        bool hunting = work.Hunting;
         if (hunting && v.WorkerCount > 0 && player.World.TryGetSystem<SettlerSystem>(out var settlers)
             && settlers.ById(v.WorkerSlots[0]) is { IsInWorkCycle: true }) return false;
         int product = AiData.Product0(d);
@@ -135,7 +136,7 @@ public sealed class DestructionSystem
         float score = player.System.ScoreSite(player.Slot, AiData.IdOf(d), v.Cell);
         if (!(score <= 0f))
         {
-            if (d.Production.WorkingMode != BuildingWorkingMode.Fishing) return false;
+            if (!work.Fishing) return false;
             float productivity = player.World.TryGetSystem<StatisticsSystem>(out var stats) && stats.Productivity.TryGet((ulong)v.Id.Value, out float p) ? p : 0f;
             if (productivity != 0f) return false;
         }

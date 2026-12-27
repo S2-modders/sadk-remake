@@ -45,6 +45,14 @@ namespace MoonSharp.Interpreter
 		/// <returns></returns>
 		public DynValue Invoke(ScriptExecutionContext executionContext, IList<DynValue> args, bool isMethodCall = false)
 		{
+			return ClrCallback(executionContext, new CallbackArguments(args, IsMethodCall(executionContext, args, isMethodCall)));
+		}
+
+		/// <summary>
+		/// Sadk.Lua fork: whether a call written with a colon counts as one for the callback, by the script's options.
+		/// </summary>
+		internal static bool IsMethodCall(ScriptExecutionContext executionContext, IList<DynValue> args, bool isMethodCall)
+		{
 			if (isMethodCall)
 			{
 				var colon = executionContext.GetScript().Options.ColonOperatorClrCallbackBehaviour;
@@ -55,7 +63,7 @@ namespace MoonSharp.Interpreter
 					isMethodCall = (args.Count > 0 && args[0].Type == DataType.UserData);
 			}
 
-			return ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+			return isMethodCall;
 		}
 
 		/// <summary>

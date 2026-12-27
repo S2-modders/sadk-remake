@@ -164,6 +164,67 @@ public sealed class BuildingComponentTests
     }
 
     /// <summary>
+    /// A type that lists the component with other parameters gives them to it when a building becomes that type: the state
+    /// goes on in one made with them, what it saves read over (<see cref="IComponentType.ParametersChanged"/>'s default), or as its
+    /// type says; the instance stays, nothing is announced as come or gone. A match loaded from a save right after goes on in
+    /// step with the one that ran on. The same parameters in another order are no change.
+    /// </summary>
+    [Fact]
+    public void ANewTypesParametersAreTakenAndALoadedMatchHasThemToo()
+    {
+        var registry = MatchKit.RegistryWith(r => Assert.Empty(XmlDefinitions.Apply(r, "comptest", DataSubStage.Updates, new[] { ("defs/comptest.xml",
+            Encoding.UTF8.GetBytes("""
+            <Defs>
+              <Update kind="building" key="woodCutter"><Components>
+                <Component use="test.counter" step="2"/><Component use="test.limited" limit="8" a="1"/><Component use="test.plainCounter" limit="50" a="1"/>
+              </Components></Update>
+              <Update kind="building" key="woodCutterBav"><Components>
+                <Component use="test.limited" a="1" limit="3"/><Component use="test.counter" step="5"/><Component use="test.plainCounter" A="1" limit="50"/>
+              </Components></Update>
+            </Defs>
+            """)) })));
+        if (registry is null) return;
+        var map = MatchMaps.Load(MatchKit.Vfs, registry, "MP_2P_steinfjord");
+        var catalog = MatchKit.Catalog(SimulationSource.Of("comptest", typeof(CounterType), typeof(LimitedType), typeof(PlainCounterType)));
+        var world = new World(catalog, MatchKit.WithoutComputers(map), new WorldInputs(registry, map.Map));
+        var type = registry.Get(BaseKinds.Building, "woodCutter");
+        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, Cutter.X, Cutter.Y), 0).Accepted);
+        var b = world.System<VillageSystem>().BuildingAt(Cutter)!;
+        world.System<VillageSystem>().CompleteFromScript(b);
+        var host = MatchKit.Host(world);
+        host.Step(3);
+        var counter = world.Components.Of(b.Id)!.Get(CounterType.Name)!;
+        var limited = b.Component<LimitedState>(LimitedType.Name)!;
+        var plain = b.Component<PlainCounterState>(PlainCounterType.Name)!;
+        Assert.Equal((6, 8), (((CounterState)counter.State).Count, limited.Limit));
+        limited.Stock = 7;
+        world.TakeEvents();
+
+        b.ChangeType(registry.Get(BaseKinds.Building, "woodCutterBav"));
+        Assert.Equal(new[] { LimitedType.Name, CounterType.Name, PlainCounterType.Name }, Names(b));
+        Assert.DoesNotContain(world.TakeEvents(), e => e is ComponentAttached or ComponentDetached);
+        Assert.Same(counter, world.Components.Of(b.Id)!.Get(CounterType.Name));
+        Assert.True(counter.Live);
+        Assert.Equal((6, 5, "test.counter(step=5)"), (((CounterState)counter.State).Count, ((CounterState)counter.State).Step, counter.Use.ToString()));
+        Assert.Same(limited, b.Component<LimitedState>(LimitedType.Name));
+        Assert.Equal((3, 3, "test.limited(limit=8, a=1) -> test.limited(a=1, limit=3)"), (limited.Limit, limited.Stock, limited.Told));
+        Assert.Same(plain, b.Component<PlainCounterState>(PlainCounterType.Name));
+        Assert.Same(counter, Assert.Single(world.Components.All(CounterType.Name)));
+
+        var loaded = World.Load(catalog, registry, SaveGame.Parse(host.Save(), registry));
+        Assert.Empty(loaded.BuildWarnings);
+        var other = MatchKit.Host(loaded);
+        for (int i = 0; i < 20; i++)
+        {
+            Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
+            host.Step(1);
+            other.Step(1);
+        }
+        Assert.Equal(6 + 20 * 5, b.Component<CounterState>(CounterType.Name)!.Count);
+        Assert.Equal(5, loaded.System<VillageSystem>().ById(b.Id)!.Component<CounterState>(CounterType.Name)!.Step);
+    }
+
+    /// <summary>
     /// The buildings' components are in the engine's store (<see cref="ComponentStore"/>, mods.md §14.2) with the record and the
     /// hashes they had on the building itself: the village's extension section of a fixed session and the system's state hash,
     /// measured before the move (master 1d3667f9).

@@ -475,24 +475,22 @@ public sealed class LivingMapTests
     {
         var types = Types();
         types.Create("sign", "dd_create", "00000033");
-        types.Call("dd_setLifeTime", G("sign"), 102);
+        types.Call("dd_setLifeTime", G("sign"), 1000);
         var world = Flat(types);
         var doodads = world.System<DoodadSystem>();
         var type = Entry(types, "doodad", 0x33);
         var first = doodads.AddAtCell(type, new MapPos(3, 3));
         var second = doodads.AddAtCell(type, new MapPos(4, 3));
         world.TakeEvents();
-        doodads.Update();
-        doodads.RemoveObstructedAt(first.FinePos);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            doodads.Update();
-            doodads.RemoveObstructedAt(first.FinePos);
-        }
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, bytes);
-        Assert.Equal(1, first.Lifetime);
+            for (int i = 0; i < 100; i++)
+            {
+                doodads.Update();
+                doodads.RemoveObstructedAt(first.FinePos);
+            }
+        }));
+        while (first.Lifetime > 1) doodads.Update();
         Assert.Equal(1, second.Lifetime);
         doodads.Update();
         Assert.Equal(new[] { first.Id, second.Id }, world.TakeEvents().OfType<EntityRemoved>().Select(e => e.Id));

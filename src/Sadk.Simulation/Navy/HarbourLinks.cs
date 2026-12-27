@@ -19,8 +19,8 @@ public sealed class HarbourLinks(NavySystem navy) : NavyPart(navy)
     /// <c>Harbor::PlaceFlagAndRevealExitsForCellOwner</c> S 005b5670 (read 2026-10-16), every tick for every harbour (and after an
     /// expedition founds its building): only while the harbour has no flag; the owner of its cell in the territory grid, none on a
     /// border cell (bit 0x20); with an owner, a flag placed for it when no flag stands on the cell (<c>Logic_PlaceFlag</c>, which
-    /// links the harbour, <see cref="AttachFlag"/>, which announces <see cref="HarbourLinked"/>), then radius 1 explored for the
-    /// owner around every exit that has a route. A mod that gives a harbour's land to a player calls it to hand the harbour over
+    /// links the harbour, <see cref="AttachFlag"/>, which announces <see cref="HarbourLinked"/>), then radius 1
+    /// (<see cref="Sadk.Engine.Content.ShipLimitsSection.HarbourExploreRadius"/>) explored for the owner around every exit that has a route. A mod that gives a harbour's land to a player calls it to hand the harbour over
     /// at once rather than at the navy's next tick.
     /// </summary>
     [ModApi]
@@ -34,7 +34,7 @@ public sealed class HarbourLinks(NavySystem navy) : NavyPart(navy)
         if (owner == -1 || !PlayerTable.IsSlot(owner)) return;
         if (!map.ObjectAt(h.Cell, EntityKind.Flag).IsValid) Net?.LogicPlaceFlag(owner, h.Cell);
         foreach (var e in h.Exits)
-            if (e.Route.IsValid) map.ExploreArea(e.Cell, 1, owner);
+            if (e.Route.IsValid) map.ExploreArea(e.Cell, Config.Limits.HarbourExploreRadius, owner);
     }
 
     /// <summary>

@@ -284,13 +284,22 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
                 if (Plain || f.AnimatedSerial != serial) Animate(id, f, tick);
         using (FrameProfile.Time("settlers.evasion")) Evasion.Tick(tick);
         // the frames' visibility test reads the tick's logic state (IsInFrustum S 00690f80): the logic cell, the inside flag
-        // (UpdateAttachedItem from CCharacter::Update S 00690bd0, with the type the figure plays) and the aboard copy
+        // (UpdateAttachedItem from CCharacter::Update S 00690bd0, with the type the figure plays) and the aboard copy; and the
+        // buffs a soldier's effects follow (CharacterSoldier::Update S 006c7f80, CharacterLayer.UpdateBuffs)
         using (FrameProfile.Time("settlers.logicState"))
             foreach (var (id, f) in figures)
             {
                 bool inside = Doors?.UpdateInside(id, f.Type, f.Inputs.PresentInBuilding) ?? false;
-                if (Plain) layer.SetLogicState(id, f.Last.Cell, inside, f.Aboard);
-                else if (RecordOf(id, f) is { } r) layer.SetLogicState(r, f.Last.Cell, inside, f.Aboard);
+                if (Plain)
+                {
+                    layer.SetLogicState(id, f.Last.Cell, inside, f.Aboard);
+                    layer.SetBuffs(id, f.Inputs.Buffs);
+                }
+                else if (RecordOf(id, f) is { } r)
+                {
+                    layer.SetLogicState(r, f.Last.Cell, inside, f.Aboard);
+                    layer.SetBuffs(r, f.Inputs.Buffs);
+                }
             }
     }
 
@@ -667,7 +676,7 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
             bool force = def.Military.Catapult && elapsed == 0f;
             if (!anims.IsWorking(building) || force)
             {
-                anims.Work(building, duration, elapsed, speed);
+                anims.Work(building, f.ActionKind, duration, elapsed, speed);
                 // the movement's yaw becomes the building's, snapped (CharacterMovement +0xe8, +0x108 = 1)
                 if (anims.Yaw(building) is { } yaw) Evasion.Face(id, yaw, snap: true);
                 // [TODO] S 006c88c0: the entrance's world position is stored (CharacterWorker +0x50, workVector; no reader found)
@@ -762,8 +771,6 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
         if (f.Carrier) UpdateCarrier(id, f, m);
         // CharacterSoldier::Update S 006c7f80: standing, toward the opponent's fine position (FaceEntity S 006c7b10,
         // TerrainGrid::VertexToWorldPos, not immediate)
-        // [TODO] S 006c7f80: the buff emitters SoldierDamage, SoldierDefense, BlindSoldier and ArcherSpeed (shown while the
-        //        sacrifices raise the soldier's values above its property's) are not built
         if (f.Soldier && !m.Moving && f.Inputs.Opponent is { } opponent) Evasion.FaceTowards(id, Vertex(opponent));
         bool running = tick < f.ActionEnd;
         if (f.Worker && running && f.ActionKind is ActionKinds.Work or ActionKinds.AlternativeWork) UpdateWorkerWork(id, f, tick);
@@ -874,6 +881,13 @@ public interface IWorkplaceAnimations
     /// <paramref name="duration"/> seconds from <c>offset</c> ago.
     /// </summary>
     bool Work(long building, float duration, float offset = 0, float speed = 1);
+
+    /// <summary>
+    /// <see cref="Work(long, float, float, float)"/> with the kind of the worker's action, which the original passes too: a
+    /// catapult turns to its aim and is loaded with kind 4 (<c>ActionKinds.Work</c>), and shoots with kind 5
+    /// (<c>CatapultBuilding::PlayOneShotAnimation</c> S 006d6510).
+    /// </summary>
+    bool Work(long building, int kind, float duration, float offset, float speed) => Work(building, duration, offset, speed);
 
     /// <summary>
     /// <c>Building::TriggerWorkCycle</c> S 006aa640: the door opens (unless a cycle is pending) and closes 0.6 s after the last

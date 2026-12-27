@@ -45,7 +45,7 @@ scripts of the reference installation on 2026-10-15; **[binary]** = read in the 
 | sandbox | core modules are chosen per script (no `io`, `os`, `debug`, `loadlib`) |
 | coroutines, yielding from C# | yes |
 
-It has to change in four places, so the remake uses it **as source in a fork** (`Sadk.Lua`) instead of the binary
+It has to change in five places, so the remake uses it **as source in a fork** (`Sadk.Lua`) instead of the binary
 package; its upstream is dormant, so a fork costs little:
 
 1. the number model hook in the arithmetic instructions (§2.5);
@@ -54,7 +54,10 @@ package; its upstream is dormant, so a fork costs little:
    everywhere (§2.5);
 3. string literals: MoonSharp rejects unknown escapes (`\s` is a syntax error) while Lua 5.0 drops the backslash
    [checked]; handled by the converter (§3.2), the fork only reports the original line;
-4. `tostring` of tables and functions gives a stable per-object number instead of an address.
+4. `tostring` of tables and functions gives a stable per-object number instead of an address;
+5. what it allocates: MoonSharp copies a value at every read of a variable and makes a frame, an argument list and a context
+   per call, 90 to 200 KB a tick for a campaign map's `onLogicTick`. The fork shares values, which never change, and uses its
+   frames again (`src/Sadk.Lua/FORK.md` 8). A binding's `LuaArgs` hold an array of the call's own, so a binding may keep them.
 
 The `original` profile must also provide what 5.0 has and MoonSharp lacks: the global `__pow` (the converter's
 target for `^`), and, for third-party scripts, `table.getn`, `math.mod`, `loadstring`, `gcinfo`, `string.gfind` and
@@ -451,9 +454,10 @@ not listed does nothing in the remake; the original erases at the vector's end i
 **Settlers and NPCs** (`se_`): seven functions, every shipped call commented out (LR §3.6); implemented with their
 guards over `ISettlers` and the NPC component.
 
-**`gfx.createParticel(effect, x, y [, dx, dy, dz])`** — UI: a `ScriptUi` particle event at the cell's world position
-(3 calls; C08 starts its sabotage fires every tick from `vi_forEachBuilding` callbacks). Not saved: scripts restart
-looping effects in `onLoaded`.
+**`gfx.createParticel(effect, x, y [, dx, dy, dz])`** — UI: a `ScriptUi` event; the client starts the effect
+at the cell's world position plus the offset ([renderer.md](renderer.md) §16.1) [implemented]. Three calls: C08 starts its
+sabotage fires and their smoke every 50 ticks from `vi_forEachBuilding` callbacks, and `mapTools/spawnDepots.lua` sparkles at
+a filled depot (no shipped map sets one up). Not saved: scripts restart looping effects in `onLoaded`.
 
 ### 5.3 `menu` functions that change the simulation [draft]
 
@@ -472,7 +476,7 @@ finished depot crashes it). The remake guards them and raises a Lua error instea
 ### 5.4 The same in a C# map script [implemented]
 
 A map's C# script ([map-editor.md](map-editor.md) §6.2) is a class derived from `Core.Game.MapScript.MapScript`. Its methods and the functions
-of `logic` and `menu` run the same operations (`MapOperations` and the systems). `MapCodeTests` keeps the table complete. Members without a type are `MapScript`'s;
+of `logic` and `menu` run the same operations, the systems' (mod-api.md M6). `MapCodeTests` keeps the table complete. Members without a type are `MapScript`'s;
 `quest.` is a `MapQuest`, `computer.` a `MapComputer` (`Computer(player)`), `building.`, `settler.` and `npc.` are the marked surface's.
 
 | Lua | C# |

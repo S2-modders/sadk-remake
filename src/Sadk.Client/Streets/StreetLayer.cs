@@ -39,9 +39,15 @@ public interface IStreetSink
     void Remove(long id);
 
     /// <summary>
-    /// A street became an upgraded street (<see cref="StreetUpgraded"/>).
+    /// A street became its kind's upgrade: what a layer written for 0.4.0 gets. The source calls
+    /// <see cref="Upgrade(long, StreetType)"/>, which ends here unless the layer takes the type.
     /// </summary>
     void Upgrade(long id);
+
+    /// <summary>
+    /// A street changed to <paramref name="type"/> (<see cref="StreetUpgraded.StreetType"/>).
+    /// </summary>
+    void Upgrade(long id, StreetType type) => Upgrade(id);
 
     /// <summary>
     /// The drawn terrain changed under a vertex rectangle (<see cref="MapChanged"/> of <see cref="MapLayer.Heights"/>).
@@ -83,9 +89,8 @@ public interface IStreetSource
 /// <item><description>A street draws by the look of its kind (<see cref="StreetLooks"/>, <c>visuals/streets.xml</c>; by its
 /// number through the match's kinds, <see cref="StreetLookTable"/>): the base game's land street (type 0) with
 /// <c>texture0</c>/<c>normal0</c>, the upgraded one (type 1) with set 1, the water street (type 2) as buoys, the sea street
-/// (type 3) not at all; a kind without a look with the document's default. The upgrade only moves the street to its
-/// kind's upgrade, the kind-1 list for the base game's (<c>StreetRenderer::PromoteStreetToKind1</c> S 006c39f0), with no
-/// transition.</description></item>
+/// (type 3) not at all; a kind without a look with the document's default. An upgrade switches to the announced type's
+/// look without a transition (<c>StreetRenderer::PromoteStreetToKind1</c> S 006c39f0 for the base game).</description></item>
 /// <item><description>A flag node, and so a crossing, exists only where a land, upgraded or water street ends [known:
 /// <c>CreateFlagNode</c> S 0069ecc0 is called only by <c>StreetSet::AttachFlagNodes</c> S 0069eeb0, whose only caller is
 /// <c>AddStreetFromRoute</c> S 0069f570 (a route of fewer than 2 tiles returns early), whose only caller is
@@ -94,7 +99,7 @@ public interface IStreetSource
 /// than 3 (the sea street) with valid end flags]; it goes with its last
 /// street (<c>DetachFlagNodes</c> S 0069e880). A lone flag, and a harbour flag reached only by its sea routes, has none;
 /// the flag models have no ground piece of their own (<c>Scene::OnFlagCreated</c> S 00682ca0). A crossing becomes kind 1
-/// (drawn paved) when one of its streets is upgraded (<c>StreetSet::PromoteStreetToKind1</c> S 0067f1a0) and stays so; one
+/// (drawn paved) when a street upgrades to a paved look (<c>StreetSet::PromoteStreetToKind1</c> S 0067f1a0) and stays so; one
 /// made by an upgraded street stays plain in the original (<c>AttachFlagNodes</c> registers the node before attaching the
 /// street, <c>RegisterCrossing</c> S 006c3160), or turns kind 1 at once with the look setting
 /// <see cref="RenderSettings.StreetCrossings"/> <see cref="StreetCrossingMode.Paved"/> (the nodes and their kinds:
@@ -315,24 +320,24 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         var rc = renderer.Context;
         gfx = map.Settings.Street;
         var lookDocument = StreetLooks.Of(rc);
-        log.AddRange(lookDocument.Problems);
-        looks = new StreetLookTable(lookDocument, map.StreetKinds, log.Add);
+        foreach (string p in lookDocument.Problems) Note(p);
+        looks = new StreetLookTable(lookDocument, map.StreetKinds, Note);
         heightMode = map.Geometry.HeightMode;
         lod = map.Geometry.Lod;
         nodes.SetLook(renderer.Settings.StreetCrossings, null);
         Root = new Node3D { Name = "Streets" };
         renderer.AddChild(Root);
         if (gfx is null || gfx.NumSegments < 1 || gfx.Width <= 0)
-            log.Add("graphics.xml: no usable <Street>: streets are not drawn");
+            Note("graphics.xml: no usable <Street>: streets are not drawn");
         else
         {
             var shaderMap = ShaderMap.Of(rc);
             var path = gfx.Shader is { } fx ? shaderMap.Find(fx, null)?.ShaderFor(ObjectPass.Blend) : null;
             Shader? shader = null;
-            if (path is null) log.Add($"shaders/fx-map.xml: no blended shader for {gfx.Shader ?? "<Street shader>"}: streets are not drawn");
+            if (path is null) Note($"shaders/fx-map.xml: no blended shader for {gfx.Shader ?? "<Street shader>"}: streets are not drawn");
             else
                 try { shader = rc.Assets.Load<Shader>(path, Sadk.Engine.Assets.AssetKinds.Shader); }
-                catch (Sadk.Engine.Assets.AssetLoadException x) { log.Add($"{path}: {x.Message}"); }
+                catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{path}: {x.Message}"); }
             stripShader = shader;
             if (shader is not null)
             {
@@ -346,9 +351,25 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
                 materials[3] = Material(rc, shader, gfx.CrossingTexture1, gfx.CrossingNormal1, PassPriority + 2);
             }
             LoadBuoy(rc, shaderMap);
+            WarmLooks(renderer.Warmup, map.Geometry);
         }
         // a source may add another while it connects: the list is walked by index
         for (int i = 0; i < sources.Count; i++) sources[i].Connection ??= sources[i].Source.Connect(this);
+    }
+
+    // the strips, the crossings and the door paths are one shader over one vertex format, the buoy is another: a street laid
+    // on a map without one then builds no pipelines in play (PipelineWarmup). The strip is a short one of the map's first cells
+    void WarmLooks(PipelineWarmup warmup, MapGeometry g)
+    {
+        if (materials.FirstOrDefault(m => m is not null) is { } strip)
+        {
+            var points = new[] { g.CellCenter(new MapPos(0, 0)), g.CellCenter(new MapPos(1, 0)) };
+            var data = StreetMesher.Strip(new RouteSpline(points, [Vector3.Up, Vector3.Up]), gfx!.NumSegments, gfx.Width, gfx.TexStretch, false, false,
+                g.HeightSampler);
+            if (!data.IsEmpty) warmup.Add(MeshOf(FollowLevels(data, g, g.Lod), strip), RenderLayers.Terrain, batched: false);
+            data.Return();
+        }
+        if (buoyMesh is not null && buoyMaterial is not null) warmup.Add(buoyMesh, RenderLayers.Terrain, batched: true, [buoyMaterial]);
     }
 
     /// <summary>
@@ -360,12 +381,19 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     /// </summary>
     public static int PassPriority => DrawOrder.Streets;
 
+    // a problem for the report and for the game's log
+    void Note(string line)
+    {
+        log.Add(line);
+        renderer?.Context.LogProblems(line);
+    }
+
     ShaderMaterial? Material(Sadk.Presentation.Rendering.RenderContext rc, Shader shader, string? texture, string? normal, int priority)
     {
         var tex = rc.Texture(texture);
         if (tex is null)
         {
-            log.Add($"street texture {texture ?? "(none)"} missing: not drawn");
+            Note($"street texture {texture ?? "(none)"} missing: not drawn");
             return null;
         }
         var m = new ShaderMaterial { Shader = shader, RenderPriority = priority };
@@ -373,7 +401,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         var n = rc.Texture(normal);
         m.SetShaderParameter("has_normal", n is not null);
         if (n is not null) m.SetShaderParameter("normal_tex", n);
-        else log.Add($"street normal map {normal ?? "(none)"} missing: drawn flat");
+        else Note($"street normal map {normal ?? "(none)"} missing: drawn flat");
         mapped.Add((m, texture));
         ApplyMaterialMaps(rc, m, texture);
         return m;
@@ -401,20 +429,20 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     void LoadBuoy(Sadk.Presentation.Rendering.RenderContext rc, ShaderMap shaderMap)
     {
         var path = gfx?.Shader is { } fx ? shaderMap.Find(fx, "buoy")?.ShaderFor(ObjectPass.Blend) : null;
-        if (path is null) { log.Add("shaders/fx-map.xml: no buoy shader for the street shader: water streets are not drawn"); return; }
+        if (path is null) { Note("shaders/fx-map.xml: no buoy shader for the street shader: water streets are not drawn"); return; }
         Shader shader;
         try { shader = rc.Assets.Load<Shader>(path, Sadk.Engine.Assets.AssetKinds.Shader); }
-        catch (Sadk.Engine.Assets.AssetLoadException x) { log.Add($"{path}: {x.Message}"); return; }
-        if (rc.Texture(gfx!.BuoyTexture) is not { } texture) { log.Add($"buoy texture {gfx.BuoyTexture ?? "(none)"} missing: water streets are not drawn"); return; }
-        if (rc.Find(BuoyModel, Sadk.Engine.Assets.AssetKinds.Model) is not { } entry) { log.Add($"{BuoyModel}: not found: water streets are not drawn"); return; }
+        catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{path}: {x.Message}"); return; }
+        if (rc.Texture(gfx!.BuoyTexture) is not { } texture) { Note($"buoy texture {gfx.BuoyTexture ?? "(none)"} missing: water streets are not drawn"); return; }
+        if (rc.Find(BuoyModel, Sadk.Engine.Assets.AssetKinds.Model) is not { } entry) { Note($"{BuoyModel}: not found: water streets are not drawn"); return; }
         try
         {
             if (rc.Assets.Load<object>(entry.Path, Sadk.Engine.Assets.AssetKinds.Model) is Sadk.Presentation.Assets.ModelAsset m
                 && m.Data.Meshes.FirstOrDefault() is { } first && m.Meshes.TryGetValue(first.Name, out var mesh))
                 buoyMesh = mesh;
-            else log.Add($"{entry.Path}: no mesh: water streets are not drawn");
+            else Note($"{entry.Path}: no mesh: water streets are not drawn");
         }
-        catch (Sadk.Engine.Assets.AssetLoadException x) { log.Add($"{entry.Path}: {x.Message}"); return; }
+        catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{entry.Path}: {x.Message}"); return; }
         buoyMaterial = new ShaderMaterial { Shader = shader, RenderPriority = PassPriority + 5 };
         buoyMaterial.SetShaderParameter("albedo_tex", texture);
     }
@@ -611,12 +639,28 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
 
     public void Upgrade(long id)
     {
+        if (streets.TryGetValue(id, out var r)) Upgrade(id, looks?.UpgradeOf(r.Spawn.Type) ?? StreetType.Upgraded);
+    }
+
+    public void Upgrade(long id, StreetType type)
+    {
         if (!streets.TryGetValue(id, out var r)) return;
-        r.Spawn = r.Spawn with { Type = looks?.UpgradeOf(r.Spawn.Type) ?? StreetType.Upgraded };
+        var look = LookOf(type);
+        if (!look.Drawn)
+        {
+            Remove(id);
+            return;
+        }
+        bool waterChanged = LookOf(r.Spawn.Type).AtSeaLevel != look.AtSeaLevel;
+        r.Spawn = r.Spawn with { Type = type };
         Rebuild(r);
-        // StreetSet::PromoteStreetToKind1 S 0067f1a0: both flag nodes become kind-1 crossings
+        // StreetSet::PromoteStreetToKind1 S 0067f1a0: with a paved look both flag nodes become kind-1 crossings
         changedKinds.Clear();
-        nodes.Upgrade(id, changedKinds);
+        nodes.Upgrade(id, changedKinds, look.Paved);
+        // a crossing's mesh also depends on which of its streets are water (WaterDirections)
+        if (waterChanged)
+            foreach (var end in new[] { r.Spawn.Path[0], r.Spawn.Path[^1] })
+                if (!changedKinds.Contains(end)) changedKinds.Add(end);
         foreach (var cell in changedKinds) RebuildCrossing(cell);
     }
 

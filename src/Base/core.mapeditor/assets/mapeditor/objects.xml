@@ -19,7 +19,11 @@
      editor's Desert (the maintainer, 2026-12-11).
 
      Obsolete: entries the object list does not offer and an import (File, Import DnG map) leaves off the map, by registry kind and
-     key; a map that has one keeps it, and the tools still pick and remove it. A mod's <Obsolete remove="true"/> offers one again. -->
+     key; a map that has one keeps it, and the tools still pick and remove it. A mod's <Obsolete remove="true"/> offers one again.
+
+     Families: the types that are one thing facing different ways (docs/remake/map-editor.md §3.4). The Original format keeps no
+     object's direction, so a part of such a map put down turned or mirrored takes the type of the family that faces the new way;
+     which way each faces is read off its model. -->
 <Objects>
   <Resources>
     <Good key="gold" colour="#e8c21e"/>
@@ -36,6 +40,23 @@
        buildable ground (GoDigging::PlaceResourceSignAndNotify S 0077b2f0, the good the rules find there); placed in a map it marks
        nothing (the maintainer's tester, 2026-12-13: "Water sign is obsolete") -->
   <Obsolete kind="doodad" key="doodad_waterSign"/>
+
+  <!-- doodads.lua "FINGERPOST": E, SE, S, SW, W, NW, N, NE -->
+  <Family kind="doodad">
+    <Type key="doodad_fingerpost_0"/>
+    <Type key="doodad_fingerpost_1"/>
+    <Type key="doodad_fingerpost_2"/>
+    <Type key="doodad_fingerpost_3"/>
+    <Type key="doodad_fingerpost_4"/>
+    <Type key="doodad_fingerpost_5"/>
+    <Type key="doodad_fingerpost_6"/>
+    <Type key="doodad_fingerpost_7"/>
+  </Family>
+
+  <!-- duck_shader.fx: a duck swims in a circle whose centre lies 4.5 to the right of its place (90°), so what a mirror turns over is
+       the circle, not the mesh; it swims the same way round there -->
+  <Front kind="doodad" key="doodad_duck_00" degrees="90"/>
+  <Front kind="doodad" key="doodad_duck_01" degrees="90"/>
 
   <Biome id="meadow" text="!core.mapeditor.biome.meadow" default="true"/>
   <Biome id="highland" text="!core.mapeditor.biome.highland" default="true">

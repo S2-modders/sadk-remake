@@ -65,12 +65,6 @@ internal sealed partial class PictureStudio : SubViewport
     bool drawn;
     int idle;
 
-    /// <summary>
-    /// The frames without anything to draw after which the studio lets its visuals go (their meshes are copies of the models'):
-    /// built again for the next picture.
-    /// </summary>
-    public static int IdleFrames { get; set; } = 300;
-
     public PictureStudio() { }
 
     /// <param name="c">the editor</param>
@@ -125,7 +119,7 @@ internal sealed partial class PictureStudio : SubViewport
         var subjects = take(Columns * Rows);
         if (subjects.Count == 0)
         {
-            if (visuals is not null && ++idle >= IdleFrames)
+            if (visuals is not null && ++idle >= c.PictureIdleFrames)
             {
                 visuals.Free();
                 visuals = null;
@@ -153,6 +147,9 @@ internal sealed partial class PictureStudio : SubViewport
         {
             if (image.IsCompressed()) image.Decompress();
             if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
+            var pixels = image.GetData();
+            PictureFraming.LightAlone(pixels);
+            image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, pixels);
         }
         foreach (var (subject, cell, from) in drawing)
             done(subject, image?.GetRegion(new Rect2I(cell % Columns * side, cell / Columns * side, side, side)), from);
@@ -252,7 +249,7 @@ internal sealed partial class PictureStudio : SubViewport
 }
 
 /// <summary>
-/// How the object list's studio frames a subject (<see cref="PictureStudio"/>).
+/// How the object list's studio frames a subject and reads its picture (<see cref="PictureStudio"/>).
 /// </summary>
 public static class PictureFraming
 {
@@ -278,5 +275,21 @@ public static class PictureFraming
         float s = fill / Math.Max(Math.Max(x1 - x0, y1 - y0), 0.001f);
         var middle = right * ((x0 + x1) / 2) + up * ((y0 + y1) / 2) + forward * ((z0 + z1) / 2);
         return new Transform3D(turn.Scaled(new Vector3(s, s, s)), centre - middle * s);
+    }
+
+    /// <summary>
+    /// Gives pixels of added light alone (a fog sheet's) the alpha a picture shows them by: an additive object adds its colour to
+    /// the clear target and leaves its alpha at 0. Four bytes a pixel.
+    /// </summary>
+    public static void LightAlone(Span<byte> rgba)
+    {
+        for (int i = 0; i + 3 < rgba.Length; i += 4)
+        {
+            if (rgba[i + 3] != 0) continue;
+            int light = Math.Max(rgba[i], Math.Max(rgba[i + 1], rgba[i + 2]));
+            if (light == 0) continue;
+            for (int c = 0; c < 3; c++) rgba[i + c] = (byte)(rgba[i + c] * 255 / light);
+            rgba[i + 3] = (byte)light;
+        }
     }
 }

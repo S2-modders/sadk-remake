@@ -20,8 +20,8 @@ public sealed class MinMaxCellIterator
     internal void Init(int width, int height)
     {
         X = Y = 0;
-        LimitX = (width + 15) / 16;
-        LimitY = (height + 15) / 16;
+        LimitX = (width + GridPos.CellSize - 1) / GridPos.CellSize;
+        LimitY = (height + GridPos.CellSize - 1) / GridPos.CellSize;
     }
 
     /// <summary>
@@ -223,7 +223,7 @@ public sealed partial class CellSystem
     public bool AnyCornerOwned(GridPos pos)
     {
         var map = Player.Map;
-        int x0 = pos.X * 16, y0 = pos.Y * 16, x1 = x0 + 16, y1 = y0 + 16, me = Player.GamePlayer.Index;
+        int x0 = pos.CellCorner.X, y0 = pos.CellCorner.Y, x1 = x0 + GridPos.CellSize, y1 = y0 + GridPos.CellSize, me = Player.GamePlayer.Index;
         bool Owned(int x, int y) => map.InMap(new MapPos(x, y)) && map.TerritoryAt(new MapPos(x, y)) == me;
         return Owned(x0, y0) || Owned(x1, y1) || Owned(x0, y1) || Owned(x1, y0);
     }
@@ -257,8 +257,9 @@ public sealed partial class CellSystem
         var map = Player.Map;
         if (!map.InMap(reference)) return MapPos.None;
         int region = map.ContinentAt(reference), me = Player.GamePlayer.Index, w = map.Width, h = map.Height;
-        int x0 = Math.Clamp(pos.X * 16, 0, w - 1), y0 = Math.Clamp(pos.Y * 16, 0, h - 1);
-        int x1 = Math.Clamp(pos.X * 16 + 16, 0, w - 1), y1 = Math.Clamp(pos.Y * 16 + 16, 0, h - 1);
+        var corner = pos.CellCorner;
+        int x0 = Math.Clamp(corner.X, 0, w - 1), y0 = Math.Clamp(corner.Y, 0, h - 1);
+        int x1 = Math.Clamp(corner.X + GridPos.CellSize, 0, w - 1), y1 = Math.Clamp(corner.Y + GridPos.CellSize, 0, h - 1);
         bool Hit(int x, int y)
         {
             var c = new MapPos(x, y);

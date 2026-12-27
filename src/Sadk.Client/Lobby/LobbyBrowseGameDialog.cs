@@ -72,6 +72,9 @@ public sealed partial class LobbyBrowseGameDialog : Control
 
         gameSettingsLabel = LobbyDialogHelper.AttachTextBlock(dialog, "GameSettings", bodySize);
         playerListLabel = LobbyDialogHelper.AttachTextBlock(dialog, "PlayerList", bodySize);
+        // a line per player a room can have, which is what the box holds (patches/lobby-players.xml): the names are another
+        // machine's text, and more of them, or one that wraps, would run out over the dialog
+        if (playerListLabel is not null) playerListLabel.MaxLinesVisible = Sadk.Session.Net.SessionDescription.MaxSlots;
 
         if (gameList is not null)
         {
@@ -87,11 +90,11 @@ public sealed partial class LobbyBrowseGameDialog : Control
         if (joinButton is not null) joinButton.Pressed += TriggerJoin;
         if (createButton is not null) createButton.Pressed += () => CreateRequested?.Invoke();
 
-        // Status line between containerJoin (bottom y=440) and bottom buttons (y≈476).
+        // Status line between containerJoin (its bottom 96 above the dialog's) and the bottom buttons (60 above it).
         statusLabel = new Label
         {
             Name = "Status",
-            Position = new Vector2(36, 448),
+            Position = new Vector2(36, dialog.Size.Y - 88),
             Size = new Vector2(Math.Max(100, dialog.Size.X - 72), 22),
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Pass,
@@ -236,19 +239,10 @@ public sealed partial class LobbyBrowseGameDialog : Control
             prot.Visible = g.PasswordRequired;
         if (row.FindChild("RankedGame", true, false) is Control ranked)
             ranked.Visible = g.Hardcore;
-        SetRowLabel(row, "GameName", g.Name, localize: false);
-        SetRowLabel(row, "PlayerCount", $"{g.Occupied}/{g.MaxPlayers}", localize: false);
-        SetRowLabel(row, "MapName", g.MapName, localize: true);
-        SetRowLabel(row, "GameType", g.Category, localize: true);
-    }
-
-    static void SetRowLabel(Control row, string childName, string value, bool localize)
-    {
-        if (row.FindChild(childName, true, false) is not Control c) return;
-        Label? lbl = c as Label ?? c.FindChild("Text", false, false) as Label;
-        if (lbl is null) return;
-        lbl.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        lbl.Text = localize ? Locale.Localize(value) : value;
+        LobbyDialogHelper.SetRowLabel(row, "GameName", g.Name, localize: false);
+        LobbyDialogHelper.SetRowLabel(row, "PlayerCount", $"{g.Occupied}/{g.MaxPlayers}", localize: false);
+        LobbyDialogHelper.SetRowLabel(row, "MapName", g.MapName, localize: true);
+        LobbyDialogHelper.SetRowLabel(row, "GameType", g.Category, localize: true);
     }
 
     static string Lookup(string[] keys, int index) =>

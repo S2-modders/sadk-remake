@@ -2,6 +2,7 @@ using Core.MapEditor;
 using Core.MapEditor.Objects;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Mods;
+using Sadk.Tests.Simulation;
 using Xunit;
 
 namespace Sadk.Tests.MapEditor;
@@ -135,4 +136,36 @@ public sealed class ToolChoicesTests
         Assert.True(back.Deposits);
         Assert.Equal(["doodad_stones_0", "tree_02"], back.Skipped.Order(StringComparer.Ordinal));
     }
+
+    /// <summary>
+    /// What core.mapeditor's modes were last set to belongs to the open editor (<see cref="EditorContext.Choices"/>): another editor
+    /// open beside it does not see it, the next one gets it from the profile.
+    /// </summary>
+    [Fact]
+    public void TheModesChoicesBelongToTheOpenEditor()
+    {
+        if (!MatchKit.Available) return;
+        using var scope = new RegistrySet("test");
+        using var used = RegistrySet.Use(scope);
+        new MapEditorMod().RegisterEntries(scope.For("core.mapeditor"));
+        var session = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
+        var settings = Declared();
+        EditorContext Open() => EditorKit.Context(session, new ModContext
+        {
+            Manifest = null!, Log = null!, Harmony = null!, Vfs = MatchKit.Vfs, Settings = settings, Intents = null!,
+        });
+        var (one, beside) = (Open(), Open());
+        var c = one.Choices;
+        Assert.Equal((false, false, 6, false, 0, 0), (c.FillTexture, c.CopySelection, c.RotatePlayers, c.RemoveCliffs, c.CliffEraseRadius, c.BrushesWithout.Count));
+        (c.FillTexture, c.CopySelection, c.RotatePlayers, c.RemoveCliffs, c.CliffEraseRadius) = (true, true, 3, true, 7);
+        c.BrushesWithout.Add(DoodadSectionId);
+        var b = beside.Choices;
+        Assert.Equal((false, false, 6, false, 0, 0), (b.FillTexture, b.CopySelection, b.RotatePlayers, b.RemoveCliffs, b.CliffEraseRadius, b.BrushesWithout.Count));
+        one.Memory.Flush();
+        var next = Open().Choices;
+        Assert.Equal((true, true, 3, true, 7), (next.FillTexture, next.CopySelection, next.RotatePlayers, next.RemoveCliffs, next.CliffEraseRadius));
+        Assert.Equal([DoodadSectionId], next.BrushesWithout);
+    }
+
+    const string DoodadSectionId = "core.mapeditor.objects.doodads";
 }

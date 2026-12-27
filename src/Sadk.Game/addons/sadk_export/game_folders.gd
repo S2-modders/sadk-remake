@@ -212,7 +212,7 @@ func _godot_licences() -> String:
 ## A mod project as a source mod in mods (src/Sdk/README.md "Source mods"): mod.xml with its built simulation assembly
 ## (<Simulation>bin/….dll) as <SimulationSources>src/ and its built client assembly (<Client>bin/<name>.dll, the code in the
 ## project's Client/) as <ClientSources name="<name>">src/Client/; every .cs file below src/ (folders kept), the data as it is; no
-## project files, bin/ or obj/. Returns the mod's id, or "" with the problem added.
+## project files, bin/ or obj/. A mod of data alone comes out as it is. Returns the mod's id, or "" with the problem added.
 func _source_mod(project: String, mods: String, problems: PackedStringArray) -> String:
 	var manifest := project.path_join("mod.xml")
 	if not FileAccess.file_exists(manifest):
@@ -236,7 +236,7 @@ func _source_mod(project: String, mods: String, problems: PackedStringArray) -> 
 	var id := found.get_string(1)
 	var target := mods.path_join(id)
 	_delete(target)
-	DirAccess.make_dir_recursive_absolute(target.path_join("src"))
+	DirAccess.make_dir_recursive_absolute(target)
 	xml = RegEx.create_from_string("<Simulation>bin/[^<]*\\.dll</Simulation>").sub(xml, "<SimulationSources>src/</SimulationSources>", true)
 	xml = RegEx.create_from_string("<Client>bin/([^<]*)\\.dll</Client>").sub(xml, "<ClientSources name=\"$1\">src/Client/</ClientSources>", true)
 	var out := FileAccess.open(target.path_join("mod.xml"), FileAccess.WRITE)

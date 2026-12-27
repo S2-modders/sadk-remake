@@ -29,10 +29,11 @@ public sealed class SimLeftoverAllocationTests
         int count = cache.Count(3, 1);
         cache.Clear(3, 1);
         Assert.Equal(0, cache.Count(3, 1));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Fill();
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            cache.Clear(3, 1);
+            Fill();
+        }));
         Assert.Equal(count, cache.Count(3, 1));
         Assert.True(cache.TryGet(3, 1, 7 * 40, 11 * 60, out int cost) && cost == 100);
         cache.ClearAll();
@@ -71,9 +72,9 @@ public sealed class SimLeftoverAllocationTests
         }
         Assert.True(yes > 0 && no > 0, $"{yes} affordable, {no} not");
         var player = players[0];
-        player.StockHasCost(types[0], 1);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        foreach (var t in types) player.StockHasCost(t, 2);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            foreach (var t in types) player.StockHasCost(t, 2);
+        }));
     }
 }

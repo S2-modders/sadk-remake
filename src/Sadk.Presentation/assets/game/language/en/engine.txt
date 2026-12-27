@@ -2,6 +2,10 @@
 !engine.language.name	English
 // who translated the original game's texts into this language (shown under the language on the options screen)
 !engine.language.credit	The original game's texts: English fan translation by KonradAr (moddb.com/games/the-settlers-rise-of-cultures/downloads/english-fan-translation-sadk)
+// a language that lacks some of the installation's language: its entry in the list, and what it lacks
+!engine.language.partial	{0}, partial
+!engine.language.partial.texts	{0} of {1} texts are missing and show in the installation's language ({2}).
+!engine.language.partial.voices	The voices are the installation's ({0}).
 // the options screen (engine.options)
 !engine.options	Settings
 !engine.options.tab.display	Display
@@ -287,6 +291,8 @@
 !engine.mods.simulation	changes the simulation
 !engine.mods.patches	Harmony patches: {0}, {1} of them on simulation code
 !engine.mods.patchsimmod	patches simulation code without a simulation part, so it counts as a simulation mod
+!engine.mods.warnings	compiler warnings: {0}, for its author
+!engine.mods.morewarnings	and {0} more, in the log
 !engine.mods.ondefault	on by default
 !engine.mods.lingering	still in memory until a restart: {0}
 !engine.mods.notunloaded	could not be unloaded, a restart removes them: {0}

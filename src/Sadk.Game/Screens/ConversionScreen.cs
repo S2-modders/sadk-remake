@@ -19,6 +19,7 @@ public partial class ConversionScreen : StartPage
     readonly ItemList failures = new() { ThemeTypeVariation = ThemeVariations.StartList, CustomMinimumSize = new Vector2(0, 120), Visible = false };
     readonly System.Diagnostics.Stopwatch clock = new();
     bool finished;
+    int shownSeconds = -1;
 
     public ConversionScreen() { }
 
@@ -40,7 +41,12 @@ public partial class ConversionScreen : StartPage
     public override void _Process(double delta)
     {
         if (!clock.IsRunning || finished) return;
+        int seconds = (int)clock.Elapsed.TotalSeconds;
+        if (seconds == shownSeconds) return;
+        shownSeconds = seconds;
+#pragma warning disable SADK1007 // once a second, when the time shown is another
         time.Text = Locale.Format("!engine.conversion.elapsed", Duration(clock.Elapsed));
+#pragma warning restore SADK1007
     }
 
     /// <summary>

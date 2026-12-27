@@ -57,7 +57,8 @@ public sealed partial class ComputerPlayerSystem : SimSystem, INewPlayerHandler,
     public bool Initialized { get; private set; }
 
     public AiData Data => data ??= new AiData(World.Registry,
-        World.Rules.TryGet<Economy.IAiBuildingRoleRule>(out var roles) ? roles : Economy.CoreGameAiBuildingRole.Instance);
+        World.Rules.TryGet<Economy.IAiBuildingRoleRule>(out var roles) ? roles : Economy.CoreGameAiBuildingRole.Instance,
+        World.TryGetSystem<VillageSystem>(out var village) ? village : null);
 
     public MapSystem Map => World.System<MapSystem>();
 

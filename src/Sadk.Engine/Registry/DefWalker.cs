@@ -3,6 +3,7 @@ using System.Collections;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using Sadk.Engine.Content;
 
 namespace Sadk.Engine.Registry;
 
@@ -254,7 +255,7 @@ internal sealed class DefWalker
     /// <summary>
     /// Copies <c>from</c>'s walked members into <c>to</c>, an instance of <c>from</c>'s type or of a subclass: a collection's
     /// items replace the target's, a member with a public setter gets a copy of the value, a get-only section or collection
-    /// is filled in place.
+    /// is filled in place. A slot use also keeps where it was written (<see cref="SlotUse.Source"/>), which is not walked.
     /// </summary>
     public void CopyInto(object from, object to) => CopyInto(from, to, 0);
 
@@ -275,6 +276,7 @@ internal sealed class DefWalker
             foreach (var (key, v) in items) targetMap.SetItem(key, v);
             return;
         }
+        if (from is SlotUse written && to is SlotUse use) use.WrittenWhere(written);
         foreach (var m in MembersOf(from.GetType()))
         {
             var v = m.Property.GetValue(from);

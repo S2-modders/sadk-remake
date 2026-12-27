@@ -33,6 +33,14 @@ public interface IEffectHandle
     /// Places and turns the effect in its owner's space.
     /// </summary>
     void TurnTo(Transform3D at);
+
+    /// <summary>
+    /// Leaves the effect where it is in the world while the node it was started under moves on: a building's buff stays on
+    /// its ground while the demolished building sinks. It still hides and ends with that node. A service that does not know it
+    /// lets the effect move with the node.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    void Anchor() { }
 }
 
 /// <summary>
@@ -46,4 +54,11 @@ public interface IMovieHandle
     /// Whether the movie has played to its end.
     /// </summary>
     bool Done { get; }
+
+    /// <summary>
+    /// Shows or hides what the movie runs (<c>EffectList::SetVisible</c> S 006c66d0): a figure's or a ship's movie hides with it
+    /// while the viewing player has not explored where it stands. A hidden movie runs on unseen.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    void SetShown(bool shown) { }
 }

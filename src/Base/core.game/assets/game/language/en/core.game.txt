@@ -134,6 +134,7 @@
 !core.game.room.otherbuild	The host plays another build of the game.
 !core.game.room.reopens	The host opens the room again on a map with other mods. Join it again.
 !core.game.room.gone	The room is not open any more.
+!core.game.room.chat.help	Press Enter to write to everyone in the room. There are no private messages (/w) here.
 !core.game.room.fetchmap	The map "{0}" is not on this computer in the host's version: it comes from the host.
 !core.game.room.fetchmods	The host plays with mods that are not on this computer: {0}. They come from the host.
 !core.game.room.fetching	Receiving {0} from the host: {1} %
@@ -147,6 +148,10 @@
 !core.game.net.newhost	now hosts the match.
 !core.game.net.load	Load
 !core.game.net.loadrefused	The save does not fit this match: it needs the same map and the same human players in the same places.
+!core.game.net.end.lost	The connection to the host was lost.
+!core.game.net.end.unreachable	The host could not be reached.
+!core.game.net.end.refused	The host lets nobody in any more: the match has begun, or the game is not open to you.
+!core.game.net.end.closed	The host closed the connection.
 !core.game.net.way.lan	own network
 !core.game.net.way.direct	direct
 !core.game.net.way.punched	punched through
@@ -156,7 +161,7 @@
 !core.game.multiplayer.callsign	Callsign
 !core.game.multiplayer.callsign.tip	The name you play under in network games.
 !core.game.multiplayer.port	Host port
-!core.game.multiplayer.port.tip	The TCP port the games you host listen on (5479 unless you change it). Players from outside your network need this port forwarded to your computer.
+!core.game.multiplayer.port.tip	The UDP port the games you host listen on (5479 unless you change it). Players of a lobby game usually reach it without your help; for players who join a LAN game from outside your network, your router must forward this UDP port to your computer.
 !core.game.multiplayer.public	Public LAN game
 !core.game.multiplayer.public.tip	Make LAN game public. On: a LAN game you host also takes players from outside your local network; they join with your IP and port. Off: only players of your local network can join.
 !core.game.multiplayer.tip	Play with others: online in the lobby, or with the games hosted on your local network.
@@ -180,6 +185,23 @@
 !core.game.lobby.loadsave.failed	The save does not read: {0}
 !core.game.lobby.loadsave.refused	The save cannot start this room (no human player, or more players than the room has slots)
 !core.game.lobby.savetip	Save {0} on {1}; {2} computer players come with it. A human of the save nobody takes becomes a computer player.
+!core.game.lobby.server.invalid	This is no server address: use host or host:port, e.g. 127.0.0.1:7070.
+!core.game.lobby.server.missing	Enter a server address (host:port).
+!core.game.lobby.name.missing	Enter a user name.
+!core.game.lobby.norecovery	This server cannot restore an account.
+!core.game.lobby.loggedin	Logged in as {0} (ID {1}).
+!core.game.lobby.end.unreachable	The lobby server does not answer.
+!core.game.lobby.end.closed	The connection to the lobby server has ended.
+!core.game.lobby.end.version	The lobby server does not take this version of the game.
+!core.game.lobby.end.answer	The lobby server gave an answer the login cannot use.
+!core.game.lobby.noaddress	This game has no address to reach it.
+!core.game.lobby.roomopen	The room is open (number {0} in the lobby).
+!core.game.lobby.notregistered	The lobby did not take the game: {0} (error {1}).
+!core.game.lobby.starting	All players are ready: the match starts …
+!core.game.lobby.referee.registering	The match is registered with the referee …
+!core.game.lobby.referee.nologin	The referee did not accept the login.
+!core.game.lobby.referee.ended	The room ended before the match began.
+!core.game.lobby.referee.refused	The referee refused the match: {0}
 !core.game.components	REALM
 !core.game.components.tip	What the mods keep of your realm
 !core.game.components.player	Your realm

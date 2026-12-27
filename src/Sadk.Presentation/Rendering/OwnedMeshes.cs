@@ -25,6 +25,7 @@ public static class OwnedMeshes
     {
         var old = node.Mesh;
         node.Mesh = mesh;
+        Diagnostics.LookTrace.Changed(node);
         if (old is not null && old != mesh) old.Dispose();
     }
 
@@ -36,6 +37,7 @@ public static class OwnedMeshes
     {
         var old = node.Multimesh;
         node.Multimesh = multimesh;
+        Diagnostics.LookTrace.Changed(node);
         if (old is not null && old != multimesh) old.Dispose();
     }
 

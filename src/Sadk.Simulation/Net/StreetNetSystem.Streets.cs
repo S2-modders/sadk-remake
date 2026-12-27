@@ -368,6 +368,23 @@ public sealed partial class StreetNetSystem
     }
 
     /// <summary>
+    /// A land street from the player's flag on one cell to another (<c>menu.createStreet</c> S 005dada0): a street planner of its own
+    /// (<c>StreetPlanner::Start</c>), <c>BuildStreet</c> at the first cell, <c>ExtendTo</c> the second (the street search, no random
+    /// draw), the path taken out (which cancels the planner's street), then <see cref="BuildStreet"/> with the land type, which
+    /// builds nothing for a path that does not end on a flag or a possible split.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public Street? BuildStreetTo(int player, MapPos from, MapPos to)
+    {
+        var planner = new StreetPlanner(this, player);
+        planner.BuildStreet(from, StreetType.Land);
+        planner.ExtendTo(to);
+        var street = BuildStreet(player, planner.TakePath(), StreetType.Land);
+        planner.Cancel();
+        return street;
+    }
+
+    /// <summary>
     /// <c>NNet::System::BuildStreet(player, path, type)</c> S 00666d00. Steps: (1) a flag of the player on <c>path[0]</c>, else
     /// null; a map-update batch from here on; (2) the street with <c>path[0]</c> (its id drawn before anything below); (3) a
     /// flag placed on the last cell when it may split a street there; (4) the last cell must hold a flag of the player other

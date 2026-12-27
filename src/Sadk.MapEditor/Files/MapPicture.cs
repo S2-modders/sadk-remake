@@ -60,6 +60,7 @@ internal sealed partial class MapPicture : SubViewport
             CullMask = RenderLayers.Overview | RenderLayers.MirrorSun | RenderLayers.OverviewMarker | (overlays ? RenderLayers.Overlays : 0),
         };
         AddChild(camera);
+        if (overlays && renderer.Display is not null) AddChild(new MarkLabels(() => camera));
     }
 
     /// <summary>
@@ -89,8 +90,12 @@ internal sealed partial class MapPicture : SubViewport
                 stage = 1;
                 return;
             case 1:
-                RenderTargetUpdateMode = UpdateMode.Once;
+                renderer.DrawOnce(this, camera);
                 stage = 2;
+                return;
+            case 2:
+                // (the renderer's frame may have been before this node's: drawn with the next one)
+                stage = 3;
                 return;
             default:
                 renderer.Services.Get<IObjectPlaces>()?.ReleaseAll();

@@ -1,5 +1,6 @@
 using Core.Game.Rendering.Objects;
 using Godot;
+using Sadk.Presentation.Diagnostics;
 
 namespace Core.Game.Rendering.Characters;
 
@@ -169,6 +170,7 @@ public sealed class CharacterBatch
         if (!instance.IsValid)
         {
             instance = RenderingServer.InstanceCreate2(multimesh, scenario);
+            if (LookTrace.On) LookTrace.Note("characters", Mesh.ResourceName, LookSurface.Of(Mesh));
             RenderingServer.InstanceSetLayerMask(instance, RenderLayers.Characters);
             RenderingServer.InstanceGeometrySetCastShadowsSetting(instance, RenderingServer.ShadowCastingSetting.On);
             if (fogHidden) RenderingServer.InstanceSetVisible(instance, false);

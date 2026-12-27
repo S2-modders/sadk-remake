@@ -54,6 +54,20 @@ public sealed class DropDownRulesTests
     }
 
     [Fact]
+    public void AListIsAsWideAsItsLongestTextAndStaysOnTheScreen()
+    {
+        // a text that fits leaves the list as it was, also where it stands past the screen's edge
+        Assert.Equal((300f, 108f), DropDownRules.Across(at: 300, row: 108, text: 90, screenLeft: 0, screenRight: 1024));
+        Assert.Equal((980f, 108f), DropDownRules.Across(980, 108, 90, 0, 1024));
+        Assert.Equal((300f, 176f), DropDownRules.Across(300, 108, 175.4f, 0, 1024));
+        // it would pass the screen's right: moved left
+        Assert.Equal((848f, 176f), DropDownRules.Across(900, 108, 176, 0, 1024));
+        // wider than the screen: the screen's width from its left
+        Assert.Equal((0f, 1024f), DropDownRules.Across(900, 108, 2000, 0, 1024));
+        Assert.Equal((-200f, 1024f), DropDownRules.Across(700, 108, 2000, -200, 824));
+    }
+
+    [Fact]
     public void TheWheelStepsAScrolledListAndAClickChoosesTheShownRowsEntry()
     {
         var scroll = new SliderExState();

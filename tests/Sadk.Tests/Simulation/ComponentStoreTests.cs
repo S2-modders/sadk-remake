@@ -189,21 +189,21 @@ public sealed class ComponentStoreTests
         var store = w.Components;
         for (int i = 1; i <= 500; i++) store.Attach(ComponentHolder.Entity(Thing, new EntityId(i)), QuietAge.Name);
         store.Attach(ComponentHolder.Entity(Thing, new EntityId(1)), MarkType.Name);
-        for (int i = 0; i < 3; i++) Tick(w);
-        w.TakeEvents();
         long sum = 0;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int t = 0; t < 100; t++)
+        int ticks = 0;
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            Tick(w);
-            for (int i = 400; i < 1400; i++)
-                if (store.Of(new EntityId(i)) is { } set) sum += set.Count;
-            sum += store.Get<MarkState>(new EntityId(1), MarkType.Name)!.Value;
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+            sum = 0;
+            for (int t = 0; t < 100; t++, ticks++)
+            {
+                Tick(w);
+                for (int i = 400; i < 1400; i++)
+                    if (store.Of(new EntityId(i)) is { } set) sum += set.Count;
+                sum += store.Get<MarkState>(new EntityId(1), MarkType.Name)!.Value;
+            }
+        }));
         Assert.Equal(100 * 101, sum);
-        Assert.Equal(103, store.Get<QuietState>(new EntityId(500), QuietAge.Name)!.Age);
+        Assert.Equal(ticks, store.Get<QuietState>(new EntityId(500), QuietAge.Name)!.Age);
     }
 
     // ── on a match of the base game ────────────────────────────────────────────────────────────────────────────────────

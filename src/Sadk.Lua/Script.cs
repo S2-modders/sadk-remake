@@ -6,6 +6,7 @@ using System.Text;
 using MoonSharp.Interpreter.CoreLib;
 using MoonSharp.Interpreter.Debugging;
 using MoonSharp.Interpreter.Diagnostics;
+using MoonSharp.Interpreter.Execution;
 using MoonSharp.Interpreter.Execution.VM;
 using MoonSharp.Interpreter.IO;
 using MoonSharp.Interpreter.Platforms;
@@ -90,6 +91,19 @@ namespace MoonSharp.Interpreter
 		internal int NextObjectNumber()
 		{
 			return ++m_ObjectNumbers;
+		}
+
+		// Sadk.Lua fork: the functions pairs and ipairs give every loop, one each per script
+		private DynValue m_KeyIterator, m_IndexIterator;
+
+		internal DynValue KeyIterator
+		{
+			get { return m_KeyIterator ?? (m_KeyIterator = DynValue.NewCallback(TableIteratorsModule.next)); }
+		}
+
+		internal DynValue IndexIterator
+		{
+			get { return m_IndexIterator ?? (m_IndexIterator = DynValue.NewCallback(TableIteratorsModule.__next_i)); }
 		}
 
 		/// <summary>
@@ -414,11 +428,11 @@ namespace MoonSharp.Interpreter
 				{
 					c = new Closure(this, address,
 						new SymbolRef[] { SymbolRef.Upvalue(WellKnownSymbols.ENV, 0) },
-						new DynValue[] { meta.Value });
+						new UpvalueCell[] { new UpvalueCell(meta.Value) });
 				}
 				else
 				{
-					c = new Closure(this, address, new SymbolRef[0], new DynValue[0]);
+					c = new Closure(this, address, new SymbolRef[0], new UpvalueCell[0]);
 				}
 			}
 			else
@@ -427,8 +441,8 @@ namespace MoonSharp.Interpreter
 					new SymbolRef() { i_Env = null, i_Index= 0, i_Name = WellKnownSymbols.ENV, i_Type =  SymbolRefType.DefaultEnv },
 				};
 
-				var vals = new DynValue[] {
-					DynValue.NewTable(envTable)
+				var vals = new UpvalueCell[] {
+					new UpvalueCell(DynValue.NewTable(envTable))
 				};
 
 				c = new Closure(this, address, syms, vals);

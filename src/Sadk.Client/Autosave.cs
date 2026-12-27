@@ -111,16 +111,19 @@ public sealed partial class Autosave : Node
             // the world stands after the tick until its save is captured (the save's gate lets the ticks go on)
             if (driver()?.SaveDue is not int due || due == asked) return;
             asked = due;
-            messages.Post(new MessagePosted(local, MessageKey, MessageType, MapPos.None));
+            Announce();
             save(NetworkName(match.MapName, due, host.Clock.TickInterval), due);
             return;
         }
         if (match.CinematicOpen) return;
         float now = (float)(Time.GetTicksMsec() / 1000.0);
         if (!timer.Due(CoreGameSettings.AutosaveSeconds, host.Local, now)) return;
-        messages.Post(new MessagePosted(local, MessageKey, MessageType, MapPos.None));
+        Announce();
         save(SaveName, null);
     }
+
+    // the message of a save, each time one begins
+    void Announce() => messages.Post(new MessagePosted(local, MessageKey, MessageType, MapPos.None));
 
     public override void _EnterTree()
     {

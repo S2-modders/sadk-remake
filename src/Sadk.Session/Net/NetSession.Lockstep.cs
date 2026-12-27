@@ -23,7 +23,7 @@ public sealed partial class NetSession
     readonly Dictionary<(StateHashKind Kind, int Tick), Dictionary<uint, IReadOnlyList<(string Id, uint Hash)>>> remoteHashes = new();
     readonly List<DesyncReport> desyncReports = new();
     TickPackage outgoing = new(0);
-    int netTick = -1, baseTick = -1, netTickLength, connectedHumans;
+    int netTick = -1, baseTick = -1, netTickLength;
     bool inSync, worldReady;
     NetTickCheck startChecksum;
     double lastPing, stallSince = -1;
@@ -73,9 +73,9 @@ public sealed partial class NetSession
     public int NetTickLength { get { lock (sync) return netTickLength; } }
 
     /// <summary>
-    /// The human players whose checksums each net tick expects (+0x28).
+    /// The human players whose checksums each net tick expects (<see cref="ExpectedHumans"/>).
     /// </summary>
-    public int ExpectedChecksums { get { lock (sync) return connectedHumans; } }
+    public int ExpectedChecksums { get { lock (sync) return ExpectedHumans(); } }
 
     /// <summary>
     /// Why the gate refuses the next tick now, else null.
@@ -266,7 +266,7 @@ public sealed partial class NetSession
                 checksums.PruneBefore(netTick - 5);
             }
             bool was = inSync;
-            bool agree = checksums.VerifyLatest(connectedHumans, out lastReport, checkParts);
+            bool agree = checksums.VerifyLatest(ExpectedHumans(), out lastReport, checkParts);
             TrackParted();
             inSync = agree && parted.Count == 0;
             if (agree && !inSync)
@@ -300,7 +300,7 @@ public sealed partial class NetSession
     void TrackParted()
     {
         var latest = checksums.Latest;
-        if (latest.Count == 0 || latest.Count != connectedHumans) return;
+        if (latest.Count == 0 || latest.Count != ExpectedHumans()) return;
         var first = latest[0];
         if (first.Tick < resyncCleanFrom) return;
         foreach (var e in latest)
@@ -383,6 +383,7 @@ public sealed partial class NetSession
     void AddClientPackage(uint from, byte[] data)
     {
         int slot = description.FindSlotByNetId(from);
+        if (slot < 0 && goneIds.Contains(from)) return;
         if (slot < 0)
         {
             Notice(SessionNoticeKind.Error, $"Trying to add packages from user not in game ({from:x8})");

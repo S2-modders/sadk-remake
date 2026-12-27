@@ -275,10 +275,9 @@ public sealed partial class NetSession
         }
         if (info.Type == NetEventIds.StartLoading)
         {
-            // 0x30012: the description, the humans whose checksums are expected, the loading flag (+0x3cc)
+            // 0x30012: the description (whose humans' checksums are expected), the loading flag (+0x3cc)
             description = d;
             descriptionDirty = true;
-            connectedHumans = description.CountConnectedHumans();
             loadingRequested = true;
             Notice(SessionNoticeKind.StartLoading, $"loading {d.MapName}");
             return;
@@ -290,7 +289,6 @@ public sealed partial class NetSession
             if (state != NetSessionState.GameStarting) return;
             description = d;
             descriptionDirty = true;
-            connectedHumans = description.CountConnectedHumans();
             BeginGameRunning();
             SendEventUserChecksum(0, startChecksum);
             // the remake's: the state hashes of the worlds as built, the baseline of later reports
@@ -507,7 +505,6 @@ public sealed partial class NetSession
         if (errorLatch || state != NetSessionState.GameStarting) return false;
         netTick = baseTick = 0;
         inSync = false;
-        connectedHumans = description.CountConnectedHumans();
         state = NetSessionState.GameRunning;
         checksums.Clear();
         parted.Clear();

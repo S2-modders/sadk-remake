@@ -91,10 +91,12 @@ public sealed class BuildingBuffKindTests
         var fixedTable = new BuffInputs(modifiers, _ => 1f, _ => 0, true);
         var first = types[0];
         var firstWork = SimKit.WorkOf(first);
-        long before = GC.GetAllocatedBytesForCurrentThread();
         uint sum = 0;
-        for (int i = 0; i < 10_000; i++) sum += buffs.All(first, firstWork, fixedTable).Applies;
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            sum = 0;
+            for (int i = 0; i < 10_000; i++) sum += buffs.All(first, firstWork, fixedTable).Applies;
+        }));
         Assert.Equal(10_000u * buffs.All(first, firstWork, fixedTable).Applies, sum);
     }
 

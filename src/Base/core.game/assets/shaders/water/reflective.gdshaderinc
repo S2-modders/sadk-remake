@@ -9,10 +9,11 @@ void fragment() {
 	SadkView view = sadk_view(VERTEX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 	WaterSample s = water_sample(wpos, CAMERA_POSITION_WORLD, CAMERA_VISIBLE_LAYERS);
 	vec4 m = s.overview ? vec4(0.0) : sadk_reflect(view, wpos, vec3(0.0, 1.0, 0.0), reflection_noise * s.N.xz);
-	vec4 c = m.a > 0.0 ? water_finish(s, m.rgb, true, water_shore(s.p))
-	                   : water_finish(s, vec3(1.0), false, water_shore(s.p));
-	ALBEDO = c.rgb;
-	ALPHA = c.a;
+	vec4 c = m.a > 0.0 ? water_finish_shown(s, m.rgb, true, water_shore(s.p))
+	                   : water_finish_shown(s, vec3(1.0), false, water_shore(s.p));
+	vec3 albedo;
+	ALPHA = water_over(s, c, albedo);
+	ALBEDO = albedo;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = sadk_fog(VERTEX, CAMERA_VISIBLE_LAYERS);

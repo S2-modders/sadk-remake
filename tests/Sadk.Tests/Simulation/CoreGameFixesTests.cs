@@ -68,6 +68,30 @@ public sealed class CoreGameFixesTests
         Assert.Equal("cannot-place", new PlaceBuilding(offered.Id, 0, 0).Validate(ctx).Reason);
     }
 
+    /// <summary>
+    /// <c>HandleStartAttack</c> S 00782cb0 asks no owner: core.game refuses an attack on an own or an allied building, and lets
+    /// one on an enemy's or a neutral player's (no team, as a campaign map's neutral slots) start.
+    /// </summary>
+    [Fact]
+    public void AnAttackCommandNamesAnEnemysBuilding()
+    {
+        if (!MatchKit.Available) return;
+        var map = MatchKit.Map("MP_2P_steinfjord");
+        var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
+        var players = world.System<PlayerTable>();
+        var castles = world.System<VillageSystem>().DepotBuildings;
+        var (own, other) = (castles.First(b => b.Owner == 0), castles.First(b => b.Owner == 1));
+        players.ChangeTeam(0, 1);
+        players.ChangeTeam(1, 1);
+        Assert.Equal("not-an-enemy", world.Execute(new StartAttack(own.Id.Value, 1f), 0).Reason);
+        Assert.Equal("not-an-enemy", world.Execute(new StartAttack(other.Id.Value, 1f), 0).Reason);
+        Assert.Empty(world.System<MilitarySystem>().Fights);
+        players.ChangeTeam(1, -1);
+        Assert.True(world.Execute(new StartAttack(other.Id.Value, 1f), 0).Accepted);
+        Assert.Single(world.System<MilitarySystem>().Fights);
+        Assert.Equal("already-attacked", world.Execute(new StartAttack(other.Id.Value, 1f), 0).Reason);
+    }
+
     [Theory]
     [InlineData(2, 1, 3, 3, 0, 0, 7, 7)]
     [InlineData(70, 70, 79, 79, 66, 66, 79, 79)]

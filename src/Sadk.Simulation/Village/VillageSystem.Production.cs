@@ -31,7 +31,7 @@ public sealed partial class VillageSystem
         bool needFood = PlayerTable.IsSlot(b.Owner) && World.System<PlayerTable>()[b.Owner].MinesNeedFood;
         int flag = Sacrifices?.MinerNeedNoFoodFlag(b.Owner) ?? 0;
         var d = b.Definition;
-        bool mustEat = MustEatRule is { } rule && WorkOf(d).IsMine(d)
+        bool mustEat = MustEatRule is { } rule && IsMine(d)
             ? rule.MustEat(new MustEatQuery(b, d, b.Owner, needFood, flag))
             : CoreGameMustEat.Original(needFood, flag);
         return new MineOwner(needFood, mustEat);

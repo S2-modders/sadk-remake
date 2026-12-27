@@ -110,6 +110,19 @@
     <CompilerVisibleProperty Include="SadkOpenByDefault" />
   </ItemGroup>
 
+  <!-- Harmony's libraries leave the published list of assemblies (Sadk.Game.deps.json); the files stay. Godot loads an exported
+       game into a load context of its own, and what the list names .NET's default context has too: MonoMod's generated code asks
+       the default context for MonoMod.Utils, got a second copy, and no Harmony patch could be made. Not listed, there is one copy,
+       which the engine finds beside itself (Sadk.Engine.Mods.HarmonyLibraries), as in a run from the editor. -->
+  <Target Name="UnlistHarmonyLibraries" AfterTargets="GeneratePublishDependencyFile" Condition="Exists('$(IntermediateDepsFilePath)')">
+    <PropertyGroup>
+      <_HarmonyAsset>&quot;lib/[^&quot;]*/(0Harmony|MonoMod\.[^&quot;/]*|Mono\.Cecil[^&quot;/]*)\.dll&quot;\s*:\s*\{[^}]*\}\s*,?</_HarmonyAsset>
+      <_PublishedList>$([System.IO.File]::ReadAllText('$(IntermediateDepsFilePath)'))</_PublishedList>
+      <_PublishedList>$([System.Text.RegularExpressions.Regex]::Replace($(_PublishedList), $(_HarmonyAsset), ''))</_PublishedList>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateDepsFilePath)" Lines="$(_PublishedList)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
   <!-- Godot's source generators (the Godot SDK's analyzer), the read model's, the slots' and the game's analyzers into the game
        folder's sdk/analyzers/, where an exported game has them (tools/export-game.sh) and the game runs them over source mods
        (Godot's over client parts, the others over every part; docs/remake/mods.md §7.5) -->

@@ -35,12 +35,16 @@ public sealed class ShipNavigation(NavySystem navy) : NavyPart(navy)
     /// </summary>
     public float Speed(Ship s)
     {
-        float speed = 0f;
-        if (PlayerTable.IsSlot(s.Owner) && Players[s.Owner].Tribe is { } tribe
-            && s.Type.Values.Speed.TryGetValue(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.TribeDef>.To(tribe), out var v)) speed = v;
         float factor = World.TryGetSystem<SacrificeSystem>(out var sacrifices) ? sacrifices.ShipSpeedFactor(s.Owner) : 1f;
-        return speed * factor;
+        return ConfiguredSpeed(s) * factor;
     }
+
+    /// <summary>
+    /// <c>ShipConfig::GetSpeed</c>: the speed of the ship's type for its owner's tribe, before the sacrifices; 0 without one.
+    /// </summary>
+    internal static float ConfiguredSpeed(Ship s) =>
+        PlayerTable.IsSlot(s.Owner) && s.Navy?.Players[s.Owner].Tribe is { } tribe
+        && s.Type.Values.Speed.TryGetValue(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.TribeDef>.To(tribe), out var speed) ? speed : 0f;
 
     /// <summary>
     /// <c>NMovement::Base::BeginStep</c> S 007728d0: <c>progress = carry</c>; the step goes to <paramref name="next"/>; false for
@@ -221,12 +225,13 @@ public sealed class ShipNavigation(NavySystem navy) : NavyPart(navy)
     /// other state than 4 goes on with <see cref="AdvanceRouteLeg"/>. Lying without a route: an anchored ship re-tests its anchorage
     /// when <c>(tick + id) % 111 == 0</c> (released when the cell is no longer at the owner's coast); without one, after the
     /// cooldown, the nearest anchorage within 30 cells (<see cref="CoastQueries.FloodSearchShipTile"/>) is reserved and sailed to, and the
-    /// cooldown set to 100.
+    /// cooldown set to 100. The three numbers are the ship type's (<see cref="Sadk.Engine.Content.ShipLimitsSection"/>).
     /// [decision: closed — a step of the navy's tick, one call per ship per tick; the ship's behaviour is navy.ferry]
     /// </summary>
     internal void UpdateMovement(Ship s)
     {
         var m = s.Movement;
+        var limits = s.Type.Values.Limits;
         if (m.UnderWay)
         {
             if (m.MarkedTile.IsNone && !m.Route.IsValid) m.Interrupted = true;
@@ -241,7 +246,7 @@ public sealed class ShipNavigation(NavySystem navy) : NavyPart(navy)
         }
         if (!m.MarkedTile.IsNone)
         {
-            if (Phase(s, 111) && !Coast.IsWaterCellAtPlayerCoast(m.Cell, s.Owner, true))
+            if (Phase(s, limits.AnchorageTestPeriod) && !Coast.IsWaterCellAtPlayerCoast(m.Cell, s.Owner, true))
             {
                 UnmarkTile(s);
                 m.AnchorSearchCooldown = 0;
@@ -253,9 +258,9 @@ public sealed class ShipNavigation(NavySystem navy) : NavyPart(navy)
             m.AnchorSearchCooldown--;
             return;
         }
-        var cell = Coast.FloodSearchShipTile(m.Cell, 30, s.Owner);
+        var cell = Coast.FloodSearchShipTile(m.Cell, limits.AnchorageSearchRadius, s.Owner);
         if (!cell.IsNone) MarkTileAndMoveTo(s, cell);
-        m.AnchorSearchCooldown = 100;
+        m.AnchorSearchCooldown = limits.AnchorageSearchPause;
     }
 
     /// <summary>

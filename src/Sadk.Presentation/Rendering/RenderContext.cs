@@ -23,6 +23,7 @@ public sealed class RenderContext
     readonly Dictionary<string, Texture2D?> textures = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, Cubemap?> cubes = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> reported = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> logged = new(StringComparer.Ordinal);
     readonly Dictionary<Type, object> shared = new();
     BareNameIndex? names;
 
@@ -89,6 +90,21 @@ public sealed class RenderContext
         using var s = Vfs.Open(e);
         return System.Xml.Linq.XDocument.Load(s);
     }
+
+    /// <summary>
+    /// Writes to the game's log what the mods' documents and files get wrong (a name nobody declares, a number that is none), each
+    /// line once: the debug panel shows the same lines, but only while it is open and only its first ones.
+    /// </summary>
+    public void LogProblems(params IEnumerable<string> problems)
+    {
+        foreach (var p in problems)
+            if (logged.Add(p)) LogLine(p);
+    }
+
+    /// <summary>
+    /// Where <see cref="LogProblems"/> writes: the console and the game's log file (<c>logs/godot.log</c> of the user folder).
+    /// </summary>
+    public Action<string> LogLine { get; init; } = static line => GD.PrintErr(line);
 
     /// <summary>
     /// The file an original reference names (<c>[data]\map\textures\x.dds</c>): <c>[data]</c> is the original's

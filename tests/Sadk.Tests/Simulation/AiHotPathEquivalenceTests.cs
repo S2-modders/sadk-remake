@@ -181,7 +181,7 @@ public sealed class AiHotPathEquivalenceTests(AiHotPathEquivalenceTests.Match ma
         for (int dx = -1; dx < 2; dx++)
             for (int dy = -1; dy < 2; dy++)
             {
-                float weight = dx == 1 && dy == 1 ? 1.0f : 0.5f;
+                float weight = dx == 0 && dy == 0 ? 1.0f : 0.5f;
                 var c = new GridPos(p.X + dx, p.Y + dy);
                 for (int i = 0; i < PlayerTable.SlotCount && i < maps.Count; i++)
                 {
@@ -490,10 +490,7 @@ public sealed class AiHotPathEquivalenceTests(AiHotPathEquivalenceTests.Match ma
         var parts = new (string Name, Action Run)[] { ("threat sums", Sums), ("step costs", Steps), ("build position", Position) };
         foreach (var (name, run) in parts)
         {
-            run();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            run();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = Allocation.Of(run);
             Check.True(allocated == 0, $"{name}: {allocated} bytes allocated");
         }
         GC.KeepAlive(sum + cost);

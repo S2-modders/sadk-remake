@@ -138,6 +138,57 @@ public sealed class UdpLinkMatchTests
     }
 
     /// <summary>
+    /// The answer to a connection's request comes in on the library's thread, and the thread that asked may still be on its way out
+    /// of the library: a refusal or a greeting that is faster counts all the same.
+    /// </summary>
+    [Fact]
+    public void AnAnswerFasterThanTheCallerCounts()
+    {
+        using var closed = Host(Ours);
+        closed.CloseSession();
+        using var open = Host(Ours);
+        using var client = UdpLink.ClientOn(UdpNode.Open(IPAddress.Loopback, 0, Fast), new UdpHello(LinkPath.Lan));
+        client.ConnectReturned = () => Thread.Sleep(150);
+        client.ConnectTo(At(closed.Port));
+        Assert.Equal(LinkEndKeys.Refused, First(client, NetLinkEventKind.Disconnected, 3.0, closed)?.Key);
+        // the next way in, and the same address once more
+        client.ConnectTo(At(open.Port));
+        Assert.NotNull(First(client, NetLinkEventKind.Connected, 3.0, open));
+        Assert.NotEqual(NetIds.None, client.LocalId);
+        client.ConnectTo(At(open.Port));
+        Assert.Equal(new[] { NetLinkEventKind.Connected }, Reports(client, 0.5, open).Select(e => e.Kind));
+
+        // a host's try: the address answers, and one that refused can be tried again
+        using var prober = Host(Ours);
+        prober.ConnectReturned = () => Thread.Sleep(150);
+        prober.Probe(At(open.Port), LinkPath.Lan);
+        Assert.NotNull(First(prober, NetLinkEventKind.HostFound, 3.0, open));
+        using var other = Host(Theirs);
+        prober.Probe(At(other.Port), LinkPath.Lan);
+        Assert.Null(First(prober, NetLinkEventKind.HostFound, 0.3, other));
+        other.Match = Ours;
+        prober.Probe(At(other.Port), LinkPath.Lan);
+        Assert.NotNull(First(prober, NetLinkEventKind.HostFound, 3.0, other));
+    }
+
+    /// <summary>
+    /// The library sends a request before it knows the connection itself. A refusal that comes in between counts too: here only the
+    /// first request goes out, so a dropped answer would not come again.
+    /// </summary>
+    [Fact]
+    public void ARefusalCountsAtTheFirstRequest()
+    {
+        using var closed = Host(Ours);
+        closed.CloseSession();
+        using var client = UdpLink.ClientOn(UdpNode.Open(IPAddress.Loopback, 0, Fast with { ReconnectDelayMs = 60_000 }), new UdpHello(LinkPath.Lan));
+        for (int i = 0; i < 400; i++)
+        {
+            client.ConnectTo(At(closed.Port));
+            Assert.True(SpinWait.SpinUntil(() => client.TryReceive(out var e) && e.Key == LinkEndKeys.Refused, 5000), $"no refusal at try {i}");
+        }
+    }
+
+    /// <summary>
     /// A host that takes every connection request, as a host of an earlier protocol did, and greets with the greeting of the UDP link:
     /// without a match (<c>greetingMatch</c> null, the greeting of protocol 7) or naming one. <c>greetLater</c>: the greeting waits
     /// for <see cref="GreetNow"/>.

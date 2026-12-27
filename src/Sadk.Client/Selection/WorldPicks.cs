@@ -17,6 +17,24 @@ namespace Core.Game.Rendering.Selection;
 [ModApi(Since = "0.3")]
 public readonly record struct WorldHits(EntityId Building, EntityId Ship, EntityId Route)
 {
+    /// <summary>
+    /// The objects of the other selectable kinds the ray hit (<see cref="SelectableKind.Ray"/>: a mod's).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public SelectableHits Others { get; init; }
+
+    /// <summary>
+    /// The object of a selectable kind the ray hit, none without one.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public EntityId Of(string kind) => kind switch
+    {
+        SelectableKinds.Building => Building,
+        SelectableKinds.Ship => Ship,
+        SelectableKinds.ShipRoute => Route,
+        _ => Others.Of(kind),
+    };
+
     public static WorldHits None => new(EntityId.None, EntityId.None, EntityId.None);
 }
 

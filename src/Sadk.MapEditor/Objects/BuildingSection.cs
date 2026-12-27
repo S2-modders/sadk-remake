@@ -1,5 +1,6 @@
 using Core.Game.Editing;
 using Core.Game.Map;
+using Core.Game.Rendering.Previews;
 using Core.Game.Village;
 using Godot;
 using Sadk.Engine;
@@ -110,6 +111,33 @@ public sealed partial class BuildingSection() : ObjectSection(SectionId, "!core.
         c.Edit.BuildingAt(at.Cell) is { Type: { } type } b ? EntryOf(type, b.Owner) : null;
 
     public override Texture2D? Picture(EditorContext c, ObjectEntry entry) => ObjectIcons.Building(c, entry.Entry);
+
+    /// <summary>
+    /// The building's rule (<see cref="MapEditing.CheckBuilding"/>). Over a building that would give way the rule cannot be asked without
+    /// taking it off the map, so yes is said only where the ground is sure to take the new one: at the same cell, a building of the same
+    /// size (<see cref="PlacementClassSet.ClassOf(BuildingDef)"/>: the same rules for the ground), the land its own or not the old
+    /// one's. Elsewhere (another size, beside its cell) <see cref="Place"/> may still find room.
+    /// </summary>
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
+    {
+        if (entry.Entry is not { Definition: BuildingDef d } type) return false;
+        int player = c.Objects.Player;
+        var check = c.Edit.CheckBuilding(type, player, at.Cell);
+        if (check == BuildingCheck.Ok) return true;
+        if (!replace || c.Edit.BuildingAt(at.Cell) is not { Type.Definition: BuildingDef o } old || old.Cell != at.Cell
+            || old.Type == type && old.Owner == player) return false;
+        bool holds = d.Military.TerritoryBuilding, held = o.Military.TerritoryBuilding;
+        var classes = c.Edit.Map.PlacementClasses;
+        return (check == BuildingCheck.NoRoom && (holds || !held) || check == BuildingCheck.TooClose && held)
+            && classes.ClassOf(d) == classes.ClassOf(o);
+    }
+
+    /// <summary>
+    /// The building complete, as the chosen player's tribe has it.
+    /// </summary>
+    public override ModelPreview? Ghost(EditorContext c, ObjectEntry entry) =>
+        entry.Entry is { } type && c.Registry.TryGetById(BaseKinds.Tribe, c.Edit.PlayerSlots[c.Objects.Player].Tribe, out var tribe)
+            ? new BuildingPreview(c.Renderer, c.Shown, type.Key, tribe.Key) : null;
 
     public override (IReadOnlyList<MapPos> Cells, bool Fits)? Outline(EditorContext c, ObjectEntry entry, ObjectPlace at) =>
         entry.Entry is { Definition: BuildingDef d } type

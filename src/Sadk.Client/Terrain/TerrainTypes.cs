@@ -23,6 +23,18 @@ public sealed record TerrainType(int Id, string Name, string Solid, string Blend
     ReflectionVariants? Reflections = null, bool Named = false, string? Title = null)
 {
     /// <summary>
+    /// The mean colour (display values, 0 to 1) that replaces a layer's lit colour where its picture's alpha is set (<c>glow</c>: the
+    /// lava's glow, what the ice and the swamp mirror), for the ground worked out under another type's layer
+    /// (<c>terrain/display.gdshaderinc</c>); null when the type shows its lit picture alone.
+    /// </summary>
+    public System.Numerics.Vector3? Glow { get; init; }
+
+    /// <summary>
+    /// The type's ground fades into the under-water tint with its depth (<c>tinted</c>, type 1), for the same.
+    /// </summary>
+    public bool Tinted { get; init; }
+
+    /// <summary>
     /// The shader of a pass (<c>solid</c> or <c>blend</c>) in a reflection mode; <c>fellBack</c> as
     /// <see cref="ReflectionVariants.ShaderFor"/>.
     /// </summary>
@@ -144,7 +156,8 @@ public sealed class TerrainTypes
     static TerrainType Entry(XElement e, int id, string name, bool named, List<string> problems) =>
         new(id, name, (string)e.Attribute("solid")!, (string)e.Attribute("blend")!, Flag(e, "mirror"), Flag(e, "environmentCube"),
             ReflectionVariants.Read(e, $"{Path}: <Type {(named ? "name" : "id")}=\"{(named ? name : id)}\">", problems), named,
-            (string?)e.Attribute("title"));
+            (string?)e.Attribute("title"))
+        { Glow = Colour(e, "glow", problems), Tinted = Flag(e, "tinted") };
 
     /// <summary>
     /// The entry that draws a type number: its own, else the default (<see cref="Default"/>), else null.
@@ -185,6 +198,19 @@ public sealed class TerrainTypes
     }
 
     static bool IsNumber(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
+
+    // three numbers in an attribute; null without it, and (reported) when it does not hold three
+    static System.Numerics.Vector3? Colour(XElement e, string name, List<string> problems)
+    {
+        if ((string?)e.Attribute(name) is not { } text) return null;
+        var parts = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        Span<float> v = stackalloc float[3];
+        bool read = parts.Length == 3;
+        for (int i = 0; read && i < 3; i++) read = float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) && v[i] >= 0;
+        if (read) return new(v[0], v[1], v[2]);
+        problems.Add($"{Path}: {name}=\"{text}\" is not three numbers of 0 or more; left out");
+        return null;
+    }
 
     static bool Flag(XElement e, string name) => string.Equals((string?)e.Attribute(name), "true", StringComparison.OrdinalIgnoreCase);
 }

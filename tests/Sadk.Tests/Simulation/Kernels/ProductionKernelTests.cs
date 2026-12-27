@@ -129,10 +129,11 @@ public class ProductionKernelTests
         var state = new ProductionState();
         var work = SimKit.WorkOf(c.SheepBreeding);
         var recipe = ProductionRules.RecipeOf(c.SheepBreeding);
-        Assert.True(ProductionRules.CanStart(c.SheepBreeding, work, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 4, 5));
-        Assert.False(ProductionRules.CanStart(c.SheepBreeding, work, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 5, 5));
-        Assert.False(ProductionRules.CanStart(c.SheepBreeding, work, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 0, 0));
-        Assert.True(ProductionRules.CanStart(c.SheepBreeding, work, state, 1, new Stock(), Human(0), false, 19, 19, recipe, 9, 5));
+        var plot = Core.Game.Map.PlacementClassSet.Base.ClassOf(c.SheepBreeding);
+        Assert.True(ProductionRules.CanStart(c.SheepBreeding, work, plot, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 4, 5));
+        Assert.False(ProductionRules.CanStart(c.SheepBreeding, work, plot, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 5, 5));
+        Assert.False(ProductionRules.CanStart(c.SheepBreeding, work, plot, state, 1, new Stock(), Human(0), false, 20, 19, recipe, 0, 0));
+        Assert.True(ProductionRules.CanStart(c.SheepBreeding, work, plot, state, 1, new Stock(), Human(0), false, 19, 19, recipe, 9, 5));
     }
 
     [Fact]

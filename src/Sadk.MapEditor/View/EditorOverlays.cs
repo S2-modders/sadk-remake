@@ -393,8 +393,8 @@ internal sealed class KindOverlay : IEditorOverlay
 }
 
 /// <summary>
-/// An overlay that only is on or off, for a mode to ask (<see cref="EditorContext.OverlayShown"/>): Add's ghost object.
-/// [TODO] Add draws no ghost yet: nothing asks this switch (map-editor.md §3, View; docs/known-bugs.md).
+/// An overlay that only is on or off, for a mode to ask (<see cref="EditorContext.OverlayShown"/>): Add's ghost object
+/// (<see cref="Objects.GhostObject"/>).
 /// </summary>
 internal sealed class FlagOverlay : IEditorOverlay
 {

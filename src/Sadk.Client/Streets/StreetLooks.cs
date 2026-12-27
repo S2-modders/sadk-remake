@@ -206,8 +206,8 @@ public sealed class StreetLookTable
     }
 
     /// <summary>
-    /// The number a street of the number becomes when it is upgraded: its kind's upgrade, else the base game's upgraded street
-    /// (<see cref="StreetType.Upgraded"/>, which the simulation announces only for a kind with an upgrade).
+    /// The number a street of the number becomes by its kind's upgrade, else the base game's upgraded street: for a caller
+    /// without the event, which names the new type itself (<see cref="StreetUpgraded.StreetType"/>).
     /// </summary>
     public StreetType UpgradeOf(StreetType type) => kinds.Find(type)?.UpgradesTo?.Type ?? StreetType.Upgraded;
 

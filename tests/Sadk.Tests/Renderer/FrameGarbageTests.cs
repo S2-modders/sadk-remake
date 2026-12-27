@@ -18,13 +18,10 @@ public sealed class FrameGarbageTests
 {
     const int Calls = 1000;
 
-    static long BytesOf(Action call)
+    static long BytesOf(Action call) => Allocation.Of(() =>
     {
-        for (int i = 0; i < 20; i++) call();
-        long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < Calls; i++) call();
-        return GC.GetAllocatedBytesForCurrentThread() - before;
-    }
+    });
 
     const string Templates = """
         <templates>

@@ -267,6 +267,16 @@ static partial class Program
             assets.Pump();
             while (assetLog < assets.Log.Count) Console.WriteLine($"[host] assetshare: {assets.Log[assetLog++]}");
         }
+        // --say=<text>: a line to everyone in the room, once there is someone to read it; what arrives is printed
+        string? say = opts.GetValueOrDefault("say");
+        void Listen(NetSession s) => s.ChatReceived += line => Console.WriteLine($"[{tag}] chat [{line.SenderName}] {line.Text}");
+        void SayInRoom(NetSession s)
+        {
+            if (say is not { Length: > 0 } text || s.State != NetSessionState.SessionStarted
+                || s.Description.Slots.Count(sl => sl.Kind == SlotKindNet.Human && sl.IsFilled) < 2) return;
+            say = null;
+            s.SendChat(ChatScope.All, text);
+        }
         var clock = Stopwatch.StartNew();
         try
         {
@@ -307,6 +317,7 @@ static partial class Program
                 session = NetSession.Host(link, catalog.Commands, options, setup, catalog.MatchSettings().Record, guid,
                     RoomNeeds.Of(MatchIdentity.Of(catalog, set.Registry), map.Ref.Path, guid, map.Ref.ContentHash,
                         brings.Scripts.Count > 0 || brings.Mods.Any(m => m.Source.HasCode)));
+                Listen(session);
                 Console.WriteLine($"[host] session on {bindIp}:{boundPort}: {map.Ref.Path}, {session.Description.MaxPlayers} players, waiting for the human slots");
                 var hosted = session;
                 assets = new AssetServer(session.Files, new RoomAssets(vfs, () => hosted.Description.Needs, () => set.Mods.Select(m => m.Source)).Provide);
@@ -328,6 +339,7 @@ static partial class Program
                             Console.WriteLine($"[host] {peer.Outside} meets the game through the rendezvous{(peer.Relay is { } r ? $", relay {r}" : "")}");
                     }
                     announcement?.Pump();
+                    SayInRoom(session);
                     PrintNotices(tag, session);
                     if (clock.Elapsed.TotalSeconds > wait) throw new TimeoutException($"the human slots were not filled within {wait} s");
                     Thread.Sleep(10);
@@ -353,6 +365,7 @@ static partial class Program
                     link = UdpLink.Connect(new IPEndPoint(address, port), new UdpHello(LanNetworks.IsLocal(address) ? LinkPath.Lan : LinkPath.Direct), network);
                 }
                 session = NetSession.Join(link, catalog.Commands, options);
+                Listen(session);
             }
             bool ready = false;
             bool saidPath = false;
@@ -367,6 +380,7 @@ static partial class Program
                 if (!hosting && !ready && session.Failure is null && session.LocalSlot >= 0 && session.Description.MapName.Length > 0)
                     ready = session.SendPlayerReady(true);
                 announcement?.Pump();
+                SayInRoom(session);
                 PrintNotices(tag, session);
                 if (session.Failure is { } failure)
                 {

@@ -1,4 +1,5 @@
 using Godot;
+using Sadk.Presentation.Diagnostics;
 
 namespace Core.Game.Rendering.Buildings;
 
@@ -165,6 +166,7 @@ sealed class BuildingParts
             var part = Visual.Parts[i];
             var set = cut.HasValue ? CutSet(i) : Visual.Ruin ? part.Whole : part.WholeWith(colourOffset);
             for (int s = 0; s < set.Length && s < lods[i].Mesh.GetSurfaceCount(); s++) lods[i].SetSurfaceOverrideMaterial(s, set[s]);
+            LookTrace.Changed(lods[i]);
         }
         SetUniforms();
     }

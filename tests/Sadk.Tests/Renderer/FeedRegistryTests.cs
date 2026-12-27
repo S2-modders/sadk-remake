@@ -42,8 +42,8 @@ public sealed class FeedRegistryTests : IDisposable
         "core.game.feeds.objects core.game 600", "core.game.feeds.buoys core.game 605", "core.game.feeds.buildings core.game 610",
         "core.game.feeds.streets core.game 615", "core.game.feeds.buildingTick core.game 620", "core.game.feeds.deposits core.game 625",
         "core.game.feeds.animals core.game 630", "core.game.feeds.doors core.game 635", "core.game.feeds.settlers core.game 640",
-        "core.game.feeds.ships core.game 645", "core.game.feeds.goods core.game 650", "core.game.feeds.depositObjects core.game 660",
-        "core.game.feeds.buoyFires core.game 665",
+        "core.game.feeds.ships core.game 645", "core.game.feeds.goods core.game 650", "core.game.feeds.projectiles core.game 653",
+        "core.game.feeds.depositObjects core.game 660", "core.game.feeds.buoyFires core.game 665",
     ];
 
     // the building layer's input written as calls, every state whole
@@ -62,7 +62,8 @@ public sealed class FeedRegistryTests : IDisposable
     {
         public void Add(StreetSpawn street) => all.Add($"street add {street.Id} {street.Owner} {street.Type} {string.Join(";", street.Path)}");
         public void Remove(long id) => all.Add($"street remove {id}");
-        public void Upgrade(long id) => all.Add($"street upgrade {id}");
+        public void Upgrade(long id) => all.Add($"street upgrade {id} without a type");
+        public void Upgrade(long id, StreetType type) => all.Add($"street upgrade {id} {type}");
         public void HeightsChanged(GridRect vertices) => all.Add($"street heights {vertices}");
         public void AddDoorPath(DoorPathSpawn path) => all.Add($"street door {path}");
         public void RemoveDoorPath(long building, bool demolished) => all.Add($"street undoor {building} {demolished}");
@@ -336,13 +337,13 @@ public sealed class FeedRegistryTests : IDisposable
         events.Publish(Record(2, new EntityRemoved(new EntityId(1), EntityKind.Building, null, 0, new MapPos(2, 2), default, RemoveReason.Removed)));
         Assert.False(inputs.TryGet(new EntityId(1), out _));
         Assert.Equal(BuildingRenderInputs.None, inputs.Get(new EntityId(1)));
-        // the scene's effects are a consumer of their own between the goods and the deposits' objects (the part that makes them
+        // the scene's effects are a consumer of their own between the projectiles and the deposits' objects (the part that makes them
         // registers it); the feeds' own list has them in their place
         var effects = new FeedEntry(BaseFeeds.Effects, BaseFeeds.Order.Effects, _ => side.All.Add("effects"));
         using (events.OnRecord(effects.Name, effects.Apply, "core.game", effects.Order))
         {
             var dump = match.Get(MatchEvents.Records).Dump();
-            Assert.Equal("core.game.feeds.effects core.game 655", dump[dump.ToList().IndexOf("core.game.feeds.goods core.game 650") + 1]);
+            Assert.Equal("core.game.feeds.effects core.game 655", dump[dump.ToList().IndexOf("core.game.feeds.projectiles core.game 653") + 1]);
         }
         // taken away: no consumer, no service
         offered.Dispose();

@@ -68,7 +68,8 @@ public sealed partial class NeedsArrangement
     public int PlantedResourceType => player.Tribe is { } t ? player.System.TribeData(t).PlantedGood : -1;
 
     /// <summary>
-    /// S 00594650.
+    /// S 00594650. A need queued with the resource system is tried as well (<see cref="TryPlaceNeed"/>), once per good and walk:
+    /// the walk ends with the first need placed, so a second one of the same good finds what the first found.
     /// [decision: closed — a step of the computer player's tasks in the original's order; a mod wraps or replaces the task by its name (ai.task)]
     /// </summary>
     internal void Update()
@@ -80,12 +81,19 @@ public sealed partial class NeedsArrangement
         snapshot.Clear();
         snapshot.AddRange(player.NeedsA.Values);
         foreach (var n in snapshot)
-            if (n.Active && n.Cell is null && TryPlaceNeed(n)) break;
+        {
+            if (!n.Active || n.Cell is not null || n.PlacementPending && unplaceable.Contains(n.GoodId)) continue;
+            if (TryPlaceNeed(n)) break;
+            if (n.PlacementPending) unplaceable.Add(n.GoodId);
+        }
         snapshot.Clear();
+        unplaceable.Clear();
     }
 
     // the copy of a need list that Update walks (scratch, empty between its calls)
     readonly List<AiNeed> snapshot = new();
+    // the goods of the queued needs Update's walk found no cell for (scratch, empty between its calls)
+    readonly List<int> unplaceable = new();
     // the members' cumulative weights of a group need's roll (scratch, emptied at each roll)
     readonly SortedDictionary<int, int> weights = new();
 
@@ -142,7 +150,15 @@ public sealed partial class NeedsArrangement
     /// <c>!TryQueueMissingInput</c>); a plain need (neither deposits nor fields, or the planted good) goes to the acceptable
     /// cell with the lowest <c>50 · needs of the good in the cell + input distances</c> combined with the consumer distance
     /// (the first acceptable cell until a lower score below 100000 beats it), or posts the kind-3 expansion request; a
-    /// resource-bound need not queued with the resource system is placed by the expansion (Expansion/).
+    /// resource-bound need goes to an own cell that has the resource or is queued with the resource system
+    /// (<see cref="PlaceResourceNeed"/>).
+    /// <para>
+    /// [original-bug] S 00593ea0: the original returns at once for a queued need, so ground won since it was queued does not help
+    /// it; it waits until the resource system takes it off its queue, which it does one need at a time and only without an open
+    /// request (S 00590820). A request no soldier can answer (S 0059abb0) then keeps every queued need unplaced for good. The
+    /// code that would take a placed need off the queue follows that return and is never reached. core.game tries a queued need
+    /// like any other.
+    /// </para>
     /// </summary>
     public bool TryPlaceNeed(AiNeed n)
     {
@@ -185,20 +201,20 @@ public sealed partial class NeedsArrangement
             if (!Target.IsSet) Target.Set(3, player.Start, player.Now);
             return false;
         }
-        if (n.PlacementPending) return false;
         return PlaceResourceNeed(n);
     }
 
     /// <summary>
     /// <c>NeedsArrangement::AreInputsSupplied</c> S 00593aa0: a good with inputs and <c>aiNeedsCosts</c> needs every input as
-    /// a production in some cell or at least 6 in stock (<see cref="Sadk.Engine.Content.AiLimitsSection.InputStock"/>).
+    /// a production in some cell or at least 6 in stock (<see cref="Sadk.Engine.Content.AiLimitsSection.InputStock"/>), or the last
+    /// of it when a stranded player can get no more (<see cref="IsLastStock"/>).
     /// </summary>
     public bool AreInputsSupplied(int good)
     {
         var g = player.Data.Good(good);
         if (g is null || g.Costs.Count == 0 || !g.Ai.NeedsCosts) return true;
         foreach (int input in AiData.InputsOf(g))
-            if (!AnyCellHasObjectOfType(input) && player.Stock(input) < player.Limits.InputStock) return false;
+            if (!AnyCellHasObjectOfType(input) && player.Stock(input) < player.Limits.InputStock && !IsLastStock(input, good)) return false;
         return true;
     }
 

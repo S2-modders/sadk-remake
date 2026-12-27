@@ -27,11 +27,6 @@ public sealed class FillMode : EditorMode
 
     static readonly Color Yellow = new(1f, 0.8f, 0.2f);
 
-    /// <summary>
-    /// Whether the fill spreads only over the clicked cell's texture (kept while the editor is open).
-    /// </summary>
-    public static bool CheckTexture { get; set; }
-
     public FillMode(EditorContext context) : base(context) { }
 
     public override string Help => "!core.mapeditor.fill.help";
@@ -45,7 +40,7 @@ public sealed class FillMode : EditorMode
         var box = new VBoxContainer();
         box.AddChild(ObjectTools.ChosenLabel(Context));
         box.AddChild(ObjectTools.SectionOptions(Context));
-        box.AddChild(OptionRows.Check("!core.mapeditor.fill.checktexture", CheckTexture, on => CheckTexture = on));
+        box.AddChild(OptionRows.Check("!core.mapeditor.fill.checktexture", Context.Choices.FillTexture, on => Context.Choices.FillTexture = on));
         box.AddChild(OptionRows.Check("!core.mapeditor.add.replace", Context.Objects.Replace, on => Context.Objects.Replace = on));
         box.AddChild(OptionRows.Slider("!core.mapeditor.option.probability", 1, 100,
             () => Context.Tools.Probability, v => Context.Tools.Probability = v, Context.Tools));
@@ -71,7 +66,7 @@ public sealed class FillMode : EditorMode
             Context.Say("!core.mapeditor.fill.onlyone");
             return true;
         }
-        var cells = Region(Context, p.Cell, CheckTexture);
+        var cells = Region(Context, p.Cell, Context.Choices.FillTexture);
         if (cells.Count == 0)
         {
             Context.Say("!core.mapeditor.fill.outside");

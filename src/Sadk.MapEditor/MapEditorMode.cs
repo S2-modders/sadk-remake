@@ -115,6 +115,7 @@ public sealed partial class EditorView : Node3D
         AddChild(camera);
         AddChild(marks);
         AddChild(new OverlayLabelLayout(() => renderer.Camera));
+        if (renderer.Display is not null) AddChild(new MarkLabels(() => renderer.Camera));
         GroundMarks.LoadShaders(rc, m => GD.PushWarning($"core.mapeditor: {m}"));
         var hud = new CanvasLayer { Name = "Hud", ProcessMode = ProcessModeEnum.Always };
         AddChild(hud);
@@ -162,6 +163,8 @@ public sealed partial class EditorView : Node3D
         feeds.Objects.Colours = colours;
         TakeGrids(session.Opened, world.Map!);
         shown = MapData.Load(rc, session.Loaded.Ref.Path, session.Opened, feeds.Objects, colours);
+        // what a street's number is in the mod set, as in a match (StreetLookTable)
+        shown.StreetKinds = Core.Game.Net.StreetKindSet.For(world.Named);
         renderer.Show(shown);
         float tickSeconds = 0.1f;
         // the editor's world stands still: what a running world's drawing follows from tick to tick is left out
@@ -174,7 +177,7 @@ public sealed partial class EditorView : Node3D
         PutMenus(session);
         // the editor's scope of registries: what is registered for this editor goes with it (mods.md §14.5)
         scope = Sadk.Presentation.PresentationCatalog.OpenScope(Sadk.Presentation.PresentationCatalog.Editor);
-        Context = new EditorContext(ctx, rc, intents, session, renderer, shown, camera, marks, SetMode) { Registries = scope.Registries };
+        Context = new EditorContext(ctx, rc, intents, session, renderer, shown, camera, marks, SetMode) { Registries = scope.Registries, Generators = mod.Generators };
         Context.MapEdited += _ => Context.Edited();
         Context.OverlayQuery = overlays.ContainsKey;
         Context.DialogOpener = OpenDialog;
@@ -266,6 +269,12 @@ public sealed partial class EditorView : Node3D
         else if (!overlays.ContainsKey(id) && MapEditorParts.Overlays.Get(id) is { } type)
         {
             var o = type.Create(c);
+            // the overlays lie over one another in the order of their list, whichever was switched on or drawn again last
+            int place = DrawOrder.DisplayOverlays + MapEditorParts.Overlays.All().TakeWhile(e => e.Id != id).Count();
+            o.Node.ChildEnteredTree += child =>
+            {
+                if (child is DisplayMeshInstance mesh) mesh.Order = place;
+            };
             marks.AddChild(o.Node);
             overlays[id] = o;
         }
@@ -324,6 +333,7 @@ public sealed partial class EditorView : Node3D
             foreach (var o in overlays.Values) o.MapChanged(cells);
         };
         KeepView(c);
+        flushIn = c.ChoicesEvery;
         foreach (var id in AskedOverlays(p.Overlay)) ShowOverlay(id, true);
         ViewReady();
     }
@@ -366,12 +376,7 @@ public sealed partial class EditorView : Node3D
     }
 
     // how long until the kept choices are written again (ToolMemory.Flush), in seconds
-    double flushIn = ChoicesEvery;
-
-    /// <summary>
-    /// How often the editor writes the kept choices while it is open, in seconds (only when one changed; also when it closes).
-    /// </summary>
-    public static double ChoicesEvery { get; set; } = 2;
+    double flushIn;
 
     public override void _Process(double delta)
     {
@@ -379,7 +384,7 @@ public sealed partial class EditorView : Node3D
         clockNow += delta * speed;
         if ((flushIn -= delta) <= 0)
         {
-            flushIn = ChoicesEvery;
+            flushIn = c.ChoicesEvery;
             c.Memory.Flush();
         }
         Publish();

@@ -208,7 +208,7 @@ public sealed class MilitaryBuildingCreation
     /// <summary>
     /// The order's map position: <c>16 · cell</c> in cell mode, else its position (S 0059a1b0, S 0059af60).
     /// </summary>
-    MapPos OrderPos => Order.Mode == 0 ? new MapPos(Order.CellPos.X << 4, Order.CellPos.Y << 4) : Order.Pos;
+    MapPos OrderPos => Order.Mode == 0 ? Order.CellPos.CellCorner : Order.Pos;
 
     /// <summary>
     /// Slot 1 <c>ResetOrder</c> S 0059a1b0 (the building was placed): <c>counters[0]</c> of the territory element at the order's
@@ -274,10 +274,10 @@ public sealed class MilitaryBuildingCreation
     {
         if (Order.Mode == 0)
         {
-            int x0 = Order.CellPos.X << 4, y0 = Order.CellPos.Y << 4;
-            for (int row = 0; row < 16; row++)
-                for (int col = 0; col < 16; col++)
-                    if (TryUpgradeAt(new MapPos(x0 + col, y0 + row))) return true;
+            var corner = Order.CellPos.CellCorner;
+            for (int row = 0; row < GridPos.CellSize; row++)
+                for (int col = 0; col < GridPos.CellSize; col++)
+                    if (TryUpgradeAt(new MapPos(corner.X + col, corner.Y + row))) return true;
             return false;
         }
         var cursor = Order.Pos;

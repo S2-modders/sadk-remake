@@ -157,10 +157,10 @@ public sealed class ConsumerShortcutTests
             }
             evasion.Tick(tick);
         }
-        for (int i = 0; i < 20; i++) Frame();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 200; i++) Frame();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            for (int i = 0; i < 200; i++) Frame();
+        }));
     }
 
     static int Bits(float f) => BitConverter.SingleToInt32Bits(f);

@@ -711,7 +711,7 @@ public sealed class MenuSelection
     /// </summary>
     void Rechoose()
     {
-        if (changing != 0 || Box is not { Rechooses: true } || Target.Kind != GameSelection.Building) return;
+        if (changing != 0 || Box is not { Rechooses: true } || Target.Kind is not (GameSelection.Building or GameSelection.Other)) return;
         if (Facts() is not { Rechosen: true } facts) return;
         PendingConfirmation = null;
         PanelClosed?.Invoke();

@@ -22,6 +22,9 @@ public enum LobbyClientState : byte
 /// <summary>Result of a <c>222 ConnectionData</c> lookup (<see cref="TinCatLobbyClient.RequestConnectionData"/>).</summary>
 public sealed record LobbyConnectionData(uint ServerId, string Ip, uint Port, byte ErrorCode, string ErrorMessage);
 
+/// <summary>One character of a lobby account (<c>75 CharacterData</c>): its id, which is its avatar's, and its name.</summary>
+public sealed record LobbyCharacter(uint Id, string Name);
+
 /// <summary>
 /// Full TinCat lobby server client over module <c>0x26B6</c> (<c>docs/protocol-overview.md</c>,
 /// <c>docs/message-catalog.md</c>, <c>docs/sim/match-setup-room.md</c> §2.4–§3.3) [known; run against the lobby stub
@@ -32,8 +35,9 @@ public sealed record LobbyConnectionData(uint ServerId, string Ip, uint Port, by
 /// <item><c>201 StartAuthenticateSession</c> (ECDH NIST P-521) → <c>202 AckAuthenticateSession</c></item>
 /// <item><c>204 AuthenticateUser</c> (or <c>203 SelfRegistration</c>) → <c>207 SessionKey</c> (or <c>42 Result</c> refusal)</item>
 /// <item><c>161 PropertyGet</c> (1, 1) → <c>162 PropertyData</c> (&lt;= 1000) + <c>42 Result</c></item>
-/// <item>Subscribes directly to the hosted games list (<c>171 RegObserverServerList</c> type 5) and requests referee assignment
-/// (<c>189 AssignServer</c> type 4 / subtype 4), skipping character selection and village entry.</item>
+/// <item>Asks for the account's characters (<c>72 RequestCharacters</c>, <see cref="AvatarId"/>), subscribes directly to the hosted games
+/// list (<c>171 RegObserverServerList</c> type 5) and requests referee assignment (<c>189 AssignServer</c> type 4 / subtype 4),
+/// skipping character selection and village entry.</item>
 /// </list>
 /// </summary>
 public sealed class TinCatLobbyClient : IDisposable
@@ -67,10 +71,12 @@ public sealed class TinCatLobbyClient : IDisposable
     const ushort TicketRemoveGameServer = 0x10B;
     const ushort TicketRequestConnData = 0x10C;
     const ushort TicketRequestServers = 0x10D;
+    const ushort TicketRequestCharacters = 0x10E;
 
     readonly NetMsgCodec codec;
     readonly TinCatTicketTable tickets = new();
     readonly List<LobbyGameInfo> games = new();
+    readonly List<LobbyCharacter> characters = new();
     readonly Dictionary<uint, LobbyGameInfo> gamesById = new();
 
     TinCatPeer? peer;
@@ -91,11 +97,37 @@ public sealed class TinCatLobbyClient : IDisposable
     public LobbyClientState State { get; private set; } = LobbyClientState.Disconnected;
     public string Username { get; private set; } = "";
     public string CdKey { get; private set; } = "";
+    /// <summary>The account's id (<c>207 SessionKey</c>).</summary>
     public uint PermId { get; private set; }
+
+    /// <summary>
+    /// The account's characters as the lobby lists them after the login (<c>72 RequestCharacters</c> → <c>75 CharacterData</c>), in
+    /// the order they were created; empty for an account that never made one, and until the answer comes.
+    /// </summary>
+    public IReadOnlyList<LobbyCharacter> Characters => characters;
+
+    /// <summary>
+    /// The avatar the player takes part in a match as: what the referee is logged in to with, what the match's slot names and what the
+    /// lobby pays (experience, gold and items are a character's). In the original it is the character picked on the avatar screen
+    /// (<c>SelectCharacter</c> S 00472200); the remake has no such screen ([TODO] lobby-screens.md) and takes the account's first
+    /// character, as the lobby does where it needs one. The account's own id when it has none: the match is played, and the lobby has no
+    /// character to keep a reward in.
+    /// </summary>
+    public uint AvatarId => characters.Count > 0 ? characters[0].Id : PermId;
     public byte[]? SessionKey { get; private set; }
     public uint RefereeServerId { get; private set; }
     public uint HostedGameId { get; private set; } = NoHostedGameId;
+
+    /// <summary>
+    /// Why the last login failed or the connection ended, for the log; null while neither has.
+    /// </summary>
     public string? LastError { get; private set; }
+
+    /// <summary>
+    /// The same for the player: the key of a text (<see cref="LobbyEndKeys"/>). Set before <see cref="LoginFailed"/> and
+    /// <see cref="Disconnected"/> are raised.
+    /// </summary>
+    public string? LastErrorKey { get; private set; }
 
     /// <summary>Currently known hosted multiplayer games in arrival order (<c>docs/sim/match-setup-room.md</c> §3.2).</summary>
     public IReadOnlyList<LobbyGameInfo> Games => games;
@@ -127,12 +159,12 @@ public sealed class TinCatLobbyClient : IDisposable
 
         if (string.IsNullOrWhiteSpace(host) || port <= 0)
         {
-            FailLogin("Missing lobby server host or port.");
+            FailLogin(LobbyEndKeys.NoServer, "Missing lobby server host or port.");
             return;
         }
         if (string.IsNullOrWhiteSpace(username))
         {
-            FailLogin("Username is required.");
+            FailLogin(LobbyEndKeys.NoName, "Username is required.");
             return;
         }
 
@@ -146,10 +178,11 @@ public sealed class TinCatLobbyClient : IDisposable
         SessionKey = null;
         RefereeServerId = 0;
         HostedGameId = NoHostedGameId;
-        LastError = null;
+        LastError = LastErrorKey = null;
         propertyOk = false;
         games.Clear();
         gamesById.Clear();
+        characters.Clear();
 
         State = LobbyClientState.Connecting;
         try
@@ -158,7 +191,7 @@ public sealed class TinCatLobbyClient : IDisposable
         }
         catch (Exception ex)
         {
-            FailLogin(ex.Message);
+            FailLogin(LobbyEndKeys.Unreachable, ex.Message);
         }
     }
 
@@ -179,7 +212,7 @@ public sealed class TinCatLobbyClient : IDisposable
                     break;
 
                 case TinCatEventKind.ConnectionNotEstablished:
-                    FailLogin(ev.Reason ?? "Could not connect to lobby server.");
+                    FailLogin(LobbyEndKeys.Unreachable, ev.Reason ?? "Could not connect to lobby server.");
                     return;
 
                 case TinCatEventKind.ConnectionLost:
@@ -397,12 +430,12 @@ public sealed class TinCatLobbyClient : IDisposable
         Disconnect();
         if (wasLoggedIn)
         {
-            LastError = reason;
+            (LastError, LastErrorKey) = (reason, LobbyEndKeys.Closed);
             Disconnected?.Invoke(reason);
         }
         else if (State != LobbyClientState.Failed)
         {
-            FailLogin(reason);
+            FailLogin(LobbyEndKeys.Closed, reason);
         }
     }
 
@@ -444,6 +477,11 @@ public sealed class TinCatLobbyClient : IDisposable
                 HandlePropertyData(fields, ticket);
                 break;
 
+            case 75: // CharacterData, one per character of the account
+                if (tickets.Peek(ticket) == TicketRequestCharacters)
+                    characters.Add(new LobbyCharacter(GetUInt32(fields, "char_id"), GetString(fields, "name")));
+                break;
+
             case 170: // GameServerData
                 HandleGameServerData(fields, ticket);
                 break;
@@ -471,7 +509,7 @@ public sealed class TinCatLobbyClient : IDisposable
         switch (req)
         {
             case TicketCheckVersion:
-                if (err != 0) { FailLogin(FormatError("Version check failed", err, msg)); return; }
+                if (err != 0) { FailLogin(LobbyEndKeys.Version, FormatError("Version check failed", err, msg)); return; }
                 State = LobbyClientState.AuthenticatingKey;
                 var (key, pubDer) = LobbyAuthCrypto.BeginClientAuth();
                 authKey?.Dispose();
@@ -486,13 +524,14 @@ public sealed class TinCatLobbyClient : IDisposable
 
             case TicketAuthStart:
             case TicketAuthUser:
-                FailLogin(FormatError("Authentication failed", err, msg));
+                FailLogin(req != TicketAuthUser ? LobbyEndKeys.Answer : pendingCreateAccount ? LobbyEndKeys.Account : LobbyEndKeys.Login,
+                    FormatError("Authentication failed", err, msg));
                 break;
 
             case TicketPropertyGet:
                 if (err != 0 || !propertyOk)
                 {
-                    FailLogin(FormatError("Lobby version gate rejected client", err, msg));
+                    FailLogin(LobbyEndKeys.Version, FormatError("Lobby version gate rejected client", err, msg));
                     return;
                 }
                 CompleteLogin();
@@ -508,7 +547,7 @@ public sealed class TinCatLobbyClient : IDisposable
     void HandleAckAuthSession(Dictionary<string, object?> fields, uint ticket)
     {
         if (!tickets.TryConsume(ticket, out ushort req) || req != TicketAuthStart) return;
-        if (authKey is null) { FailLogin("Unexpected AckAuthenticateSession."); return; }
+        if (authKey is null) { FailLogin(LobbyEndKeys.Answer, "Unexpected AckAuthenticateSession."); return; }
 
         if (fields.TryGetValue("cipher", out var raw) && raw is byte[] replyCipher)
         {
@@ -518,7 +557,7 @@ public sealed class TinCatLobbyClient : IDisposable
             }
             catch (Exception ex)
             {
-                FailLogin($"ECDH handshake failed: {ex.Message}");
+                FailLogin(LobbyEndKeys.Answer, $"ECDH handshake failed: {ex.Message}");
                 return;
             }
             finally
@@ -541,7 +580,7 @@ public sealed class TinCatLobbyClient : IDisposable
         }
         else
         {
-            FailLogin("Server returned empty ECDH reply.");
+            FailLogin(LobbyEndKeys.Answer, "Server returned empty ECDH reply.");
         }
     }
 
@@ -553,11 +592,11 @@ public sealed class TinCatLobbyClient : IDisposable
         // OnError 0xCB and disconnects; so does the remake (no session key: the referee token could not be encrypted)
         if (!(fields.TryGetValue("cipher", out var raw) && raw is byte[] cipher && cipher.Length >= TwofishCipher.BlockSize && sharedSecret is not null))
         {
-            FailLogin("The server sent no session key (0xCB).");
+            FailLogin(LobbyEndKeys.Answer, "The server sent no session key (0xCB).");
             return;
         }
         try { SessionKey = LobbyAuthCrypto.DecryptWithIv(sharedSecret, cipher); }
-        catch (Exception ex) { FailLogin($"Failed to decrypt SessionKey: {ex.Message}"); return; }
+        catch (Exception ex) { FailLogin(LobbyEndKeys.Answer, $"Failed to decrypt SessionKey: {ex.Message}"); return; }
         pendingPassword = "";
 
         State = LobbyClientState.CheckingProperty;
@@ -580,8 +619,15 @@ public sealed class TinCatLobbyClient : IDisposable
     void CompleteLogin()
     {
         State = LobbyClientState.LoggedIn;
-        // Skip character selection and village entry: immediately subscribe to hosted multiplayer games (type 5)
-        // and request referee server assignment (type 4 / subtype 4).
+        // Skip character selection and village entry: ask who the account plays as, then immediately subscribe to hosted multiplayer
+        // games (type 5) and request referee server assignment (type 4 / subtype 4).
+        SendComm(72, new Dictionary<string, object?>
+        {
+            ["char_id"] = 0u,
+            ["name"] = null,
+            ["selection"] = 0u,
+            ["ticket_id"] = tickets.Allocate(TicketRequestCharacters),
+        });
         uint obsTicket = tickets.Allocate(TicketRegObserver);
         SendComm(171, new Dictionary<string, object?>
         {
@@ -675,11 +721,11 @@ public sealed class TinCatLobbyClient : IDisposable
         peer?.SendData(TinCatConstants.ServerId, TinCatConstants.ModuleCommLayer, typeId, body);
     }
 
-    void FailLogin(string message)
+    void FailLogin(string key, string message)
     {
         Disconnect();
         State = LobbyClientState.Failed;
-        LastError = message;
+        (LastError, LastErrorKey) = (message, key);
         LoginFailed?.Invoke(message);
     }
 

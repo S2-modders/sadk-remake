@@ -294,6 +294,7 @@ public sealed partial class TransportSystem : IEntityProvider, IPackageRouting<P
     /// checks, the owner's flag on the waypoint cell in the target flag's kind-0 net continent and directly linked to the
     /// package's flag by any street (<see cref="Flag.FindLinkToFlag"/>): the count grows; otherwise it is reset and the route
     /// searched again from the package's flag.
+    /// [decision: closed — a step of the packages' tick; the route is the next-hop choice's answer (transport.nextHop)]
     /// </summary>
     void RevalidatePackages()
     {

@@ -101,8 +101,10 @@ public sealed partial class AiMilitarySystem
 
     /// <summary>
     /// <c>MilitarySystem::SumOwnGridValue3x3(k, p)</c> S 00584d80: the player's own military map, <c>value[k]</c> over the 3 x 3
-    /// cells around <c>p</c> inside the grid (dx outer, dy inner), weight 0.5, except 1.0 at offset (+1, +1)
-    /// ([original-bug] S 00584d80: the original's quirk, §3.11, which the remake keeps: a fix candidate).
+    /// cells around <c>p</c> inside the grid (dx outer, dy inner), weight 1.0 for <c>p</c> itself and 0.5 for its neighbours
+    /// (<see cref="WeightOf"/>). [original-bug] S 00584d80, S 00584e90, S 00584ff0: the original gives the full weight to the
+    /// offset (+1, +1), as if its offsets ran from 0 to 2, so its computer player weighs the strength one low-res cell (16 map
+    /// cells) down the map from the place it asks about.
     /// </summary>
     public float SumOwnGridValue3x3(int k, GridPos p)
     {
@@ -111,12 +113,17 @@ public sealed partial class AiMilitarySystem
         for (int dx = -1; dx < 2; dx++)
             for (int dy = -1; dy < 2; dy++)
             {
-                float weight = dx == 1 && dy == 1 ? 1.0f : 0.5f;
+                float weight = WeightOf(dx, dy);
                 var c = new GridPos(p.X + dx, p.Y + dy);
                 if (map.Contains(c)) sum = map.At(c).Value(k) * weight + sum;
             }
         return sum;
     }
+
+    /// <summary>
+    /// The weight of a cell of the 3 x 3 sums at an offset from their centre.
+    /// </summary>
+    static float WeightOf(int dx, int dy) => dx == 0 && dy == 0 ? 1.0f : 0.5f;
 
     /// <summary>
     /// <c>SumAlliedGridValue3x3</c> S 00584e90 (<c>enemies</c> false: every active game player that is not an enemy, the AI
@@ -177,7 +184,7 @@ public sealed partial class AiMilitarySystem
         for (int dx = -1; dx < 2; dx++)
             for (int dy = -1; dy < 2; dy++)
             {
-                float weight = dx == 1 && dy == 1 ? 1.0f : 0.5f;
+                float weight = WeightOf(dx, dy);
                 var c = new GridPos(p.X + dx, p.Y + dy);
                 for (int i = 0; i < slots; i++)
                 {

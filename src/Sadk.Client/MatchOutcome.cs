@@ -63,14 +63,14 @@ public sealed class MatchOutcome : IMatchOutcome
 
     /// <summary>
     /// The end-of-game dialogs (<c>menuGameEnd.xml</c>) with the statistics panel they show over the HUD's root; leaving through
-    /// them goes the back button's way. The match's map is marked started in the profile here (S 0057b270, at every world load:
+    /// them goes the back button's way, from a network match after its leave (<see cref="MatchView.LeaveEndedMatch"/>). The match's map is marked started in the profile here (S 0057b270, at every world load:
     /// a new match's and a save's).
     /// </summary>
     public MatchOutcome(MatchContext c, Hud.StatisticsPanel? statistics)
     {
         this.c = c;
         dialog = new Hud.GameEndDialog(c.PanelUi, c.Render.Document(Hud.GameEndDialog.LayoutFile), statistics);
-        dialog.Leave += () => c.Intents.Emit(c.Back);
+        dialog.Leave += () => c.View.LeaveEndedMatch(() => c.Intents.Emit(c.Back));
         c.Ui.AddChild(dialog);
         profileMap = c.MapInfo.Name is { Length: > 0 } name ? name : null;
         localDifficulty = () => c.Players.IsActive(c.Local) ? c.Players.Of(c.Local).State : UserProfile.DefaultDifficulty;

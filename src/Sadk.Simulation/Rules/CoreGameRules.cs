@@ -1,4 +1,5 @@
 using Core.Game.Logic;
+using Core.Game.Work;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -7,9 +8,9 @@ namespace Core.Game.Rules;
 /// <summary>
 /// core.game's <c>production.productAmount</c> (<see cref="IProductAmountRule"/>): while the owner's blessing of the fields runs
 /// (flag 12, <c>Effect_CornDoubleProduction</c>, <c>SacrificeModifiers +0x30</c>, above 0), a product slot yields twice its amount
-/// when its building's type works in the farming mode (<see cref="BuildingWorkingMode.Farming"/>, <c>BuildingProperty +0x80 == 2</c>)
+/// when its building is a farm (<see cref="WorkBehaviourTraits.Farming"/>, <c>BuildingProperty +0x80 == 2</c> in the base game)
 /// or its good carries the good rule <see cref="GoodRulesDef.DoubledByCornSacrifice"/> (<c>corn</c>, which core.game's data stage
-/// gives it, quests-sacrifices-stats.md §3.2.5); otherwise the slot's amount unchanged. The farming mode is what the original's own
+/// gives it, quests-sacrifices-stats.md §3.2.5); otherwise the slot's amount unchanged. The farm is what the original's own
 /// presentation of the effect marks (the farm buff of <c>S2CG::Building::Update</c> S 006abcf0 tests working mode 2).
 /// <para>
 /// [original-bug] S 00661c6f: <c>SacrificePlayerTableRef::GetEntryWithModifiers</c> S 00661c50 compares the slot's good with the
@@ -29,7 +30,7 @@ public sealed class CoreGameProductAmount : IProductAmountRule
 
     public int Amount(in ProductAmountQuery query) =>
         query.DoublingFlag > 0
-        && (query.Type.Production.WorkingMode == BuildingWorkingMode.Farming || GoodRulesDef.Of(query.Good)?.DoubledByCornSacrifice == true)
+        && ((query.Work ?? WorkTraits.OfMode(query.Type)).Farming || GoodRulesDef.Of(query.Good)?.DoubledByCornSacrifice == true)
             ? query.Amount * 2
             : query.Amount;
 }

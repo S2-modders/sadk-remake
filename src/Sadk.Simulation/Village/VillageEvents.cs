@@ -22,7 +22,8 @@ public sealed record SettlerOrderCreated(EntityId Order, RegistryEntry Good, int
 /// <summary>
 /// A supplier served a settler order (<c>OrderSystem::Update</c> S 005626c0): the order's building (none for a street's, a
 /// flag's or a ship's order), the supplier and the settler it released for it, already linked to the order's destination; the
-/// order is removed right after (<see cref="SettlerOrderRemoved"/>).
+/// order is removed right after (<see cref="SettlerOrderRemoved"/>). Without a supplier (<see cref="EntityId.None"/>): a homeless
+/// soldier took the order on its way home (<see cref="VillageSystem.ServeOrderWith"/>, S 0065a340).
 /// </summary>
 [ModApi]
 public sealed record SettlerOrderServed(EntityId Order, RegistryEntry Good, EntityId Building, EntityId Supplier, EntityId Settler) : SimEvent;

@@ -3,7 +3,6 @@ shader_type spatial;
 // blended SrcAlpha / InvSrcAlpha, the atlas is a normal map: rgb = (light saturate(N . -L) + ambient) c.rgb, a = c.a.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, skip_vertex_transform;
 #include "vfs://shaders/particles/particle.gdshaderinc"
-uniform sampler2D atlas_raw : filter_linear_mipmap, repeat_enable;
 
 void vertex() {
 	VERTEX = pfx_view_vertex(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX);
@@ -12,8 +11,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 n = 2.0 * texture(atlas_raw, UV).rgb - 1.0;
+	vec3 n = 2.0 * texture(atlas, UV).rgb - 1.0;
 	vec3 d = sadk_light_color * clamp(dot(n, -sadk_light_dir), 0.0, 1.0) + sadk_ambient;
-	ALBEDO = sadk_lin(d * COLOR.rgb);
+	ALBEDO = pfx_albedo(d * COLOR.rgb);
 	ALPHA = COLOR.a;
 }

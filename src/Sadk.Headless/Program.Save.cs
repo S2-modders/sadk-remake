@@ -52,7 +52,13 @@ static partial class Program
         if (world.View<IMapScriptView>() is { HasScript: true })
         {
             PrintScriptEvents(-1, built);
-            if (ticks > 0) PrintScriptSummary(world, RunScriptTicks(set, host, world, ticks), Array.Empty<string>());
+            if (ticks > 0)
+            {
+                var times = new List<StepTime>(ticks);
+                int cinematics = RunScriptTicks(set, host, world, ticks, times);
+                PrintTickTimes(times, times.Sum(t => t.Bytes), SteadyFrom(opts));
+                PrintScriptSummary(world, cinematics, Array.Empty<string>());
+            }
         }
         else if (ticks > 0)
         {
@@ -64,18 +70,11 @@ static partial class Program
             long allocated = 0;
             for (int t = 0; t < ticks; t++)
             {
-                long a0 = GC.GetAllocatedBytesForCurrentThread();
-                var p0 = GC.GetTotalPauseDuration();
-                long t0 = Stopwatch.GetTimestamp();
-                var stepped = host.Step(1).Records;
-                double tickMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-                long bytes = GC.GetAllocatedBytesForCurrentThread() - a0;
-                double pauseMs = (GC.GetTotalPauseDuration() - p0).TotalMilliseconds;
-                allocated += bytes;
-                PrintSlowTick(world, tickMs, slowMs);
+                var (stepped, time) = MeasuredStep(host, world);
+                allocated += time.Bytes;
+                PrintSlowTick(world, time.Ms, slowMs);
                 census?.Add(stepped);
-                var check = FirstCheck(stepped);
-                tickTimes.Add(new StepTime(tickMs, world.Tick, check is { } c ? NetTickCheck.PartName(c.Part, world.CheckParts) : "-", bytes, pauseMs));
+                tickTimes.Add(time);
             }
             Console.WriteLine($"{ticks} ticks in {stepping.ElapsedMilliseconds} ms");
             watch?.Print(tickTimes);
@@ -86,6 +85,7 @@ static partial class Program
         if (opts.ContainsKey("hash-cost")) PrintHashCost(world, IntOption(opts, "hash-cost", 20));
         if (opts.ContainsKey("navy")) { PrintNavy(world); PrintMissions(world); }
         if (opts.ContainsKey("census")) PrintCensus(world);
+        if (opts.ContainsKey("ai")) PrintComputerPlayers(world);
         if (opts.GetValueOrDefault("save") is { Length: > 0 } output)
         {
             host.SaveFile(output);

@@ -268,9 +268,11 @@ public sealed partial class MinimapOverview : SubViewport
                 if (++measureFrames < 4) return;
                 RenderingServer.ViewportSetMeasureRenderTime(rid, false);
                 var (cpu, gpu, extra, hold) = Cost;
+#pragma warning disable SADK1009 // once for each overview drawn, when its cost is known
                 GD.Print($"core.game.minimap: overview {Size.X} x {Size.Y} drawn: viewport {cpu:0.00} ms CPU, {gpu:0.00} ms GPU"
                          + $" (0: not measured by this renderer); the frame's draw {drawMs:0.00} ms against {baselineMs:0.00} ms before"
                          + $" (+{extra:0.00} ms); map objects held and released in {hold:0.00} ms");
+#pragma warning restore SADK1009
                 stage = Stage.Idle;
                 break;
         }

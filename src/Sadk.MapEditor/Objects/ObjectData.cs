@@ -23,6 +23,8 @@ public sealed record Biome(string Id, string Text, IReadOnlyList<string> Prefixe
 ///   <Resources><Good key="gold"/></Resources>
 ///   <Biome id="highland" text="!core.mapeditor.biome.highland"><Name prefix="__Highland"/></Biome>
 ///   <Entry kind="deposit" key="tree_cypress_a" biomes="desert"/>
+///   <Family kind="doodad"><Type key="doodad_fingerpost_0"/><Type key="doodad_fingerpost_1"/></Family>
+///   <Front kind="doodad" key="doodad_duck_00" degrees="90"/>
 /// </Objects>
 /// ]]></code>
 /// </summary>
@@ -39,6 +41,8 @@ public sealed class ObjectData
     readonly Dictionary<string, Color> colours = new();
     readonly Dictionary<(string Kind, string Key), HashSet<string>> explicitBiomes = new();
     readonly HashSet<(string Kind, string Key)> obsolete = new();
+    readonly Dictionary<(string Kind, string Key), IReadOnlyList<string>> families = new();
+    readonly Dictionary<(string Kind, string Key), double> fronts = new();
 
     /// <summary>
     /// The biomes, in their order.
@@ -68,6 +72,27 @@ public sealed class ObjectData
     /// <param name="kind">the registry kind (<c>doodad</c>, …)</param>
     /// <param name="key">the entry's key</param>
     public bool IsObsolete(string kind, string key) => obsolete.Contains((kind, key));
+
+    /// <summary>
+    /// The family of an entry (<c>&lt;Family kind="…"&gt;&lt;Type key="…"/&gt;…&lt;/Family&gt;</c>): the keys of the types that are one thing
+    /// facing different ways, its own among them, or null. A map that keeps no directions turns such an object by its type
+    /// (<see cref="Shaping.ModelFronts.Facing"/>); which way each faces comes from its model. An entry named by several families is in
+    /// the last file's.
+    /// </summary>
+    /// <param name="kind">the registry kind (<c>doodad</c>, …)</param>
+    /// <param name="key">the entry's key</param>
+    [ModApi(Since = "0.5")]
+    public IReadOnlyList<string>? FamilyOf(string kind, string key) => families.GetValueOrDefault((kind, key));
+
+    /// <summary>
+    /// The way an entry faces at direction 0 where its model does not tell it (<c>&lt;Front kind="…" key="…" degrees="…"/&gt;</c>, clockwise
+    /// seen from above, 0 towards the map's far side): a duck, which its shader lets swim in a circle beside its place. Null for every
+    /// other: its front is read off the mesh (<see cref="Shaping.ModelFront"/>).
+    /// </summary>
+    /// <param name="kind">the registry kind (<c>doodad</c>, …)</param>
+    /// <param name="key">the entry's key</param>
+    [ModApi(Since = "0.5")]
+    public double? FrontOf(string kind, string key) => fronts.TryGetValue((kind, key), out double front) ? front : null;
 
     /// <summary>
     /// Reads every layer's file, the lowest first.
@@ -117,6 +142,19 @@ public sealed class ObjectData
             if ((string?)o.Attribute("kind") is not { Length: > 0 } kind || (string?)o.Attribute("key") is not { Length: > 0 } key) continue;
             if ((bool?)o.Attribute("remove") ?? false) obsolete.Remove((kind, key));
             else obsolete.Add((kind, key));
+        }
+        foreach (var f in root.Elements("Family"))
+        {
+            if ((string?)f.Attribute("kind") is not { Length: > 0 } kind) continue;
+            var keys = f.Elements("Type").Select(t => (string?)t.Attribute("key")).OfType<string>().Where(k => k.Length > 0).Distinct().ToList();
+            foreach (string key in keys) families[(kind, key)] = keys;
+        }
+        foreach (var f in root.Elements("Front"))
+        {
+            if ((string?)f.Attribute("kind") is not { Length: > 0 } kind || (string?)f.Attribute("key") is not { Length: > 0 } key) continue;
+            if (double.TryParse((string?)f.Attribute("degrees"), System.Globalization.CultureInfo.InvariantCulture, out double degrees)
+                && double.IsFinite(degrees))
+                fronts[(kind, key)] = degrees;
         }
         foreach (var e in root.Elements("Entry"))
         {

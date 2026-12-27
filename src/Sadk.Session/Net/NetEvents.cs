@@ -35,12 +35,13 @@ public static class NetEventIds
 
     /// <summary>
     /// The remake's (docs/remake/multiplayer.md §5): the host holds a peer for a resync; the peer stops and answers with
-    /// <see cref="ResyncReady"/> (<see cref="IntEvent"/>, the round).
+    /// <see cref="ResyncReady"/> (<see cref="ResyncHoldEvent"/>).
     /// </summary>
     public const uint ResyncHold = 0x3f002;
 
     /// <summary>
-    /// The remake's: a held peer stopped; every package it sent before is with the host (the session's channels keep their order).
+    /// The remake's: a held peer stopped (<see cref="IntEvent"/>, the round); every package it sent before is with the host (the
+    /// session's channels keep their order).
     /// </summary>
     public const uint ResyncReady = 0x3f003;
 
@@ -142,6 +143,11 @@ public static class NetClassTags
     /// The remake's: <see cref="SlotValuesEvent"/>.
     /// </summary>
     public const uint RemakeSlotValues = 0x5adc0206;
+
+    /// <summary>
+    /// The remake's: <see cref="ResyncHoldEvent"/>.
+    /// </summary>
+    public const uint RemakeResyncHold = 0x5adc0207;
 
     /// <summary>
     /// The remake's: a mod's session message (<see cref="SessionMessageEvent"/>); the header's type is the message name's wire id.
@@ -478,6 +484,25 @@ public sealed class SlotValuesEvent(IReadOnlyList<(string Name, string Value)> v
 }
 
 /// <summary>
+/// The host holds a peer for a resync (<see cref="NetEventIds.ResyncHold"/>): the round (0: a player that came back), and what the
+/// host's check found of this peer, in the words of its letter (<see cref="NetTickCheck.FirstDifference"/>); empty when nothing
+/// differed, for a player that came back and for a save the host loads into the match. The hold arrives before or after the peer's
+/// own check of that net tick, and a held peer checks no more: the part comes with the hold, so its letter names it either way.
+/// </summary>
+public sealed class ResyncHoldEvent(int round, string part = "") : NetEvent(NetEventIds.ResyncHold)
+{
+    public int Round = round;
+    public string Part = part;
+    public override uint ClassTag => NetClassTags.RemakeResyncHold;
+
+    internal override void WritePayload(SimBinaryWriter w)
+    {
+        w.Int32(Round);
+        NetWire.String(w, Part);
+    }
+}
+
+/// <summary>
 /// Where one player can be reached: the way it came in, its address as the host sees it, its own network addresses.
 /// </summary>
 public sealed record PeerAddress(NetGuid Guid, LinkPath Path, System.Net.IPEndPoint? Outside, IReadOnlyList<System.Net.IPEndPoint> Locals);
@@ -658,6 +683,7 @@ public sealed class NetCodec(CommandRegistry commands, SessionMessageTable? mess
             NetClassTags.RemakeRejoinKeys => RejoinKeysEvent.Read(type, r),
             NetClassTags.RemakePeerAddresses => ReadPeerAddresses(r),
             NetClassTags.RemakeSlotValues => SlotValuesEvent.Read(r),
+            NetClassTags.RemakeResyncHold => new ResyncHoldEvent(r.Int32(), NetWire.String(r)),
             _ => throw new InvalidDataException($"unknown event class 0x{tag:x8} (type 0x{type:x5})"),
         };
         e.Type = type;

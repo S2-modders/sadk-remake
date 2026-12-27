@@ -45,15 +45,12 @@ public sealed class CopyMode : EditorMode
 
     public override bool HasRadius => Context.Shaping.Copy is null;
 
-    // Copy the selection: the first click copies the selected cells, put down later as they lay around the clicked cell
-    static bool fromSelection;
-
     /// <summary>
     /// Copy's own choice kept between sessions and runs (<see cref="ToolMemory"/>): "Copy the selection". What is copied is kept with
     /// the options Copy, Rotate and Mirror share (<see cref="EditorSettings.KeepPaste"/>).
     /// </summary>
     internal static void Keep(EditorContext c) =>
-        c.Memory.Keep("copy.fromselection", () => fromSelection, v => fromSelection = v);
+        c.Memory.Keep("copy.fromselection", () => c.Choices.CopySelection, v => c.Choices.CopySelection = v);
 
     public override string Help => "!core.mapeditor.copy.help";
 
@@ -87,7 +84,7 @@ public sealed class CopyMode : EditorMode
         box.AddChild(panel.Build(flips: true));
 
         // the selection as what is copied instead of the hexagon (the maintainer, 2026-12-10), when there is one
-        box.AddChild(OptionRows.Check("!core.mapeditor.copy.fromselection", fromSelection, on => fromSelection = on));
+        box.AddChild(OptionRows.Check("!core.mapeditor.copy.fromselection", Context.Choices.CopySelection, on => Context.Choices.CopySelection = on));
 
         box.AddChild(OptionRows.Slider("!core.mapeditor.option.radius", 0, ToolOptions.MaxRadius,
             () => Context.Tools.Radius, v => Context.Tools.Radius = v, Context.Tools));
@@ -192,7 +189,7 @@ public sealed class CopyMode : EditorMode
         if (at is not { } p) return false;
         if (Context.Shaping.Copy is not { } copy)
         {
-            copy = fromSelection && !Context.Session.Selection.IsEmpty
+            copy = Context.Choices.CopySelection && !Context.Session.Selection.IsEmpty
                 ? MapCopy.CaptureCells(Context.Session.World, p.Cell.SampleVertex, Context.Session.Selection.Cells(), Context.Cliffs)
                 : MapCopy.Capture(Context.Session.World, Context.Reach, p.Cell.SampleVertex, Context.Tools.Radius, Context.Cliffs);
             Context.Shaping.Copy = copy;

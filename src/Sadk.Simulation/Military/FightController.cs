@@ -268,7 +268,8 @@ public sealed class FightController : MilitaryPart
     /// <c>Fight::ReleaseTargetBuilding</c> S 00571720, when the target building goes (<c>Military::dtor</c> S 005706f0 →
     /// <c>UnlinkFightFromTargetBuilding</c> S 0053cf80): in phase Fighting (<c>GetPhase</c> S 005708a0, evaluated with the
     /// building being removed, which the original still reaches through the target reference) with an engageable defender left
-    /// (<c>OpposingSideHasEngageableSoldier(this, 0)</c> S 00571140) the fight ends after <c>actionsInFightDelayTime / 10</c>;
+    /// (<c>OpposingSideHasEngageableSoldier(this, 0)</c> S 00571140) the fight ends after <c>actionsInFightDelayTime / 10</c>
+    /// (<see cref="Sadk.Engine.Content.MilitaryLimitsSection.TargetLostDelayDivisor"/>);
     /// the target is cleared.
     /// </summary>
     public void ReleaseTargetBuilding(Fight f, Building target)
@@ -276,7 +277,7 @@ public sealed class FightController : MilitaryPart
         if (PhaseWith(f, target) == FightPhase.Fighting && SideHasEngageable(f, 1))
         {
             f.Ending = true;
-            f.EndCountdown = Config.ActionsInFightDelayTime / 10;
+            f.EndCountdown = Config.ActionsInFightDelayTime / Config.Limits.TargetLostDelayDivisor;
         }
         f.Target = EntityId.None;
         RefreshPhase(f);

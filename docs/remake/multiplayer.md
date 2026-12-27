@@ -17,13 +17,20 @@ the maintainer confirms or changes them.
 | LAN games | `LanGame.cs` | the remake's own announcement and list (§2); Join with IP |
 | The connection ladder | `Rendezvous.cs` (`Rendezvous`, `LadderLink`), `PortMapper.cs`, the client's `GodotPortMapper` | UPnP, hole punching and the relay through the lobby's rendezvous (§3) |
 | Assetshare | `AssetShare.cs`, `RoomAssets.cs`, `Sadk.Engine/Assets/ReceivedAssets.cs` | maps and mods from the host (§4) |
-| The online lobby | `Sadk.Net/Lobby` | login, the game list, the referee's seed, over the community's lobby server (`sadk-resurrected/lobby`, Python), whose rendezvous and relay are described in its `docs/rendezvous-protocol.md` |
+| The online lobby | `Sadk.Net/Lobby` | login, the game list, the referee (the seed at the start, §10 during the match), over the community's lobby server (`sadk-resurrected/lobby`, Python), whose rendezvous and relay are described in its `docs/rendezvous-protocol.md` |
 
 ## 2. The transport: UDP under the same session
 
 **The UDP link** (`UdpLink : INetLink`) carries every match. The session layer is the same over any link: the link keeps the
 star (the host relays), the session's channels and their order, so the lockstep, the room and the join run unchanged over the
 loopback of the tests, TCP (headless `--transport=tcp`) and UDP.
+
+A link says why a connection ended twice: `NetLinkEvent.Reason` is the log's text, in English, and `NetLinkEvent.Key` the text key
+of what the player is told (`LinkEndKeys`: lost, unreachable, refused, closed; `!core.game.net.end.*`), which the session hands on
+in `SessionNotice.Key`. A joiner whose match has begun without him reads the refusal in his language, whichever rung of the ladder
+the host answered on (`RoomTests`, `LadderTests`).
+The lobby's client does the same: `TinCatLobbyClient.LastError` is the log's, `LastErrorKey` the player's (`LobbyEndKeys`: a wrong name or
+password and an account that could not be made in the original's own texts, the rest `!core.game.lobby.end.*`).
 
 **One wire form** [implemented, protocol 6] (`NetCodec`, mod-api.md decision 7). Every game command travels in the
 remake's form: the event header with the class `0x5adc0101` and the command's wire id (the original's id for a base command,
@@ -55,7 +62,9 @@ interface (`DescriptionChanged`, `ChatReceived`) are raised on the main thread a
   host takes no new players once the match loads (`CloseSession`), only players who come back.
 - **The node's packet layer** (`NodeLayer`): the lobby's rendezvous speaks plain datagrams beginning `SADKU1 ` on the link's own
   socket (§3); they pass under the library both ways. The layer also drops a share of what arrives for tests and measurements
-  (`--loss`, the library's own simulation exists only in its debug build), and cuts the socket for a while (`--cut-at`).
+  (`--loss`, the library's own simulation exists only in its debug build), and cuts the socket for a while (`--cut-at`). And it
+  holds back what arrives while the link asks for a connection (`Arriving`): the library sends the request before it knows the
+  connection itself, and would drop an answer that is faster.
 - **Input redundancy** [TODO]: repeating a client package's last commands on the unreliable lane, so a lost datagram is covered
   by the next one instead of a resend. Not built: with 15 % loss a match stays in sync and only slows (`UdpLockstepTests`); it is
   added when measured stalls call for it.
@@ -96,7 +105,9 @@ tribe 0's nation (`LobbySetupGameDialog.DefaultNation`). A room's save records i
 **The slot count** [implemented]. A description has the original's six slots unless its setup or its room needs more, up to a
 setup's eight (`SessionDescription.MaxSlots`): a setup-hosted session takes the setup's slots up to its last player, a room grows
 with its map's player count (`HostRoom`, `SetGameSettings`) and a room's save with its humans (`SetRoomSave`); the count travels
-at the head of the description's slots. The room dialog has eight rows (`RoomRows`): the original's six and the remake's
+at the head of the description's slots. The lobby's game list shows eight names (`patches/lobby-players.xml`; no line past
+the eighth, whatever a game's description holds), and reads a game's description whole where the original cuts it at 128 bytes
+(`NetMsgSchema.CreateBuiltinLobbySchema`), so the names and what the room needs (`LobbyGameInfo.Needs`) arrive. The room dialog has eight rows (`RoomRows`): the original's six and the remake's
 `PlayerSeven` and `PlayerEight` (core.game's `patches/lobby-rows.xml`: a fourth column, the dialog 68 pixels wider, rows 1 to 4
 on the upper line and 5 to 8 on the lower). A room on a map opens a seat per start position, two at least
 (`RoomRows.Seats`); a row the description has no slot for, or past the room's player count, shows `!LOBBY_SLOT_DISABLED` as the
@@ -110,6 +121,20 @@ player on a seat the map lacks). A computer seat's difficulty is the host's (the
 offered AI profile with its level, `AiDifficulties`; docs/remake/mods.md §6.2): its level (`SetSlotAiLevel`) and the slot value
 `core.game.aiProfile` (`SetSlotValues`) on the wire as before; the host refuses a level or a profile the set-ups do not offer
 (`NetSessionOptions.AcceptAiLevel`, `AcceptComputerValue`).
+
+**The room's chat** [implemented] (`RoomChat`, `RoomChatRules`). In a room the original's messages go to the lobby's world
+screen, whose chat system takes the lines (`WorldScreen::OnShow` S 004389d0). The remake builds the same element (`Chat` of
+`lobbyWorldScreen.xml` over the template `LobbyChat`) with the match's `ChatPanel`, top left beside the room's dialog, for LAN and
+lobby rooms, host and joiner; on a screen too narrow for both the dialog moves right of it (`LobbySetupGameDialog.ShiftFor`), and
+core.game's `patches/lobby-chat.xml` puts it under the main menu's version line. A player's line goes to every member of the room
+over the session's chat and stands as `[name] says : text` (S 00433480); a player's coming and going, a changed setting and the
+sync notices are lines in the system's colour (S 00431ba0); a removal is an error box over the list (slot 2, S 004330c0). The
+status line keeps its own words beside them (the way in, a fetch's progress, what the room waits for). Enter opens the field and
+sends, `/` opens it with the stroke, Esc closes it (S 00437760). An empty line sends nothing; `/help` and `/hilfe` write the help into
+the player's own log; the private commands (`/w`, `/whisper`, `/tell` and `/ac` of the original's table, filled by S 007be820, and the
+`/r` its help names), which the original sends over the lobby's chat server, answer with the help and never reach the room. A line with
+any other word after the slash goes to the room as typed, the slash and the word with it, as in the original (S 004354d0). Only the
+room's channel (4) exists: the village's channels and the emotes, which go to them alone (S 00437760), need the 3D village.
 
 **The slot's values** [implemented on the wire; the settings' side TODO]. Beside the original's fields (tribe, colour, team,
 start position, computer level) a room's slot carries values by name (`SessionSlot.Values`, ordered by name, at most 64): the
@@ -131,15 +156,21 @@ A host tries to be reachable, and a joiner tries each way in turn; the first tha
 2. **Hole punching** (lobby games: it needs the lobby's rendezvous, UDP port 7074 on the lobby server). The host registers its
    socket for its lobby game every five seconds (`HOST`); a joiner asks for its own outside address (`ECHO`) and meets the host
    (`MEET`); the rendezvous tells both sides each other's outside and own addresses (`PEER`), and both send to each other from the
-   game socket at once (`PUNCH`) while the joiner connects: to the host's own addresses when both sit behind one NAT, else to its
-   outside address. Works through the common NATs; fails between two symmetric NATs.
+   game socket at once (`PUNCH`) while the joiner connects to the host's outside address. Works through the common NATs; fails
+   between two symmetric NATs. Two players behind one NAT (the rendezvous sees them at one address) meet at the host's own
+   addresses instead, as in a LAN game (`LinkPath.Lan`), and the direct try before it ends after a second, since many routers do not
+   take a machine of their own network at their outside address. Through NATs that keep a port's number the punch opens the very
+   address the lobby lists, so the direct try under way gets through and the way in reads direct.
 3. **Relay** (lobby games): the rendezvous opens a relay socket per pair with a token; both sides bind it (`BIND`) and the
    joiner connects to the relay's address. Rate-limited per pair, closed when idle, only for logged-in players of the game.
 
 `LadderLink` is a joiner's link that climbs: what fails on a rung stays inside, and the session hears once that the host was
 reached by no way, with each rung's reason. The meeting at the rendezvous starts beside the direct try, so the punch is ready when
-the direct try gives up (four seconds a rung). The host knows which way each player came in (`UdpPeerInfo.Path`: own network,
-direct, punched through, relayed) and logs it; the other players learn it from the host's peer list (`PeerAddressesEvent`, sent
+the direct try gives up (four seconds a rung). The ladder is proven through the kernel's NATs with the lobby's own rendezvous
+(`tools/nat-test.sh`, §7): the punch through ordinary NATs and through one that renumbers the host's port, the relay through
+symmetric ones, a pair behind one NAT, a forwarded port, and a player whose connection ended in the match back by the punched, the
+relayed and the own network's way. The host knows which way each player came in (`UdpPeerInfo.Path`: own network, direct, punched
+through, relayed) and logs it; the other players learn it from the host's peer list (`PeerAddressesEvent`, sent
 again at every join; `NetSession.WayInOf`). The room screen shows it over each human player's ready state
 (`LobbySetupGameDialog`'s `PlayerWayIn`, core.game's `patches/lobby-wayin.xml`, the remake's texts `!core.game.net.way.*`), and the match's network info (key `x`,
 `menunetinfo.xml`, `nMenu::NetInfo` S 005fd080, refreshed every second by `RefreshInfo` S 005fd5a0) shows it where the original
@@ -191,14 +222,15 @@ file, sim-boundary.md §9), once the driver stands at the net tick asked for, an
 capture of another net tick is not handed over, and the save is asked for again.
 
 - **Resync after a desync** [decision 4]: the host finds the players whose check differs from its own at the compared net tick,
-  holds, asks them to stop (`ResyncHold`; their answer comes after every package they sent), and sends its world; the host's world
+  holds, asks them to stop (`ResyncHoldEvent`, naming the part of the check that differs; their answer comes after every package
+  they sent), and sends its world; the host's world
   wins, the match waits for everyone while they load, the report of the systems that differed goes to the log. The original's
   letters stay: `!DESYNC DETECTED` (naming what differed, §6), then `!RESYNC DETECTED` when the checks agree again. After three resyncs in one match
   (`NetSessionOptions.Resyncs`) the match goes on as the original's does, with the letter and without a resync. A resynced
   player's view is built again from the host's world, which holds only the host's message list (a save keeps the saving machine's):
-  the player keeps its own list, letters included (`ActiveNetworkMatch.Messages`, the loaded world's record of it set aside). A
-  player the host holds before its own check of that net tick gets the resync's letters only (`ResyncHold` carries the round, not
-  the part); the host, and a player whose check came first, get the desync's letter with the part. Seen in the game on 127.0.0.1:
+  the player keeps its own list, letters included (`ActiveNetworkMatch.Messages`, the loaded world's record of it set aside). The
+  host and the player get the desync's letter with the part once each: a player the host holds before its own check of that net
+  tick, which it then never makes, takes the part from the hold (`LockstepTests.APlayerHeldForAResyncIsToldThePartOnce`). Seen in the game on 127.0.0.1:
   the letter naming the part (`!DESYNC DETECTED (core.game.settlers)`) on the game as the host, one resync, the match in sync at
   speed 2 afterwards, with the game as the host and as the resynced player.
 - **Reconnect** [decision 3]: a player whose connection ends in a running match keeps its slot (found again by its `NetGuid`) for
@@ -278,10 +310,13 @@ capture of another net tick is not handed over, and the save is asked for again.
   A player that is missing when the new host's wait ends stays dropped (the remake's: the original removes it with 0x2002B), with
   its 60 s counted from the change: the match waits for it as for any dropped player, so a machine that gave way, its players and
   a player that was slow in its tries come back and get the new host's world instead of being removed after 30 s
-  (`APlayerBackAfterTheNewHostsWaitGetsItsWorldAndTheMatchGoesOn`). With the world comes the host's view of the lockstep, the
-  checks it expects and the players gone for good, which replaces the player's own: a machine that gave way counted itself alone
-  and had removed the old host, and a player that comes back after the new host's wait never gets its 0x3000f and still counted
-  the old host. One that is not back in 60 s leaves as above: every machine stops expecting its checks (a client finds the
+  (`APlayerBackAfterTheNewHostsWaitGetsItsWorldAndTheMatchGoesOn`). With the world come the players gone for good, which replace
+  the player's own list (a machine that gave way had removed the old host). The world is loaded after the host sent it, and a
+  removal reaches the player beside it, on another channel: one that came since the host held the player stands with those the
+  world names (`HeldLeaveTests.APlayerRemovedWhileAnotherLoadsTheHostsWorldIsNotExpectedByIt`). The checks a net tick waits for
+  are kept as no number: every machine reads them from the host's description (`NetSession.ExpectedHumans`: the humans that play or
+  are dropped, without those gone for good), so a player that loads the world of a new host still waiting for others counts the
+  others too (`RejoinTests.APlayerLoadingTheNewHostsWorldWhileTheMatchGoesOnCountsEveryPlayer`). One that is not back in 60 s leaves as above: every machine stops expecting its checks (a client finds the
   leaver's slot though it is dropped, `APlayerNotBackInItsTimeLeavesEveryMachinesCount`), and a machine that comes back after that
   is refused (`!COULD NOT RECONNECT`) and its session ends, so it does not go on hosting a match of its own.
 
@@ -377,6 +412,15 @@ does for a leaver is that command's handler stack, the rule slot of a leaver (mo
 takes over, the settlement goes to the allies) and runs on every peer at the same tick (`LockstepTests`
 `AModsLayerOnTheLeaverCommandRunsOnEveryPeer`).
 
+The host's answer to a leave (0x3000b) goes with its next package, as in the original, and the leaver is out when that package runs.
+While the host holds the match (a resync or a load until every player has loaded the world, a dropped player's 60 s, a new host's
+wait for the others) no package goes, and a player held for the host's world would run none: the host then answers at once, outside
+the lockstep, as when a connection ends, also a leave whose answer waits in a package the hold caught (`NetSession.AnswerHeldLeavers`;
+the match no longer waits for that player, and a hold ends with the last player it was for). The leaver's slot is free from the
+answer on, in the lockstep's case from the tick the host runs it (the remake's: the original's host keeps it until the connection
+ends), so nobody waits while the leaver still talks to the referee (§10); what its connection sends after it is dropped
+(`HeldLeaveTests.ALeaverIsAnsweredAtOnceAndNobodyWaitsForIt`).
+
 **Session messages** [implemented] (`SessionMessages.cs`, `NetSession.Messages.cs`). A mod adds messages of its own to the
 session: a record and who may send it (`EventSender`), registered under a name in `SessionMessages.Registry`
 (`engine.sessionMessages`, mods.md §14.5). A session takes the registry's entries when it is made
@@ -434,14 +478,18 @@ agree is the remake's own [the maintainer's design, 2026-12-17; implemented]:
   hash; a replay compares the checks net tick
   by net tick and names what differs. A log of format 1 to 10 is read for its header and its commands, not for its checksums (the
   original's form): a replay of it runs unproven (`ReplayResult.Proven`, headless `replay` says so).
-- **Protocol** `0x5adc0008`: a peer of another version is refused at the join's first gate (`!VERSION MISMATCH`).
+- **Protocol** `0x5adc0009` (`NetSession.RemakeProtocolVersion`, which lists what each revision brought): a peer of another
+  version is refused at the join's first gate (`!VERSION MISMATCH`).
 
 ## 7. Tests
 
 - The session over `LoopbackHub`; the UDP link on 127.0.0.1 with the node's simulated loss (`UdpLockstepTests`): a match with 15 %
   loss ends with the checks of one without; a real map over 10 % loss stays in sync.
 - The ladder against a rendezvous of the lobby's protocol (`LadderTests`); the lobby's own tests run its Python server
-  (`lobby/tests/test_rendezvous.py`).
+  (`lobby/tests/test_rendezvous.py`). `tools/nat-test.sh` (docs/development.md "The ladder through NATs") climbs it between network
+  namespaces through nftables NATs and the lobby's rendezvous: five networks, a match over each. It tells the rendezvous who
+  owns the game and that everyone is logged in, so the lobby's own check of that (`rendezvous.py`, the lobby connection's address)
+  is not part of it.
 - Assetshare (`AssetShareTests`): over a lossy link, a broken transfer resumed, a mod that arrives as the same mod, a forbidden one.
 - Resync, reconnect and the host change on real maps (`RejoinTests`): both sides of a partition with its numbers (§5), another
   match on the old host's port, a player not back in its time; the UDP link's ways back by the match's identity
@@ -568,3 +616,51 @@ for a match already running. The lobby's referee sees a lobby match continued fr
 claimed anew, a new wager, a new match clock) [TODO: the save keeps the referee's GameID and the room sends it as the continued
 one; the lobby server's part is designed in docs/known-bugs.md "Network saves"].
 
+## 10. The referee during a match
+
+A lobby match is registered at the lobby's referee before it loads (docs/development.md "A lobby match in the game"), and what the
+players tell the referee afterwards is all the lobby knows of it: experience, gold, items and the wager are paid by it. The
+connection of the registration goes into the match with the session (`ActiveNetworkMatch`) and stays open for as long as the match
+lasts; `Lobby/MatchReferee.cs` tells three things over it [implemented]:
+
+| Message | When | Original |
+|---|---|---|
+| `FinishGame` 0xDC0 | the match has a winner (`MatchDecided`): the declared winner's avatar, from every machine that plays. A computer player's slot has no avatar (0); a winner without a slot is not told | `DeclareWinner` S 00535990 |
+| `ClaimChest` 0xDAC | a human player opens one of the network's chests (`ChestOpened` with content kind 0): the chest's number and the opener's avatar, from every machine that plays; the referee gives it once | `Referee_OnChestOpened_SendClaimChest` S 00782a60 |
+| `GiveUpGame` 0xDD4 | the player leaves a match whose winner was not told: through the game menu's question to the title screen, after the session's own leave, or through the end dialog | S 006009b0, S 006008b0, S 00600760 |
+
+**The way out** (`MatchExit`, `MatchView.LeaveMatch`): the session's leave goes out and its answer is waited for (3 s at most), then
+the giving up, whose answer is waited for as long; then the match closes. The original waits for the referee without an end
+[original-bug] S 00600760, and sends the giving up again with every frame until then. Leaving to the desktop gives nothing up, as in
+the original (the lobby counts the closed connection as a loss of the wager, and pays nothing). The end dialog leaves without a word
+in the original [original-bug] S 0061fea0, so a player eliminated while others play on would get nothing for the match: the remake
+gives up there too. Once the winner was told, neither way gives anything up or waits for the referee (`MatchReferee.GiveUp`): the lobby
+closed the match for this player by it, and passes over the giving up the original still sends from the game menu (S 006008b0).
+
+A confirmed leave is final: from then on the session offers the player's driver no world to load (`NetSession.ResyncWanted`; for a
+host that leaves, `MatchLoadWanted`). So a resync or the host's load of a save (§5, §9) that holds the match while the leave is waited
+for does not build the match again under the player who leaves. A held match does not hold the leave either: the host answers it at
+once (§5 "A player who leaves"), and the match goes on without the player while it waits for the referee
+(`RejoinTests.APlayerWhoLeavesWhileHeldForTheHostsWorldIsGoneWithoutIt`,
+`NetSaveTests.WhoLeavesWhileTheHostLoadsASaveIsNotGivenTheLoadedWorld`). The 3 s are for a host that does not answer.
+
+**Each thing once.** What was told belongs to the match, not to a view of it: a resync, a way back after a lost connection, a new
+host and a save loaded into the match build the match's view again (§5, §9), and `ActiveNetworkMatch.Carry` hands the same
+`MatchReferee` on. A world loaded from a save declares its winner again (a save keeps no victory conditions) and may open a chest a
+second time; neither is told twice.
+
+**Who tells nothing**: a LAN match, an offline one and a replay have no referee; a machine that only watches (`Seat.Plays`) installs
+no listener (the match part `core.game.referee`) and gives nothing up. A referee whose connection ends is named once in the log, and
+the match goes on without it.
+
+**The avatar.** The lobby pays a character, not an account: the remake asks for the account's characters after the login
+(`72 RequestCharacters`, `75 CharacterData`; `TinCatLobbyClient.Characters`) and plays as the first (`AvatarId`), in the room's slot
+and at the referee alike. An account without a character plays as itself and is paid nothing the lobby keeps (docs/known-bugs.md).
+`RegisterGame` 0xDB6 has room for six avatars: the humans of a seventh and eighth slot play without being named, which the lobby
+would have to change its message for.
+
+Tests: `MatchRefereeTests` over a referee of its own, and `LobbyMatchPayTests` over the real lobby (`tools/local-lobby.py`: a copy of
+the Python server on 127.0.0.1 with accounts of the test's; skipped without it): a match with a winner and an opened chest, and one
+that is given up with a wager, each read back from the lobby's store. Seen in the game too, a host against a headless player over
+that lobby on 127.0.0.1: the leave question's Yes gives up and the main menu comes after the answer, and the last player left wins
+and is paid.

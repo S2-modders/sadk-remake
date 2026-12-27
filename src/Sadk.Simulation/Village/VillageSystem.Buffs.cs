@@ -42,6 +42,6 @@ public sealed partial class VillageSystem : IBuildingBuffsView
     BuildingBuffState BuffsOf(Building b, ISacrificesView sacrifices, IProductAmountRule? productAmount)
     {
         var def = b.Definition;
-        return BuffKinds.All(def, WorkOf(def), new BuffInputs(BuffModifiers, sacrifices, b.Owner, Military.Catapults.IsActiveMilitaryBuilding(b), productAmount));
+        return BuffKinds.All(def, WorkOf(def), new BuffInputs(BuffModifiers, sacrifices, b.Owner, Military.Catapults.IsActiveMilitaryBuilding(b), productAmount) { Plot = PlotOf(def) });
     }
 }

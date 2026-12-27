@@ -1,5 +1,7 @@
 using Sadk.Engine;
+using Core.Game.AI;
 using Core.Game.Map;
+using Core.Game.Net;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -215,14 +217,19 @@ public sealed partial class DoodadSystem : SimSystem, IEntityProvider, IMapBatch
     /// first temporary one (ascending id) drawn there, else the blocking one indexed there; null when none.
     /// </summary>
     [ModApi]
-    public Doodad? FindAt(FinePos v)
+    public Doodad? FindAt(FinePos v) => FindOtherAt(v, null);
+
+    /// <summary>
+    /// <see cref="FindAt"/> as if <paramref name="without"/> were gone.
+    /// </summary>
+    internal Doodad? FindOtherAt(FinePos v, Doodad? without)
     {
         var map = World.System<MapSystem>();
         int key = v.Y * map.VertexWidth + v.X;
-        if (staticAt.TryGetValue(key, out var s)) return s;
+        if (staticAt.TryGetValue(key, out var s) && s != without) return s;
         foreach (var d in classes[(int)DoodadClass.Temporary].Values)
-            if (d.FinePos == v) return d;
-        return blockingAt.GetValueOrDefault(key);
+            if (d.FinePos == v && d != without) return d;
+        return blockingAt.TryGetValue(key, out var b) && b != without ? b : null;
     }
 
     /// <summary>
@@ -231,21 +238,81 @@ public sealed partial class DoodadSystem : SimSystem, IEntityProvider, IMapBatch
     /// then the blocking index; another type: only the temporary doodads of that type (the geologist's sign test).
     /// </summary>
     [ModApi]
-    public Doodad? FindAtCell(MapPos cell, DoodadType type)
+    public Doodad? FindAtCell(MapPos cell, DoodadType type) => FindOtherAtCell(cell, type, null);
+
+    /// <summary>
+    /// <see cref="FindAtCell"/> as if <paramref name="without"/> were gone.
+    /// </summary>
+    internal Doodad? FindOtherAtCell(MapPos cell, DoodadType type, Doodad? without)
     {
         var map = World.System<MapSystem>();
         var v = cell.SampleVertex;
         int key = v.Y * map.VertexWidth + v.X;
-        if (type == DoodadType.Landscape && staticAt.TryGetValue(key, out var s)) return s;
+        if (type == DoodadType.Landscape && staticAt.TryGetValue(key, out var s) && s != without) return s;
         foreach (var d in classes[(int)DoodadClass.Temporary].Values)
-            if (d.FinePos == v && (d.Definition?.Type ?? DoodadType.Landscape) == type) return d;
-        return type == DoodadType.Landscape ? blockingAt.GetValueOrDefault(key) : null;
+            if (d.FinePos == v && d != without && (d.Definition?.Type ?? DoodadType.Landscape) == type) return d;
+        return type == DoodadType.Landscape && blockingAt.TryGetValue(key, out var b) && b != without ? b : null;
     }
 
     /// <summary>
     /// <c>AddDoodadAtCell</c> S 00545150: <see cref="Add"/> at the cell's sample vertex.
     /// </summary>
     public Doodad AddAtCell(Sadk.Engine.Registry.RegistryEntry type, MapPos cell, AddReason reason = AddReason.Placed) => Add(type, cell.SampleVertex, reason);
+
+    /// <summary>
+    /// A doodad set on a cell of the running match with all that follows (<c>logic.map_createDoodad</c> S 005ad880):
+    /// <see cref="AddAtCell"/>; a blocking type (property byte +0x48) then rebuilds the continents
+    /// (<c>MapModifier::RebuildContinents</c> S 00672d80), refreshes the computer players and their resource map (S 00581960),
+    /// invalidates the construction flags around the cell and removes a street through the cell, in this order.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public Doodad Place(Sadk.Engine.Registry.RegistryEntry type, MapPos cell)
+    {
+        var doodad = AddAtCell(type, cell);
+        if (type.Definition is not DoodadDef { Blocking: true }) return doodad;
+        var map = World.System<MapSystem>();
+        map.RebuildContinents();
+        if (World.TryGetSystem<ComputerPlayerSystem>(out var computers)) computers.RefreshPlayersAndResourceMap();
+        World.MapBatch.InvalidateConstructionAround(cell, map.Width, map.Height);
+        if (World.TryGetSystem<StreetNetSystem>(out var net) && map.ObjectAt(cell, EntityKind.Street) is { IsValid: true } street) net.RemoveStreet(street);
+        return doodad;
+    }
+
+    /// <summary>
+    /// Every doodad of a type found at the cells around one taken away (<c>logic.map_removeDoodads</c> S 005af910:
+    /// <c>FindDoodadAtCell(cell, 0)</c> S 00543dc0, <c>RemoveDoodad</c> S 00544480 along the spiral); when the last one removed is of a
+    /// blocking type, the continents are rebuilt and the computer players refreshed once at the end. Unlike <see cref="Place"/>
+    /// it leaves the construction flags and the streets alone [known].
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public void RemoveAround(int typeId, MapPos center, int radius)
+    {
+        var map = World.System<MapSystem>();
+        Doodad? last = null;
+        foreach (var c in HexGrid.Spiral(center, radius))
+        {
+            if (!map.InMap(c)) continue;
+            if (FindAtCell(c, DoodadType.Landscape) is { } d && d.TypeId == typeId)
+            {
+                Remove(d, RemoveReason.Removed);
+                last = d;
+            }
+        }
+        if (last?.Definition is not { Blocking: true }) return;
+        map.RebuildContinents();
+        if (World.TryGetSystem<ComputerPlayerSystem>(out var computers)) computers.RefreshPlayersAndResourceMap();
+    }
+
+    /// <summary>
+    /// The cells around one with a doodad of the type, in spiral order, the nearest first (<c>logic.map_forEachDoodad</c>
+    /// S 005b1290).
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public List<MapPos> CellsAround(int typeId, MapPos center, int radius)
+    {
+        var map = World.System<MapSystem>();
+        return HexGrid.Spiral(center, radius).Where(c => map.InMap(c) && FindAtCell(c, DoodadType.Landscape) is { } d && d.TypeId == typeId).ToList();
+    }
 
     /// <summary>
     /// The skeleton a dying settler leaves (<c>NSettlers::Settler::Update</c> S 00656ec0, state 5, exactly 14.0 into its death

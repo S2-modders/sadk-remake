@@ -28,7 +28,8 @@ namespace Core.Game.Rendering.BuildMode;
 /// S 006db220 visits the nearest child first by squared centre distance (<c>SelectNearestChild</c> S 006dad30) and the rest by
 /// the table at S 007fc1b8 (nearest 0: 0, 1, 2, 3; 1: 1, 0, 3, 2; 2: 2, 0, 3, 1; 3: 3, 1, 2, 0), and a subtree wholly inside the
 /// frustum goes to <c>CollectVisible</c> S 006daff0 with the nearest-child bits it last stored, which may be stale. The remake
-/// has one MultiMesh per block and lets Godot's back-to-front sort of transparent instances order the blocks by distance; the
+/// orders the blocks by distance, far to near, in the display pass (<see cref="BuildOverlayDisplay"/>), where all icons are one
+/// draw; without one (the Compatibility renderer) every block is a MultiMesh and Godot sorts them the same way. The
 /// instances keep the cells' order. Where the quadtree order and the distance disagree, the blocks draw in another order: a
 /// presentation deviation that shows only where icons of two blocks overlap (they write no depth). The icons test the depth
 /// of the drawn scene without writing it [known: <c>infomap_shader.fx</c> technique Default: <c>ZEnable</c>,
@@ -103,6 +104,9 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
     MapData? map;
     Rid mesh;
     ShaderMaterial? material;
+    // in place of the regions' instances where the renderer has the display pass
+    BuildOverlayDisplay? display;
+    readonly List<(Vector3, float)> points = new();
     Func<MapPos, uint>? flags;
     MapPos excluded = MapPos.None;
     float alpha;
@@ -151,6 +155,7 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
             material?.SetShaderParameter("overlay_color", new Color(1, 1, 1, alpha));
             if (blocks is null) return;
             blocks.Alpha = alpha;
+            if (display is not null) display.Visible = alpha > 0;
             for (int i = 0; i < regions.Length; i++)
                 if (regions[i].Instance.IsValid) RenderingServer.InstanceSetVisible(regions[i].Instance, blocks.Visible(i));
         }
@@ -188,7 +193,8 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
         for (int i = 0; i < regions.Length; i++) regions[i] = new Region();
         ReadSettings(renderer.Context);
         mesh = Quad();
-        if (Shader(renderer.Context) is { } shader)
+        var inDisplay = renderer.Display is null ? null : Shader(renderer.Context, BuildOverlayDisplay.ShaderPath);
+        if ((inDisplay ?? Shader(renderer.Context, ShaderPath)) is { } shader)
         {
             material = new ShaderMaterial { Shader = shader };
             if (renderer.Context.Texture(ConstructionIcons.Atlas) is { } atlas) material.SetShaderParameter("atlas", atlas);
@@ -201,8 +207,12 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
             float d = ConstructionIcons.IconPixels / ConstructionIcons.AtlasSize;
             material.SetShaderParameter("icon_rect", new Vector4(o.X, o.Y, d, d));
             // after every map pass, before the particles (S 00680a00)
-            material.RenderPriority = DrawOrder.BuildOverlay;
-            RenderingServer.MeshSurfaceSetMaterial(mesh, 0, material.GetRid());
+            if (inDisplay is not null) display = new BuildOverlayDisplay(renderer.Display!, material, regions.Length) { Visible = alpha > 0 };
+            else
+            {
+                material.RenderPriority = DrawOrder.BuildOverlay;
+                RenderingServer.MeshSurfaceSetMaterial(mesh, 0, material.GetRid());
+            }
         }
     }
 
@@ -214,6 +224,8 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
             if (r.Multimesh.IsValid) RenderingServer.FreeRid(r.Multimesh);
         }
         regions = Array.Empty<Region>();
+        display?.Free();
+        display = null;
         blocks = null;
         if (mesh.IsValid) RenderingServer.FreeRid(mesh);
         mesh = default;
@@ -257,6 +269,7 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
         if (map is null || renderer is null || blocks is null) return;
         for (int i = 0; i < regions.Length; i++)
             if (blocks.IsDirty(i)) Build(i);
+        if (alpha > 0) display?.Frame(renderer.Camera);
     }
 
     public void Report(List<string> lines)
@@ -270,10 +283,16 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
         var r = regions[block];
         bool upload = blocks!.Read(block);
         rebuilt++;
+        if (display is not null)
+        {
+            points.Clear();
+            foreach (var icon in blocks.IconsOf(block)) points.Add((PointOf(icon.Cell), ConstructionIcons.TableEntry(icon.Index)));
+            display.Set(block, points, Reach);
+            return;
+        }
         if (upload)
         {
             var icons = blocks.Uploaded(block);
-            var g = map!.Geometry;
             float y0 = float.MaxValue, y1 = float.MinValue, xa = float.MaxValue, xb = float.MinValue, za = float.MaxValue, zb = float.MinValue;
             if (icons.Count > r.Capacity)
             {
@@ -283,8 +302,7 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
             }
             for (int i = 0; i < icons.Count; i++)
             {
-                var p = g.CellCenter(icons[i].Cell);
-                p.Y = g.HeightAt(p.X, p.Z);
+                var p = PointOf(icons[i].Cell);
                 int o = i * Stride;
                 // a 3 × 4 transform, rows: basis x, basis y, basis z, each with its origin component
                 r.Buffer[o + 0] = 1; r.Buffer[o + 1] = 0; r.Buffer[o + 2] = 0; r.Buffer[o + 3] = p.X;
@@ -306,17 +324,27 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
             // the buffer holds Capacity instances, as allocated; those past the visible count are not drawn
             RenderingServer.MultimeshSetBuffer(r.Multimesh, r.Buffer);
             // the quads grow from the points by the icon size towards the camera, in any direction
-            float m = iconSize + iconOffset.Length();
+            float m = Reach;
             RenderingServer.MultimeshSetCustomAabb(r.Multimesh, new Aabb(new Vector3(xa - m, y0 - m, za - m), new Vector3(xb - xa + 2 * m, y1 - y0 + 2 * m, zb - za + 2 * m)));
             if (!r.Instance.IsValid)
             {
                 r.Instance = RenderingServer.InstanceCreate2(r.Multimesh, renderer!.GetWorld3D().Scenario);
+                if (Sadk.Presentation.Diagnostics.LookTrace.On) Sadk.Presentation.Diagnostics.LookTrace.Note("building icons", "icon", [new LookSurface(material, 0)]);
                 RenderingServer.InstanceSetLayerMask(r.Instance, RenderLayers.Overlays);
                 RenderingServer.InstanceGeometrySetCastShadowsSetting(r.Instance, RenderingServer.ShadowCastingSetting.Off);
             }
         }
         if (r.Multimesh.IsValid) RenderingServer.MultimeshSetVisibleInstances(r.Multimesh, blocks.VisibleInstances(block));
         if (r.Instance.IsValid) RenderingServer.InstanceSetVisible(r.Instance, blocks.Visible(block));
+    }
+
+    // how far a quad reaches from its cell's point
+    float Reach => iconSize + iconOffset.Length();
+
+    Vector3 PointOf(MapPos cell)
+    {
+        var p = map!.Geometry.CellCenter(cell);
+        return p with { Y = map.Geometry.HeightAt(p.X, p.Z) };
     }
 
     // one quad in corner units: x −0.5 .. 0.5, y 0 .. 1 (scaled by the icon size in the shader), v from the icon's bottom
@@ -355,12 +383,12 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
         else log.Add("graphics.xml: <Landscape iconOffset> missing; no offset");
     }
 
-    Shader? Shader(RenderContext rc)
+    Shader? Shader(RenderContext rc, string path)
     {
-        try { return rc.Assets.Load<Shader>(ShaderPath, AssetKinds.Shader); }
+        try { return rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
         catch (AssetLoadException e)
         {
-            log.Add($"{ShaderPath}: {e.Message}; no build overlay");
+            log.Add($"{path}: {e.Message}; {(path == ShaderPath ? "no build overlay" : "the icons are drawn in the 3D scene, under the additive map objects")}");
             return null;
         }
     }

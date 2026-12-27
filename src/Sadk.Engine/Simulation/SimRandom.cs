@@ -68,14 +68,25 @@ public sealed class SimRandom
     /// </summary>
     public uint Next()
     {
-        uint st = State;
+        State = After(State);
+        Draws++;
+        return State;
+    }
+
+    /// <summary>
+    /// The value the next draw will give, without taking it: the state and <see cref="Draws"/> stay. For what shows ahead what an
+    /// operation would do (the map editor's ghost object); a rule draws with <see cref="Next()"/>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public uint Peek() => After(State);
+
+    static uint After(uint st)
+    {
         uint hi = (st >> 16) * 16807;
         uint lo = (st & 0xFFFF) * 16807 + ((hi & 0x7FFF) << 16);
         if (lo > 0x7FFFFFFF) lo = (lo & 0x7FFFFFFF) + 1;
         lo += hi >> 15;
         if (lo > 0x7FFFFFFF) lo = (lo & 0x7FFFFFFF) + 1;
-        State = lo;
-        Draws++;
         return lo;
     }
 

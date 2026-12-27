@@ -130,6 +130,16 @@ public sealed class RoomTests
         NetLinkEvent report = default;
         while (DateTime.UtcNow < deadline && !late.TryReceive(out report)) Thread.Sleep(5);
         Assert.Equal(NetLinkEventKind.Disconnected, report.Kind);
+
+        // and is told so in the game's language, over the lobby's ladder too; the log keeps the ways that were tried
+        using var ladder = LadderLink.Connect(new IPEndPoint(IPAddress.Loopback, hostLink.Port), null, 0);
+        using var refused = NetSession.Join(ladder, EmptyCommands, clientOpts with { Guid = NetGuid.New() });
+        PumpUntil(() => refused.State == NetSessionState.None, refused);
+        SessionNotice? end = null;
+        while (refused.TryTakeNotice(out var n))
+            if (n.Kind == SessionNoticeKind.ConnectionLost) end = n;
+        Assert.Equal(LinkEndKeys.Refused, end!.Value.Key);
+        Assert.Contains("reached by no way", end.Value.Text);
     }
 
     [Fact]

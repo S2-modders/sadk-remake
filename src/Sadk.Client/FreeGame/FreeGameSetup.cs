@@ -387,9 +387,22 @@ public sealed class FreeGameSetup
     }
 
     /// <summary>
+    /// How many sides the chosen victory condition needs (<see cref="Core.Game.Victory.VictoryConditionNames.MinimumSides"/>: the
+    /// condition's own answer), asked by <see cref="CanStart"/> with the win condition number and a mod's chosen condition; the
+    /// base game's conditions when not set.
+    /// </summary>
+    public Func<int, string?, int> MinimumSides { get; init; } = OriginalMinimumSides;
+
+    /// <summary>
+    /// S 005e77c0: none for an endless match, else more than one side.
+    /// </summary>
+    public static int OriginalMinimumSides(int winCondition, string? chosen) => winCondition == 0 ? 0 : 2;
+
+    /// <summary>
     /// The start button rule (S 005e77c0): no two non-closed rows on the same start position or with the same colour, and
-    /// endless or more than one side (over slots 0..7 with a kind: each without a team one side, each distinct team one). Only the
-    /// rows the map has a start position for count (<see cref="InRange"/>): the start writes no other (<see cref="Slots"/>).
+    /// endless or more than one side (over slots 0..7 with a kind: each without a team one side, each distinct team one). How many
+    /// sides it takes is the victory condition's word (<see cref="MinimumSides"/>). Only the rows the map has a start position for
+    /// count (<see cref="InRange"/>): the start writes no other (<see cref="Slots"/>).
     /// </summary>
     public bool CanStart
     {
@@ -402,7 +415,7 @@ public sealed class FreeGameSetup
                 if (slots[r].Kind == SlotKind.Closed || !InRange(r)) continue;
                 if (!positions.Add(start[r]) || !colours.Add(slots[r].Colour)) return false;
             }
-            return WinCondition == 0 || Sides() > 1;
+            return Sides() >= MinimumSides(WinCondition, Victory);
         }
     }
 

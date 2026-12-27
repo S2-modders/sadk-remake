@@ -273,7 +273,7 @@ public sealed partial class FirstPersonView : Node
 
     public override void _Input(InputEvent e)
     {
-        if (e.IsActionPressed(Toggle) && !e.IsEcho())
+        if (e.IsActionPressed(InputActions.Name(Toggle)) && !e.IsEcho())
         {
             GetViewport().SetInputAsHandled();
             if (Inside) Leave();
@@ -289,7 +289,7 @@ public sealed partial class FirstPersonView : Node
             Leave();
             return;
         }
-        if (e.IsActionPressed(Fly) && !e.IsEcho() && walker is not null)
+        if (e.IsActionPressed(InputActions.Name(Fly)) && !e.IsEcho() && walker is not null)
         {
             walker.Flying = !walker.Flying;
             GetViewport().SetInputAsHandled();
@@ -310,13 +310,15 @@ public sealed partial class FirstPersonView : Node
         RefreshPosts();
         var input = new WalkInput(
             new Vector2(Strength(Right) - Strength(Left), Strength(Forward) - Strength(Back)), yaw,
-            Jump: Input.IsActionPressed(Jump), Sprint: Input.IsActionPressed(Sprint), Dive: Input.IsActionPressed(Dive));
+            Jump: Held(Jump), Sprint: Held(Sprint), Dive: Held(Dive));
         // real time, as the match camera's: the game's speed does not hurry the walker
         walker.Step(world, input, (float)Math.Min(c.Renderer.Clock.RealDelta, 0.25));
         Pose();
     }
 
-    static float Strength(string action) => Input.IsActionPressed(action) ? 1f : 0f;
+    static bool Held(string action) => Input.IsActionPressed(InputActions.Name(action));
+
+    static float Strength(string action) => Held(action) ? 1f : 0f;
 
     void Pose()
     {

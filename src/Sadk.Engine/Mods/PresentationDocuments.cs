@@ -35,7 +35,8 @@ public sealed record PatchOperation(string ModId, string Source, string File, st
 /// An operation that matches nothing is a warning unless it says `optional="true"`.
 /// ]]></code>
 /// <para>
-/// Documents are merged and patched on first use and cached; the cache goes with the mod set.
+/// Documents are merged and patched on first use and cached; the cache goes with the mod set. Each entry knows the mod, the file
+/// and the line that wrote it (<see cref="DocumentSource"/>).
 /// </para>
 /// </summary>
 public sealed class PresentationDocuments
@@ -74,7 +75,7 @@ public sealed class PresentationDocuments
         try
         {
             using var s = files.Open(entry);
-            doc = XDocument.Load(s);
+            doc = DocumentSource.Load(s, modId, entry.Path);
         }
         catch (System.Xml.XmlException e) { Problems.Error(modId, e.Message, entry.Path); return; }
         foreach (var patch in doc.Root?.Name.LocalName == "Patch" ? new[] { doc.Root } : doc.Root?.Elements("Patch") ?? Enumerable.Empty<XElement>())
@@ -139,7 +140,7 @@ public sealed class PresentationDocuments
         foreach (var entry in vfs.FindAll(key))
         {
             XDocument doc;
-            using (var s = vfs.Open(entry)) doc = XDocument.Load(s);
+            using (var s = vfs.Open(entry)) doc = DocumentSource.Load(s, OwnerOf(entry), entry.Path);
             if (merged?.Root is null) { merged = doc; continue; }
             if (doc.Root is null) continue;
             Merge(merged.Root, doc.Root);
@@ -150,6 +151,9 @@ public sealed class PresentationDocuments
         return merged;
     }
 
+    // a layer's mod (mod:<id>), else the layer itself
+    static string OwnerOf(VfsEntry entry) => entry.Layer.Name is var name && name.StartsWith("mod:", StringComparison.Ordinal) ? name[4..] : name;
+
     static void Merge(XElement into, XElement from)
     {
         foreach (var child in from.Elements().ToList())
@@ -157,8 +161,8 @@ public sealed class PresentationDocuments
             var (attr, value) = KeyOf(child);
             var existing = attr is null ? null
                 : into.Elements(child.Name).FirstOrDefault(e => (string?)e.Attribute(attr) == value);
-            if (existing is not null) existing.ReplaceWith(new XElement(child));
-            else into.Add(new XElement(child));
+            if (existing is not null) existing.ReplaceWith(DocumentSource.Copy(child));
+            else into.Add(DocumentSource.Copy(child));
         }
     }
 
@@ -179,7 +183,7 @@ public sealed class PresentationDocuments
             if (!op.Optional) Report(op, "matches nothing");
             return;
         }
-        var content = op.Element.Nodes().Select(n => n is XElement x ? new XElement(x) : n).ToList();
+        var content = op.Element.Nodes().ToList();
         foreach (var target in targets)
         {
             if (target is not XElement el) { Report(op, "matches no element"); continue; }
@@ -192,13 +196,21 @@ public sealed class PresentationDocuments
                     break;
                 case "Replace": el.ReplaceWith(content.Select(Clone)); break;
                 case "Remove": el.Remove(); break;
-                case "SetAttribute": el.SetAttributeValue((string?)op.Element.Attribute("name") ?? "", (string?)op.Element.Attribute("value") ?? ""); break;
+                case "SetAttribute":
+                    string name = (string?)op.Element.Attribute("name") ?? "";
+                    el.SetAttributeValue(name, (string?)op.Element.Attribute("value") ?? "");
+                    if (el.Attribute(name) is { } set && DocumentSource.Of(op.Element) is { } source)
+                    {
+                        set.RemoveAnnotations<DocumentSource>();
+                        set.AddAnnotation(source);
+                    }
+                    break;
                 case "RemoveAttribute": el.Attribute((string?)op.Element.Attribute("name") ?? "")?.Remove(); break;
             }
         }
     }
 
-    static object Clone(object node) => node is XElement x ? new XElement(x) : node;
+    static object Clone(object node) => node is XElement x ? DocumentSource.Copy(x) : node;
 
     void Report(PatchOperation op, string what)
     {

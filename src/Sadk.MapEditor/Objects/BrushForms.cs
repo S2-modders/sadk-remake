@@ -255,8 +255,8 @@ public sealed class SpreadForm : BrushForm
         var g = p.Context.Geometry;
         var centre = g.Vertex(p.At.Vertex.X, p.At.Vertex.Y);
         float r = p.CircleRadius;
-        var mesh = (ImmediateMesh)cursor.Mesh;
-        mesh.SurfaceBegin(Mesh.PrimitiveType.LineStrip, GroundMarks.Material(false));
+        var mesh = new MarkMesh();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.LineStrip);
         for (int k = 0; k <= 64; k++)
         {
             float a = k * MathF.Tau / 64;
@@ -265,6 +265,7 @@ public sealed class SpreadForm : BrushForm
             mesh.SurfaceAddVertex(new Vector3(x, MathF.Max(g.HeightAt(x, z), g.WaterY) + GroundMarks.Lift, z));
         }
         mesh.SurfaceEnd();
+        cursor.AddChild(mesh.Instance());
         return cursor;
     }
 

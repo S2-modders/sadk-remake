@@ -72,6 +72,10 @@ for platform in "$@"; do
     || { cat "$scratch/export-$platform.log" >&2; exit 1; }
   # the export plugin's problems (a mod without its code, a missing folder) end the export
   if grep -q "ERROR: export: " "$scratch/export-$platform.log"; then grep "export: " "$scratch/export-$platform.log" >&2; exit 1; fi
+  # one copy of Harmony's libraries: on the list of assemblies they would load twice, and no mod could patch (UnlistHarmonyLibraries
+  # in Sadk.Game.csproj)
+  if grep -rlE --include=Sadk.Game.deps.json '/(MonoMod\.[A-Za-z]+|0Harmony)\.dll"' "$stage" >&2; then
+    echo "$platform: the list of assemblies names Harmony's libraries" >&2; exit 1; fi
   # the macOS app is signed here, not by Godot's export (codesign/codesign=0 in the preset): macOS 27 killed the bundle as Godot's
   # built-in signer signs it at launch, and started it once Apple's codesign had signed it again (2026-12-15). rcodesign signs it
   # as that did: ad hoc, the executable without hardened runtime and entitlements; the .NET libraries in Resources/data_* keep

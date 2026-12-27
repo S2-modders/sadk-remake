@@ -189,6 +189,23 @@ public partial class WorldRenderer : Node3D
     public EnvironmentRig Environment { get; } = null!;
 
     /// <summary>
+    /// The layers drawn on the finished picture's display values (particles, glow sheets; renderer.md §16.2), or null where the
+    /// renderer has no such pass (<see cref="DisplayPass.Supported"/>) and they stay in the 3D scene.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public DisplayPass? Display { get; }
+
+    /// <summary>
+    /// Draws one picture of this renderer's world into a viewport of its own that shares it, through
+    /// <paramref name="view"/>, its current camera, with the display pass over it. The picture is there after the next frame.
+    /// </summary>
+    public void DrawOnce(SubViewport viewport, Camera3D view)
+    {
+        if (Display is { } display) display.Attach(viewport, view).Draw();
+        else viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+    }
+
+    /// <summary>
     /// Who needs the mirror picture where.
     /// </summary>
     public MirrorRequests Mirror { get; } = new();
@@ -208,7 +225,7 @@ public partial class WorldRenderer : Node3D
     /// <summary>
     /// Whether a layer still makes the first picture of the shown world in the background
     /// (<see cref="IWorldLayer.Preparing"/>), or the mirror still draws its first pictures
-    /// (<see cref="MirrorView.Warming"/>), or looks are still drawn ahead of their use (<see cref="PipelineWarmup.Pending"/>).
+    /// (<see cref="MirrorView.Warming"/>), or looks are still drawn ahead of their use (<see cref="PipelineWarmup.Pending"/>, <see cref="DisplayPass.Warm"/>).
     /// </summary>
     [ModApi]
     public bool Preparing
@@ -217,7 +234,7 @@ public partial class WorldRenderer : Node3D
         {
             foreach (var l in layers)
                 if (l.Preparing) return true;
-            return Environment.Mirror.Warming || Warmup.Pending;
+            return Environment.Mirror.Warming || Warmup.Pending || Display is { Warming: true };
         }
     }
 
@@ -312,6 +329,7 @@ public partial class WorldRenderer : Node3D
         AddChild(Animated);
         Environment = new EnvironmentRig(this);
         AddChild(Environment);
+        if (DisplayPass.Supported) AddChild(Display = new DisplayPass(Camera, Environment.Mirror));
         layers.AddRange(WorldLayers.CreateAll(worldKind));
         settings.Changed += ApplySettings;
     }
@@ -445,10 +463,12 @@ public partial class WorldRenderer : Node3D
     protected void ClearLayers()
     {
         if (!IsShowing) return;
+        // first: the looks still drawn ahead of their use are the layers' meshes, which go with them
+        Warmup.Clear();
+        Display?.ClearWarm();
         for (int i = layers.Count - 1; i >= 0; i--) layers[i].Clear();
         Services.Clear();
         Mirror.Clear();
-        Warmup.Clear();
         Environment.Reset();
         IsShowing = false;
     }
@@ -530,9 +550,11 @@ public partial class WorldRenderer : Node3D
     void Step(double gameDelta)
     {
         if (!IsShowing) return;
+        Display?.Begin();
         foreach (var l in layers)
             using (FrameProfile.Time(l, "Frame")) l.Frame(gameDelta);
         using (FrameProfile.Time("Environment.Frame")) Environment.Frame();
+        Display?.Frame(Environment.Environment.TonemapExposure);
         if (IsInsideTree()) Warmup.Frame(GetWorld3D().Scenario, Camera);
         ViewJumped = false;
     }

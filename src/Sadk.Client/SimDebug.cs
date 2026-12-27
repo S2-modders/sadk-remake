@@ -187,6 +187,10 @@ public sealed partial class SimDebugView : PanelContainer
         if (what == NotificationVisibilityChanged && IsVisibleInTree()) Refresh();
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1007",
+        Justification = "a debug panel: its line is written while the game hangs, when no tick runs")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1009",
+        Justification = "a debug panel: its line is written while the game hangs, when no tick runs")]
     public override void _Process(double delta)
     {
         using var timedFrame = Sadk.Presentation.Simulation.FrameProfile.Time(this, "_Process");

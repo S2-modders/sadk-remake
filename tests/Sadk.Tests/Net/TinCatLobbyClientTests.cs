@@ -4,6 +4,7 @@ using Sadk.Net.CommLayer;
 using Sadk.Net.Lobby;
 using Sadk.Net.TinCat;
 using Sadk.Net.Transport;
+using Sadk.Session.Net;
 using Xunit;
 
 namespace Sadk.Tests.Net;
@@ -16,10 +17,10 @@ namespace Sadk.Tests.Net;
 public sealed class TinCatLobbyClientTests
 {
     [Fact]
-    public void BuiltinLobbySchema_HasAll25Templates_AndMatchesRealMsgDefsIfPresent()
+    public void BuiltinLobbySchema_HasEveryTemplate_AndMatchesRealMsgDefsIfPresent()
     {
         var builtin = NetMsgSchema.CreateBuiltinLobbySchema();
-        ushort[] expectedIds = { 42, 73, 74, 153, 161, 162, 166, 168, 169, 170, 171, 177, 188, 189, 192, 201, 202, 203, 204, 207, 211, 212, 213, 221, 222 };
+        ushort[] expectedIds = { 42, 72, 73, 74, 75, 153, 161, 162, 166, 168, 169, 170, 171, 177, 188, 189, 192, 201, 202, 203, 204, 207, 211, 212, 213, 221, 222 };
         Assert.Equal(expectedIds.Length, builtin.Count);
         foreach (ushort id in expectedIds)
             Assert.True(builtin.TryGet(id, out _), $"Missing NETMSG {id}");
@@ -94,6 +95,29 @@ public sealed class TinCatLobbyClientTests
         Assert.False(info.TryParseDescription("34688|2|1|0|250"));
     }
 
+    /// <summary>
+    /// A listed game of eight players with the longest names an account has, and what the room needs: whole after the lobby's
+    /// messages, which the original cuts at 128 bytes.
+    /// </summary>
+    [Fact]
+    public void AGameOfEightLongNamesIsListedWhole()
+    {
+        var names = Enumerable.Range(1, 8).Select(i => $"Player_with_name_{i:000}").ToArray();
+        Assert.All(names, n => Assert.Equal(20, n.Length));
+        var needs = string.Concat(Enumerable.Repeat("0123456789abcdef", 40));
+        string text = LobbyGameInfo.BuildDescription(NetSession.RemakeProtocolVersion, 2, 1, 1, 0, names, needs);
+
+        var codec = new NetMsgCodec(NetMsgSchema.CreateBuiltinLobbySchema());
+        foreach (ushort id in new ushort[] { 168, 177, 170 })
+        {
+            var fields = codec.DecodeBody(id, codec.EncodeBody(id, new Dictionary<string, object?> { ["description"] = text }));
+            var listed = new LobbyGameInfo();
+            Assert.True(listed.TryParseDescription((string)fields["description"]!));
+            Assert.Equal(names, listed.PlayerNames);
+            Assert.Equal(needs, listed.Needs);
+        }
+    }
+
     [Fact]
     public void AuthPlaintext_Encode204And203_MatchesOriginalLayout()
     {
@@ -112,6 +136,37 @@ public sealed class TinCatLobbyClientTests
         Assert.Equal("alice", decoded.Username);
         Assert.Equal("pw123", System.Text.Encoding.ASCII.GetString(decoded.PasswordRaw));
         Assert.Equal("ABCD1234", decoded.CdKey);
+    }
+
+    /// <summary>
+    /// The player is told why there is no login in his language: every reason names a text, core.game's own stand in both languages.
+    /// </summary>
+    [Fact]
+    public void AServerThatDoesNotAnswerIsToldAsATextOfTheGame()
+    {
+        var closed = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        closed.Start();
+        int port = ((IPEndPoint)closed.LocalEndpoint).Port;
+        closed.Stop();
+        using var client = new TinCatLobbyClient();
+        string? told = null;
+        client.LoginFailed += _ => told = client.LastErrorKey;
+        client.ConnectAndLogin("127.0.0.1", port, "player1", "x");
+        for (var until = DateTime.UtcNow + TimeSpan.FromSeconds(15); told is null && DateTime.UtcNow < until; Thread.Sleep(5)) client.Pump();
+        Assert.Equal(LobbyEndKeys.Unreachable, told);
+
+        client.ConnectAndLogin("", 0, "player1", "x");
+        Assert.Equal(LobbyEndKeys.NoServer, told);
+        client.ConnectAndLogin("127.0.0.1", port, " ", "x");
+        Assert.Equal(LobbyEndKeys.NoName, told);
+
+        foreach (var language in new[] { "de", "en" })
+        {
+            var texts = File.ReadLines(Path.Combine(TestPaths.Repository, "src/Base/core.game/assets/game/language", language, "core.game.txt"))
+                .Select(l => l.Split('\t')[0]).ToHashSet();
+            foreach (var key in typeof(LobbyEndKeys).GetFields().Select(f => (string)f.GetRawConstantValue()!))
+                if (key.StartsWith("!core.game.", StringComparison.Ordinal)) Assert.Contains(key, texts);
+        }
     }
 
     [Fact]
@@ -164,6 +219,16 @@ public sealed class TinCatLobbyClientTests
                         break;
                     case 161: // PropertyGet
                         Send(162, new() { ["kategory"] = 1, ["index"] = 1, ["value"] = 0, ["ticket_id"] = ticket });
+                        Send(42, new() { ["errorcode"] = (byte)0, ["errormsg"] = null, ["ticket_id"] = ticket });
+                        break;
+                    case 72: // RequestCharacters -> one 75 per character, in the order they were made, + Result
+                        foreach (var (charId, charName) in new[] { (100_007u, "Anna"), (100_009u, "Berta") })
+                            Send(75, new()
+                            {
+                                ["char_id"] = charId, ["name"] = charName, ["owner_id"] = permId, ["owner_name"] = "player", ["guild_id"] = 0u,
+                                ["guild_name"] = null, ["guild_role"] = (byte)0, ["status"] = (byte)0, ["server_id"] = 0u, ["server_name"] = null,
+                                ["data"] = new byte[] { 1, 2, 3 }, ["ticket_id"] = ticket,
+                            });
                         Send(42, new() { ["errorcode"] = (byte)0, ["errormsg"] = null, ["ticket_id"] = ticket });
                         break;
                     case 171: // RegObserverServerList (type 5) -> push existing game + Result
@@ -306,6 +371,7 @@ public sealed class TinCatLobbyClientTests
             while (failedMsg is null && DateTime.UtcNow < deadline) { PumpMockLobby(); badClient.Pump(); Thread.Sleep(5); }
             Assert.NotNull(failedMsg);
             Assert.Equal(LobbyClientState.Failed, badClient.State);
+            Assert.Equal(LobbyEndKeys.Login, badClient.LastErrorKey);
         }
 
         // 2. Successful login skips character/village, receives server browser list + referee id
@@ -328,6 +394,8 @@ public sealed class TinCatLobbyClientTests
 
         Assert.True(loggedIn);
         Assert.Equal(permId, client.PermId);
+        // the match is played as the account's first character
+        Assert.Equal(("Anna", 100_007u), (client.Characters[0].Name, client.AvatarId));
         Assert.Equal(serverSessionKey, client.SessionKey);
         Assert.Equal(refServerId, client.RefereeServerId);
         Assert.Single(client.Games);

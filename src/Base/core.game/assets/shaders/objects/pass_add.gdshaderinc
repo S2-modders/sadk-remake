@@ -2,7 +2,9 @@
 // (SrcAlpha / One) without the alpha test, no distance fog (MapObjLayer::RenderEntries S 0068d360 and RenderClippedEntries
 // S 0068d610: SetAlphaTest(false) for blend mode 2), darkened by the fog of war as every pass of doodads_shader.fx. The
 // original's fog sheets (fogHighland_00/01, lavafog1..4) are soft: nearly all their texels lie below the alpha reference,
-// so a test there would leave a few specks of them. A texel without alpha adds nothing and is skipped.
+// so a test there would leave a few specks of them. A texel without alpha adds nothing and is skipped. In place of the fog the
+// original fades each object by its distance (RenderPerInstance S 006b8600: the light's alpha, COLOR0, times the texel's): a
+// kind that defines OBJECT_ADDITIVE hands the fade over in v_add_fade (objects/doodad_core.gdshaderinc).
 // The addition is the original's, on the display values (sadk/gamma_add.gdshaderinc); this pass therefore brings its own
 // light() (the original's light model, ambient + direct x shadow, as sadk/light_original.gdshaderinc) and goes with a
 // kind's include that has none (objects/doodad_core.gdshaderinc).
@@ -15,6 +17,9 @@ varying float v_add_alpha;
 void fragment() {
 	if (object_clipped(CAMERA_VISIBLE_LAYERS) || object_faded(FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;
 	vec4 t = object_texel(UV);
+#ifdef OBJECT_ADDITIVE
+	t.a *= v_add_fade;
+#endif
 	if (t.a <= 0.0) discard;
 	vec4 haze = object_haze();
 	// the fog of war (CalcFOW) on the added colour

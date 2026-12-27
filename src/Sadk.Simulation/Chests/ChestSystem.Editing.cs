@@ -59,7 +59,7 @@ public sealed partial class ChestSystem
     }
 
     // a spawn point or a blocking doodad on the cell sets the same bit (S 00538e10, S 00544e00)
-    bool IsHeldByAnother(MapPos cell)
+    internal bool IsHeldByAnother(MapPos cell)
     {
         if (World.TryGetSystem<SpawnPointSystem>(out var spawns) && spawns.FindSpawnAt(cell) is not null) return true;
         return World.TryGetSystem<DoodadSystem>(out var doodads) && doodads.FindAt(cell.SampleVertex) is { Class: DoodadClass.Blocking };

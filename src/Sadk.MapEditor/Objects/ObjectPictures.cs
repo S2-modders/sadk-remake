@@ -62,7 +62,7 @@ public sealed class ObjectPictures
     public const string SoundIcon = "mapeditor/icons/sound.svg";
 
     // the cache's layout: drawn again when this changes
-    const int CacheFormat = 1;
+    const int CacheFormat = 2;
 
     // an object's picture: its texture (empty until drawn), whether it is drawn, asked for
     sealed class ModelPicture(PictureSubject subject, ImageTexture texture)

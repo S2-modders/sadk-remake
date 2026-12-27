@@ -31,7 +31,7 @@ public static class StartMarks
         for (int i = 0; i < starts.Count; i++)
         {
             var at = GroundMarks.At(c, starts[i].SampleVertex);
-            node.AddChild(new Label3D
+            node.AddChild(MarkLabels.Mark(new Label3D
             {
                 Text = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Position = at + new Vector3(0, c.Geometry.StepX * 3, 0),
@@ -43,7 +43,7 @@ public static class StartMarks
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 NoDepthTest = true,
                 AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
-            });
+            }));
         }
         return node;
     }

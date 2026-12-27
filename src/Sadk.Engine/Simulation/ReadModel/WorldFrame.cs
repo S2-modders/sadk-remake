@@ -88,6 +88,9 @@ public sealed class WorldFrame : IWorldFrame
 
     public RuleSet Rules => Fixed.Rules;
 
+    /// <inheritdoc/>
+    public NamedImplementations Named => Fixed.Named;
+
     public MatchSettings MatchSettings => Fixed.MatchSettings;
 
     public MatchSetup Setup => Fixed.Setup;

@@ -55,7 +55,7 @@ public sealed class SearchConstructionPlace
         PathOrigin = player.Cells.At(cell)?.Centre ?? MapPos.None;
         IterCell = cell;
         Column = Row = 0;
-        IterPos = new MapPos(cell.X << 4, cell.Y << 4);
+        IterPos = cell.CellCorner;
         BestScore = 0f;
         CellMode = true;
     }
@@ -92,7 +92,7 @@ public sealed class SearchConstructionPlace
     /// The test of <c>BuildingConstruction::Update</c> state 2: a type, and the ring within its maximum or the cell iterator
     /// within its 16 rows.
     /// </summary>
-    public bool HasCellsToEvaluate => BuildingType != -1 && (CellMode ? Row < 16 && IterCell.X > -1 : Ring <= RingMax);
+    public bool HasCellsToEvaluate => BuildingType != -1 && (CellMode ? Row < GridPos.CellSize && IterCell.X > -1 : Ring <= RingMax);
 
     /// <summary>
     /// S 005a91e0: up to 10 candidates (<see cref="Sadk.Engine.Content.AiLimitsSection.SiteSearchSteps"/>); a cheap rejection lets the next one follow in the same step, a full evaluation ends it.
@@ -132,7 +132,7 @@ public sealed class SearchConstructionPlace
     {
         int dx = 1;
         Column++;
-        if (Column > 15)
+        if (Column >= GridPos.CellSize)
         {
             Row++;
             IterPos = new MapPos(IterPos.X, IterPos.Y + 1);
@@ -140,7 +140,7 @@ public sealed class SearchConstructionPlace
             Column = 0;
         }
         IterPos = new MapPos(IterPos.X + dx, IterPos.Y);
-        return Row < 16;
+        return Row < GridPos.CellSize;
     }
 
     /// <summary>

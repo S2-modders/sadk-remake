@@ -14,13 +14,21 @@ namespace Sadk.Engine.Simulation;
 /// <param name="DoublingFlag">the owner's sacrifice modifier flag 12 (<see cref="SacrificeEffectType.CornDoubleProduction"/>,
 /// <c>SacrificeModifiers +0x30</c>): above 0 while a blessing of the fields of the owner runs, 0 otherwise</param>
 [ModApi]
-public readonly record struct ProductAmountQuery(BuildingDef Type, int Slot, RegistryEntry Good, int Amount, int Player, int DoublingFlag);
+public readonly record struct ProductAmountQuery(BuildingDef Type, int Slot, RegistryEntry Good, int Amount, int Player, int DoublingFlag)
+{
+    /// <summary>
+    /// The properties of the work behaviour the type runs in the match (<see cref="WorkBehaviourTraits.Farming"/> for a farm);
+    /// null where no match is asked, and the base game's rule then goes by the type's working mode.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public WorkBehaviourTraits? Work { get; init; }
+}
 
 /// <summary>
 /// <c>production.productAmount</c>: how many units of its good a product slot yields when a building delivers it. The base
 /// game's (core.game, after <c>SacrificePlayerTableRef::GetEntryWithModifiers</c> S 00661c50 →
 /// <c>SacrificeModifiers::ApplyAmountDoubling</c> S 00663450): the amount doubled while <see cref="ProductAmountQuery.DoublingFlag"/>
-/// is above 0 and the building is a farm (working mode 2) or the good is <c>corn</c> 0x17626a03 (the only good the original
+/// is above 0 and the building is a farm (<see cref="WorkBehaviourTraits.Farming"/>, working mode 2) or the good is <c>corn</c> 0x17626a03 (the only good the original
 /// compares, S 00661c6f; its fix doubles every farm's product). Asked by the
 /// delivery of a finished cycle (<c>DeliverProducts</c> S 00565990), the extra packages a gatherer puts down
 /// (<c>PutDownPackage</c> S 0077a8e0) and the building's sacrifice buff in the presentation (<c>S2CG::Building::Update</c>

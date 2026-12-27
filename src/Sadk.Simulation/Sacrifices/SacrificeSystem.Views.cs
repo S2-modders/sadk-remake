@@ -135,6 +135,20 @@ public sealed partial class SacrificeSystem : ISacrificesView
     public bool SacrificeStarted(int player, int defId) => PlayerTable.IsSlot(player) && players[player].HasSacrificeOf(defId);
 
     /// <summary>
+    /// <c>logic.pl_sacrificeStartedOnContinent</c> S 005b0430: the player owns a running sacrifice of the definition at a building
+    /// whose anchor cell is on the continent (<see cref="MapSystem.ContinentAt"/>).
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public bool SacrificeStartedOnContinent(int player, int defId, int continent)
+    {
+        if (!PlayerTable.IsSlot(player)) return false;
+        var map = World.System<MapSystem>();
+        foreach (var s in players[player].Sacrifices)
+            if (s.DefinitionId == defId && BuildingOf(s.Building) is { } b && map.InMap(b.Cell) && map.ContinentAt(b.Cell) == continent) return true;
+        return false;
+    }
+
+    /// <summary>
     /// <c>logic.pl_getSacrificeState(player, defId)</c> S 005b0210: the delivered fraction (<see cref="CostProgress"/>) of the
     /// first finished sacrifice building of the player, in the village's order, that is ordered with the definition; null (the
     /// binding returns nothing) when there is none or the player is no active slot.

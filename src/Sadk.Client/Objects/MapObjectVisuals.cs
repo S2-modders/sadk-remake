@@ -19,11 +19,18 @@ public sealed record FixedElement(string Id, string Element, bool StreetShift);
 /// type is not listed takes the kind of its shader map entry; <c>growthWidth</c> and <c>growthHeight</c> say how a deposit of the
 /// type grows (<see cref="GrowthOf"/>); <c>fells="true"</c>: a deposit of the type falls when it is worked at
 /// (<see cref="Fells"/>); <c>groundDecal</c>: the model file whose <c>GROUND</c> mesh lies under every object of the type
-/// (<see cref="GroundDecalOf"/>).</description></item>
+/// (<see cref="GroundDecalOf"/>); <c>effect</c>: the particle effect that burns in every object of the type
+/// (<see cref="EffectOf"/>).</description></item>
 /// </list>
+/// An entry without its id, a value that is none and a name nobody declares are reported and left out (<see cref="Problems"/>).
 /// </summary>
 public sealed class MapObjectVisuals
 {
+    /// <summary>
+    /// The presentation document's logical path.
+    /// </summary>
+    public const string DocumentPath = "visuals/map-objects.xml";
+
     /// <summary>
     /// The original's code constants: the buoy every sea route end gets (S 00683040), the harbour place (S 00682ec0),
     /// which the placement shifts like a flag (object kind 9, S 0068dd40), and the flag of the street net (S 00682ca0,
@@ -43,29 +50,54 @@ public sealed class MapObjectVisuals
     readonly Dictionary<string, (float Width, float Height)> growthOfType = new(StringComparer.Ordinal);
     readonly HashSet<string> fellingTypes = new(StringComparer.Ordinal);
     readonly Dictionary<string, string> groundDecalOfType = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> effectOfType = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// <c>visuals/map-objects.xml</c> of a render context, parsed once for every layer of every map it shows.
+    /// What the document gets wrong, in the game's log too.
     /// </summary>
-    public static MapObjectVisuals Of(Sadk.Presentation.Rendering.RenderContext rc) =>
-        rc.Shared(() => Parse(rc.Document("visuals/map-objects.xml")));
+    public List<string> Problems { get; } = new();
 
-    public static MapObjectVisuals Parse(XDocument? doc)
+    /// <summary>
+    /// The document of a render context, parsed once for every layer of every map it shows.
+    /// </summary>
+    public static MapObjectVisuals Of(Sadk.Presentation.Rendering.RenderContext rc) => rc.Shared(() =>
+    {
+        var v = Parse(rc.Document(DocumentPath), LookNames.Of(rc));
+        rc.LogProblems(v.Problems);
+        return v;
+    });
+
+    /// <param name="doc">the document; null gives the original's constants alone</param>
+    /// <param name="names">what it may name; null: anything</param>
+    public static MapObjectVisuals Parse(XDocument? doc, LookNames? names = null)
     {
         var v = new MapObjectVisuals();
+        var read = new LookReader(DocumentPath, v.Problems, names);
         foreach (var f in Original) v.fixedElements[f.Id] = f;
-        foreach (var e in doc?.Root?.Elements("Fixed") ?? Enumerable.Empty<XElement>())
-            if ((string?)e.Attribute("id") is { } id && (string?)e.Attribute("element") is { } element)
-                v.fixedElements[id] = new FixedElement(id, element, (bool?)e.Attribute("streetShift") ?? false);
-        foreach (var e in doc?.Root?.Elements("Type") ?? Enumerable.Empty<XElement>())
-            if ((string?)e.Attribute("id") is { } type && (string?)e.Attribute("kind") is { } kind)
+        foreach (var e in doc?.Root?.Elements("Fixed") ?? [])
+        {
+            if (LookReader.Text(e.Attribute("id")) is not { } id || LookReader.Text(e.Attribute("element")) is not { } element)
             {
-                v.kindOfType[type] = kind;
-                float w = (float?)e.Attribute("growthWidth") ?? 0, h = (float?)e.Attribute("growthHeight") ?? 0;
-                if (w > 0 || h > 0) v.growthOfType[type] = (w, h);
-                if ((bool?)e.Attribute("fells") == true) v.fellingTypes.Add(type);
-                if ((string?)e.Attribute("groundDecal") is { Length: > 0 } decal) v.groundDecalOfType[type] = decal;
+                read.Report(e, "a <Fixed> without an id or an element: left out");
+                continue;
             }
+            v.fixedElements[id] = new FixedElement(id, element, read.Flag(e.Attribute("streetShift"), $"<Fixed id=\"{id}\">"));
+        }
+        foreach (var e in doc?.Root?.Elements("Type") ?? [])
+        {
+            if (LookReader.Text(e.Attribute("id")) is not { } type || LookReader.Text(e.Attribute("kind")) is not { } kind)
+            {
+                read.Report(e, "a <Type> without an id or a kind: left out");
+                continue;
+            }
+            string entry = $"<Type id=\"{type}\">";
+            v.kindOfType[type] = kind;
+            float w = read.Number(e.Attribute("growthWidth"), entry, 0), h = read.Number(e.Attribute("growthHeight"), entry, 0);
+            if (w > 0 || h > 0) v.growthOfType[type] = (w, h);
+            if (read.Flag(e.Attribute("fells"), entry)) v.fellingTypes.Add(type);
+            if (read.Model(e.Attribute("groundDecal"), entry) is { } decal) v.groundDecalOfType[type] = decal;
+            if (read.Effect(e.Attribute("effect"), entry) is { } effect) v.effectOfType[type] = effect;
+        }
         return v;
     }
 
@@ -101,4 +133,11 @@ public sealed class MapObjectVisuals
     /// lays it again when the ground under it changes, <c>Harborplace::dtor</c> S 006db700 removes it.
     /// </summary>
     public string? GroundDecalOf(string? type) => type is null ? null : groundDecalOfType.GetValueOrDefault(type);
+
+    /// <summary>
+    /// The particle effect that burns at the centre of every object drawn by an element of this type, or null when the type has
+    /// none (<see cref="ObjectEffects"/>). The original gives one to its object kind 5, the gate: <c>Stargate::CreateFireEffect</c>
+    /// S 006dc310 loads <c>Fire</c> (the string S 007fc390).
+    /// </summary>
+    public string? EffectOf(string? type) => type is null ? null : effectOfType.GetValueOrDefault(type);
 }

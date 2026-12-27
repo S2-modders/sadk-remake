@@ -151,6 +151,7 @@ public sealed partial class SettlerSystem
     /// its kind (<c>SacrificeModifierQuery::GetScaledValueForUnitKind</c> S 00663310: <c>effective[1]</c> carriers,
     /// <c>effective[8]</c> soldiers, 1.0 the others; <see cref="SacrificeSystem.SettlerSpeedFactor"/>), in float32. Without the
     /// sacrifice system the factor is 1.0.
+    /// [decision: closed — hot path, one call per step of a settler; the speed is data (GameConfigDef.SettlerSpeed) and movement.stepSpeed's answer]
     /// </summary>
     internal Func<float> SpeedOf(RegistryEntry profession, int player)
     {

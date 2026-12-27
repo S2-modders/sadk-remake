@@ -294,6 +294,7 @@ die rechte Taste tut das Gegenteil oder eine zweite Aktion. **Strg + Mausrad** �
 
 Setzt den gewählten Eintrag der Objektliste. **Links**: setzen; **Umschalt + links**: übernehmen, was dort liegt (der Eintrag wird gewählt, ein Bodenschatz behält seine Menge);
 **rechts**: die gewählte Art entfernen; **Umschalt + Mausrad**: das Objekt unter dem Mauszeiger drehen (Vorkommen, Dekoration, Höhlen und Tiere haben eine eigene Richtung).
+Das Objekt, das ein Klick setzt, steht schon am Mauszeiger, wie es dann steht: hell, wo es darf, rot, wo nicht (**Ansicht, Geisterobjekt** schaltet es ab).
 Optionen: der Radius, die Menge eines Bodenschatzes, die Wahrscheinlichkeit und **Ersetzen erlauben** (das neue Objekt darf den Platz eines vorhandenen einnehmen).
 Bäume, Steine und Tiere kommen nicht auf eine gesperrte Textur, eine Klippe oder ins Wasser, ein Baum nicht dorthin, wo er an der Küste im Meer stünde;
 Dekoration kommt überall hin, auch ins Wasser.
@@ -349,7 +350,8 @@ Siehe die erste Karte oben. Die **Ausrichtung** eines Hafens dreht ihn zum Meer;
 
 ### Drehen (O) und Spiegeln (I)
 
-Beide machen Kopien eines Teils der Karte für mehr Spieler, und beide nehmen die gezeichneten Klippen mit.
+Beide machen Kopien eines Teils der Karte für mehr Spieler, und beide nehmen die gezeichneten Klippen mit. Was in eine Richtung zeigt, wird mit dem Boden gedreht oder gespiegelt: ein Wegweiser,
+der nach Osten zeigt, zeigt in einer von links nach rechts gespiegelten Kopie nach Westen. Eine Karte im Format Original behält keine Richtungen, dort folgen nur die Wegweiser, jede Kopie als die Art, die in die neue Richtung zeigt.
 
 **Drehen** dreht einen Teil: klicke, um den Mittelpunkt zu setzen, dreh das weiße Dreieck mit der Maus und klicke, um es festzuhalten, klicke blaue Dreiecke an, um ihre Kopien
 ein- oder auszuschalten, und klicke dann das weiße Dreieck an oder drücke Enter, um es auf die blauen zu kopieren. Die Wahl **Spieler** (sechs oder drei) sagt, wie viele
@@ -458,7 +460,7 @@ Das Menü **Ansicht** zeichnet die Ebenen der Karte über den Boden. Sie zeigen,
 | Bodenschätze | Die Bodenschätze, jeder in seiner Farbe: Salz weiß, Kohle schwarz, Eisenerz rostrot, Gold gelb, Stein grau, Edelsteine blaugrün, Wasser blau, Fisch silberblau |
 | Bauplätze | Wo ein Gebäude jeder Größe stehen kann, mit den Gebäudesymbolen des Spiels; blaue Markierungen sind Wasser, das ein Wasserweg überqueren darf |
 | Logisches Raster, Feines Raster | Das Raster der Felder (Texturen, Bodenschätze, Vorkommen, ...) und das Raster der Eckpunkte (Höhen, Dekoration) |
-| Geisterobjekt | Das Objekt, das Hinzufügen gleich setzen wird, am Mauszeiger |
+| Geisterobjekt | Das Objekt, das Hinzufügen gleich setzen wird, am Mauszeiger, so gedreht und so groß, wie es wird: hell, wo es stehen darf, rot, wo nicht |
 | Nebel | Der Nebel der Karte |
 | Überlagerungen durch die Hügel | Zeichnet die Überlagerungen durch die Hügel statt auf ihnen |
 

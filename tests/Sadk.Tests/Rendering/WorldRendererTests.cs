@@ -49,7 +49,8 @@ public sealed class WorldRendererTests
             ("core.game.fogofwar", 50), ("core.game.environment", 100), ("core.game.weather", 110), ("core.game.terrain", 200),
             ("core.game.occlusion", 210), ("core.game.water", 300), ("core.game.objects", 400), ("core.game.plotcover", 440),
             ("core.game.streets", 450), ("core.game.borders", 460), ("core.game.particles", 480), ("core.game.buildings", 500),
-            ("core.game.characters", 600), ("core.game.items", 650), ("core.game.buildoverlay", 700),
+            ("core.game.characters", 600), ("core.game.items", 650), ("core.game.projectiles", 660),
+            ("core.game.buildoverlay", 700),
         }, r.Entries.Select(e => (e.Name, e.Order)));
         Assert.Empty(r.Problems);
         // the numbers alone make the same order: the constraints move nothing
@@ -59,7 +60,7 @@ public sealed class WorldRendererTests
             "core.game.fogofwar before core.game.objects", "core.game.weather after core.game.environment",
             "core.game.occlusion after core.game.terrain", "core.game.occlusion before core.game.objects",
             "core.game.plotcover before core.game.streets", "core.game.particles before core.game.buildings",
-            "core.game.items after core.game.characters",
+            "core.game.items after core.game.characters", "core.game.projectiles after core.game.characters",
         }, r.Entries.SelectMany(e => new[] { e.After is { } a ? $"{e.Name} after {a}" : null, e.Before is { } b ? $"{e.Name} before {b}" : null })
             .OfType<string>());
     }

@@ -274,12 +274,23 @@ public sealed class NodeLayer : PacketLayerBase
     public bool Deaf { get; set; }
 
     /// <summary>
+    /// Held by whoever asks for a connection, until the connection is known: what arrives meanwhile waits.
+    /// <para>The library sends the request before it enters the connection in its own list, and the answer comes in on another thread:
+    /// a fast one found no connection and was dropped. An acceptance came again with the next request (<see
+    /// cref="UdpNodeOptions.ReconnectDelayMs"/>), but a refusal counted only at the fourth repetition, since the library's host gives each
+    /// repeated request the next connection number of four, and the client takes only an answer with its own.</para>
+    /// </summary>
+    public object Arriving { get; } = new();
+
+    /// <summary>
     /// Datagrams that arrived and those dropped.
     /// </summary>
     public (long Seen, long Dropped) Counts => (Interlocked.Read(ref seen), Interlocked.Read(ref dropped));
 
     public override void ProcessInboundPacket(ref IPEndPoint endPoint, ref byte[] data, ref int length)
     {
+        // the library calls this first for each datagram, with none of its locks held
+        lock (Arriving) { }
         Interlocked.Increment(ref seen);
         if (Deaf)
         {

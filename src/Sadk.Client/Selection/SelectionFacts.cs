@@ -242,7 +242,7 @@ sealed class SelectionFactsQuery(SelectionState state, SelectionDecisions decisi
             reader.AssumeReset();
             SelectionReads.Choose(reader, State.GameTarget, facts.Refreshed);
         }
-        else if (box is { Rechooses: true } && State.Target.Kind == GameSelection.Building
+        else if (box is { Rechooses: true } && State.Target.Kind is GameSelection.Building or GameSelection.Other
                  && Decisions.Box.Box(new SelectionBoxQuery(live, State.Local, State.Target)) is var kind && kind != State.Kind)
         {
             facts.Rechosen = true;

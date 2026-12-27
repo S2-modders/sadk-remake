@@ -85,7 +85,7 @@ public sealed partial class LogicLibrary
     [LuaFunction("map_createDoodad", Class = BindingClass.Sim)]
     public LuaResult CreateDoodad(LuaArgs a)
     {
-        if (ValidCell(a.Int(0), a.Int(1)) && Sys<DoodadSystem>() is not null) MapOperations.CreateDoodad(World, Entry(BaseKinds.Doodad, a.Int(2)), Cell(a, 0));
+        if (ValidCell(a.Int(0), a.Int(1)) && Sys<DoodadSystem>() is { } doodads) doodads.Place(Entry(BaseKinds.Doodad, a.Int(2)), Cell(a, 0));
         return LuaResult.None;
     }
 
@@ -99,7 +99,7 @@ public sealed partial class LogicLibrary
     [LuaFunction("map_removeDoodads", Class = BindingClass.Sim)]
     public LuaResult RemoveDoodads(LuaArgs a)
     {
-        if (ValidCell(a.Int(0), a.Int(1))) MapOperations.RemoveDoodads(World, a.Int(3), Cell(a, 0), Radius(a.Int(2)));
+        if (ValidCell(a.Int(0), a.Int(1))) Sys<DoodadSystem>()?.RemoveAround(a.Int(3), Cell(a, 0), Radius(a.Int(2)));
         return LuaResult.None;
     }
 
@@ -161,7 +161,7 @@ public sealed partial class LogicLibrary
     public LuaResult KillDeposits(LuaArgs a)
     {
         if (ValidCell(a.Int(0), a.Int(1)) && ValidCell(a.Int(2), a.Int(3)))
-            MapOperations.KillDeposits(World, Cell(a, 0), Cell(a, 2), a.Raw(4) is double ? a.Int(4) : -1);
+            Sys<ResourceSystem>()?.KillDepositsIn(Cell(a, 0), Cell(a, 2), a.Raw(4) is double ? a.Int(4) : -1);
         return LuaResult.None;
     }
 

@@ -14,6 +14,8 @@
      one to its object kind 9 (type "harbor", MapObjDefs_ParseLandscapeElement S 0068f200): Harborplace::ctor S 006db7a0
      adds "[data]/buildings/Harbour_decal.KEX" (string S 007fc234), the plot of every harbour place, with a flag on it or
      not; Harborplace::UpdateGroundHeight S 006db8d0 lays it again on changed ground, Harborplace::dtor S 006db700 removes it.
+     effect: a particle effect that burns at the centre of every object of that type once the player has seen it
+     (Stargate::CreateFireEffect S 006dc310 gives the gate "Fire", string S 007fc390).
      <Fixed id element streetShift>: replaces one of the elements the original's code names itself (the constants of
      MapObjectVisuals.Original: seaRouteEnd "RouteBuoy" S 00683040, harbor "z_harbor_00" S 00682ec0, shifted off the
      street). -->
@@ -21,7 +23,7 @@
   <Type id="tree" kind="mapobject.tree" growthWidth="3" growthHeight="1" fells="true"/>
   <Type id="stone" kind="mapobject.stone"/>
   <Type id="wheatField" kind="mapobject.wheat" growthHeight="1"/>
-  <Type id="gate" kind="mapobject.gate"/>
+  <Type id="gate" kind="mapobject.gate" effect="Fire"/>
   <Type id="routeBuoy" kind="mapobject.routebuoy"/>
   <Type id="flag" kind="mapobject.flag"/>
   <Type id="harbor" kind="mapobject.harbor" groundDecal="[data]/buildings/Harbour_decal.KEX"/>

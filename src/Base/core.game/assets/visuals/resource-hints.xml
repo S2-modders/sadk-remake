@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sparkles over what lies in the ground (docs/remake/renderer.md §16.1), a presentation document: a mod replaces it or
+     patches an entry (LivingMap/ResourceHints.cs).
+     <Hint good effect>: a ground resource whose good has this name (gp_setName) plays the effect, now and then, on a cell in
+     view (CLandscape::ctor S 0068ad40 lists these five).
+     goods: which goods of a name count.
+       first  the first one by id, as the original looks them up (PropertiesDb::FindGoodIdByName S 00545f50 → S 00545db0).
+              Each name is given to three goods, the common one the maps are made with and one for each of two tribes, and
+              the common one is the first only for Gemstones: on the shipped maps nothing but gemstones ever sparkles
+              [original-bug] S 00545f50.
+       all    every good of the name: iron ore, gold, coal and stone sparkle too.
+     The seconds between two hints are graphics.xml's <ResourceFX minTime maxTime>. -->
+<ResourceHints goods="first">
+  <Hint good="IronOre" effect="Resource_IronOre"/>
+  <Hint good="Gold" effect="Resource_Gold"/>
+  <Hint good="Coal" effect="Resource_Coal"/>
+  <Hint good="Stone" effect="Resource_Stone"/>
+  <Hint good="Gemstones" effect="Resource_Gemstones"/>
+</ResourceHints>

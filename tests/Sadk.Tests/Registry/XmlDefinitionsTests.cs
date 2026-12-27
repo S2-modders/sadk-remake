@@ -232,13 +232,13 @@ public sealed class XmlDefinitionsTests
         Assert.Equal("radius", b.Children[0].Get("shore"));
         var nested = Assert.Single(b.Children[1].Children);
         Assert.Equal(("Note", "nested"), (nested.Use, nested.Get("text")));
-        // a parent's use is copied deeply, children and all (without where it was written)
+        // a parent's use is copied deeply, children and all, and is still written where the parent's is
         var copy = r.Get<BuildingDef>(BaseKinds.Building, "salzfeld.copy").Production.Behaviour;
         Assert.NotSame(b, copy);
         Assert.Equal(b.Children.Select(c => c.ToElement()), copy.Children.Select(c => c.ToElement()));
         Assert.NotSame(b.Children[1], copy.Children[1]);
         Assert.Single(copy.Children[1].Children);
-        Assert.Null(copy.Source);
+        Assert.Equal((b.Source, "defs/steps.xml:6", b.Children[1].Children[0].Source), (copy.Source, copy.Children[1].Source, copy.Children[1].Children[0].Source));
         // text is no part of a use
         Assert.Contains(Apply(Base(), DataSubStage.Definitions, """
             <Defs><Building key="x" parent="oxenBreeding"><Production><Behaviour use="work.steps">text</Behaviour></Production></Building></Defs>

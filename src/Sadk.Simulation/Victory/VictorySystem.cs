@@ -50,9 +50,8 @@ public static class WinConditions
 /// <see cref="PlayerDefeated"/>, <see cref="MatchDecided"/> and the view (sim-boundary.md §10: no state depends on the local
 /// player).
 /// <para>
-/// [original-bug] S 00535d70 (players-victory.md §9), kept: unused slots are eliminated on the first tick (and raise
-/// <see cref="PlayerDefeated"/>), and an ally eliminated before the declaration shares the win. Both are fix candidates;
-/// whether the remake changes either is an open decision.
+/// [original-bug] S 00535d70 (players-victory.md §9), kept: an ally eliminated before the declaration shares the win; whether
+/// the remake changes it is an open decision.
 /// </para>
 /// </summary>
 [ModApi(Since = "0.4")]
@@ -96,9 +95,7 @@ public sealed partial class VictorySystem : SimSystem, IVictoryView
             int mode = WinCondition;
             if (condition is null || conditionMode != mode)
             {
-                conditionName = ConditionRule.Condition(new VictoryConditionQuery(mode, World.Setup.Victory));
-                condition = World.Named.TryGet<IVictoryCondition>(VictoryConditionNames.Registry, conditionName, out var named) ? named
-                    : BaseConditions.GetValueOrDefault(conditionName) ?? BaseConditions[VictoryConditionNames.Endless];
+                (conditionName, condition) = VictoryConditionNames.Resolve(World.Rules, World.Named, new VictoryConditionQuery(mode, World.Setup.Victory));
                 conditionMode = mode;
             }
             return condition;
@@ -121,20 +118,6 @@ public sealed partial class VictorySystem : SimSystem, IVictoryView
     string conditionName = "";
     IVictoryCondition? condition;
     int conditionMode;
-    IVictoryConditionRule? conditionRule;
-
-    IVictoryConditionRule ConditionRule => conditionRule ??=
-        World.Rules.TryGet<IVictoryConditionRule>(out var r) ? r : OriginalVictoryCondition.Instance;
-
-    // the base game's conditions, for a world whose mod set registers none (tests)
-    static readonly Dictionary<string, IVictoryCondition> BaseConditions = new(StringComparer.Ordinal)
-    {
-        [VictoryConditionNames.Endless] = new EndlessVictory(),
-        [VictoryConditionNames.DestroyAllEnemies] = new DestroyAllEnemiesVictory(),
-        [VictoryConditionNames.Conquer] = new ConquerVictory(),
-        [VictoryConditionNames.Coin] = new CoinVictory(),
-        [VictoryConditionNames.Scenario] = new ScenarioVictory(),
-    };
 
     /// <summary>
     /// The context the victory condition decides in.
@@ -156,7 +139,7 @@ public sealed partial class VictorySystem : SimSystem, IVictoryView
     /// <list type="number">
     /// <item><description>at tick 0 <see cref="IVictoryCondition.Begin"/> (in every mode but 5 the win condition becomes quest 0,
     /// <c>VictoryCond_ActivateQuest</c> S 0053a8b0);</description></item>
-    /// <item><description>every slot still playing is checked for elimination (<see cref="CheckPlayerEliminated"/>), slots 0..7;</description></item>
+    /// <item><description>every player still playing is checked for elimination (<see cref="CheckPlayerEliminated"/>), slots 0..7;</description></item>
     /// <item><description>every slot still playing refreshes its progress (<see cref="UpdateProgress"/>);</description></item>
     /// <item><description>the lowest slot that plays, has not won and has reached the condition (<see cref="IsVictoryReached"/>)
     /// is declared the winner (<see cref="DeclareWinner"/>): at most one declaration per tick;</description></item>
@@ -203,9 +186,13 @@ public sealed partial class VictorySystem : SimSystem, IVictoryView
     }
 
     /// <summary>
-    /// <c>VictoryConditions::CheckPlayerEliminated</c> S 00535b90: a slot the condition finds out
-    /// (<see cref="IVictoryCondition.IsEliminated"/>: in every mode of the original a slot without a headquarters,
-    /// <see cref="FindHeadquarters"/>) is eliminated (state 1, its tick), active or not, so the unused slots go on the first tick.
+    /// <c>VictoryConditions::CheckPlayerEliminated</c> S 00535b90: a player the condition finds out
+    /// (<see cref="IVictoryCondition.IsEliminated"/>: in every mode of the original a player without a headquarters,
+    /// <see cref="FindHeadquarters"/>) is eliminated (state 1, its tick).
+    /// <para>
+    /// [original-bug] S 00535b90: the original asks no slot whether it holds a player, so the unused ones are eliminated on the
+    /// first tick of every match. Here a slot without a player is not asked and stays as it is.
+    /// </para>
     /// <para>
     /// The original then writes the <c>!DEFEAT</c> letter to its local player when the local player is not eliminated, the slot is active, the network mode is not 0
     /// (<c>NComm_Manager_IsRole0</c> S 004083d0 false: NComm manager <c>+0x3c8</c>, <see cref="MatchSetup.Network"/>) and the
@@ -220,20 +207,20 @@ public sealed partial class VictorySystem : SimSystem, IVictoryView
     /// </para>
     /// <para>
     /// The tick asks it for every slot still playing; a mod's system that took a slot's last castle by its own means may ask it
-    /// at once. A slot outside 0..7 or one that no longer plays is left as it is.
+    /// at once. A slot outside 0..7, one without a player or one that no longer plays is left as it is.
     /// </para>
     /// </summary>
     public void CheckPlayerEliminated(int player)
     {
         if (!PlayerTable.IsSlot(player) || Conditions.State[player] != VictoryConditions.Playing) return;
-        if (!Condition.IsEliminated(Context, player)) return;
+        var table = World.System<PlayerTable>();
+        var p = table[player];
+        if (!p.Active || !Condition.IsEliminated(Context, player)) return;
         int tick = World.Tick;
         Conditions.State[player] = VictoryConditions.Eliminated;
         Conditions.StateTime[player] = tick;
-        var table = World.System<PlayerTable>();
-        var p = table[player];
-        World.Emit(new PlayerDefeated(player, tick, p.Active));
-        if (!p.Active || !World.Setup.Network || !IsHuman(p)) return;
+        World.Emit(new PlayerDefeated(player, tick, true));
+        if (!World.Setup.Network || !IsHuman(p)) return;
         foreach (var r in table.ActivePlayers)
             if (r.Index != player && IsHuman(r) && Conditions.State[r.Index] != VictoryConditions.Eliminated)
                 World.Emit(new MessagePosted(r.Index, "!DEFEAT", 8, MapPos.None)

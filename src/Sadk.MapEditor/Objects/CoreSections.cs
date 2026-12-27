@@ -106,16 +106,22 @@ public sealed partial class DepositSection() : RegistrySection(SectionId, "!core
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } type || !c.Map.InMap(at.Cell)) return false;
-        if (c.Edit.DepositAt(at.Cell) is { } old)
-        {
-            if (!replace || Same(old, entry)) return false;
-            c.Edit.Remove(old.Id);
-        }
-        if (!c.Edit.CanPlaceDeposit(at.Cell, type)) return false;
+        if (entry.Entry is not { } type || !Fits(c, entry, at, replace)) return false;
+        if (c.Edit.DepositAt(at.Cell) is { } old) c.Edit.Remove(old.Id);
         c.Edit.AddDeposit(type, at.Cell);
         return true;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) =>
+        entry.Entry is { } type && c.Map.InMap(at.Cell) && (c.Edit.DepositAt(at.Cell) is { } old ? replace && !Same(old, entry) && c.Edit.CanReplaceDeposit(at.Cell, type)
+            : c.Edit.CanPlaceDeposit(at.Cell, type));
+
+    /// <summary>
+    /// The vertex the next deposit of the type is drawn at (<see cref="Core.Game.Editing.MapEditing.NextDepositVertex"/>: beside its
+    /// cell's centre for a type of a random offset).
+    /// </summary>
+    public override FinePos GhostVertex(EditorContext c, ObjectEntry entry, ObjectPlace at) =>
+        entry.Entry is { } type ? c.Edit.NextDepositVertex(type, at.Cell) : at.Cell.SampleVertex;
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only) => TakeEntities(c, EntityKind.Deposit, area, only);
 
@@ -173,6 +179,10 @@ public sealed partial class ResourceSection() : RegistrySection(SectionId, "!cor
         return entry.Entry is { } good && c.Edit.PutResource(at.Cell, good.Id, c.Objects.Amount, replace);
     }
 
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => entry.Entry is { } good && c.Map.InMap(at.Cell)
+        && c.Map.CanHoldResourceAt(at.Cell, good.Id) && c.Map.ResourceAt(at.Cell) is var held
+        && (held.Type == -1 || replace && held != new CellResource(c.Objects.Amount, good.Id));
+
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only)
     {
         int n = 0;
@@ -228,10 +238,13 @@ public sealed partial class TextureSection() : RegistrySection(SectionId, "!core
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } pattern || !c.Map.InMap(at.Cell) || c.Map.PatternAt(at.Cell) == pattern.Id) return false;
+        if (entry.Entry is not { } pattern || !Fits(c, entry, at, replace)) return false;
         c.Edit.SetPattern(at.Cell, pattern.Id);
         return true;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) =>
+        entry.Entry is { } pattern && c.Map.InMap(at.Cell) && c.Map.PatternAt(at.Cell) != pattern.Id;
 
     public override ObjectEntry? At(EditorContext c, ObjectPlace at) =>
         c.Map.InMap(at.Cell) && c.Registry.TryGetById(Kind, c.Map.PatternAt(at.Cell), out var p) ? EntryOf(c, p) : null;
@@ -284,17 +297,16 @@ public sealed partial class DoodadSection(bool blocking) : RegistrySection(block
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } type) return false;
+        if (entry.Entry is not { } type || !Fits(c, entry, at, replace)) return false;
         var v = VertexOf(at);
-        if (c.Edit.DoodadAt(v) is { } old)
-        {
-            if (!replace || Same(old, entry)) return false;
-            c.Edit.Remove(old.Id);
-        }
-        if (!c.Edit.CanPlaceDoodad(type, v)) return false;
+        if (c.Edit.DoodadAt(v) is { } old) c.Edit.Remove(old.Id);
         c.Edit.AddDoodad(type, v);
         return true;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) =>
+        entry.Entry is { } type && VertexOf(at) is var v && (c.Edit.DoodadAt(v) is { } old
+            ? replace && !Same(old, entry) && c.Edit.CanReplaceDoodad(type, v) : c.Edit.CanPlaceDoodad(type, v));
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only) => TakeEntities(c, EntityKind.Doodad, area, only);
 
@@ -322,22 +334,18 @@ public sealed partial class SpawnSection(bool animals) : RegistrySection(animals
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } type || !c.Map.InMap(at.Cell)) return false;
-        if (c.Edit.SpawnAt(at.Cell) is { } old)
-        {
-            if (!replace || Same(old, entry)) return false;
-            c.Edit.Remove(old.Id);
-        }
-        // A deposit on the cell (a tree, which does not block the cell, as much as a stone) is overwritten only with "allow
-        // replacements" (the maintainer's tester, issue #8); the original's rule (Map_IsCellFreeForSpawn S 0052e4e0) asks only that
-        // the cell be walkable, so its editor puts a cave into a tree.
-        if (c.Edit.DepositAt(at.Cell) is { } deposit)
-        {
-            if (!replace) return false;
-            c.Edit.Remove(deposit.Id);
-        }
-        return c.Edit.CanPlaceSpawn(at.Cell) && c.Edit.AddSpawn(type, at.Cell).IsValid;
+        if (entry.Entry is not { } type || !Fits(c, entry, at, replace)) return false;
+        if (c.Edit.SpawnAt(at.Cell) is { } old) c.Edit.Remove(old.Id);
+        if (c.Edit.DepositAt(at.Cell) is { } deposit) c.Edit.Remove(deposit.Id);
+        return c.Edit.AddSpawn(type, at.Cell).IsValid;
     }
+
+    // A deposit on the cell (a tree, which does not block the cell, as much as a stone) is overwritten only with "allow
+    // replacements" (the maintainer's tester, issue #8); the original's rule (Map_IsCellFreeForSpawn S 0052e4e0) asks only that
+    // the cell be walkable, so its editor puts a cave into a tree.
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => entry.Entry is not null && c.Map.InMap(at.Cell)
+        && (replace ? !(c.Edit.SpawnAt(at.Cell) is { } old && Same(old, entry)) && c.Edit.CanReplaceSpawn(at.Cell)
+            : c.Edit.DepositAt(at.Cell) is null && c.Edit.CanPlaceSpawn(at.Cell));
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only) => TakeEntities(c, EntityKind.SpawnPoint, area, only);
 
@@ -357,13 +365,20 @@ public sealed partial class AnimalSection() : RegistrySection(SectionId, "!core.
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } type || !c.Map.InMap(at.Cell)) return false;
-        if (replace)
-            while (c.Edit.AnimalAt(at.Cell) is { } old && !Same(old, entry))
-                if (!c.Edit.Remove(old.Id)) break;
-        if (!c.Edit.CanPlaceAnimal(at.Cell)) return false;
+        if (entry.Entry is not { } type || !Fits(c, entry, at, replace)) return false;
+        while (c.Edit.AnimalAt(at.Cell) is { } old)
+            if (!c.Edit.Remove(old.Id)) return false;
         c.Edit.AddAnimal(type, at.Cell);
         return true;
+    }
+
+    // with replacements every animal of the cell gives way, unless one of the entry's kind is there already
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
+    {
+        if (entry.Entry is null || !c.Map.InMap(at.Cell)) return false;
+        if (!replace) return c.Edit.CanPlaceAnimal(at.Cell);
+        return c.Edit.WhyNotAnimal(at.Cell) is null
+            && !c.Edit.ObjectsIn(EntityKind.Animal, new GridRect(at.Cell.X, at.Cell.Y, at.Cell.X, at.Cell.Y)).Any(o => Same(o, entry));
     }
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only) => TakeEntities(c, EntityKind.Animal, area, only);
@@ -413,16 +428,15 @@ public sealed partial class AmbientSection() : RegistrySection(SectionId, "!core
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        if (entry.Entry is not { } sound || !c.Map.InMap(at.Cell)) return false;
-        if (AmbientAt(c, at.Cell) is { } old)
-        {
-            if (!replace || old == sound.Id) return false;
-            c.Edit.RemoveAmbientAt(at.Cell);
-        }
-        if (!c.Edit.CanPlaceAmbient(at.Cell)) return false;
+        if (entry.Entry is not { } sound || !Fits(c, entry, at, replace)) return false;
+        while (AmbientAt(c, at.Cell) is not null)
+            if (!c.Edit.RemoveAmbientAt(at.Cell)) return false;
         c.Edit.AddAmbient(sound.Id, at.Cell);
         return true;
     }
+
+    public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => entry.Entry is { } sound && c.Map.InMap(at.Cell)
+        && (AmbientAt(c, at.Cell) is { } old ? replace && old != sound.Id : c.Edit.CanPlaceAmbient(at.Cell));
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only)
     {

@@ -28,6 +28,6 @@ void fragment() {
 	vec4 t = texture(atlas, UV);
 	float f = pfx_sphere_dot(v_corner, VIEW_MATRIX);
 	f += v_volume.w * (dot(normalize(v_volume.xyz), -sadk_light_dir) - f);
-	ALBEDO = sadk_lin(COLOR.rgb * pfx_sphere_light(f)) * t.rgb;
+	ALBEDO = pfx_albedo(COLOR.rgb * t.rgb * pfx_sphere_light(f));
 	ALPHA = COLOR.a * t.a;
 }

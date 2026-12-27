@@ -93,8 +93,8 @@ internal sealed class TerrainGpu : IDisposable
     // a compressed picture with fewer texels is decompressed into an RGBA8 array of its size, which is exact: the base game's
     // 125 terrain pictures then take 14 arrays instead of 20
     const int CompressedMinTexels = 512 * 512;
-    // the pattern table's texels per row (gpu.gdshaderinc tg_layer, tg_mask_half)
-    const int RowTexels = 6;
+    // the pattern table's texels per row (gpu.gdshaderinc tg_layer and tg_material, layers.gdshaderinc tg_mask and tg_ground_layer)
+    const int RowTexels = 8;
     // the most layers a cell triangle draws (a solid one, then a blend one for each of its three corners' patterns)
     const int MaxLayers = 4;
     // the layer texture's texels per cell quad: per triangle its layers' patterns and their kind, corner, run and type
@@ -780,7 +780,7 @@ internal sealed class TerrainGpu : IDisposable
         rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot && rc.Settings.MaterialRelief > 0
             ? rc.MaterialMapPath(texture, MaterialMaps.HeightSuffix) : null;
 
-    // a pattern's table row (gpu.gdshaderinc tg_layer, tg_mask_half, tg_material) and its rank, record order, type and mask for the layer rule
+    // a pattern's table row (gpu.gdshaderinc tg_layer and tg_material, layers.gdshaderinc tg_mask and tg_ground_layer) and its rank, record order, type and mask for the layer rule
     void WriteRow(int d)
     {
         var record = mesher.Records.TryGetValue(ids[d], out var r) ? r : null;
@@ -812,11 +812,21 @@ internal sealed class TerrainGpu : IDisposable
         if (hasMask[d])
         {
             var key = arrays[mask.Array].Key;
-            row[16] = 0.5f / key.W; row[17] = 0.5f / key.H;
+            row[16] = 0.5f / key.W; row[17] = 0.5f / key.H; row[18] = mask.Array; row[19] = mask.Layer;
         }
         var materialNormal = Of(MaterialOf(tex.Texture, MaterialMaps.NormalSuffix));
         var surface = Of(MaterialOf(tex.Texture, MaterialMaps.SurfaceSuffix));
         row[20] = materialNormal.Array; row[21] = materialNormal.Layer; row[22] = surface.Array; row[23] = surface.Layer;
+        if (drawn.Glow is { } glow) (row[24], row[25], row[26]) = (glow.X, glow.Y, glow.Z);
+        // what a run blended over it reads (tg_ground_layer), in one texel (-1: no picture)
+        int shows = drawn.Tinted ? 2 : drawn.Glow is not null ? 1 : 0;
+        row[29] = row[8]; row[30] = row[9]; row[31] = 0;
+        if (diffuse.Array >= 0)
+        {
+            var key = arrays[diffuse.Array].Key;
+            row[28] = diffuse.Array + PictureSlots * (diffuse.Layer + 2048 * shows);
+            row[31] = 0.5f * MathF.Log2(MathF.Max(key.W * key.H * MathF.Abs(row[29] * row[30]), 1e-12f));
+        }
     }
 
     // pictures new to the arrays, each read into an image and put into the array of its size and format (a compressed

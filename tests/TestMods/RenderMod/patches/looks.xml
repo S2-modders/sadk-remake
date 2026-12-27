@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The render mod's looks as documents (docs/remake/mod-api.md api-35, M12): an entry beside the base game's and one over
-     it in each of the four look documents of the buildings, the streets, the borders and the ground, and a minimap symbol
+     it in each of the look documents of the buildings, the buffs, the scene's effects, the streets, the borders, the projectiles and the ground, and a minimap symbol
      of its own. -->
 <Patches>
   <!-- the look of a street kind the base game does not have (the causeway of the tests' street kinds, number 4), and the
@@ -11,9 +11,27 @@
     </Add>
     <SetAttribute xpath="/StreetLooks/Look[@kind='net.streetKind.water']" name="strip" value="true"/>
   </Patch>
-  <!-- the buoys of the border drawn with a shader of the mod's -->
+  <!-- the buoys of the border drawn with a shader of the mod's, and the look of a post kind the base game does not have
+       (Palisades answers it), which takes its shader from the default -->
   <Patch file="visuals/borders.xml">
+    <Add xpath="/BorderLooks">
+      <Post kind="rendermod.palisade" model="[data]\map\objects\buoy.GR2"/>
+    </Add>
     <SetAttribute xpath="/BorderLooks/Post[@kind='water']" name="shader" value="shaders/objects/rendermod/border_buoy.gdshader"/>
+  </Patch>
+  <!-- the look of a buff the base game does not have, and the blinded soldiers' effect at the feet -->
+  <Patch file="visuals/buffs.xml">
+    <Add xpath="/BuffLooks">
+      <Look buff="rendermod.glowing" effect="ShipSpeedUp" bone="Bip01 Head"/>
+    </Add>
+    <SetAttribute xpath="/BuffLooks/Look[@buff='settlers.buff.blindSoldier']" name="bone" value=""/>
+  </Patch>
+  <!-- a strike that plays another effect, and a ship sunk by any sacrifice under a movie of the mod's choice -->
+  <Patch file="visuals/scene-effects.xml">
+    <SetAttribute xpath="/SceneEffectLooks/Look[@callback='fight.strike']" name="effect" value="BoulderHit"/>
+    <Add xpath="/SceneEffectLooks">
+      <Look callback="sacrifice.shipSunk" effect="explore"/>
+    </Add>
   </Patch>
   <!-- a building type without a descriptor drawn as the tribe's castle, and a flag of soldier kind 2 of its own (three
        meshes: none, one and two or more soldiers) -->
@@ -26,6 +44,15 @@
         <Mesh file="[data]\buildings\MilitaryFlagBow02.KEX"/>
       </Kind>
     </Add>
+  </Patch>
+  <!-- a projectile type of the mod's (shot with (ProjectileType)100): its model, motion, effects and sound; and the arrow with a
+       trail, over the installation's record -->
+  <Patch file="visuals/projectiles.xml">
+    <Add xpath="/ProjectileLooks">
+      <Type number="100" name="rendermod.firepot" mesh="rendermod/firepot.glb" rotation="6 0 0" gravity="2.4" flightPFX="BoulderFly"
+            impactPFX="BoulderHit" impactSound="catapult impact"/>
+    </Add>
+    <SetAttribute xpath="/ProjectileLooks/Type[@number='0']" name="flightPFX" value="WhiteSmoke"/>
   </Patch>
   <!-- a minimap symbol of its own, without a number: the list numbers it after the original's -->
   <Patch file="game/ui/layout/mapSymbols.xml">

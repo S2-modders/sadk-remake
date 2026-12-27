@@ -192,6 +192,23 @@ public interface IPlacementClass
     /// tells the navy (the original compares the size mask with <c>SizeShip</c> 0x10).
     /// </summary>
     bool ShipSite { get; }
+
+    /// <summary>
+    /// A producing building of this class is a mine (<see cref="Work.IWorkBehaviour.IsMine(Sadk.Engine.Content.BuildingDef, PlacementClass)"/>):
+    /// it links a resource cell, takes from it and eats (the original compares the size mask with <c>SizeMine</c> 8,
+    /// S 00565bd0). A class that anchors on mining ground (<see cref="MiningAnchor"/>), unless it says otherwise: a wide mine
+    /// whose whole footprint is mining ground says true and leaves the anchor's rule alone.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    bool Mine => MiningAnchor;
+
+    /// <summary>
+    /// The anchor's six neighbour cells are levelled with it (<c>village.levelPlot</c>, <see cref="Village.CoreGameLevelPlot"/>,
+    /// which asks <c>BuildingSize_IsLarge</c> S 0052d900). A class whose footprint reaches beyond its anchor, unless it says
+    /// otherwise.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    bool LevelsNeighbours => FootprintSteps.Count > 0;
 }
 
 /// <summary>
@@ -255,6 +272,12 @@ public abstract class PlacementClassKind : IPlacementClass
 
     /// <inheritdoc/>
     public virtual bool ShipSite => false;
+
+    /// <inheritdoc/>
+    public virtual bool Mine => MiningAnchor;
+
+    /// <inheritdoc/>
+    public virtual bool LevelsNeighbours => FootprintSteps.Count > 0;
 }
 
 /// <summary>
@@ -391,13 +414,14 @@ public sealed class PlacementClass
     internal PlacementClass(string name, IPlacementClass kind)
         : this(name, kind.Id, kind.Plot, kind.Probe, kind.EntranceGround, kind.EntranceOtherwiseClear, kind.NeighbourAverageRadius,
             kind.SlopeLimit, kind.MiningAnchor, kind.FootprintSteps.ToArray(), kind.FootprintGround, kind.FootprintForbidden,
-            kind.Clearance, kind.SlopeRing, kind.LevelRadius, kind.LevelAverageRadius, kind.Shore, kind.MarksMilitary, kind.ShipSite)
+            kind.Clearance, kind.SlopeRing, kind.LevelRadius, kind.LevelAverageRadius, kind.Shore, kind.MarksMilitary, kind.ShipSite,
+            kind.Mine, kind.LevelsNeighbours)
     {
     }
 
     PlacementClass(string name, int id, uint plot, int probe, uint entranceGround, uint entranceOtherwiseClear, int neighbourAverageRadius,
         int slopeLimit, bool miningAnchor, int[] steps, uint footprintGround, uint footprintForbidden, int clearance, int slopeRing,
-        int levelRadius, int levelAverageRadius, bool shore, bool marksMilitary, bool shipSite)
+        int levelRadius, int levelAverageRadius, bool shore, bool marksMilitary, bool shipSite, bool mine, bool levelsNeighbours)
     {
         Name = name;
         Id = id;
@@ -419,6 +443,8 @@ public sealed class PlacementClass
         Shore = shore;
         MarksMilitary = marksMilitary;
         ShipSite = shipSite;
+        Mine = mine;
+        LevelsNeighbours = levelsNeighbours;
     }
 
     /// <summary>
@@ -428,7 +454,7 @@ public sealed class PlacementClass
     /// for it.
     /// </summary>
     internal static PlacementClass NoClass { get; } = new("", -1, 0, -1, GridBits.Buildable, 0, 0, 3, false, [3, 5, 0],
-        GridBits.Buildable, GridBits.Street, 0, 0, 0, 2, false, false, false);
+        GridBits.Buildable, GridBits.Street, 0, 0, 0, 2, false, false, false, false, false);
 
     /// <summary>
     /// The class's name (<see cref="PlacementClassNames"/>, a mod's own); empty for the mask without a class.
@@ -529,6 +555,18 @@ public sealed class PlacementClass
     /// <see cref="IPlacementClass.ShipSite"/>.
     /// </summary>
     public bool ShipSite { get; }
+
+    /// <summary>
+    /// <see cref="IPlacementClass.Mine"/>.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public bool Mine { get; }
+
+    /// <summary>
+    /// <see cref="IPlacementClass.LevelsNeighbours"/>.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public bool LevelsNeighbours { get; }
 
     /// <summary>
     /// Whether an entrance flag cell's grid bits pass the class's entrance rule (<c>CanUseEntranceFlagCell</c> S 0052fa00, its

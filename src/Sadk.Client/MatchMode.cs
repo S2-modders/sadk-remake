@@ -498,6 +498,10 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             if (renderer.Layer<Goods.ItemLayer>() is { } itemLayer)
                 foreach (var _ in itemLayer.Prepare())
                     if (++prepared % PreparedPerFrame == 0) yield return new LoadStep(LoadStages.Characters.Key, 0f);
+            // and every projectile type's model
+            if (renderer.Layer<Projectiles.ProjectileLayer>() is { } projectileLayer)
+                foreach (var _ in projectileLayer.Prepare())
+                    if (++prepared % PreparedPerFrame == 0) yield return new LoadStep(LoadStages.Characters.Key, 0f);
         }
         // the quest log's slots as the world has them now (the victory code's slot 0 is filled before the first record); later
         // changes come with the records (QuestChanged)
@@ -520,7 +524,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             Icons = Panels.IconConfig.Read(rc.Document(UiLayout.IconConfigFile)),
             Colours = colours, Messages = messages, TickSeconds = tickSeconds, Chat = netChat,
             Players = players, MapInfo = mapInfo, Questions = questions,
-            Loaded = loaded, Quests = quests, ScriptUi = scriptUi, Feeds = feeds, Network = netSession,
+            Loaded = loaded, Quests = quests, ScriptUi = scriptUi, Feeds = feeds, Network = netSession, Referee = activeNet?.Report,
         };
         // the save handler asks the match's services for its driver (IMatchDriver) while the match runs
         installs.Add(match.Services.Bind(c.Services), "services");
@@ -1312,6 +1316,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
         using var timedFrame = Sadk.Presentation.Simulation.FrameProfile.Time(this, "_Process");
         TakeSessionNotices();
         PumpResync();
+        PumpLeave();
         // a match without other machines stands while its window is minimised, when the setting says so
         if (simDriver is not null && GodotObject.IsInstanceValid(simDriver))
             simDriver.PauseWhenMinimised = host is { Local: true } && CoreGameSettings.PauseMinimised;

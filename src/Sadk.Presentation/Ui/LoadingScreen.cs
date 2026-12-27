@@ -137,6 +137,11 @@ public sealed partial class LoadingScreen : CanvasLayer
         double held = System.Diagnostics.Stopwatch.GetElapsedTime(finishedAt).TotalSeconds;
         if (preparing() && held < HoldSeconds) return;
         done = true;
+        FadeOut(held);
+    }
+
+    void FadeOut(double held)
+    {
         GD.Print($"{what}: the loading panel fades {held:0.0} s after the load");
         if (Panel is not null && IsInstanceValid(Panel)) Panel.Complete(End);
         else End();

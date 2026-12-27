@@ -21,6 +21,7 @@ internal static class KernelSave
     /// <summary>
     /// <c>NSettlers::Animation::Store</c> S 0065f0c0: the tag <c>SettlersAnimation</c> v1, float remaining, float total, int
     /// kind.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     public static void SaveTimer(this SaveWriter w, ActionTimer t)
     {
@@ -33,6 +34,7 @@ internal static class KernelSave
     /// <summary>
     /// <c>Animation::Load</c> S 0065f110: <c>total</c> is read only with version 1; any other version takes
     /// <c>total = remaining</c>. No event (<see cref="ActionTimer.Restore"/>).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     public static void LoadTimer(this SaveReader r, ActionTimer t)
     {
@@ -80,6 +82,7 @@ public sealed partial class RoughPath
     /// <c>Movement Free Path</c> v0: byte <c>astarMode</c>, then <c>PathBase::Store</c> S 00772cc0: the tag
     /// <c>Movement Path Base</c> v1, byte active, and only when active the cell vector, byte valid, uint index, byte
     /// newPath), then the street path (<see cref="StreetPath.Save"/>).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w)
     {
@@ -103,6 +106,7 @@ public sealed partial class RoughPath
 
     /// <summary>
     /// The load (<c>PathBase::Load</c> S 00772e40 reads the four fields also with version 0, whatever <c>active</c> is).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Load(SaveReader r)
     {
@@ -181,6 +185,7 @@ public sealed partial class RoughMover
     /// <summary>
     /// <c>NMovement::Rough::Store</c> S 00773b20: the tag <c>Movement Rough</c> v0, byte moving, the step, requested, current
     /// and final cells, the path.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w)
     {
@@ -211,6 +216,7 @@ public sealed partial class FineMover
     /// <c>NMovement::Fine::Store</c> S 00773f80, without a tag: byte moving, the step, requested, current and final
     /// vertices, then <c>FinePath::Store</c> S 00774de0 (the tag <c>Movement Fine Path</c> v0: byte has-path, the vertex
     /// vector, byte valid, uint index).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w)
     {
@@ -250,6 +256,7 @@ public partial class Movement
     /// <summary>
     /// <c>ai::movement::Movement::Store</c> S 00773010: the tag <c>MovementMovement</c> v1, the rough mover, the fine mover,
     /// the interpolator, uint stop distance, the fine position, byte hold step, the cell.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void SaveMovement(SaveWriter w)
     {
@@ -266,6 +273,7 @@ public partial class Movement
     /// <summary>
     /// <c>Movement::Load</c> S 00773280: version 0 has no cell and derives it (path mode 0: from the fine position, after
     /// taking the fine mover's position when a fine move is active; other modes: the rough mover's cell and its centre).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void LoadMovement(SaveReader r)
     {
@@ -309,6 +317,7 @@ public sealed partial class SettlerMovement
     /// fields (a value left from an earlier street walk; the original's <c>PostLoad</c> S 00657960 patches these instead,
     /// <see cref="PostLoadOfOriginal"/>).
     /// </para>
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w, SaveWriter tail)
     {
@@ -323,7 +332,7 @@ public sealed partial class SettlerMovement
         w.Int32(WaitForShipStep);
         w.Cell(ParkingCell);
         w.Fine(ParkingSpot);
-        w.Int32(FlagWaitState);
+        w.Int32((int)FlagWaitState);
         w.Int32(FlagWaitTicks);
         w.UInt32(unchecked((uint)StreetStopDistance));
         tail.Cell(WaitFlagCell);
@@ -350,6 +359,7 @@ public sealed partial class SettlerMovement
     /// <c>SettlerMovement::Load</c> S 006577e0 for the current version (2); the remake's own fields from the settler's tail
     /// (<paramref name="tail"/>), null for one of the original's saves (its post-load then sets them,
     /// <see cref="PostLoadOfOriginal"/>).
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Load(SaveReader r, SaveReader? tail)
     {
@@ -364,7 +374,7 @@ public sealed partial class SettlerMovement
         WaitForShipStep = r.Int32();
         ParkingCell = r.GridCell();
         ParkingSpot = r.FinePoint();
-        FlagWaitState = r.Int32();
+        FlagWaitState = (FlagWaitState)r.Int32();
         FlagWaitTicks = r.Int32();
         StreetStopDistance = unchecked((int)r.UInt32());
         LoadedWithoutTail = tail is null;
@@ -383,6 +393,7 @@ public sealed partial class SettlerMovement
     /// flag's reference is resolved (here: its cell, <paramref name="flagCell"/>). The route fields a save of the original
     /// leaves out stay the constructor's, as in the original after its load. The original also marks the walker for its
     /// render update (set by <see cref="Load"/>) and resolves the ship reference (an id here).
+    /// [decision: closed — format: what the original's record leaves out]
     /// </summary>
     internal void PostLoadOfOriginal(Func<long, GridCell?> flagCell)
     {

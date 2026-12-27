@@ -50,10 +50,10 @@ public sealed class AiSearchAllocationTests
             ai.System.FindStreetFlag(ai.System.FlagSearch(flag.Cell, 1, tried, EntityId.None, true, 10));
             resources.FindNearestFreeDeposit(flag.Cell, good, 12);
         }
-        Searches();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++) Searches();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            for (int i = 0; i < 100; i++) Searches();
+        }));
         Assert.Same(ai.System.FlagSearch(flag.Cell, 1, tried, EntityId.None, true, 10), ai.System.FlagSearch(flag.Cell, 0, tried, EntityId.None, false, 5));
     }
 }

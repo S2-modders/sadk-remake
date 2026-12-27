@@ -11,21 +11,14 @@ namespace MoonSharp.Interpreter
 	/// </summary>
 	public sealed class DynValue
 	{
-		static int s_RefIDCounter = 0;
-
-		private int m_RefID = ++s_RefIDCounter;
+		// Sadk.Lua fork: a value never changes after its creation, so it is shared instead of copied (FORK.md 8). The
+		// hash is the one field written later: always with the same result.
 		private int m_HashCode = -1;
 
-		private bool m_ReadOnly;
 		private double m_Number;
 		private object m_Object;
 		private DataType m_Type;
 
-
-		/// <summary>
-		/// Gets a unique reference identifier. This is guaranteed to be unique only for dynvalues created in a single thread as it's not thread-safe.
-		/// </summary>
-		public int ReferenceID { get { return m_RefID; } }
 
 		/// <summary>
 		/// Gets the type of the value.
@@ -77,38 +70,45 @@ namespace MoonSharp.Interpreter
 		/// </summary>
 		public UserData UserData { get { return m_Object as UserData; } }
 
-		/// <summary>
-		/// Returns true if this instance is write protected.
-		/// </summary>
-		public bool ReadOnly { get { return m_ReadOnly; } }
-
-
 
 		/// <summary>
-		/// Creates a new writable value initialized to Nil.
+		/// The nil value (Sadk.Lua fork: the shared one, <see cref="Nil"/>).
 		/// </summary>
 		public static DynValue NewNil()
 		{
-			return new DynValue();
+			return Nil;
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified boolean.
+		/// The specified boolean (Sadk.Lua fork: the shared <see cref="True"/> or <see cref="False"/>).
 		/// </summary>
 		public static DynValue NewBoolean(bool v)
 		{
-			return new DynValue()
-			{
-				m_Number = v ? 1 : 0,
-				m_Type = DataType.Boolean,
-			};
+			return v ? True : False;
+		}
+
+		// Sadk.Lua fork: the integers a script counts and indexes with, one value each (FORK.md 8)
+		private const int SmallestShared = -128, LargestShared = 1023;
+		private static readonly DynValue[] s_SharedIntegers = MakeSharedIntegers();
+
+		private static DynValue[] MakeSharedIntegers()
+		{
+			DynValue[] values = new DynValue[LargestShared - SmallestShared + 1];
+			for (int i = 0; i < values.Length; i++)
+				values[i] = new DynValue() { m_Number = i + SmallestShared, m_Type = DataType.Number };
+			return values;
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified number.
+		/// Creates a value initialized to the specified number (Sadk.Lua fork: a small integer is a shared value).
 		/// </summary>
 		public static DynValue NewNumber(double num)
 		{
+			// the cast of a NaN or of a number out of range gives an integer that does not equal it; -0 equals 0 and is another number
+			int integer = (int)num;
+			if (integer == num && integer >= SmallestShared && integer <= LargestShared && (integer != 0 || !double.IsNegative(num)))
+				return s_SharedIntegers[integer - SmallestShared];
+
 			return new DynValue()
 			{
 				m_Number = num,
@@ -118,7 +118,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified string.
+		/// Creates a value initialized to the specified string.
 		/// </summary>
 		public static DynValue NewString(string str)
 		{
@@ -130,7 +130,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified StringBuilder.
+		/// Creates a value initialized to the specified StringBuilder.
 		/// </summary>
 		public static DynValue NewString(StringBuilder sb)
 		{
@@ -142,7 +142,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified string using String.Format like syntax
+		/// Creates a value initialized to the specified string using String.Format like syntax
 		/// </summary>
 		public static DynValue NewString(string format, params object[] args)
 		{
@@ -154,7 +154,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified coroutine.
+		/// Creates a value initialized to the specified coroutine.
 		/// Internal use only, for external use, see Script.CoroutineCreate
 		/// </summary>
 		/// <param name="coroutine">The coroutine object.</param>
@@ -169,7 +169,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified closure (function).
+		/// Creates a value initialized to the specified closure (function).
 		/// </summary>
 		public static DynValue NewClosure(Closure function)
 		{
@@ -181,7 +181,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified CLR callback.
+		/// Creates a value initialized to the specified CLR callback.
 		/// </summary>
 		public static DynValue NewCallback(Func<ScriptExecutionContext, CallbackArguments, DynValue> callBack, string name = null)
 		{
@@ -193,7 +193,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified CLR callback.
+		/// Creates a value initialized to the specified CLR callback.
 		/// See also CallbackFunction.FromDelegate and CallbackFunction.FromMethodInfo factory methods.
 		/// </summary>
 		public static DynValue NewCallback(CallbackFunction function)
@@ -206,7 +206,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to the specified table.
+		/// Creates a value initialized to the specified table.
 		/// </summary>
 		public static DynValue NewTable(Table table)
 		{
@@ -218,7 +218,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to an empty prime table (a 
+		/// Creates a value initialized to an empty prime table (a 
 		/// prime table is a table made only of numbers, strings, booleans and other
 		/// prime tables).
 		/// </summary>
@@ -228,7 +228,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to an empty table.
+		/// Creates a value initialized to an empty table.
 		/// </summary>
 		public static DynValue NewTable(Script script)
 		{
@@ -236,7 +236,7 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Creates a new writable value initialized to with array contents.
+		/// Creates a value initialized to with array contents.
 		/// </summary>
 		public static DynValue NewTable(Script script, params DynValue[] arrayValues)
 		{
@@ -374,77 +374,29 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Returns this value as readonly - eventually cloning it in the process if it isn't readonly to start with.
-		/// </summary>
-		public DynValue AsReadOnly()
-		{
-			if (ReadOnly)
-				return this;
-			else
-			{
-				return Clone(true);
-			}
-		}
-
-		/// <summary>
-		/// Clones this instance.
-		/// </summary>
-		/// <returns></returns>
-		public DynValue Clone()
-		{
-			return Clone(this.ReadOnly);
-		}
-
-		/// <summary>
-		/// Clones this instance, overriding the "readonly" status.
-		/// </summary>
-		/// <param name="readOnly">if set to <c>true</c> the new instance is set as readonly, or writeable otherwise.</param>
-		/// <returns></returns>
-		public DynValue Clone(bool readOnly)
-		{
-			DynValue v = new DynValue();
-			v.m_Object = this.m_Object;
-			v.m_Number = this.m_Number;
-			v.m_HashCode = this.m_HashCode;
-			v.m_Type = this.m_Type;
-			v.m_ReadOnly = readOnly;
-			return v;
-		}
-
-		/// <summary>
-		/// Clones this instance, returning a writable copy.
-		/// </summary>
-		/// <exception cref="System.ArgumentException">Can't clone Symbol values</exception>
-		public DynValue CloneAsWritable()
-		{
-			return Clone(false);
-		}
-
-
-		/// <summary>
-		/// A preinitialized, readonly instance, equaling Void
+		/// The shared instance of Void
 		/// </summary>
 		public static DynValue Void { get; private set; }
 		/// <summary>
-		/// A preinitialized, readonly instance, equaling Nil
+		/// The shared instance of Nil
 		/// </summary>
 		public static DynValue Nil { get; private set; }
 		/// <summary>
-		/// A preinitialized, readonly instance, equaling True
+		/// The shared instance of True
 		/// </summary>
 		public static DynValue True { get; private set; }
 		/// <summary>
-		/// A preinitialized, readonly instance, equaling False
+		/// The shared instance of False
 		/// </summary>
 		public static DynValue False { get; private set; }
 
 
 		static DynValue()
 		{
-			Nil = new DynValue() { m_Type = DataType.Nil }.AsReadOnly();
-			Void = new DynValue() { m_Type = DataType.Void }.AsReadOnly();
-			True = DynValue.NewBoolean(true).AsReadOnly();
-			False = DynValue.NewBoolean(false).AsReadOnly();
+			Nil = new DynValue() { m_Type = DataType.Nil };
+			Void = new DynValue() { m_Type = DataType.Void };
+			True = new DynValue() { m_Number = 1, m_Type = DataType.Boolean };
+			False = new DynValue() { m_Number = 0, m_Type = DataType.Boolean };
 		}
 
 
@@ -766,24 +718,6 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Performs an assignment, overwriting the value with the specified one.
-		/// </summary>
-		/// <param name="value">The value.</param>
-		/// <exception cref="ScriptRuntimeException">If the value is readonly.</exception>
-		public void Assign(DynValue value)
-		{
-			if (this.ReadOnly)
-				throw new ScriptRuntimeException("Assigning on r-value");
-
-			this.m_Number = value.m_Number;
-			this.m_Object = value.m_Object;
-			this.m_Type = value.Type;
-			this.m_HashCode = -1;
-		}
-
-
-
-		/// <summary>
 		/// Gets the length of a string or table value.
 		/// </summary>
 		/// <returns></returns>
@@ -836,20 +770,6 @@ namespace MoonSharp.Interpreter
 		public bool IsNilOrNan()
 		{
 			return (this.Type == DataType.Nil) || (this.Type == DataType.Void) || (this.Type == DataType.Number && double.IsNaN(this.Number));
-		}
-
-		/// <summary>
-		/// Changes the numeric value of a number DynValue.
-		/// </summary>
-		internal void AssignNumber(double num)
-		{
-			if (this.ReadOnly)
-				throw new InternalErrorException(null, "Writing on r-value");
-
-			if (this.Type != DataType.Number)
-				throw new InternalErrorException("Can't assign number to type {0}", this.Type);
-
-			this.m_Number = num;
 		}
 
 		/// <summary>

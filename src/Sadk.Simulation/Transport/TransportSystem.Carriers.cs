@@ -135,12 +135,21 @@ public sealed partial class TransportSystem : ICarrierJobs, ISettlerTransport, I
         MoviesOf(c).GoToPackageTarget.Start();
     }
 
-    // Transport_IsCarrierFreeForStreetSwap S 0077a0f0
-    bool IsFreeForStreetSwap(Carrier partner) =>
+    /// <summary>
+    /// <c>Transport_IsCarrierFreeForStreetSwap</c> S 0077a0f0, the first partner of <see cref="TryStreetSwap"/>: a carrier with
+    /// empty hands who waits for a package, stands still and is not on a flag of his own player.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool IsFreeForStreetSwap(Carrier partner) =>
         !partner.Package.IsValid && partner.State == SettlerStates.CarrierWaitForPackage && !partner.Movement.IsBusy && OwnFlagAt(partner, partner.Cell) is null;
 
-    // CanSwapWithLoadedPartner S 0077a150
-    bool CanSwapWithLoadedPartner(Carrier partner, Street mine)
+    /// <summary>
+    /// <c>CanSwapWithLoadedPartner</c> S 0077a150, the second partner of <see cref="TryStreetSwap"/>: a carrier who waits before a
+    /// full flag with a package whose way goes on over the whole street <paramref name="mine"/>, in at one end and out at the
+    /// other.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool CanSwapWithLoadedPartner(Carrier partner, Street mine)
     {
         if (PackageOf(partner) is not { } pp || partner.State != SettlerStates.ToPackageTargetOrNpcWalk) return false;
         if (MoviesOf(partner).GoToPackageTarget.CurrentStep != MovieSteps.WaitingAtTarget || !pp.HasTargetReference) return false;

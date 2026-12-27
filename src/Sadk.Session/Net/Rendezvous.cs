@@ -250,16 +250,22 @@ public sealed class LadderLink : IRejoinLink
     /// </summary>
     public static double RungSeconds { get; set; } = 4;
 
+    // the direct try's time once the meeting says that both sit behind one NAT: the listed address leads back to their own router,
+    // which many routers do not take from inside, and the host's own addresses are next
+    const double OwnRouterSeconds = 1;
+
     readonly UdpLink link;
     readonly Rendezvous? rendezvous;
     readonly LadderRungs rungs;
     readonly Queue<NetLinkEvent> held = new();
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly List<string> failures = new();
+    // the host refused the player on a rung
+    bool refused;
     readonly List<(LinkPath Path, IPEndPoint To)> plan = new();
     (LinkPath Path, IPEndPoint To)? trying;
     int step;
-    double stepEnds;
+    double stepStart;
     bool connected, gaveUp, planned, awaiting;
 
     LadderLink(UdpLink link, IPEndPoint? direct, Rendezvous? rendezvous, LadderRungs rungs)
@@ -317,7 +323,7 @@ public sealed class LadderLink : IRejoinLink
             {
                 awaiting = false;
                 trying = plan[step];
-                stepEnds = clock.Elapsed.TotalSeconds + RungSeconds;
+                stepStart = clock.Elapsed.TotalSeconds;
                 link.ConnectTo(plan[step].To, plan[step].Path);
                 return;
             }
@@ -333,10 +339,10 @@ public sealed class LadderLink : IRejoinLink
                 {
                     if ((rungs & LadderRungs.Punched) != 0)
                     {
-                        // behind one NAT the host's own addresses, else its outside one
-                        bool sameNat = rendezvous.Seen is { } seen && seen.Address.Equals(host.Outside.Address);
-                        foreach (var to in sameNat ? host.Locals.Append(host.Outside) : new[] { host.Outside })
-                            plan.Add((LinkPath.Punched, to));
+                        // behind one NAT the host's own addresses first, which are the players' own network
+                        if (SameNat)
+                            foreach (var to in host.Locals) plan.Add((LinkPath.Lan, to));
+                        plan.Add((LinkPath.Punched, host.Outside));
                     }
                     if ((rungs & LadderRungs.Relayed) != 0 && host.Relay is { } relay) plan.Add((LinkPath.Relayed, relay));
                 }
@@ -346,19 +352,30 @@ public sealed class LadderLink : IRejoinLink
             awaiting = false;
             gaveUp = true;
             held.Enqueue(new NetLinkEvent(NetLinkEventKind.Disconnected, NetIds.Host,
-                Reason: $"the host was reached by no way ({(failures.Count == 0 ? "nothing to try" : string.Join("; ", failures))})"));
+                Reason: $"the host was reached by no way ({(failures.Count == 0 ? "nothing to try" : string.Join("; ", failures))})")
+            {
+                Key = refused ? LinkEndKeys.Refused : LinkEndKeys.Unreachable,
+            });
             return;
         }
     }
+
+    // the lobby sees both sides at one address: they sit behind one NAT
+    bool SameNat => rendezvous is { Seen: { } seen, Host: { } host } && seen.Address.Equals(host.Outside.Address);
 
     void Climb()
     {
         rendezvous?.Pump();
         if (connected || gaveUp) return;
-        if (awaiting) TryFrom(step);
-        else if (clock.Elapsed.TotalSeconds >= stepEnds)
+        if (awaiting)
         {
-            failures.Add($"{plan[step].Path} {plan[step].To}: no answer within {RungSeconds:0.#} s");
+            TryFrom(step);
+            return;
+        }
+        double tried = clock.Elapsed.TotalSeconds - stepStart;
+        if (tried >= RungSeconds || tried >= OwnRouterSeconds && plan[step].Path == LinkPath.Direct && SameNat && rendezvous!.Host!.Locals.Count > 0)
+        {
+            failures.Add($"{plan[step].Path} {plan[step].To}: no answer within {tried:0.#} s");
             TryFrom(step + 1);
         }
     }
@@ -382,6 +399,8 @@ public sealed class LadderLink : IRejoinLink
                 if (!awaiting && trying is { } t)
                 {
                     failures.Add($"{t.Path} {t.To}: {e.Reason}");
+                    // the host answered on this rung, and no other way in changes its answer
+                    refused |= e.Key == LinkEndKeys.Refused;
                     TryFrom(step + 1);
                 }
                 if (held.TryDequeue(out e)) return true;

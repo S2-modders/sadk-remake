@@ -41,6 +41,8 @@ public sealed class EditorScreen : IDisposable
     readonly List<(PopupMenu Menu, int Index, MenuItem Item)> checks = new();
     // the corner regions that fit their content (a bottom corner's `top`): the region, its least height, the line it grows up to
     readonly List<(Control Region, int Height, int Top)> growing = new();
+    // the regions switched off (ToggleRegion), which stay so when the screen is built again
+    readonly HashSet<string> hidden = new(StringComparer.Ordinal);
     Control? view;
     bool dirty = true;
 
@@ -97,7 +99,12 @@ public sealed class EditorScreen : IDisposable
     /// </summary>
     public void ToggleRegion(string id)
     {
-        if (regions.TryGetValue(id, out var r)) r.Visible = !r.Visible;
+        if (regions.TryGetValue(id, out var r))
+        {
+            r.Visible = !r.Visible;
+            if (r.Visible) hidden.Remove(id);
+            else hidden.Add(id);
+        }
         FitHeader();
         Refresh();
     }
@@ -108,7 +115,8 @@ public sealed class EditorScreen : IDisposable
     public void Refresh() => dirty = true;
 
     /// <summary>
-    /// Builds the regions again (a place changed: View, Toolbar).
+    /// Builds the regions again (a place changed: View, Toolbar; the map's format did); one that was switched off stays off, but the icon
+    /// bar, whose place is a choice of its own.
     /// </summary>
     public void Rebuild()
     {
@@ -118,6 +126,9 @@ public sealed class EditorScreen : IDisposable
         iconButtons.Clear();
         checks.Clear();
         Build();
+        foreach (var id in hidden)
+            if (id != IconBarId && regions.TryGetValue(id, out var r)) r.Visible = false;
+        FitHeader();
     }
 
     // ── The regions ──────────────────────────────────────────────────────────────────────────────────────────────────

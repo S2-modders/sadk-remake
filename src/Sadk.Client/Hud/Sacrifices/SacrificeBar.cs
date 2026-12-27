@@ -189,7 +189,9 @@ public sealed partial class SacrificeBar : Control
         // a standing question of the bar's frame, made anew only when the panel's size changed; the bar keeps what it shows
         // until the answer is there
         var q = watched.Question;
+#pragma warning disable SADK1007 // only when the panel's size is another
         if (q is null || q.Width != panel.Size.X || q.Height != panel.Size.Y) q = new SacrificeBarQuestion(local, Layout, panel.Size.X, panel.Size.Y);
+#pragma warning restore SADK1007
         if (watched.TryAnswer(host, host.World, q, out var next)) Apply(next);
     }
 

@@ -14,7 +14,8 @@ public sealed partial class StreetNetSystem
     /// <summary>
     /// <c>StreetLink_LinkFlags(flagA, flagB, street)</c> S 0053c6a0: a link on both flags, the street's flag references set by
     /// position; the kind-1 continent re-flooded from <paramref name="a"/> when the two flags' kind-1 ids differ, and for a
-    /// sea street the kind-0 continent when those differ.
+    /// sea street (or one a mod's <c>net.routing</c> opens to goods without a carrier, <see cref="JoinsWithoutCarrier"/>) the
+    /// kind-0 continent when those differ.
     /// [decision: closed — one side of the street-flag link that BuildStreet and RemoveStreet set whole]
     /// </summary>
     internal void LinkFlags(Flag a, Flag b, Street street)
@@ -25,23 +26,59 @@ public sealed partial class StreetNetSystem
         SetFlagRefByPosition(street, a);
         SetFlagRefByPosition(street, b);
         if (a.NetContinent(1) != b.NetContinent(1)) RecomputeFlagContinent(a, 1);
-        if (street.StreetKind.IsRoute && a.NetContinent(0) != b.NetContinent(0)) RecomputeFlagContinent(a, 0);
+        if (a.NetContinent(0) != b.NetContinent(0) && JoinsWithoutCarrier(a, b, street)) RecomputeFlagContinent(a, 0);
     }
 
     /// <summary>
     /// <c>StreetLink_UnlinkFlags</c> S 0053c720: both links removed, the street's flag references cleared, the kind-1
-    /// continent re-flooded from <paramref name="a"/> only (and kind 0 for a sea street): a part cut off keeps its old id.
+    /// continent re-flooded from <paramref name="a"/> only (and kind 0 for a sea street, or one of
+    /// <see cref="JoinsWithoutCarrier"/>): a part cut off keeps its old id.
     /// [decision: closed — one side of the street-flag link that BuildStreet and RemoveStreet set whole]
     /// </summary>
     internal void UnlinkFlags(Flag a, Flag b, Street street)
     {
         TopologyChanged();
+        bool goods = JoinsWithoutCarrier(a, b, street);
         a.RemoveLink(street, b);
         b.RemoveLink(street, a);
         ClearFlagRef(street, a);
         ClearFlagRef(street, b);
         RecomputeFlagContinent(a, 1);
-        if (street.StreetKind.IsRoute) RecomputeFlagContinent(a, 0);
+        if (goods) RecomputeFlagContinent(a, 0);
+    }
+
+    /// <summary>
+    /// Whether a link joins the continents of its flags for a net kind: when a search may step over it in one direction at least
+    /// (the original's usable flag, S 00666250; a mod's <c>net.routing</c> when it layers it, asked both ways as it may close
+    /// one). So two flags in different continents have no route, whichever flag a flood began at.
+    /// [decision: closed — the flood's test over <c>net.routing</c>, which a mod layers]
+    /// </summary>
+    bool Joins(Flag from, Flag to, Street street, int netKind) =>
+        LinkCosts.Usable(from, to, street, netKind) || LinkCosts.Layered && LinkCosts.Usable(to, from, street, netKind);
+
+    /// <summary>
+    /// Whether the street joins the goods continents of its flags whatever its carriers: a sea street, and one that a mod's
+    /// <c>net.routing</c> opens although no carrier walks it. Any other joins and parts them with its carrier
+    /// (<see cref="LinkCarrier"/>, <see cref="UnlinkCarrier"/>).
+    /// </summary>
+    bool JoinsWithoutCarrier(Flag a, Flag b, Street street) =>
+        street.StreetKind.IsRoute || LinkCosts.Layered && !street.IsUsable(0) && Joins(a, b, street, 0);
+
+    /// <summary>
+    /// Tells the net that a mod's <c>net.routing</c> (<see cref="IRoutingRule"/>) answers otherwise for a street than before (a
+    /// street closed or opened in play): the path-cost cache of its owner emptied, a repeated plan planned anew, and the
+    /// continents of both nets flooded again from its ends. A rule whose answers follow the street, its kind and its carriers
+    /// needs no call: the net asks it again whenever those change.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void RefreshLink(Street street)
+    {
+        if (street.Start is not { } start || street.End is not { } end) return;
+        for (int kind = 0; kind < 2; kind++)
+        {
+            RecomputeFlagContinent(start, kind);
+            if (end.NetContinent(kind) != start.NetContinent(kind)) RecomputeFlagContinent(end, kind);
+        }
     }
 
     /// <summary>
@@ -107,8 +144,8 @@ public sealed partial class StreetNetSystem
     /// <summary>
     /// <c>NNet::System::RecomputeFlagContinent(flag, kind)</c> S 00667a30 (nothing while the net is cleared, which a load
     /// does; [TODO] S 00667a30: that early-out is not ported): the owner's path-cost cache of the kind emptied, the owner's
-    /// search marks reset, every flag reachable through streets usable for the kind collected depth first in link order
-    /// (<c>NNet_CollectConnectedFlags</c> S 00666250), one new id drawn, each collected flag's old continent removed from the
+    /// search marks reset, every flag reachable through streets that join their flags for the kind (<see cref="Joins"/>: usable
+    /// ones) collected depth first in link order (<c>NNet_CollectConnectedFlags</c> S 00666250), one new id drawn, each collected flag's old continent removed from the
     /// index and the new id stored, the new id entered with the collected flags.
     /// [decision: closed — a cache of the link operations, recomputed by them]
     /// </summary>
@@ -135,6 +172,6 @@ public sealed partial class StreetNetSystem
         collected.Add(flag);
         var links = flag.Links;                             // by index: an interface's enumerator is an allocation
         for (int i = 0; i < links.Count; i++)
-            if (links[i].Street.IsUsable(netKind)) Collect(links[i].Other, netKind);
+            if (Joins(flag, links[i].Other, links[i].Street, netKind)) Collect(links[i].Other, netKind);
     }
 }

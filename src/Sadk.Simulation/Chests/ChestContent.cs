@@ -84,8 +84,8 @@ public abstract class ChestContentKind : IChestContent
 
 /// <summary>
 /// The network match's chest (kind 0): its content is the referee's (<c>Referee_OnChestOpened_SendClaimChest</c> S 00782a60,
-/// the chest system's second observer, sends <c>ClaimChest</c> 0xDAC with the chest number); nothing is paid here.
-/// [TODO] S 00782a60: the referee is not built.
+/// the chest system's second observer, sends <c>ClaimChest</c> 0xDAC with the chest number); nothing is paid here. The claim leaves
+/// from the client's side, which hears of the chest by <see cref="ChestOpened"/> (docs/remake/multiplayer.md §10).
 /// </summary>
 [ModApi(Since = "0.4"), SlotImplementation(ChestContentNames.Referee)]
 public sealed class CoreGameRefereeContent : ChestContentKind

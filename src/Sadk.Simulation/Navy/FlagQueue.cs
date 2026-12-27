@@ -3,6 +3,7 @@ using Core.Game.Map.Kernels;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
+using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
 namespace Core.Game.Navy;
@@ -38,6 +39,7 @@ public sealed class FlagQueue : IFlagQueue
 
     readonly World world;
     FloodFill? flood;
+    GameConfigDef? config;
 
     /// <summary>
     /// The queue of the world's street net.
@@ -51,6 +53,8 @@ public sealed class FlagQueue : IFlagQueue
     NavySystem? Navy => world.TryGetSystem<NavySystem>(out var n) ? n : null;
 
     SettlerSystem? Settlers => world.TryGetSystem<SettlerSystem>(out var s) ? s : null;
+
+    SettlerLimitsSection Limits => (config ??= world.Config<GameConfigDef>(BaseKinds.GameConfigKey) ?? new GameConfigDef()).Settlers;
 
     FloodFill Flood => flood ??= new FloodFill(Map.Grid);
 
@@ -208,39 +212,39 @@ public sealed class FlagQueue : IFlagQueue
         var flag = Net.FlagById(new EntityId(walker.WaitFlag));
         switch (walker.FlagWaitState)
         {
-            case 2:
+            case FlagWaitState.Queued:
                 walker.FlagWaitTicks++;
-                if (flag is not null && flag.WaitingSettlers.Count > 1 && walker.FlagWaitTicks > 10)
+                if (flag is not null && flag.WaitingSettlers.Count > 1 && walker.FlagWaitTicks > Limits.QueueParkTicks)
                 {
-                    walker.FlagWaitState = 3;
+                    walker.FlagWaitState = FlagWaitState.Parked;
                     // NMovie::WaitForShip::Start S 00777190
                     walker.WaitForShipStep = StepStart;
                 }
                 return;
-            case 3:
+            case FlagWaitState.Parked:
             {
                 var owner = walker.Owner as Settler;
                 bool atDock = owner is not null && owner.Ship.IsValid && IsWaitFlagShipDockFlag(walker, owner);
-                if (!atDock && owner is not null && unchecked(owner.IdLo + (uint)world.Tick) % 23 == 0)
+                if (!atDock && owner is not null && unchecked(owner.IdLo + (uint)world.Tick) % (uint)Limits.QueueReplanPeriod == 0)
                 {
                     var previous = walker.NextFlag;
                     walker.PlanStreetRoute();
                     if (walker.NextFlag.IsNone || walker.NextFlag != previous)
                     {
-                        walker.FlagWaitState = 5;
+                        walker.FlagWaitState = FlagWaitState.LeavingSpot;
                         new ReturnToLogicGrid(owner).Start();
                         return;
                     }
                 }
-                if (UpdateWaitForShip(walker)) walker.FlagWaitState = 7;
+                if (UpdateWaitForShip(walker)) walker.FlagWaitState = FlagWaitState.Done;
                 return;
             }
-            case 5:
-                walker.FlagWaitState = 6;
+            case FlagWaitState.LeavingSpot:
+                walker.FlagWaitState = FlagWaitState.ReturningToFlag;
                 walker.MoveToCell(walker.WaitFlagCell, true);
                 return;
-            case 6:
-                walker.FlagWaitState = 0;
+            case FlagWaitState.ReturningToFlag:
+                walker.FlagWaitState = FlagWaitState.None;
                 walker.Abort();
                 return;
         }

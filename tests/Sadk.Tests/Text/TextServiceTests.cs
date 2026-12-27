@@ -73,6 +73,42 @@ public sealed class TextServiceTests
     }
 
     [Fact]
+    public void ALanguageThatLacksTextsOrVoicesIsListedAsPartial()
+    {
+        var names = Layer("engine",
+            ("game/language/xx/engine.txt", "!engine.language.name\tBase\n!engine.language.credit\t\n!engine.language.partial\t{0}, xx-part\n"
+                + "!engine.language.partial.texts\t{0} of {1} from {2}\n!engine.language.partial.voices\tvoices {0}\n"),
+            ("game/language/xx/voices/B1.ogg", "voice"),
+            ("game/language/yy/engine.txt", "!engine.language.name\tOther\n!engine.language.credit\tby someone\n!engine.language.partial\t{0}, yy-part\n"
+                + "!engine.language.partial.texts\t{0} of {1} from {2}\n!engine.language.partial.voices\tvoices {0}\n!EXTRA\tits own\n"),
+            ("game/language/zz/ui.txt", "!ONLY_BASE\tz\n"));
+        var t = new TextService(Vfs(Install, names), "xx");
+        // the base language is the measure: never partial, and a text only another language has is not missing from it
+        Assert.Equal(new LanguageCoverage(10, 0, true), t.Coverage("xx"));
+        Assert.Equal("Base (xx)", LanguageList.Entry(t, "xx"));
+        Assert.Equal("", LanguageList.Tip(t, "xx"));
+        // !SAME, B1_1_1, !ONLY_BASE, !TWO and !MULTI, and the voices; the word in the player's language
+        Assert.Equal(new LanguageCoverage(10, 5, false), t.Coverage("YY"));
+        Assert.Equal("Other (yy), xx-part", LanguageList.Entry(t, "yy"));
+        t.SetLanguage("yy");
+        Assert.Equal("Other (yy), yy-part", LanguageList.Entry(t, "yy"));
+        Assert.Equal("5 of 10 from Base\nvoices Base\nby someone", LanguageList.Tip(t, "yy"));
+        // a language without a name is listed by its code; one without tables lacks everything
+        Assert.Equal("zz, yy-part", LanguageList.Entry(t, "zz"));
+        Assert.Equal(10, t.Coverage("qq").Missing);
+    }
+
+    [Fact]
+    public void ALanguageWithEveryTextAndNoVoicesToMissIsWhole()
+    {
+        // an installation without voices: a full translation is no partial one
+        var whole = Layer("mod:translation", ("game/language/yy/all.txt", "!SAME\ts\nB1_1_1\tb\n!ONLY_BASE\to\n!TWO\tt\n!MULTI\tm\n"));
+        var t = new TextService(Vfs(Install, whole), "xx", "yy");
+        Assert.False(t.Coverage("yy").Partial);
+        Assert.Equal("yy", LanguageList.Entry(t, "yy"));
+    }
+
+    [Fact]
     public void ChosenLanguageFallsBackPerKeyToTheBaseLanguage()
     {
         var mod = Layer("mod:translation", ("game/language/yy/ui.txt", "!TWO\ttranslated two\n"));

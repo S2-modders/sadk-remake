@@ -5,6 +5,7 @@ using Core.Game.Village;
 using Core.Game.Village.Kernels;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
+using Sadk.Net.Lobby;
 using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
@@ -208,8 +209,72 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Equal(1, peers[0].Session.Resyncs);
             // the desync's, and one for each time a loaded machine's connection ended and the player came back
             Assert.InRange(peers[1].Session.Resyncs, 1, 1 + Returns(peers[1]));
-            Assert.Contains(peers[0].Session.Notices, n => n.Kind == SessionNoticeKind.Desync);
+            // both are told what parted, the player by its own check or by the host's hold, whichever comes first
+            Assert.All(peers, p => Assert.Contains(p.Session.Notices, n => n.Kind == SessionNoticeKind.Desync && n.Message!.Args.SequenceEqual(new[] { peers[0].Session.DesyncPart })));
             Assert.Contains(peers[1].Session.Notices, n => n.Kind == SessionNoticeKind.Resync);
+        }
+        finally { foreach (var p in peers) p.Dispose(); }
+    }
+
+    /// <summary>
+    /// A player confirms leaving while the host holds the match for its resync (docs/remake/multiplayer.md §10): the host answers the
+    /// leave at once (<c>HeldLeaveTests</c>), and the player is not given the host's world, whether or not it was on its way: its view
+    /// would be built again from it, without the leaving, in a match whose session has ended. With a referee that does not answer the
+    /// way out ends all the same, the giving up told, and the host plays on meanwhile.
+    /// </summary>
+    [Heavy]
+    [Fact]
+    public void APlayerWhoLeavesWhileHeldForTheHostsWorldIsGoneWithoutIt()
+    {
+        if (!MatchKit.Available) return;
+        var catalog = MatchKit.Catalog();
+        var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
+        try
+        {
+            var (host, player) = (peers[0], peers[1]);
+            Run(peers, catalog, 200);
+            Until(() =>
+            {
+                foreach (var p in peers) Step(p, catalog);
+                return peers.All(Quiet);
+            });
+            var depot = player.World!.System<VillageSystem>().DepotBuildings.First(b => b.Owner == player.Session.LocalPlayer);
+            depot.OutputStock.AddEntry(depot.OutputStock.Entries.First().Key, 1);
+            // as the player's own frames: held, its world not here yet
+            Until(() =>
+            {
+                Step(host, catalog);
+                player.Host!.Step(1);
+                Assert.Null(player.Session.ResyncWanted);
+                return player.Session.Hang == NetSession.ResyncHangKey;
+            });
+            using var referee = new Net.MockReferee { Answers = false };
+            using var client = referee.Login(1);
+            var exit = new Core.Game.Rendering.Lobby.MatchExit(player.Session, new Core.Game.Rendering.Lobby.MatchReferee(player.Session, client));
+            var world = player.World;
+            int slot = player.Session.LocalSlot;
+            // the host's tick when the player's leave was answered: from there it waits for the referee alone
+            int answered = -1;
+            Until(() =>
+            {
+                // a driver's frame: what the session asks of it (a world that came would be loaded), then the way out
+                Step(host, catalog);
+                Step(player, catalog);
+                if (answered < 0 && player.Session.LeaveCompleted) answered = host.World!.Tick;
+                Assert.Same(world, player.World);
+                referee.Pump();
+                return exit.Update();
+            });
+            Assert.True(player.Session.LeaveCompleted);
+            Assert.True(host.World!.Tick > answered + 20, $"the host stood at {host.World.Tick} (from {answered}) while the player waited for the referee: {host.Session.Waiting}");
+            referee.Settle();
+            Assert.Equal(TinCatRefereeClient.MsgGiveUpGame, Assert.Single(referee.Told).Id);
+            // the match closes on the player's machine
+            player.Gone = true;
+            player.Dispose();
+            Run(peers, catalog, host.World!.Tick + 200);
+            Assert.Equal(SlotState.Left, host.Session.Description.Slots[slot].State);
+            AssertEqual(peers);
         }
         finally { foreach (var p in peers) p.Dispose(); }
     }
@@ -438,6 +503,63 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A new host sends its world to the first player back while it still waits for another, and that one's return ends the wait
+    /// (0x3000f) before the first has loaded the world: the first counts the checks of every player of the match, as the host does,
+    /// and not what the host counted when its world went out.
+    /// </summary>
+    [Heavy]
+    [Fact]
+    public void APlayerLoadingTheNewHostsWorldWhileTheMatchGoesOnCountsEveryPlayer()
+    {
+        if (!MatchKit.Available) return;
+        var catalog = MatchKit.Catalog();
+        var peers = Start(4, catalog, MatchKit.Map("MP_4P_icicles"));
+        try
+        {
+            var (old, alpha, beta, gamma) = (peers[0], peers[1], peers[2], peers[3]);
+            Run(peers, catalog, 200);
+            Until(() =>
+            {
+                foreach (var p in peers) Step(p, catalog);
+                return peers.All(Quiet);
+            });
+            // alpha misses the old host's packages, so beta freezes past it and gets its world; then the old host is gone for good and
+            // gamma's machine stands
+            NodeOf(alpha.Session).Layer.Percent = 100;
+            Until(() =>
+            {
+                foreach (var p in peers) Step(p, catalog);
+                return peers.All(p => p.Session.Stall is not null) && beta.Host!.Net.NetTick >= alpha.Host!.Net.NetTick + 2;
+            });
+            NodeOf(old.Session).Layer.Deaf = true;
+            old.Gone = true;
+            NodeOf(gamma.Session).Layer.Deaf = true;
+            NodeOf(alpha.Session).Layer.Percent = 0;
+            Until(() =>
+            {
+                Step(alpha, catalog);
+                beta.Host!.Step(1);
+                return beta.Session.ResyncWanted is not null;
+            });
+            Assert.True(alpha.Session.IsHost);
+            Assert.Equal(ReconnectState.HostWaitingOnClients, alpha.Session.Reconnecting);
+            // gamma is back and the host goes on; beta has not loaded its world yet
+            NodeOf(gamma.Session).Layer.Deaf = false;
+            Until(() =>
+            {
+                Step(alpha, catalog);
+                Step(gamma, catalog);
+                beta.Host!.Step(1);
+                return beta.Session.Notices.Any(n => n.Text.Contains("the new host goes on", StringComparison.Ordinal));
+            });
+            Assert.NotNull(beta.Session.ResyncWanted);
+            Run(peers, catalog, 600, timeoutMs: 60_000);
+            AssertEqual(new[] { alpha, beta, gamma });
+        }
+        finally { foreach (var p in peers) p.Dispose(); }
+    }
+
+    /// <summary>
     /// A player back with the host after a drop is held for the host's world (0x3f002), and the host is gone before the world
     /// arrives: the hold ended with that connection, so the player that becomes the next host does not wait for a world that will
     /// not come, the other player comes back to it, and the match goes on.
@@ -532,10 +654,13 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
             });
             NodeOf(alpha.Session).Layer.Deaf = false;
             // alpha comes back and the host's world arrives, but alpha's driver does not load it (only its session runs); its first try
-            // waits timeClientWaits on its clock
+            // waits timeClientWaits on its clock, which the test moves on only between two tries: the link answers a try in real time,
+            // and with 5 s gone in ten rounds two lost answers made alpha the host before the world came
             Until(() =>
             {
-                Interlocked.Exchange(ref skew, skew + 0.5);
+                bool trying = alpha.Session.Notices.LastOrDefault(n => n.Kind is SessionNoticeKind.Reconnecting or SessionNoticeKind.Reconnected).Text
+                    is { } last && (last.StartsWith("coming back to", StringComparison.Ordinal) || last.StartsWith("back with", StringComparison.Ordinal));
+                if (!trying) Interlocked.Exchange(ref skew, skew + 0.5);
                 alpha.Session.Pump();
                 Step(old, catalog);
                 Step(beta, catalog);

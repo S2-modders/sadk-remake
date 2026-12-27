@@ -7,6 +7,32 @@ Each entry gives the removed line as `modapi.txt` wrote it, what to use instead,
 minor while the game is 0.x (`docs/development.md` "Versions"); a member to be removed first carries
 `[Obsolete("…", DiagnosticId = "SADKnnnn")]` for one released version.
 
+## 0.4.1
+
+No line leaves the marked surface. What behaves differently for a mod written for 0.4.0:
+
+- **A component takes its type's new parameters.** A building upgraded to a type that lists the same component with other
+  parameters kept the old ones until the match was saved and loaded; now they are taken at the upgrade. Your state goes on
+  through its own `Save` and `Load` into one your type creates, so a state object kept in a field is no longer the building's
+  after such an upgrade: ask the building for it, or answer `IComponentType.ParametersChanged` with the state you have. A
+  state's `Load` that reads `SaveLoad.Build` or `SaveLoad.Save` throws there: a state read in play has neither.
+- **A victory condition needs two sides unless it says otherwise.** The free game's start asks the chosen condition how many
+  sides it needs (`IVictoryCondition.MinimumSides`, 2 by default); a mod's condition could be started with one before. Answer 1
+  or 0 for a condition a player can play alone.
+- **What a building is comes from its work behaviour, not from its working mode.** The blessing of the fields, the rule
+  `production.productAmount` and the computer players read `Production.WorkingMode`; they ask the behaviour the type runs
+  (`WorkBehaviourTraits`: `Farming`, `Fishing`, `Hunting`, `WorksAtDeposit`, `Sacrifice`, `Producing`). A type that names the base
+  game's behaviour, or one derived from it, is what that behaviour is; a behaviour of your own beside a farm's or a hunter's
+  mode now says so itself (`IsFarming`, `HuntsAnimal`, ...). The step list `work.steps` counts as producing.
+- **A street closed by `net.routing` parts its flags.** The net's continents (`Flag.NetContinent`, the dispatcher's test of a
+  supplier) kept the original's usable flags; they follow `IRoutingRule.Usable` now: two flags joined only by streets your layer
+  closes are apart, and a street it opens to goods joins them without a carrier. A layer whose answer for a street changes in
+  play calls `StreetNetSystem.RefreshLink(street)`.
+- **A placement class of yours that is a mine or a ship site is the computer players' too.** The roles `mine` and `shipyard` of
+  `ai.buildingRole` read the size mask's bits of the base game's classes; they ask the class of the type
+  (`IPlacementClass.Mine`, `.ShipSite`). A layer that gave your type the role goes on as before; one that must keep it from
+  them answers no.
+
 ## 0.4.0
 
 What a mod written for 0.3 changes, ordered by what the author sees (the game refuses the mod, the build warns, the

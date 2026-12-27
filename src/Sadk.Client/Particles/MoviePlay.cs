@@ -15,7 +15,7 @@ namespace Core.Game.Rendering.Particles;
 /// S 00696450: <c>ParticleEmitter::SetPosition</c> and <c>SetRotation</c>), and only <c>CCharacter::Update</c> S 00690bd0
 /// (every frame) and <c>Ship::UpdateVisuals</c> S 006a5cc0 call it; the building owners (<c>Building::Update</c> S 006abcf0,
 /// the sacrifice building's S 006acd90 / S 006ace00) only run <c>EffectList::Update</c> S 006c6d20, so there the effect stays
-/// where it started. A play without an owner node is a character's or a ship's, placed in world space by
+/// where it started in the world, also while the demolished building sinks (<see cref="EffectEmitter.Anchor"/>). A play without an owner node is a character's or a ship's, placed in world space by
 /// <see cref="Place"/>: it follows (<see cref="Follows"/>). A keyframe's sound starts with it at the element's world position
 /// and follows it (the element is the sound's source, <c>EffectMovieElement::GetSoundPositionAndVelocity</c> S 006c6910)
 /// until the keyframe stops (<c>EffectMovieElement::Stop</c> S 006c6790: <c>RemoveSource</c>).
@@ -47,6 +47,25 @@ public sealed class MoviePlay : IMovieHandle
     /// The node the effects are placed under (they hide and go with it); null: world space under the layer's node.
     /// </summary>
     public Node3D? Owner { get; }
+
+    /// <summary>
+    /// Whether what it runs is shown (<c>EffectList::SetVisible</c> S 006c66d0 sets every element's flag, which a keyframe that
+    /// starts later takes over, S 006c6bc0).
+    /// </summary>
+    public bool Shown { get; private set; } = true;
+
+    /// <summary>
+    /// Tells the layer that <see cref="Shown"/> changed.
+    /// </summary>
+    internal Action<MoviePlay>? ShownChanged;
+
+    /// <inheritdoc/>
+    public void SetShown(bool shown)
+    {
+        if (shown == Shown) return;
+        Shown = shown;
+        ShownChanged?.Invoke(this);
+    }
 
     /// <summary>
     /// The presentation time the movie's timeline starts at (back-dated for a sacrifice already running,

@@ -19,7 +19,29 @@ namespace MoonSharp.Interpreter
 		/// <param name="isMethodCall">if set to <c>true</c> [is method call].</param>
 		public CallbackArguments(IList<DynValue> args, bool isMethodCall)
 		{
+			Set(args, isMethodCall);
+		}
+
+		/// <summary>
+		/// Sadk.Lua fork: a list a call frame uses for one call after the other (<see cref="Set"/>, <see cref="Release"/>;
+		/// FORK.md 8).
+		/// </summary>
+		internal CallbackArguments()
+		{
+		}
+
+		/// <summary>
+		/// Sadk.Lua fork: the end of the call; reading the list afterwards fails instead of giving another call's values.
+		/// </summary>
+		internal void Release()
+		{
+			m_Args = null;
+		}
+
+		internal void Set(IList<DynValue> args, bool isMethodCall)
+		{
 			m_Args = args;
+			m_LastIsTuple = false;
 
 			if (m_Args.Count > 0)
 			{
@@ -115,7 +137,7 @@ namespace MoonSharp.Interpreter
 		public DynValue[] GetArray(int skip = 0)
 		{
 			if (skip >= m_Count)
-				return new DynValue[0];
+				return System.Array.Empty<DynValue>();
 
 			DynValue[] vals = new DynValue[m_Count - skip];
 

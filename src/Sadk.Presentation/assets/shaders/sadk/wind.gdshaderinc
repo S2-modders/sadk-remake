@@ -2,7 +2,7 @@
 // (sadk-resurrected docs/sim/rendering.md §3.11): a vertex sways by its squared distance from the model's origin,
 // waveSpeed 0.35 pi, waveStrength 0.003 (tree_shader_willow.fx: 0.3 times that). `p` is in the original's model axes
 // (Godot's with z negated), tx and tz the instance's position in the original's axes, sy its y scale, t the clock
-// (sadk_time).
+// (sadk_sway_time).
 const float SADK_TREE_WAVE = 0.003;
 const float SADK_WILLOW_WAVE = 0.003 * 0.3;
 

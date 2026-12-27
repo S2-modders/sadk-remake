@@ -181,6 +181,7 @@ public sealed partial class TransportSystem
 
     // the serving package let go (the body of ReleaseAssignedPackage S 00651980 without the index): unlinked from its order,
     // the need's serving package cleared, the package a free package; the caller puts the need back into the open index
+    // [decision: closed — one side of a link: ReleaseAssignedPackage clears both]
     void ReleaseServing(NeedGood n)
     {
         var p = n.Serving!;
@@ -195,6 +196,7 @@ public sealed partial class TransportSystem
     /// ship (<c>TransportTarget::Set</c>), then <c>NeedGoods::LinkPackage</c> S 0064e800 of the order's owner: the package goes
     /// to the building's first request element of its good that has none (<see cref="WareRequests.LinkPackage"/>). A ship's
     /// requests are the navy's (<see cref="NeedGood.Ship"/>).
+    /// [decision: closed — one side of a link: AssignToNeed sets both]
     /// </summary>
     void LinkToOrder(Package p, NeedGood n)
     {
@@ -206,6 +208,7 @@ public sealed partial class TransportSystem
     /// <c>TransportLink_UnlinkPackageFromOrder(package, order)</c>: the package's target cleared (<c>TransportTarget::Clear</c>
     /// S 0064eee0), then <c>NeedGoods::UnlinkPackage</c> S 0064e880 of the order's owner: the element holding the package is
     /// open again.
+    /// [decision: closed — one side of a link: ReleaseAssignedPackage clears both]
     /// </summary>
     void UnlinkFromOrder(Package p, NeedGood n)
     {
@@ -237,6 +240,7 @@ public sealed partial class TransportSystem
     /// <summary>
     /// <c>NeedSystem::Update</c> S 00652170: <see cref="SettleIdlePackages"/>, then every visit of the open index (players
     /// 0..7, the visiting order rebuilt for an active slot, categories 0..2, entries by rank, one node per goods network).
+    /// [decision: closed — the dispatcher's bookkeeping around transport.goodsOrders' choice]
     /// </summary>
     void UpdateNeeds()
     {
@@ -263,6 +267,7 @@ public sealed partial class TransportSystem
     /// <c>NeedSystem::SettleIdlePackages</c> S 00651f10: of the needs whose package has neither a carrier nor a ship, those whose
     /// package has no next waypoint release it, and those whose package lies on the need's target flag (a building need) are
     /// delivered; the releases first, then the deliveries, each list back to front.
+    /// [decision: closed — the dispatcher's bookkeeping around transport.goodsOrders' choice]
     /// </summary>
     void SettleIdlePackages()
     {
@@ -283,6 +288,7 @@ public sealed partial class TransportSystem
     // one (entry, node) of the dispatcher, S 00652170 (the pseudocode of §3.11), its choices goodsOrders'
     // (GoodsOrders: the base game's runs the original's code); the last test is Transport_FindSupplierBuilding S 006517d0
     // with its settler spawn ready and its entrance flag not full for the good
+    // [decision: closed — the dispatcher's bookkeeping around transport.goodsOrders' choice]
     void Dispatch(NeedVisit<NeedGood> v)
     {
         var good = v.Bucket.Good;
@@ -492,6 +498,7 @@ public sealed partial class TransportSystem
     /// the supplier's entrance flag is full for the good; else the carrier spawned (<see cref="ITransportVillage.SpawnCarrier"/>:
     /// cooldown 10, the carrier good from the stock, the settler's id), linked to the depot, one unit of the good out of the
     /// stock, the package created (its id after the settler's) in his hands and given to the need.
+    /// [decision: closed — the dispatcher's bookkeeping around transport.goodsOrders' choice]
     /// </summary>
     void DispatchFromBuilding(Building b, NeedGood n)
     {
@@ -516,6 +523,7 @@ public sealed partial class TransportSystem
 
     // the part of S 00651770 / SpawnCarrierWithPackage S 0064d020 before the need: nothing when the entrance flag is full for the
     // good; else the carrier spawned, linked to the depot, one unit out of the stock, the package created in his hands
+    // [decision: closed — the body of SendOut, which a mod calls, without its tests of the depot]
     Package? SpawnWithPackage(Building b, RegistryEntry good)
     {
         if (EntranceFlagOf(b) is not { } flag || flag.Stacks.IsFullForGood(good) || StreetCarrierGood is not { } carrier) return null;
@@ -572,6 +580,7 @@ public sealed partial class TransportSystem
     bool AtNode(NeedGood n, Flag node) => TargetFlagOf(n) is { } f && f.NetContinent(0) == node.NetContinent(0);
 
     // GoodOrderBucket_SelectByStockAndAge, scorer S 00651330 (bestScore from INT_MIN, a later need only when strictly greater)
+    // [decision: closed — a branch of SelectNeedOriginal, which a mod calls]
     NeedGood? SelectByStockAndAge(NeedBucket<NeedGood> bucket, Flag node)
     {
         NeedGood? best = null;
@@ -609,7 +618,8 @@ public sealed partial class TransportSystem
     /// <c>Player_FindBuildingTypeProducingTribeGoodB4</c> S 00533b20: the first building type of the owner's tribe whose
     /// product slot 0 is the tribe's construction good (<c>tp_setConstructionGoodId</c>), −1 when none.
     /// </summary>
-    int DefaultBuildingType(int player)
+    [ModApi(Since = "0.5")]
+    public int DefaultBuildingType(int player)
     {
         if (World.System<PlayerTable>()[player].TribeDef is not { } tribe || tribe.ConstructionGood?.Entry is not { } construction) return -1;
         foreach (var r in tribe.Buildings)
@@ -618,10 +628,14 @@ public sealed partial class TransportSystem
         return -1;
     }
 
-    // a site for the arrangement: the effective construction (Building::GetConstruction S 0055bf90, an upgrade's while one
-    // runs) has work left, and the type is no ship site (S 00652b70 reads it in both loops: the size mask SizeShip 0x10; the
-    // placement class's ShipSite)
-    bool IsSite(Building b) => b.EffectiveConstruction.IsUnderConstruction && !PlacementClasses.ClassOf(b.Definition).ShipSite;
+    /// <summary>
+    /// A site for the goods distribution, which counts there as <see cref="DefaultBuildingType"/>: the effective construction
+    /// (<c>Building::GetConstruction</c> S 0055bf90, an upgrade's while one runs) has work left, and the type is no ship site
+    /// (S 00652b70 reads it in both loops: the size mask <c>SizeShip</c> 0x10; the placement class's
+    /// <see cref="PlacementClass.ShipSite"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool IsSite(Building b) => b.EffectiveConstruction.IsUnderConstruction && !PlacementClasses.ClassOf(b.Definition).ShipSite;
 
     PlacementClassSet? placementClasses;
     PlacementClassSet PlacementClasses => placementClasses ??= World.System<MapSystem>().PlacementClasses;
@@ -651,6 +665,7 @@ public sealed partial class TransportSystem
     /// (<see cref="ArrangementGroup.AddEntry"/>, released, kept as the group's state). Then up to one round per group entry
     /// (<c>ArrangementBase::PickNext</c> S 005c30c0) the oldest need at the node whose building is of the picked type, or a site
     /// when the default type is picked; a round that saw no need at the node ends the search.
+    /// [decision: closed — a branch of SelectNeedOriginal, which a mod calls]
     /// </summary>
     NeedGood? SelectByArrangement(int player, NeedBucket<NeedGood> bucket, ArrangementGroup group, Flag node)
     {

@@ -204,7 +204,7 @@ public sealed partial class StreetNetSystem
             {
                 Kind = street.StreetKind,
             }, out upgraded);
-        if (upgraded) World.Emit(new StreetUpgraded(street.Id, street.Owner));
+        if (upgraded) World.Emit(new StreetUpgraded(street.Id, street.Owner) { StreetType = street.StreetType });
         var good = order switch
         {
             StreetOrder.FirstCarrier => StreetCarrierGood(),

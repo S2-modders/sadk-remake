@@ -111,16 +111,20 @@ public sealed partial class VillageSystem : IEntityProvider
     /// <summary>
     /// <c>Territory_CollectSources(pos, radius)</c> S 0067a030 (read 2026-10-16) with <c>CollectBuildingsInRadius</c> S 00559820:
     /// the buildings within <c>radius · 3</c> of <c>pos</c>, in vector order, except one anchored on <c>pos</c>, whose territory
-    /// range (<see cref="Building.TerritoryRange"/>) is above 0 and whose territory updater is active.
+    /// range (<see cref="Building.TerritoryRange"/>) is above 0 and whose territory updater is active. The ranges of a mod's
+    /// <c>village.territoryRange</c> may lie farther apart than the original's search allows for: then a building is taken as well
+    /// whenever its land can touch the area.
     /// </summary>
     public void CollectTerritorySources(MapPos pos, int radius, List<TerritorySource> into)
     {
         long reach = (long)radius * 3;
+        bool layered = TerritoryRangeLayered;
         foreach (var b in buildings)
         {
-            if (HexGrid.Distance(b.Cell, pos) > reach || b.Cell == pos) continue;
-            int range = b.TerritoryRange;
-            if (range > 0 && b.TerritoryActive) into.Add(new TerritorySource(b.Cell, b.Owner, range));
+            int distance = HexGrid.Distance(b.Cell, pos), range = b.TerritoryRange;
+            if (b.Cell == pos || range <= 0 || !b.TerritoryActive) continue;
+            if (distance <= reach || (layered || b.RuledTerritoryRange is not null) && distance <= (long)radius + MapSystem.TerritoryReach(range))
+                into.Add(new TerritorySource(b.Cell, b.Owner, range));
         }
     }
 

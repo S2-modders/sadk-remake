@@ -65,6 +65,7 @@ public sealed partial class CarrierMovies
     /// The carrier's movies in the order of <c>Carrier::Store</c> S 0065a840 after its own <c>LeaveBuilding</c>:
     /// <c>EnterBuilding</c>, <c>Drop</c>, <c>WaitForPackage</c>, <c>MoveToStreetPosition</c> (nothing),
     /// <c>PutDownPackage</c>, <c>GoToPackageTarget</c>, <c>Pickup</c>.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w)
     {

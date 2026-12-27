@@ -49,6 +49,7 @@ public partial class Worker
     /// <c>ReturnHome</c>, <c>GoAfforest</c>, <c>ProduceGood</c> and <c>SearchCatapultTarget</c> (nothing),
     /// <c>CatapultAttack</c>, <c>GoHunting</c>, uint <c>lastWorkTick</c>, <c>IdleOutside</c>, <c>ReturnFromIdle</c>,
     /// <c>Rest</c>, <c>GoDigging</c>, then the base.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {
@@ -136,6 +137,7 @@ public partial class Worker
 
     /// <summary>
     /// <c>Worker::PostLoad</c> S 0065cac0: the dig cell's reservation again.
+    /// [decision: closed — a step of the settlers' load, in the order save-format.md §3.6 fixes; a mod's settler class keeps its state in [Saved] members]
     /// </summary>
     internal override void PostLoad(SaveLoad load) => Movies?.Gatherers?.GoDigging.RestoreDigReservation();
 

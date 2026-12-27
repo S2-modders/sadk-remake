@@ -46,8 +46,10 @@ namespace Sadk.Headless;
 ///     simulation alone; --slow=<ms> prints, for each tick slower than that, its systems' times above 1 ms; --steady-from=<n>
 ///     the warm-up the steady subtotal leaves out (1,000 steps); --events[=<rows>] the steps' events by concrete type; --gc the
 ///     collector during the steps and the heap after a full collection; --stream keeps no record (the same report)
-/// world --load=<file.aav> [--commands=<file>] [--ticks=<n>] [--save=<file.aav>] [--navy] [--hash-cost[=<repeats>]] [--no-check] [--slow=<ms>] [--census] [--events] [--gc] [--steady-from=<n>]
-///     builds the world from a save instead of a map and runs on as above (a script's commands from the save's tick on)
+/// world --load=<file.aav> [--commands=<file>] [--ticks=<n>] [--save=<file.aav>] [--navy] [--hash-cost[=<repeats>]] [--no-check] [--slow=<ms>] [--census] [--ai] [--events] [--gc] [--steady-from=<n>]
+///     builds the world from a save instead of a map and runs on as above (a script's commands from the save's tick on);
+///     --ai (with --map too) prints at the end what each computer player waits for: its expansion requests, its needs per good
+///     and its construction sites
 /// world --map=<name> --roundtrip=<tick>,<tick> [--ticks=<end>] [--commands=<file>] [--save=<folder>]
 ///     the save and load check: saves at each tick, loads, saves again (bytes equal?) and runs to the end tick, comparing the
 ///     checksum and the state hash after every tick with the uninterrupted run; --save keeps the saves in a folder
@@ -113,7 +115,7 @@ static partial class Program
             "replay --log=<file.sadkreplay> [--ticks=<n>] [--game-folder=<folder>] [--mod-dir=<a>;<b>] [--enable=<id>,<id>] [--setting=<name>=<value>;...]"),
         new("world", (o, _) => WorldCommand(o),
             "world --map=<name> [--slots=<list>] [--resources=<0..3>] [--reveal] [--win=<0..3>] [--victory=<name>] [--seed=<n>] [--god[=<slots>]] [--commands=<file>] [--enable=<id>,<id>] [--setting=<name>=<value>;...] [--ticks=<n>] [--log=<file>] [--save=<file.aav>] [--navy] [--stream] [--events] [--gc] [--steady-from=<n>]",
-            "world --load=<file.aav> [--commands=<file>] [--ticks=<n>] [--save=<file.aav>] [--navy] [--slow=<ms>] [--census] [--events] [--gc] [--steady-from=<n>]",
+            "world --load=<file.aav> [--commands=<file>] [--ticks=<n>] [--save=<file.aav>] [--navy] [--slow=<ms>] [--census] [--ai] [--events] [--gc] [--steady-from=<n>]",
             "world --map=<name> --roundtrip=<tick>,<tick> [--ticks=<end>] [--commands=<file>] [--save=<folder>]"),
         new("host", (o, _) => HostCommand(o),
             "host --map=<name> --slots=<list with remote slots> [--port=<n>] [--password=<text>] [--name=<text>] [--seed=<n>] [--commands=<file>] [--ticks=<n>] [--desync-at=<tick>[:<part>]] [--ping=<s>] [--stall-timeout=<s>] [--wait=<s>]"),

@@ -158,6 +158,13 @@ public sealed class ParkMiller
         state = (s & 0x7FFFFFFF) != 0 ? s & 0x7FFFFFFF : 1;
     }
 
+    ParkMiller(ParkMiller from) => state = from.state;
+
+    /// <summary>
+    /// A generator that gives the values this one will give next; its draws leave this one as it is.
+    /// </summary>
+    public ParkMiller Copy() => new(this);
+
     public uint Next()
     {
         uint st = state;

@@ -61,6 +61,7 @@ internal sealed class BuildingFlag
         }
         // the owner's colour: the flag material's copy of that colour
         flag!.MaterialOverride = flag.Mesh is null ? null : visuals.FlagMaterial(texIndex, unit, colour);
+        Sadk.Presentation.Diagnostics.LookTrace.Changed(flag);
     }
 
     /// <summary>

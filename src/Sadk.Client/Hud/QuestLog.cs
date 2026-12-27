@@ -120,6 +120,8 @@ public sealed partial class QuestLogPanel : Control
     readonly UiList rows = null!;
     readonly Label? description;
     readonly Control panel = null!;
+    // the row of each slot in the list, null without one (Rebuild)
+    readonly UiButton?[] questRows = new UiButton?[QuestSlots];
     int selected = -1;
 
     public QuestLogPanel() { }
@@ -192,7 +194,7 @@ public sealed partial class QuestLogPanel : Control
         for (int slot = 0; slot < QuestSlots; slot++)
         {
             if (book.Slot(slot) is not { Kind: not 2, Visible: true } q) continue;
-            if (rows.Items.OfType<UiButton>().FirstOrDefault(b => b.Name == $"quest{slot}") is { } row) Fill(row, q);
+            if (questRows[slot] is { } row) Fill(row, q);
         }
     }
 
@@ -251,6 +253,7 @@ public sealed partial class QuestLogPanel : Control
     public void Rebuild()
     {
         rows.Clear();
+        Array.Clear(questRows);
         // a header wherever the quest's kind (Quest +4) differs from the previous row's, starting from 2: the kind itself is
         // compared, so two sub-quest kinds next to each other each get a "!SUB QUESTS" header (S 005ea100)
         int lastKind = 2;
@@ -273,6 +276,7 @@ public sealed partial class QuestLogPanel : Control
             row.Marked = slot == selected;
             row.Pressed += () => Select(slot, id);
             rows.AddItem(row);
+            if (slot >= 0 && slot < QuestSlots) questRows[slot] = row;
         }
         // the end of RebuildList: the slider enabled while the list has a count (GetCount != 0x7fffffff)
         if (rows.Slider is { } slider) slider.State.Enabled = rows.Scroll.Count != SliderExState.Unlimited;
@@ -317,7 +321,8 @@ public sealed partial class QuestLogPanel : Control
     public void Select(int slot, string id)
     {
         selected = slot;
-        foreach (var b in rows.Items.OfType<UiButton>()) b.Marked = b.Name == $"quest{slot}";
+        for (int i = 0; i < questRows.Length; i++)
+            if (questRows[i] is { } row) row.Marked = i == slot;
         if (description is not null) description.Text = Locale.FetchMap(id + "_desc");
     }
 }

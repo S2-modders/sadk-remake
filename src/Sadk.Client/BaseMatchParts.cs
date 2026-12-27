@@ -22,6 +22,8 @@ namespace Core.Game.Rendering;
 /// <item><term>100 <see cref="Feeds"/></term><description>the renderer's feeds of the world's records (<see cref="WorldFeeds"/>),
 /// their record consumers (<see cref="BaseRecordConsumers.MapChanges"/>, <see cref="BaseFeeds"/>) and services</description></item>
 /// <item><term>110 <see cref="Effects"/></term><description>the feeds' scene effects</description></item>
+/// <item><term>120 <see cref="ResourceHints"/></term><description>the sparkles over what lies in the ground
+/// (<see cref="LivingMap.ResourceHintView"/>)</description></item>
 /// <item><term>200 <see cref="Audio"/></term><description>the game screen's audio (<c>GameMusic_Init</c> at the end of
 /// <c>BuildWorld</c> S 00784d40)</description></item>
 /// <item><term>210 <see cref="ScriptUi"/></term><description>the map script's screens: the cinematic screen, the book</description></item>
@@ -54,6 +56,9 @@ public static class BaseMatchParts
     public const string Feeds = "core.game.feeds";
     /// <summary>The feeds' scene effects.</summary>
     public const string Effects = "core.game.effects";
+    /// <summary>The sparkles over what lies in the ground.</summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public const string ResourceHints = "core.game.resourceHints";
     /// <summary>The game screen's audio.</summary>
     public const string Audio = "core.game.audio";
     /// <summary>The map script's screens.</summary>
@@ -78,6 +83,8 @@ public static class BaseMatchParts
     public const string NetInfo = "core.game.netInfo";
     /// <summary>The end-of-game dialogs.</summary>
     public const string GameEnd = "core.game.gameEnd";
+    /// <summary>What a lobby match tells the referee.</summary>
+    public const string Referee = "core.game.referee";
     /// <summary>The map's day and weather.</summary>
     public const string Environment = MatchEnvironment.PartName;
 
@@ -86,8 +93,8 @@ public static class BaseMatchParts
     /// </summary>
     public static class Order
     {
-        public const int Feeds = 100, Effects = 110, Audio = 200, ScriptUi = 210, DebugCommands = 300, Camera = 310, Autosave = 400,
-            QuickSave = 410, Session = 420, Build = 500, Settings = 600, Hud = 700, NetInfo = 710, GameEnd = 720, Environment = 800;
+        public const int Feeds = 100, Effects = 110, ResourceHints = 120, Audio = 200, ScriptUi = 210, DebugCommands = 300, Camera = 310, Autosave = 400,
+            QuickSave = 410, Session = 420, Build = 500, Settings = 600, Hud = 700, NetInfo = 710, GameEnd = 720, Referee = 730, Environment = 800;
     }
 
     /// <summary>
@@ -97,6 +104,7 @@ public static class BaseMatchParts
     {
         to.Register(MatchParts.Registry, Feeds, InstallFeeds, Order.Feeds);
         to.Register(MatchParts.Registry, Effects, InstallEffects, Order.Effects);
+        to.Register(MatchParts.Registry, ResourceHints, InstallResourceHints, Order.ResourceHints);
         to.Register(MatchParts.Registry, Audio, InstallAudio, Order.Audio);
         to.Register(MatchParts.Registry, ScriptUi, InstallScriptUi, Order.ScriptUi);
         to.Register(MatchParts.Registry, DebugCommands, InstallDebugCommands, Order.DebugCommands);
@@ -109,6 +117,7 @@ public static class BaseMatchParts
         to.Register(MatchParts.Registry, Hud, InstallHud, Order.Hud);
         to.Register(MatchParts.Registry, NetInfo, InstallNetInfo, Order.NetInfo);
         to.Register(MatchParts.Registry, GameEnd, InstallGameEnd, Order.GameEnd);
+        to.Register(MatchParts.Registry, Referee, InstallReferee, Order.Referee);
         to.Register(MatchParts.Registry, Environment, MatchEnvironment.Install, Order.Environment);
     }
 
@@ -139,6 +148,16 @@ public static class BaseMatchParts
         if (c.Feeds?.InstallEffects(c) is not { } effects) return null;
         return c.Events.OnRecord(effects.Name, effects.Apply, "core.game", effects.Order);
     }
+
+    /// <summary>
+    /// The sparkles over what lies in the ground (<see cref="LivingMap.ResourceHintView"/>), looked after once per frame; null when
+    /// nothing sparkles in the match's mod set.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public static IDisposable? InstallResourceHints(MatchContext c) =>
+        LivingMap.ResourceHintView.Of(c) is { } hints
+            ? c.Events.OnFrame(ResourceHints, _ => hints.Frame(), "core.game", BaseRecordConsumers.FrameOrder.ResourceHints)
+            : null;
 
     /// <summary>
     /// The game screen's audio, after the world is built (<c>GameMusic_Init</c> at the end of <c>BuildWorld</c> S 00784d40): the
@@ -359,6 +378,12 @@ public static class BaseMatchParts
             bound.Dispose();
         });
     }
+
+    /// <summary>
+    /// What a lobby match tells the referee of its events (<see cref="Lobby.MatchReferee.Listen"/>): the declared winner and an opened
+    /// chest. Nothing in a match without a referee (offline, LAN, a replay) and on a machine that only watches.
+    /// </summary>
+    public static IDisposable? InstallReferee(MatchContext c) => c.Seat.Plays ? c.Referee?.Listen(c.Events) : null;
 }
 
 /// <summary>

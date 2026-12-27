@@ -10,6 +10,7 @@
 #include "vfs://shaders/sadk/axes.gdshaderinc"
 #include "vfs://shaders/sadk/mirror.gdshaderinc"
 #include "vfs://shaders/sadk/fog.gdshaderinc"
+#include "vfs://shaders/sadk/tint.gdshaderinc"
 #include "vfs://shaders/fow/fow.gdshaderinc"
 uniform sampler2D albedo_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 // transparent="true" in map_objects.xml: only the part above the water is drawn (MapObjLayer::RenderClippedEntries
@@ -24,7 +25,10 @@ varying vec3 world_pos;
 // and the passes' discard below the threshold).
 const float SADK_ALPHA_REF = 128.0 / 255.0;
 
-vec4 object_texel(vec2 uv) { return texture(albedo_tex, uv); }
+vec4 object_texel(vec2 uv) {
+	vec4 t = texture(albedo_tex, uv);
+	return vec4(sadk_tint(t.rgb), t.a);
+}
 
 // Whether this pixel is cut at the water: in the mirror pass everything below the water (the original's user clip
 // plane 0 of the mirrored view), and always for clip_water elements.

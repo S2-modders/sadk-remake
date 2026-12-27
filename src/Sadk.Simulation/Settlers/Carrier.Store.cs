@@ -16,6 +16,7 @@ public partial class Carrier
     /// <c>Carrier::Store</c> S 0065a840: the tag <c>SettlersCarrier</c> v1, its own <c>LeaveBuilding</c>, the job movies
     /// (<see cref="CarrierMovies"/>, kept by the transport; never started when it has none yet), byte
     /// <c>notYetOnStreet</c>, the reserved package and the sending building references, then the base.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {

@@ -130,6 +130,12 @@ public sealed class LoadedMod
     public List<Assembly> SimulationCode { get; } = new();
 
     /// <summary>
+    /// The compiler's warnings about the mod's source parts (mods.md §7.5), those of a build from the cache too: for the mod's
+    /// author, in the log and on the mods screen.
+    /// </summary>
+    public List<Diagnostic> SourceWarnings { get; } = new();
+
+    /// <summary>
     /// True when the mod has client code that this run did not load (headless).
     /// </summary>
     public bool ClientCodeMissing { get; set; }
@@ -698,7 +704,11 @@ public sealed partial class ModSet : IModObjects
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var build = host.Sources.Build(m.Id, part, files.Select(f => (f.Path, m.Files.ReadAllBytes(f))).ToList(), references, client);
-        foreach (var w in build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning)) host.Log(w.ToString());
+        foreach (var w in build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
+        {
+            m.SourceWarnings.Add(w);
+            host.Log(w.ToString());
+        }
         if (!build.Succeeded)
         {
             diagnostics.AddRange(build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));

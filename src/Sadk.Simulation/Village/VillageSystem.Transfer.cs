@@ -52,6 +52,7 @@ public sealed partial class VillageSystem
         b.Requests.Transport = TransportSys;
         b.TerritoryBonus = Sacrifices?.TerritoryBonus(newOwner) ?? 0;
         b.Entrance = EntrancePosition(b);
+        TakeTerritoryRange(b);
         if (map.InMap(cell)) map.SetBits(cell, GridBits.Blocked);
         foreach (var c in b.FootprintCells)
             if (map.InMap(c)) map.SetBits(c, GridBits.Building);

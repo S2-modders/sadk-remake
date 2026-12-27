@@ -67,8 +67,8 @@ public sealed class LookModTests : IDisposable
         // the hover tip sources: the mod's before the flag's
         var names = RegistrySet.Current.Get(HoverTips.Registry).Entries.Select(e => e.Name).ToArray();
         Assert.Equal(loaded
-            ? new[] { HoverTips.Settler, "lookmod.hover.flag", HoverTips.Flag, HoverTips.Building, HoverTips.Ship, HoverTips.Sign }
-            : new[] { HoverTips.Settler, HoverTips.Flag, HoverTips.Building, HoverTips.Ship, HoverTips.Sign }, names);
+            ? new[] { HoverTips.Settler, HoverTips.Selectable, "lookmod.hover.flag", HoverTips.Flag, HoverTips.Building, HoverTips.Ship, HoverTips.Sign }
+            : new[] { HoverTips.Settler, HoverTips.Selectable, HoverTips.Flag, HoverTips.Building, HoverTips.Ship, HoverTips.Sign }, names);
         // the mine class's look: a mine falls in the large dust while the mod is loaded; tab, icon and help stay
         Assert.Equal(loaded ? "DemolitionDust" : PlotLooks.SmallDust, BuildingRules.DemolitionDust(8));
         Assert.Equal(3, BuildMenuModel.Tab(8));

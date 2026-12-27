@@ -1,3 +1,5 @@
+using Core.Game.Map;
+using Core.Game.Work;
 using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
@@ -14,14 +16,16 @@ namespace Core.Game.AI.Economy;
 public static class AiRoleNames
 {
     /// <summary>
-    /// A building type: the mine, <c>size</c> 8 (<c>AiTribe_FindMode6Size8BuildingForResource</c> S 0059f850, the normal and
+    /// A building type: the mine, a type whose placement class is one (<see cref="PlacementClass.Mine"/>; the original's
+    /// <c>size</c> 8: <c>AiTribe_FindMode6Size8BuildingForResource</c> S 0059f850, the normal and
     /// special producer maps of <c>NeedsConstruction::RebuildTypeMaps</c> S 005936e0, <c>ScoreSite</c> S 00534830, the AI
     /// building's mine flag); where the original asks working mode 6 as well, its caller asks that beside the role.
     /// </summary>
     public const string Mine = "mine";
 
     /// <summary>
-    /// A building type: the shipyard, <c>size</c> bit 0x10 (<c>AiTribe_FindBuildingWithSizeBit10</c> S 0059f580).
+    /// A building type: the shipyard, a type whose placement class is a ship site (<see cref="PlacementClass.ShipSite"/>; the
+    /// original's <c>size</c> bit 0x10: <c>AiTribe_FindBuildingWithSizeBit10</c> S 0059f580).
     /// </summary>
     public const string Shipyard = "shipyard";
 
@@ -87,14 +91,30 @@ public static class AiRoleNames
 /// <param name="Type">the building type</param>
 /// <param name="Role">the role's name</param>
 [ModApi(Since = "0.4")]
-public readonly record struct AiBuildingRoleQuery(BuildingDef Type, string Role);
+public readonly record struct AiBuildingRoleQuery(BuildingDef Type, string Role)
+{
+    /// <summary>
+    /// The properties of the work the type runs in the match (<see cref="AiData.TraitsOf"/>); null in a query made from the type
+    /// alone, which the base game's rule answers by the type's working mode.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public WorkBehaviourTraits? Work { get; init; }
+
+    /// <summary>
+    /// The placement class of the type in the match (<see cref="AiData.PlotOf"/>), a mod's among them; null in a query made from
+    /// the type alone, which the base game's rule answers by the base game's class of the type's size mask.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public PlacementClass? Plot { get; init; }
+}
 
 /// <summary>
 /// <c>ai.buildingRole</c>: whether a building type has a role in the computer players' economy (ai-player.md §6.4): the tribe
 /// finders (<see cref="EconomyTribe"/>: the first tribe type with the role, in script order), the mines of the producer
 /// priority and the stone mine, the site score's mine test and the AI building's flags ask it. The base game's (core.game,
 /// <see cref="CoreGameAiBuildingRole"/>) answers the original's tests of each role (<see cref="AiRoleNames"/>) and no other
-/// name; a mod's building of its own placement class is the computer players' mine or shipyard where its layer says so.
+/// name; a mod's building of its own placement class is the computer players' mine or shipyard when its class is a mine or a
+/// ship site (<see cref="AiBuildingRoleQuery.Plot"/>).
 /// <code><![CDATA[
 /// [SlotImplementation]
 /// public sealed class DeepMines(IAiBuildingRoleRule below) : AiBuildingRoleLayer(below)
@@ -120,7 +140,7 @@ public interface IAiBuildingRoleRule
 
 /// <summary>
 /// core.game's <c>ai.buildingRole</c> (<see cref="IAiBuildingRoleRule"/>): the original's test of each role
-/// (<see cref="Original"/>).
+/// (<see cref="Original(in AiBuildingRoleQuery)"/>).
 /// </summary>
 [ModApi(Since = "0.4")]
 [SlotImplementation]
@@ -132,23 +152,38 @@ public class CoreGameAiBuildingRole : IAiBuildingRoleRule
     public static CoreGameAiBuildingRole Instance { get; } = new();
 
     /// <summary>
-    /// The original's test of the role (<see cref="Original"/>).
+    /// The original's test of the role (<see cref="Original(in AiBuildingRoleQuery)"/>).
     /// </summary>
-    public virtual bool Has(in AiBuildingRoleQuery q) => Original(q.Type, q.Role);
+    public virtual bool Has(in AiBuildingRoleQuery q) => Original(q);
 
     /// <summary>
-    /// The original's test of a role (the addresses at <see cref="AiRoleNames"/>); false for a name the original has no test of.
+    /// The original's test of a role from the type alone, its working mode included (the addresses at <see cref="AiRoleNames"/>);
+    /// false for a name the original has no test of.
     /// </summary>
-    public static bool Original(BuildingDef b, string role) => role switch
+    public static bool Original(BuildingDef b, string role) => Original(new AiBuildingRoleQuery(b, role));
+
+    /// <summary>
+    /// The original's test of a role, with what the match says of the type's work (<see cref="AiBuildingRoleQuery.Work"/>) in the
+    /// place of the working mode the original reads, and its placement class (<see cref="AiBuildingRoleQuery.Plot"/>) in the
+    /// place of the size mask's bits.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public static bool Original(in AiBuildingRoleQuery q)
     {
-        AiRoleNames.Mine => b.Size == 8,
-        AiRoleNames.Shipyard => (b.Size & 0x10) != 0,
-        AiRoleNames.PlainDepot => b.Depot && !(b.Military.Casern && b.Military.TerritoryBuilding),
-        AiRoleNames.Hunter => AiData.HasProduct(b, 0) && b.Production.WorkingMode == BuildingWorkingMode.Hunting,
-        AiRoleNames.Gatherer => AiData.HasProduct(b, 0) && b.Production.WorkingMode == BuildingWorkingMode.Mining,
-        AiRoleNames.Fisher => AiData.HasProduct(b, 0) && b.Production.WorkingMode == BuildingWorkingMode.Fishing,
-        AiRoleNames.Planter => AiData.PlantedGood(b) != -1,
-        AiRoleNames.Sacrifice => b.Production.WorkingMode == BuildingWorkingMode.Sacrifice,
-        _ => false,
-    };
+        var b = q.Type;
+        var work = q.Work ?? WorkTraits.OfMode(b);
+        var plot = q.Plot ?? PlacementClassSet.Base.ClassOf(b);
+        return q.Role switch
+        {
+            AiRoleNames.Mine => plot.Mine,
+            AiRoleNames.Shipyard => plot.ShipSite,
+            AiRoleNames.PlainDepot => b.Depot && !(b.Military.Casern && b.Military.TerritoryBuilding),
+            AiRoleNames.Hunter => AiData.HasProduct(b, 0) && work.Hunting,
+            AiRoleNames.Gatherer => AiData.HasProduct(b, 0) && work.WorksAtDeposit,
+            AiRoleNames.Fisher => AiData.HasProduct(b, 0) && work.Fishing,
+            AiRoleNames.Planter => AiData.PlantedGood(b) != -1,
+            AiRoleNames.Sacrifice => work.Sacrifice,
+            _ => false,
+        };
+    }
 }

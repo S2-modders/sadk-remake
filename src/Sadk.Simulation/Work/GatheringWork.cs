@@ -144,6 +144,9 @@ public class ForestingWork : GatheringWork
     /// <inheritdoc/>
     public override FinePos? WorkTarget(in WorkContext job) => DepositCell(job);
 
+    /// <inheritdoc/>
+    public override bool IsForesting => true;
+
     /// <summary>
     /// The work target follows the workplace's links only (<see cref="IWorkBehaviour.WorkTargetMoves"/>).
     /// </summary>
@@ -262,6 +265,9 @@ public class FarmingWork : GatheringWork
     public override FinePos? WorkTarget(in WorkContext job) => DepositCell(job);
 
     /// <inheritdoc/>
+    public override bool IsFarming => true;
+
+    /// <inheritdoc/>
     public override bool LinksDeposit => true;
 
     /// <inheritdoc/>
@@ -319,6 +325,9 @@ public class FishingWork : GatheringWork
     /// </summary>
     public override FinePos? WorkTarget(in WorkContext job) =>
         job.Building.FieldConnection.IsNone ? null : HexGrid.SampleVertex(job.Building.FieldConnection);
+
+    /// <inheritdoc/>
+    public override bool IsFishing => true;
 
     /// <inheritdoc/>
     public override bool PutsDownExtraUnits => true;

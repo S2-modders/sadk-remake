@@ -20,7 +20,8 @@ namespace Core.MapEditor.Resize;
 /// step of the history (<see cref="ResizeStep"/>) and opens the editor on it; the dialog opens again on the new map with what was
 /// left out. Its presets (kind <c>resize</c>) keep the size, the place and the rules, so a resize is repeated exactly.
 /// </summary>
-public sealed class ResizeDialog(EditorContext context, Func<EditorView?> view) : EditDialog(context, "!core.mapeditor.resize.title")
+public sealed class ResizeDialog(EditorContext context, Func<EditorView?> view, Action<IReadOnlyList<ResizeNote>> reopen)
+    : EditDialog(context, "!core.mapeditor.resize.title")
 {
     /// <summary>
     /// The dialog's id (<see cref="MapEditorParts.Dialogs"/>).
@@ -292,7 +293,7 @@ public sealed class ResizeDialog(EditorContext context, Func<EditorView?> view) 
         var outcome = MapResize.Run(Context.Session, plan, catalog, Context.Registry);
         var (before, after) = v.ResizeSidecars(outcome.Session);
         foreach (var n in outcome.Notes) GD.Print($"core.mapeditor: resize: {n.Kind}: {n.Text}");
-        ResizeDialogs.Pending = outcome.Notes;
+        reopen(outcome.Notes);
         var (zoneCentre, zoneRadius) = ResizeStep.ZoneMap(Context.Geometry, outcome.Session.Opened, plan);
         ResizeStep.Commit(Context.Session, outcome, before, after, plan, (s, x, p, resized) => view()?.ShowResized(s, x, p, resized),
             zoneCentre, zoneRadius);
@@ -325,12 +326,4 @@ public sealed class ResizeDialog(EditorContext context, Func<EditorView?> view) 
     }
 
     protected override void OnClosing() => Context.MapEdited -= MapEdited;
-}
-
-/// <summary>
-/// What the last Apply of Resize map left out, for the dialog that opens again on the new map.
-/// </summary>
-internal static class ResizeDialogs
-{
-    public static IReadOnlyList<ResizeNote>? Pending { get; set; }
 }

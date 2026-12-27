@@ -12,12 +12,14 @@ namespace Core.MapEditor;
 /// </summary>
 public sealed partial class MapEditorMod
 {
+    // what the last Apply of Resize map left out, for the dialog that opens again on the new map
+    IReadOnlyList<ResizeNote>? resizeNotes;
+
     partial void LoadResize(Registrar to, List<IDisposable> registrations)
     {
         to.Register(MapEditorParts.Dialogs, new EditorDialogType(ResizeDialog.DialogId, "!core.mapeditor.item.edit.resize", 500,
-            c => new ResizeDialog(c, () => View)));
+            c => new ResizeDialog(c, () => View, notes => resizeNotes = notes)));
         to.Register(MapEditorParts.Hooks, "core.mapeditor.resize", new EditorHook(ReopenResize));
-        registrations.Add(new Unsubscribe(() => ResizeDialogs.Pending = null));
     }
 
     /// <summary>
@@ -48,13 +50,13 @@ public sealed partial class MapEditorMod
     }
 
     /// <summary>
-    /// Opens Resize map again on the map a resize made, with what it left out (<see cref="ResizeDialogs.Pending"/>), once the new
-    /// view is in the tree.
+    /// Opens Resize map again on the map a resize made, with what it left out once the new view is
+    /// in the tree.
     /// </summary>
-    static void ReopenResize(EditorContext c)
+    void ReopenResize(EditorContext c)
     {
-        if (ResizeDialogs.Pending is not { } notes) return;
-        ResizeDialogs.Pending = null;
+        if (resizeNotes is not { } notes) return;
+        resizeNotes = null;
         Callable.From(() =>
         {
             if (c.OpenDialog(ResizeDialog.DialogId) is ResizeDialog d)

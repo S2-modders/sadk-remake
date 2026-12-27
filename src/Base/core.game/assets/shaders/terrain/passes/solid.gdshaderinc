@@ -22,15 +22,24 @@ void fragment() {
 	}
 	vec2 uv = terrain_uv(p.xz * tex_scale, p);
 	vec4 d = texture(diffuse_tex, uv);
-	vec4 nm = terrain_normal(layer, p);
+	vec4 nm = terrain_normal_at(layer, terrain_uv(p.xz * nrm_scale, p));
 	if (has_normal) NORMAL_MAP = nm.rgb;
 	spec_mask = nm.a;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec3 emission;
-	ALBEDO = terrain_surface(layer, view, d.rgb, d.a, p, cam, uv, nm, COLOR, emission);
-	// the selection markers' light (overlay/markers.gdshaderinc), added as the original's decal pass adds it
-	EMISSION = emission + sadk_markers(wpos, CAMERA_VISIBLE_LAYERS);
+	vec3 surface = terrain_surface(layer, view, max(d.rgb, vec3(0.0)), d.a, p, cam, uv, nm, COLOR, emission);
+	// the lit and the unlit part with the selection markers' light on top (overlay/markers.gdshaderinc), added on display values
+	// as the original's shader and its decal pass add them (terrain/display.gdshaderinc)
+	vec3 unlit = sadk_markers_shown(wpos, CAMERA_VISIBLE_LAYERS);
+#ifdef TERRAIN_SURFACE_DISPLAY
+	ALBEDO = ground_split(ground_light(SADK_GROUND_LIGHT), surface, emission + unlit, emission);
+	EMISSION = emission;
+#else
+	vec3 marked;
+	ALBEDO = ground_split(ground_light(SADK_GROUND_LIGHT), sadk_gamma(surface), unlit, marked);
+	EMISSION = emission + marked;
+#endif
 	// the baked ambient occlusion (occlusion.gdshaderinc; 1 with the setting Off): not on the emission (lava, ice)
 	ALBEDO *= sadk_ground_occlusion_factor(wpos);
 	ALBEDO = terrain_debug(ALBEDO, UV);

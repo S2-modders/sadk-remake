@@ -27,7 +27,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
     internal Settler? SettlerOf(EntityId id) => Settlers?.ById(id);
 
     [ModApi]
-    public static bool IsAboard(SettlerMovement m) => m.Ship >= 0 && !m.IsQueued && m.FlagWaitState == 4;
+    public static bool IsAboard(SettlerMovement m) => m.Ship >= 0 && !m.IsQueued && m.FlagWaitState == FlagWaitState.Aboard;
 
     /// <summary>
     /// <c>NavyCargo::IsEmpty</c> S 005bcc60: no package and no settler aboard.
@@ -170,7 +170,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
     [ModApi]
     public bool UnloadOnePackage(Ship s, bool throttled)
     {
-        if (throttled && !Phase(s, 3)) return s.Packages.Count != 0;
+        if (throttled && !Phase(s, s.Type.Values.Limits.CargoPeriod)) return s.Packages.Count != 0;
         if (HarbourById(s.Movement.TargetHarbour) is not { } h || Transport is not { } t) return false;
         var flag = Net?.FlagById(h.Flag);
         foreach (var id in s.Packages)
@@ -192,7 +192,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
     [ModApi]
     public bool UnloadStep(Ship s)
     {
-        if (!Phase(s, 3)) return s.Packages.Count != 0 || s.Settlers.Count != 0;
+        if (!Phase(s, s.Type.Values.Limits.CargoPeriod)) return s.Packages.Count != 0 || s.Settlers.Count != 0;
         var harbourCell = HarbourById(s.Movement.TargetHarbour)?.Cell ?? MapPos.None;
         foreach (var id in s.Settlers)
         {
@@ -222,7 +222,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
     public bool DisembarkOneSettler(Ship s, out Settler? left)
     {
         left = null;
-        if (!Phase(s, 5)) return s.Settlers.Count != 0;
+        if (!Phase(s, s.Type.Values.Limits.DisembarkPeriod)) return s.Settlers.Count != 0;
         foreach (var id in s.Settlers)
         {
             if (SettlerOf(id) is not { } settler || !IsAboard(settler.Movement)) continue;
@@ -248,7 +248,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
         var m = settler.Movement;
         bool streetWalk = m.StreetMode == 1;
         m.StreetMode = 0;
-        m.FlagWaitState = 0;
+        m.FlagWaitState = FlagWaitState.None;
         if (HarbourById(s.Movement.TargetHarbour) is { } h)
         {
             m.SetCellPosition(MapGrid.Of(h.Cell));
@@ -297,7 +297,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
     [ModApi]
     public bool LoadAtHarbour(Ship s)
     {
-        if (!Phase(s, 3)) return true;
+        if (!Phase(s, s.Type.Values.Limits.CargoPeriod)) return true;
         AssignWaitingSettlers(s);
         if (!TryHarbours(s, out var here, out var there) || Net?.FlagById(here.Flag) is not { } flag || Transport is not { } t) return false;
         bool worked = false;
@@ -305,7 +305,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
         {
             if (SettlerOf(id) is not { } settler || MapGrid.Of(settler.Movement.NextFlag) != there.Cell) continue;
             worked = true;
-            if (settler.Movement.FlagWaitState is 2 or 7)
+            if (settler.Movement.FlagWaitState is FlagWaitState.Queued or FlagWaitState.Done)
             {
                 EnterShip(settler, true);
                 break;
@@ -317,7 +317,7 @@ public sealed class ShipCargo(NavySystem navy) : NavyPart(navy)
             if (SettlerOf(id) is not { } settler || MapGrid.Of(settler.Movement.NextFlag) != there.Cell) continue;
             worked = true;
             var m = settler.Movement;
-            if (!m.Interpolator.IsMoving && m.ParkingCell.X != -1 && m.FlagWaitState is 2 or 3 or 7)
+            if (!m.Interpolator.IsMoving && m.ParkingCell.X != -1 && m.FlagWaitState is FlagWaitState.Queued or FlagWaitState.Parked or FlagWaitState.Done)
             {
                 m.RecallFromParkingCell();
                 break;

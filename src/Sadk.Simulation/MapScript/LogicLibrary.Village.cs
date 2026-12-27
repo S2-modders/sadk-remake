@@ -119,7 +119,7 @@ public sealed partial class LogicLibrary
     public LuaResult IsMilitaryBuildingAtContinent(LuaArgs a)
     {
         if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
-        return LuaResult.Of(Sys<MapSystem>() is { } map && MapOperations.MilitaryBuildingOn(World, a.Int(0), map.ContinentAt(Cell(a, 1))));
+        return LuaResult.Of(Sys<MapSystem>() is { } map && Sys<VillageSystem>()?.HoldsTerritoryOn(a.Int(0), map.ContinentAt(Cell(a, 1))) == true);
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ public sealed partial class LogicLibrary
     public LuaResult IsSacrificeBuildingAtContinent(LuaArgs a)
     {
         if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
-        return LuaResult.Of(Sys<MapSystem>() is { } map && MapOperations.SacrificeBuildingOn(World, a.Int(0), map.ContinentAt(Cell(a, 1))));
+        return LuaResult.Of(Sys<MapSystem>() is { } map && Sys<VillageSystem>()?.HasSacrificeBuildingOn(a.Int(0), map.ContinentAt(Cell(a, 1))) == true);
     }
 
     /// <summary>
@@ -156,7 +156,7 @@ public sealed partial class LogicLibrary
         if (!ValidPlayer(player) || !ValidCell(a.Int(1), a.Int(2)) || !ValidCell(a.Int(3), a.Int(4))) return LuaResult.None;
         var village = Sys<VillageSystem>();
         if (village is null) return LuaResult.None;
-        foreach (var c in MapOperations.Rectangle(Cell(a, 1), Cell(a, 3)))
+        foreach (var c in HexGrid.Rectangle(Cell(a, 1), Cell(a, 3)))
             if (OwnBuildingAt(player, c) is { } b) village.RemoveBuilding(b, true);
         return LuaResult.None;
     }

@@ -114,19 +114,19 @@ public abstract partial class MapScript
     /// <summary>
     /// Sets a doodad on a cell; one that blocks the way may part a continent, and takes a street away that runs there.
     /// </summary>
-    public void AddDoodad(string doodad, MapPos at) => MapOperations.CreateDoodad(World, Entry(BaseKinds.Doodad, "doodad", doodad), OnMap(at));
+    public void AddDoodad(string doodad, MapPos at) => System<DoodadSystem>()?.Place(Entry(BaseKinds.Doodad, "doodad", doodad), OnMap(at));
 
     /// <summary>
     /// Takes the doodads of one type around a cell away.
     /// </summary>
     public void RemoveDoodads(string doodad, MapPos around, int radius) =>
-        MapOperations.RemoveDoodads(World, Entry(BaseKinds.Doodad, "doodad", doodad).Id, OnMap(around), Radius(radius));
+        System<DoodadSystem>()?.RemoveAround(Entry(BaseKinds.Doodad, "doodad", doodad).Id, OnMap(around), Radius(radius));
 
     /// <summary>
     /// The cells around one that have a doodad of the type, the nearest first.
     /// </summary>
     public IReadOnlyList<MapPos> FindDoodads(string doodad, MapPos around, int radius) =>
-        MapOperations.DoodadCells(World, Entry(BaseKinds.Doodad, "doodad", doodad).Id, OnMap(around), Radius(radius));
+        System<DoodadSystem>()?.CellsAround(Entry(BaseKinds.Doodad, "doodad", doodad).Id, OnMap(around), Radius(radius)) ?? new List<MapPos>();
 
     /// <summary>
     /// Sets a deposit on a cell: a tree, stone, ore, fish; a full one, or one as it starts to grow.
@@ -138,7 +138,7 @@ public abstract partial class MapScript
     /// Takes the deposits in the rectangle of two corners away; those of one type when <paramref name="deposit"/> names it.
     /// </summary>
     public void RemoveDeposits(MapPos corner, MapPos opposite, string? deposit = null) =>
-        MapOperations.KillDeposits(World, OnMap(corner), OnMap(opposite), deposit is null ? -1 : Entry(BaseKinds.Deposit, "deposit", deposit).Id);
+        System<ResourceSystem>()?.KillDepositsIn(OnMap(corner), OnMap(opposite), deposit is null ? -1 : Entry(BaseKinds.Deposit, "deposit", deposit).Id);
 
     /// <summary>
     /// Sets a chest with goods on a cell, for the first player whose land it comes to lie on.

@@ -471,6 +471,16 @@ public sealed partial class BuildingGallery : Node3D
     double lastEffect = double.NegativeInfinity;
     int effectRounds;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1005",
+        Justification = "a development view: its report is made once a second, its effects when asked for")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1006",
+        Justification = "a development view: its report is made once a second, its effects when asked for")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1007",
+        Justification = "a development view: its report is made once a second, its effects when asked for")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1009",
+        Justification = "a development view: its report is made once a second, its effects when asked for")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1010",
+        Justification = "a development view: its report is made once a second, its effects when asked for")]
     public override void _Process(double delta)
     {
         using var timedFrame = Sadk.Presentation.Simulation.FrameProfile.Time(this, "_Process");

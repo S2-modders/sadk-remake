@@ -69,6 +69,7 @@ public sealed class GathererMovies
     /// <summary>
     /// The worker's <c>LeaveBuilding</c> of a package: its own <c>LeaveBuildingFromIdle</c> (an <see cref="IdleWalk"/>) for a
     /// worker standing at its idle position (S 00776f40).
+    /// [decision: closed — a part of the movies' construction; the walk itself is LeaveBuilding, which a mod starts]
     /// </summary>
     internal static (LeaveBuilding Leave, IdleWalk FromIdle) NewLeaveBuilding(Worker worker, VillageSystem village)
     {

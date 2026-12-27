@@ -224,18 +224,16 @@ public sealed class ReadModelTests
         var source = new List<int> { 1, 2, 3 };
         IEnumerable<int> walked = list;
         int sum = 0;
-        for (int round = 0; round < 3; round++)
+        // the first round, before the measured ones, makes the array and the kept enumerator
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            sum = 0;
             list.CopyFrom(source);
             foreach (int v in list) sum += v;
             foreach (int v in walked) sum += v;
             for (int i = 0; i < list.Count; i++) sum += list[i];
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-            // the first round makes the array and the kept enumerator
-            if (round > 0) Assert.Equal(0, bytes);
-        }
-        Assert.Equal(54, sum);
+        }));
+        Assert.Equal(18, sum);
     }
 }
 

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using MoonSharp.Interpreter.DataStructs;
 using MoonSharp.Interpreter.Debugging;
 using MoonSharp.Interpreter.Interop;
@@ -192,6 +191,10 @@ namespace MoonSharp.Interpreter.Execution.VM
 						case OpCode.IterPrep:
 							ExecIterPrep(i);
 							break;
+						case OpCode.IterStep:
+							instructionPtr = ExecIterStep(i, instructionPtr);
+							if (instructionPtr == YIELD_SPECIAL_TRAP) goto yield_to_calling_coroutine;
+							break;
 						case OpCode.IterUpd:
 							ExecIterUpd(i);
 							break;
@@ -199,12 +202,10 @@ namespace MoonSharp.Interpreter.Execution.VM
 							ExecExpTuple(i);
 							break;
 						case OpCode.Local:
-							var scope = m_ExecutionStack.Peek().LocalScope;
-							var index = i.Symbol.i_Index;
-							m_ValueStack.Push(scope[index].AsReadOnly());
+							m_ValueStack.Push(m_ExecutionStack.Peek().GetLocal(i.Symbol.i_Index));	// Sadk.Lua fork: the value itself, no copy
 							break;
 						case OpCode.Upvalue:
-							m_ValueStack.Push(m_ExecutionStack.Peek().ClosureScope[i.Symbol.i_Index].AsReadOnly());
+							m_ValueStack.Push(m_ExecutionStack.Peek().ClosureScope.Cells[i.Symbol.i_Index].Value);
 							break;
 						case OpCode.StoreUpv:
 							ExecStoreUpv(i);
@@ -354,37 +355,14 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 
 
-		private void AssignLocal(SymbolRef symref, DynValue value)
-		{
-			var stackframe = m_ExecutionStack.Peek();
-
-			DynValue v = stackframe.LocalScope[symref.i_Index];
-			if (v == null)
-				stackframe.LocalScope[symref.i_Index] = v = DynValue.NewNil();
-
-			v.Assign(value);
-		}
-
 		private void ExecStoreLcl(Instruction i)
 		{
-			DynValue value = GetStoreValue(i);
-			SymbolRef symref = i.Symbol;
-
-			AssignLocal(symref, value);
+			m_ExecutionStack.Peek().SetLocal(i.Symbol.i_Index, GetStoreValue(i));
 		}
 
 		private void ExecStoreUpv(Instruction i)
 		{
-			DynValue value = GetStoreValue(i);
-			SymbolRef symref = i.Symbol;
-
-			var stackframe = m_ExecutionStack.Peek();
-
-			DynValue v = stackframe.ClosureScope[symref.i_Index];
-			if (v == null)
-				stackframe.ClosureScope[symref.i_Index] = v = DynValue.NewNil();
-
-			v.Assign(value);
+			m_ExecutionStack.Peek().ClosureScope.Cells[i.Symbol.i_Index].Value = GetStoreValue(i);
 		}
 
 		private void ExecSwap(Instruction i)
@@ -416,29 +394,49 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 		private void ExecClosure(Instruction i)
 		{
-			Closure c = new Closure(this.m_Script, i.NumVal, i.SymbolList,
-				i.SymbolList.Select(s => this.GetUpvalueSymbol(s)).ToList());
+			UpvalueCell[] cells = new UpvalueCell[i.SymbolList.Length];
+			for (int n = 0; n < cells.Length; n++)
+				cells[n] = GetUpvalueSymbol(i.SymbolList[n]);
+
+			Closure c = new Closure(this.m_Script, i.NumVal, i.SymbolList, cells);
 
 			m_ValueStack.Push(DynValue.NewClosure(c));
 		}
 
-		private DynValue GetUpvalueSymbol(SymbolRef s)
+		private UpvalueCell GetUpvalueSymbol(SymbolRef s)
 		{
 			if (s.Type == SymbolRefType.Local)
-				return m_ExecutionStack.Peek().LocalScope[s.i_Index];
+				return m_ExecutionStack.Peek().CaptureLocal(s.i_Index);
 			else if (s.Type == SymbolRefType.Upvalue)
-				return m_ExecutionStack.Peek().ClosureScope[s.i_Index];
+				return m_ExecutionStack.Peek().ClosureScope.Cells[s.i_Index];
 			else
 				throw new Exception("unsupported symbol type");
 		}
 
 		private void ExecMkTuple(Instruction i)
 		{
-			Slice<DynValue> slice = new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - i.NumVal, i.NumVal, false);
+			int count = i.NumVal;
+
+			// Sadk.Lua fork: a single value is its own tuple, and the values go into the tuple's array at once
+			if (count > 0 && m_ValueStack.Peek(0).Type != DataType.Tuple)
+			{
+				if (count == 1)
+					return;
+
+				DynValue[] values = new DynValue[count];
+				for (int idx = 0; idx < count; idx++)
+					values[idx] = m_ValueStack.Peek(count - 1 - idx).ToScalar();
+
+				m_ValueStack.RemoveLast(count);
+				m_ValueStack.Push(DynValue.NewTuple(values));
+				return;
+			}
+
+			Slice<DynValue> slice = new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - count, count, false);
 
 			var v = Internal_AdjustTuple(slice);
 
-			m_ValueStack.RemoveLast(i.NumVal);
+			m_ValueStack.RemoveLast(count);
 
 			m_ValueStack.Push(DynValue.NewTuple(v));
 		}
@@ -452,6 +450,48 @@ namespace MoonSharp.Interpreter.Execution.VM
 				throw ScriptRuntimeException.ConvertToNumberFailed(i.NumVal);
 		}
 
+
+		// Sadk.Lua fork: the key and the value of a loop's step. The loop takes them into its variables and drops the tuple
+		// before anything else runs, so one tuple serves every loop of the processor.
+		private readonly DynValue m_StepResult = DynValue.NewTuple(DynValue.Nil, DynValue.Nil);
+
+		private int ExecIterStep(Instruction i, int instructionPtr)
+		{
+			DynValue[] iterator = m_ValueStack.Peek(0).Tuple;	// f, s, var
+			DynValue f = iterator[0], s = iterator[1], var = iterator[2];
+
+			if (s.Type == DataType.Table && ReferenceEquals(f, m_Script.IndexIterator) && var.Type == DataType.Number)
+			{
+				// as TableIteratorsModule.__next_i
+				int idx = ((int)var.Number) + 1;
+				DynValue val = s.Table.Get(idx);
+				m_ValueStack.Push(val.Type != DataType.Nil ? StepResult(DynValue.NewNumber(idx), val) : DynValue.Nil);
+				return instructionPtr;
+			}
+
+			if (s.Type == DataType.Table && ReferenceEquals(f, m_Script.KeyIterator))
+			{
+				// as TableIteratorsModule.next, which also raises the error for a key the table does not have
+				TablePair? pair = s.Table.NextKey(var);
+				if (pair.HasValue)
+				{
+					m_ValueStack.Push(StepResult(pair.Value.Key, pair.Value.Value));
+					return instructionPtr;
+				}
+			}
+
+			m_ValueStack.Push(f);
+			m_ValueStack.Push(s);
+			m_ValueStack.Push(var);
+			return Internal_ExecCall(2, instructionPtr, null, null, false, i.Name);
+		}
+
+		private DynValue StepResult(DynValue key, DynValue value)
+		{
+			m_StepResult.Tuple[0] = key;
+			m_StepResult.Tuple[1] = value;
+			return m_StepResult;
+		}
 
 		private void ExecIterUpd(Instruction i)
 		{
@@ -557,20 +597,11 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 		private void ExecIncr(Instruction i)
 		{
-			DynValue top = m_ValueStack.Peek(0);
-			DynValue btm = m_ValueStack.Peek(i.NumVal);
+			double top = m_ValueStack.Peek(0).Number;
+			double btm = m_ValueStack.Peek(i.NumVal).Number;
 
-			if (top.ReadOnly)
-			{
-				m_ValueStack.Pop();
-
-				if (top.ReadOnly)
-					top = top.CloneAsWritable();
-
-				m_ValueStack.Push(top);
-			}
-
-			top.AssignNumber(LuaArithmetic.Add(top.Number, btm.Number, m_Script.Options.NumberModel));	// Sadk.Lua fork: number model
+			// Sadk.Lua fork: number model; a new value, since upstream counted in the value on the stack
+			m_ValueStack.Set(0, DynValue.NewNumber(LuaArithmetic.Add(top, btm, m_Script.Options.NumberModel)));
 		}
 
 
@@ -599,9 +630,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 			CallStackItem cur = m_ExecutionStack.Peek();
 
 			cur.Debug_Symbols = i.SymbolList;
-			cur.LocalScope = new DynValue[i.NumVal];
-
-			ClearBlockData(i);
+			cur.BeginLocals(i.NumVal);
 		}
 
 		private CallStackItem PopToBasePointer()
@@ -621,61 +650,74 @@ namespace MoonSharp.Interpreter.Execution.VM
 			return xs.ReturnAddress;
 		}
 
-		private IList<DynValue> CreateArgsListForFunctionCall(int numargs, int offsFromTop)
+		/// <summary>
+		/// Sadk.Lua fork: the values of a call's last argument when it is a call with several results, whose values are
+		/// arguments of their own; otherwise null.
+		/// </summary>
+		private DynValue[] ExpandedLastArgument(int numargs, int offsFromTop)
 		{
-			if (numargs == 0) return new DynValue[0];
+			if (numargs == 0) return null;
 
 			DynValue lastParam = m_ValueStack.Peek(offsFromTop);
+			return lastParam.Type == DataType.Tuple && lastParam.Tuple.Length > 1 ? lastParam.Tuple : null;
+		}
 
-			if (lastParam.Type == DataType.Tuple && lastParam.Tuple.Length > 1)
-			{
-				List<DynValue> values = new List<DynValue>();
+		/// <summary>
+		/// The argument list of the CLR function <paramref name="frame"/> runs.
+		/// </summary>
+		private IList<DynValue> CreateArgsListForClrCall(CallStackItem frame, int numargs)
+		{
+			DynValue[] expanded = ExpandedLastArgument(numargs, 0);
+			if (expanded == null)
+				return frame.StackSlice(m_ValueStack, m_ValueStack.Count - numargs, numargs);
 
-				for (int idx = 0; idx < numargs - 1; idx++)
-					values.Add(m_ValueStack.Peek(numargs - idx - 1 + offsFromTop));
-
-				for (int idx = 0; idx < lastParam.Tuple.Length; idx++)
-					values.Add(lastParam.Tuple[idx]);
-
-				return values;
-			}
-			else
-			{
-				return new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - numargs - offsFromTop, numargs, false);
-			}
+			DynValue[] values = new DynValue[numargs - 1 + expanded.Length];
+			for (int idx = 0; idx < numargs - 1; idx++)
+				values[idx] = m_ValueStack.Peek(numargs - idx - 1);
+			Array.Copy(expanded, 0, values, numargs - 1, expanded.Length);
+			return values;
 		}
 
 
 		private void ExecArgs(Instruction I)
 		{
 			int numargs = (int)m_ValueStack.Peek(0).Number;
+			CallStackItem frame = m_ExecutionStack.Peek();
 
-			// unpacks last tuple arguments to simplify a lot of code down under
-			var argsList = CreateArgsListForFunctionCall(numargs, 1);
+			// Sadk.Lua fork: the arguments straight from the stack into the locals, without a list of them and without a
+			// copy of each. The last argument's values follow the others when it is a call with several results.
+			DynValue[] expanded = ExpandedLastArgument(numargs, 1);
+			int single = expanded == null ? numargs : numargs - 1;
+			int count = expanded == null ? numargs : single + expanded.Length;
 
 			for (int i = 0; i < I.SymbolList.Length; i++)
 			{
-				if (i >= argsList.Count)
+				if (i >= count)
 				{
-					this.AssignLocal(I.SymbolList[i], DynValue.NewNil());
+					frame.SetLocal(I.SymbolList[i].i_Index, DynValue.Nil);
 				}
 				else if ((i == I.SymbolList.Length - 1) && (I.SymbolList[i].i_Name == WellKnownSymbols.VARARGS))
 				{
-					int len = argsList.Count - i;
-					DynValue[] varargs = new DynValue[len];
+					DynValue[] varargs = new DynValue[count - i];
 
-					for (int ii = 0; ii < len; ii++, i++)
-					{
-						varargs[ii] = argsList[i].ToScalar().CloneAsWritable();
-					}
+					for (int ii = 0; ii < varargs.Length; ii++)
+						varargs[ii] = Argument(i + ii, numargs, single, expanded);
 
-					this.AssignLocal(I.SymbolList[I.SymbolList.Length - 1], DynValue.NewTuple(Internal_AdjustTuple(varargs)));
+					frame.SetLocal(I.SymbolList[i].i_Index, DynValue.NewTuple(varargs));
 				}
 				else
 				{
-					this.AssignLocal(I.SymbolList[i], argsList[i].ToScalar().CloneAsWritable());
+					frame.SetLocal(I.SymbolList[i].i_Index, Argument(i, numargs, single, expanded));
 				}
 			}
+		}
+
+		/// <summary>
+		/// Argument <paramref name="index"/> of the call whose argument count is on top of the stack.
+		/// </summary>
+		private DynValue Argument(int index, int numargs, int single, DynValue[] expanded)
+		{
+			return (index < single ? m_ValueStack.Peek(numargs - index) : expanded[index - single]).ToScalar();
 		}
 
 
@@ -716,28 +758,26 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 			if (fn.Type == DataType.ClrFunction)
 			{
-				//IList<DynValue> args = new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - argsCount, argsCount, false);
-				IList<DynValue> args = CreateArgsListForFunctionCall(argsCount, 0);
-				// we expand tuples before callbacks
-				// args = DynValue.ExpandArgumentsToList(args);
 				// Sadk.Lua fork: instructionPtr is the return address; the calling instruction is the one before it
 				// (as FillDebugData has it). Upstream took the next instruction's location, so CLR functions saw the
 				// line after the call, or none, as their CallingLocation.
 				SourceRef sref = GetCurrentSourceRef(instructionPtr - 1);
 
-				m_ExecutionStack.Push(new CallStackItem()
-				{
-					ClrFunction = fn.Callback,
-					ReturnAddress = instructionPtr,
-					CallingSourceRef = sref,
-					BasePointer = -1,
-					ErrorHandler = handler,
-					Continuation = continuation,
-					ErrorHandlerBeforeUnwind = unwindHandler,
-					Flags = flags,
-				});
+				CallStackItem frame = m_ExecutionStack.Push();
+				frame.ClrFunction = fn.Callback;
+				frame.ReturnAddress = instructionPtr;
+				frame.CallingSourceRef = sref;
+				frame.BasePointer = -1;
+				frame.ErrorHandler = handler;
+				frame.Continuation = continuation;
+				frame.ErrorHandlerBeforeUnwind = unwindHandler;
+				frame.Flags = flags;
 
-				var ret = fn.Callback.Invoke(new ScriptExecutionContext(this, fn.Callback, sref), args, isMethodCall: thisCall);
+				// Sadk.Lua fork: the context and the argument list are the frame's, valid during the call (FORK.md 8)
+				ScriptExecutionContext context = frame.ClrContext(this, fn.Callback, sref);
+				IList<DynValue> args = CreateArgsListForClrCall(frame, argsCount);
+				bool methodCall = CallbackFunction.IsMethodCall(context, args, thisCall);
+				var ret = fn.Callback.ClrCallback(context, frame.ClrArguments(args, methodCall));
 				m_ValueStack.RemoveLast(argsCount + 1);
 				m_ValueStack.Push(ret);
 
@@ -748,18 +788,16 @@ namespace MoonSharp.Interpreter.Execution.VM
 			else if (fn.Type == DataType.Function)
 			{
 				m_ValueStack.Push(DynValue.NewNumber(argsCount));
-				m_ExecutionStack.Push(new CallStackItem()
-				{
-					BasePointer = m_ValueStack.Count,
-					ReturnAddress = instructionPtr,
-					Debug_EntryPoint = fn.Function.EntryPointByteCodeLocation,
-					CallingSourceRef = GetCurrentSourceRef(instructionPtr),
-					ClosureScope = fn.Function.ClosureContext,
-					ErrorHandler = handler,
-					Continuation = continuation,
-					ErrorHandlerBeforeUnwind = unwindHandler,
-					Flags = flags,
-				});
+				CallStackItem frame = m_ExecutionStack.Push();
+				frame.BasePointer = m_ValueStack.Count;
+				frame.ReturnAddress = instructionPtr;
+				frame.Debug_EntryPoint = fn.Function.EntryPointByteCodeLocation;
+				frame.CallingSourceRef = GetCurrentSourceRef(instructionPtr);
+				frame.ClosureScope = fn.Function.ClosureContext;
+				frame.ErrorHandler = handler;
+				frame.Continuation = continuation;
+				frame.ErrorHandlerBeforeUnwind = unwindHandler;
+				frame.Flags = flags;
 				return fn.Function.EntryPointByteCodeLocation;
 			}
 
@@ -809,13 +847,15 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 		private int ExecRet(Instruction i)
 		{
-			CallStackItem csi;
+			// Sadk.Lua fork: read from the popped frame at once; a tail call uses the frame again
+			CallbackFunction continuation;
 			int retpoint = 0;
 
 			if (i.NumVal == 0)
 			{
-				csi = PopToBasePointer();
+				CallStackItem csi = PopToBasePointer();
 				retpoint = csi.ReturnAddress;
+				continuation = csi.Continuation;
 				var argscnt = (int)(m_ValueStack.Pop().Number);
 				m_ValueStack.RemoveLast(argscnt + 1);
 				m_ValueStack.Push(DynValue.Void);
@@ -823,8 +863,9 @@ namespace MoonSharp.Interpreter.Execution.VM
 			else if (i.NumVal == 1)
 			{
 				var retval = m_ValueStack.Pop();
-				csi = PopToBasePointer();
+				CallStackItem csi = PopToBasePointer();
 				retpoint = csi.ReturnAddress;
+				continuation = csi.Continuation;
 				var argscnt = (int)(m_ValueStack.Pop().Number);
 				m_ValueStack.RemoveLast(argscnt + 1);
 				m_ValueStack.Push(retval);
@@ -835,8 +876,8 @@ namespace MoonSharp.Interpreter.Execution.VM
 				throw new InternalErrorException("RET supports only 0 and 1 ret val scenarios");
 			}
 
-			if (csi.Continuation != null)
-				m_ValueStack.Push(csi.Continuation.Invoke(new ScriptExecutionContext(this, csi.Continuation, i.SourceCodeRef),
+			if (continuation != null)
+				m_ValueStack.Push(continuation.Invoke(new ScriptExecutionContext(this, continuation, i.SourceCodeRef),
 					new DynValue[1] { m_ValueStack.Pop() }));
 
 			return retpoint;
@@ -1054,7 +1095,8 @@ namespace MoonSharp.Interpreter.Execution.VM
 			DynValue l = m_ValueStack.Pop().ToScalar();
 
 			// first we do a brute force equals over the references
-			if (object.ReferenceEquals(r, l))
+			// (Sadk.Lua fork: values are shared, so a NaN meets itself here, and it equals nothing)
+			if (object.ReferenceEquals(r, l) && !(r.Type == DataType.Number && double.IsNaN(r.Number)))
 			{
 				m_ValueStack.Push(DynValue.True);
 				return instructionPtr;
@@ -1326,7 +1368,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 						if (!v.IsNil())
 						{
-							m_ValueStack.Push(v.AsReadOnly());
+							m_ValueStack.Push(v);
 							return instructionPtr;
 						}
 					}
@@ -1352,7 +1394,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 						throw ScriptRuntimeException.UserDataMissingField(ud.Descriptor.Name, idx.String);
 					}
 
-					m_ValueStack.Push(v.AsReadOnly());
+					m_ValueStack.Push(v);
 					return instructionPtr;
 				}
 				else

@@ -4,6 +4,7 @@ using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Net;
 using Core.Game.Net.Kernels;
+using Core.Game.Settlers;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -351,5 +352,53 @@ public sealed class StreetKindTests(ITestOutputHelper output)
         Assert.Equal(street.Path, again.Path);
         // without the mod the save's causeway is no kind of the world
         Assert.ThrowsAny<Exception>(() => World.Load(MatchKit.Catalog(), world.Registry!, save));
+    }
+
+    /// <summary>
+    /// A carrier walks his street at the factor of its kind (<see cref="StreetKind.SpeedFactor"/> through
+    /// <c>SettlerSystem.StepSpeedOf</c>): the same street once of the land kind and once of a mod's kind with 1.25, the same
+    /// carrier's steps over it, each 1.25 times as fast on the mod's; his steps before he stands on the street are as they were.
+    /// </summary>
+    [Fact]
+    public void ACarrierWalksHisStreetAtTheFactorOfItsKind()
+    {
+        if (!MatchKit.Available) return;
+        var land = Walk(StreetType.Land);
+        var causeway = Walk((StreetType)4);
+        Assert.Equal(land.Select(s => (s.From, s.To, s.OnStreet)), causeway.Select(s => (s.From, s.To, s.OnStreet)));
+        Assert.Contains(land, s => s.OnStreet);
+        Assert.Contains(land, s => !s.OnStreet);
+        foreach (var (l, c) in land.Zip(causeway))
+            Assert.True(Math.Abs(c.Rate / l.Rate - (l.OnStreet ? 1.25f : 1f)) < 1e-4f, $"{l} / {c}");
+
+        // the steps of the street's carrier from the castle to his place, each with its rate and whether it was asked for on the street
+        static List<(GridCell From, GridCell To, float Rate, bool OnStreet)> Walk(StreetType type)
+        {
+            var map = MatchKit.Map("MP_2P_steinfjord");
+            var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), WithCauseway());
+            var net = world.System<StreetNetSystem>();
+            var planners = world.System<StreetPlannerSystem>();
+            var start = net.FlagsOf(0)[0];
+            var end = HexGrid.Step(start.Cell, 0, 6);
+            Assert.True(world.System<MapSystem>().Query.CanPlaceFlagAt(end, 0));
+            planners[0].BuildStreet(start.Cell, type);
+            planners[0].ExtendTo(end);
+            net.LogicPlaceFlag(0, end);
+            var street = planners.BuildPlannedStreet(0)!;
+            Assert.Equal((type, 7), (street.StreetType, street.Path.Count));
+            var host = MatchKit.Host(world);
+            var steps = new List<(GridCell, GridCell, float, bool)>();
+            Carrier? carrier = null;
+            for (int t = 0; t < 1500; t++)
+            {
+                bool on = carrier is not null && street.ContainsCell(carrier.Cell);
+                host.Step(1);
+                carrier ??= world.System<SettlerSystem>().ById(street.Carrier) as Carrier;
+                if (carrier is not { Movement: { Interpolator.IsMoving: true, FineMode: false } m }) continue;
+                var step = (m.Rough.StepCell, m.Rough.RequestedCell, m.Interpolator.StepRate, on);
+                if (steps.Count == 0 || (steps[^1].Item1, steps[^1].Item2) != (step.StepCell, step.RequestedCell)) steps.Add(step);
+            }
+            return steps;
+        }
     }
 }

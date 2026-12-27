@@ -65,13 +65,14 @@ public sealed class ShipTypeTests
     }
 
     /// <summary>
-    /// The registry with the mod's cog: the base ship's values with a cargo of four, twice the speed, a wait of ten ticks and a
-    /// sinking time of ninety; built by the shipyards of no tribe (it is made by the test).
+    /// The registry with the mod's cog: the base ship's values with a cargo of four, twice the speed, a wait of ten ticks, a
+    /// sinking time of ninety and five ticks from the order to sink to the sinking; built by the shipyards of no tribe (it is made by the test).
     /// </summary>
     static readonly Lazy<Registry?> CogRegistry = new(() => MatchKit.RegistryWith(r =>
     {
         var ship = (ShipConfigDef)r.Get(BaseKinds.Config, BaseKinds.ShipConfigKey).Definition!;
         var cog = new ShipTypeDef { StockLimit = 4, WaitTime = 10, SinkingTime = 90, ConstructTime = ship.ConstructTime, Size = ship.Size };
+        cog.Limits.ScheduledSinkingTicks = 5;
         foreach (var (tribe, speed) in ship.Speed) cog.Speed[tribe] = speed * 2f;
         foreach (var (tribe, building) in ship.ExpeditionBuilding) cog.ExpeditionBuilding[tribe] = building;
         r.Define(BaseKinds.Config, Cog, cog, "fleet");
@@ -139,6 +140,32 @@ public sealed class ShipTypeTests
         for (int i = 0; i < 20 && (a.State != ShipStates.Sinking || b.State != ShipStates.Sinking); i++) Step(world);
         Assert.Equal((ShipStates.Sinking, navy.Config.SinkingTime), (a.State, a.SinkTimerInitial));
         Assert.Equal((ShipStates.Sinking, 90), (b.State, b.SinkTimerInitial));
+    }
+
+    /// <summary>
+    /// The ships' constants of the executable are the ship type's (<c>ShipConfigDef.Limits</c>): the order to sink
+    /// (<c>Ship::ScheduleSinking</c> S 005bb210, 30 still ticks) takes the base ship 30 ticks and the cog its five.
+    /// </summary>
+    [Fact]
+    public void AModsTypeCarriesItsOwnLimits()
+    {
+        if (Open() is not { } o) return;
+        var (world, navy, a, b) = o;
+        // each sails to its anchorage first: the count runs only while the ship lies still
+        bool Anchored(Ship s) => s.Movement.LyingStill && !s.Movement.MarkedTile.IsNone;
+        for (int i = 0; i < 2000 && !(Anchored(a) && Anchored(b)); i++) Step(world);
+        Assert.True(Anchored(a) && Anchored(b));
+        navy.ScheduleSinking(a);
+        navy.ScheduleSinking(b);
+        Assert.Equal((30, 5), (a.StateCountdown, b.StateCountdown));
+        Step(world, 4);
+        Assert.Equal((ShipStates.SinkScheduled, ShipStates.SinkScheduled), (a.State, b.State));
+        Step(world);
+        Assert.Equal((ShipStates.SinkScheduled, ShipStates.Sinking), (a.State, b.State));
+        Step(world, 24);
+        Assert.Equal(ShipStates.SinkScheduled, a.State);
+        Step(world);
+        Assert.Equal(ShipStates.Sinking, a.State);
     }
 
     [Fact]

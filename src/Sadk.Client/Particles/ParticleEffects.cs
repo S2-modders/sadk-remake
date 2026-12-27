@@ -31,9 +31,16 @@ public sealed class ParticleEffect
 /// </summary>
 public sealed class ParticleEffects
 {
-    readonly Dictionary<string, string> files = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// The presentation document's logical path (<see cref="ParticleLooks"/>).
+    /// </summary>
+    public const string DocumentPath = "visuals/particles.xml";
+
+    readonly IReadOnlyDictionary<string, string> files;
     readonly Dictionary<string, ParticleEffect?> loaded = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, Shader?> shaders = new(StringComparer.Ordinal);
+    readonly Dictionary<int, ShaderMaterial?> displayMaterials = new();
+    ParticleLooks? shipped;
     readonly HashSet<string> reported = new(StringComparer.Ordinal);
     readonly RenderContext rc;
     readonly Texture2D? atlas, sphereNormal;
@@ -46,7 +53,7 @@ public sealed class ParticleEffects
     public EffectMovies Movies { get; }
 
     /// <summary>
-    /// What could not be loaded, each once.
+    /// What could not be loaded, each once, in the game's log too.
     /// </summary>
     public List<string> Log { get; } = new();
 
@@ -58,23 +65,62 @@ public sealed class ParticleEffects
     public ParticleEffects(RenderContext rc)
     {
         this.rc = rc;
-        Looks = ParticleLooks.Parse(rc.Document("visuals/particles.xml"));
-        Log.AddRange(Looks.Problems);
+        Looks = ParticleLooks.Parse(rc.Document(DocumentPath));
+        foreach (string problem in Looks.Problems) Report(problem);
         Movies = EffectMovies.Parse(rc.Document(EffectMovies.File));
-        var folder = LogicalPath.Key(Looks.EffectFolder);
-        if (folder.Length > 0)
-            foreach (var e in rc.Vfs.Enumerate(AssetKinds.Effect))
-                if (LogicalPath.Key(LogicalPath.Directory(e.Path)) == folder)
-                    files.TryAdd(LogicalPath.FileName(LogicalPath.WithoutExtension(e.Path)), e.Path);
+        files = FilesIn(rc.Vfs, Looks.EffectFolder);
         if (files.Count == 0) Report($"no effect file in {Looks.EffectFolder}: no particle effect is drawn");
         atlas = rc.Texture(Looks.Atlas);
         sphereNormal = string.IsNullOrEmpty(Looks.SphereNormal) ? null : rc.Texture(Looks.SphereNormal);
     }
 
     /// <summary>
+    /// The effect files of a folder (<see cref="ParticleLooks.EffectFolder"/>) by the names they are started with, whatever the case.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> FilesIn(VirtualFileSystem vfs, string folder)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string key = LogicalPath.Key(folder);
+        if (key.Length > 0)
+            foreach (var e in vfs.Enumerate(AssetKinds.Effect))
+                if (LogicalPath.Key(LogicalPath.Directory(e.Path)) == key)
+                    files.TryAdd(LogicalPath.FileName(LogicalPath.WithoutExtension(e.Path)), e.Path);
+        return files;
+    }
+
+    /// <summary>
     /// The process shader, or null (reported).
     /// </summary>
     public Shader? ProcessShader => Shader(Looks.ProcessShader);
+
+    /// <summary>
+    /// The material of a pass in the display pass (<see cref="DisplayPass"/>), one for all passes with the same shader, or null
+    /// when its particles stay in the 3D scene: the document names no shader for it there, or a mod changed only the shaders of
+    /// the 3D scene (<see cref="DisplayShaders"/>; reported).
+    /// </summary>
+    public ShaderMaterial? DisplayMaterial(int pass)
+    {
+        if (displayMaterials.TryGetValue(pass, out var known)) return known;
+        ShaderMaterial? m = null;
+        shipped ??= ParticleLooks.Parse(DisplayShaders.Shipped(rc.Vfs, DocumentPath));
+        var why = Looks.WhyInScene(pass, shipped, rc.Vfs);
+        if (atlas is not null && why is null && Shader(Looks.DisplayShader(pass)!) is { } shader)
+        {
+            foreach (var other in displayMaterials.Values)
+                if (other?.Shader == shader) m = other;
+            if (m is null)
+            {
+                m = new ShaderMaterial { Shader = shader };
+                m.SetShaderParameter("atlas", atlas);
+                if (sphereNormal is not null) m.SetShaderParameter("sphere_normal", sphereNormal);
+            }
+        }
+        else if (why is { Length: > 0 })
+            Report($"particles of pass {pass} are drawn in the 3D scene, without the original's blending: {why} "
+                   + "(<Pass display> in visuals/particles.xml names the shader of the display pass)");
+        displayMaterials[pass] = m;
+        return m;
+    }
 
     /// <summary>
     /// An effect by name, or null (reported once) when the folder has no such file or it does not load.
@@ -103,8 +149,7 @@ public sealed class ParticleEffects
         // the particles come after the whole map and the build overlay (RenderPostFxAndOverlay S 00680a00, DrawOrder)
         var m = new ShaderMaterial { Shader = shader, ResourceName = name, RenderPriority = DrawOrder.Particles };
         m.SetShaderParameter("atlas", atlas);
-        m.SetShaderParameter("atlas_raw", atlas);
-        m.SetShaderParameter("sphere_normal", sphereNormal ?? atlas);
+        if (sphereNormal is not null) m.SetShaderParameter("sphere_normal", sphereNormal);
         m.SetShaderParameter("tex_min", new Vector2(def.TexMin.X, def.TexMin.Y));
         m.SetShaderParameter("tex_max", new Vector2(def.TexMax.X, def.TexMax.Y));
         m.SetShaderParameter("num_frames", Math.Max(1, def.NumFrames));
@@ -120,7 +165,7 @@ public sealed class ParticleEffects
         return new ParticleEffect { Name = spelled, Definition = def, Setup = setup, Quad = quad };
     }
 
-    Shader? Shader(string path)
+    internal Shader? Shader(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
         if (shaders.TryGetValue(path, out var s)) return s;
@@ -132,6 +177,8 @@ public sealed class ParticleEffects
 
     void Report(string line)
     {
-        if (reported.Add(line)) Log.Add(line);
+        if (!reported.Add(line)) return;
+        Log.Add(line);
+        rc.LogProblems(line);
     }
 }

@@ -251,17 +251,46 @@ public sealed partial class ChatPanel : Control, IUiWidget
     public void AddText(int channel, int sender, string text, Color colour)
     {
         if (channel == 0) return;
+        // the theme's fonts, which the wrap measures, are there once the panel is in the tree
+        if (!IsInsideTree())
+        {
+            early.Add((channel, sender, text, colour));
+            return;
+        }
         foreach (var c in channels)
             if (channel == ChatRules.AllChannels || (channel == ChatRules.ActiveChannel ? c.Id == activeChannel : c.Id == channel))
                 c.Log.AddText(sender, text, colour, Advance, outputWidth, ChatRules.MaxLines);
         DrawLog();
     }
 
+    // the lines added before the panel was in the tree
+    readonly List<(int Channel, int Sender, string Text, Color Colour)> early = new();
+
+    public override void _Ready()
+    {
+        foreach (var (channel, sender, text, colour) in early) AddText(channel, sender, text, colour);
+        early.Clear();
+    }
+
+    /// <summary>
+    /// Empties the active channel's log (<c>ChatSystem::ClearChannel</c> S 004ad910).
+    /// </summary>
+    public void Clear()
+    {
+        early.Clear();
+        ActiveLog?.Clear();
+    }
+
+    // BitmapFont::GetCharAdvance S 004e2660: the glyph's advance plus the font's spacing (which GetCharSize leaves out)
     int Advance(char c)
     {
         var font = probe.GetThemeFont(FontName);
         int size = probe.GetThemeFontSize(FontSizeName);
-        return font is null ? 0 : (int)MathF.Round(font.GetCharSize(c, size).X);
+        if (font is null) return 0;
+        float w = font.GetCharSize(c, size).X;
+        for (var f = font; f is FontVariation v; f = v.BaseFont)
+            w += v.GetSpacing(TextServer.SpacingType.Glyph) + (c == ' ' ? v.GetSpacing(TextServer.SpacingType.Space) : 0);
+        return (int)MathF.Round(w);
     }
 
     int LineHeight()
@@ -378,13 +407,15 @@ public sealed partial class ChatPanel : Control, IUiWidget
         sliderMoved = false;
     }
 
-    // Deployment::SetHeight: the panel's height, its bottom edge kept (aligned at the bottom), its members placed again
+    // Deployment::SetHeight: the panel's height, the edge it is aligned at kept (the match's chat stands at the bottom, a room's at the
+    // top), its members placed again
     void SetHeight(float height)
     {
         if (Mathf.IsEqualApprox(Size.Y, height)) return;
-        float bottom = OffsetBottom;
-        OffsetTop = bottom - height;
-        OffsetBottom = bottom;
+        float top = OffsetTop, bottom = OffsetBottom;
+        bool atTop = element.DeploymentAttr("aligny") is null or "top";
+        OffsetTop = atTop ? top : bottom - height;
+        OffsetBottom = atTop ? top + height : bottom;
         if (!Mathf.IsEqualApprox(Size.Y, height)) Size = new Vector2(Size.X, height);
         Place(Input, element.Child("ChatInput"));
         Place(Scrollbar, element.Child("ChatScrollbar"));

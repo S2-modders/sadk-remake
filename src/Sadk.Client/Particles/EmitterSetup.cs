@@ -6,10 +6,9 @@ namespace Core.Game.Rendering.Particles;
 /// <summary>
 /// How one effect definition (<c>.pfx</c>, sadk-resurrected docs/sim/particles.md §3.1) becomes a Godot particle system
 /// (docs/remake/renderer.md §16), without Godot: the pool, the particles drawn, the pass, the vertex builder's switches,
-/// the bounds every particle stays in and how long a one-shot lasts. The particles themselves are the original's closed
-/// form (§3.4 – §3.7), evaluated per frame by the process shader from the emitter's start time; nothing is integrated, so
-/// an emitter Godot does not process while it is out of view shows the right state when it comes back (§3.5, last
-/// point).
+/// the bounds every particle stays in and how long a one-shot lasts. The particles themselves follow the original's update (§3.4 – §3.7), in <see cref="ParticleBodies"/> or in the process
+/// shader; nothing is integrated, so an emitter that is not updated while it is out of view shows the right state when it comes
+/// back (§3.5, last point).
 /// </summary>
 /// <param name="Pool">the file's <c>particleCount</c>: the indices of the stagger <c>(n + 1) · spawn</c> (§3.4)</param>
 /// <param name="Amount">the particles drawn: the pool, or every <c>Pool / Amount</c>-th of it at a lower detail or
@@ -72,72 +71,31 @@ public sealed record EmitterSetup(int Pool, int Amount, int Pass, bool Billboard
 }
 
 /// <summary>
-/// The remake's bound on the particle cost (renderer.md §16, principle 14; the original has none): at most so many live
-/// emitters of one effect and so many particles in all; a start beyond either is refused and counted. The values are
-/// core.game's <c>visuals/particles.xml</c> per detail level, the remake's own design values.
+/// The remake's bound on the particle cost of a detail level (renderer.md §16; the original has none): at most so many particles
+/// of the emitters in the camera's view, the nearest first. An effect is always started and runs on: one that is left out shows as
+/// soon as the view has room for it. Emitters out of view cost a frustum test and are not counted. The values are core.game's
+/// <c>visuals/particles.xml</c> per detail level, the remake's own; the faithful level has no bound.
 /// </summary>
 public sealed class EmitterBudget
 {
-    readonly Dictionary<string, int> perEffect = new(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
-    /// Live emitters allowed per effect (0 = none).
-    /// </summary>
-    public int EmittersPerEffect { get; set; } = int.MaxValue;
-
-    /// <summary>
-    /// Live particles allowed in all.
+    /// The particles in view shown at most; <see cref="int.MaxValue"/>: no bound.
     /// </summary>
     public int Particles { get; set; } = int.MaxValue;
 
     /// <summary>
-    /// The particles of the live emitters.
+    /// Whether there is a bound.
     /// </summary>
-    public int ParticlesInUse { get; private set; }
+    public bool Bounded => Particles != int.MaxValue;
 
     /// <summary>
-    /// The live emitters.
+    /// The emitters in view the last frame left out.
     /// </summary>
-    public int Emitters { get; private set; }
+    public int LeftOut { get; internal set; }
 
     /// <summary>
-    /// Starts refused since the budget was made.
+    /// Whether an emitter of <paramref name="own"/> particles shows, <paramref name="upTo"/> being the particles of the emitters in
+    /// view from the nearest up to and including it. The nearest of all shows however many particles it has.
     /// </summary>
-    public int Refused { get; private set; }
-
-    /// <summary>
-    /// The live emitters of one effect.
-    /// </summary>
-    public int Of(string effect) => perEffect.GetValueOrDefault(effect);
-
-    /// <summary>
-    /// Takes room for an emitter of <paramref name="amount"/> particles; false when the effect or the total is full, counted
-    /// in <see cref="Refused"/> unless <paramref name="counted"/> is false (a parked emitter that waits for room to show
-    /// again asks every frame).
-    /// </summary>
-    public bool TryTake(string effect, int amount, bool counted = true)
-    {
-        if (Of(effect) >= EmittersPerEffect || (long)ParticlesInUse + amount > Particles)
-        {
-            if (counted) Refused++;
-            return false;
-        }
-        perEffect[effect] = Of(effect) + 1;
-        ParticlesInUse += amount;
-        Emitters++;
-        return true;
-    }
-
-    /// <summary>
-    /// Gives an emitter's room back.
-    /// </summary>
-    public void Release(string effect, int amount)
-    {
-        int n = Of(effect);
-        if (n <= 0) return;
-        if (n == 1) perEffect.Remove(effect);
-        else perEffect[effect] = n - 1;
-        ParticlesInUse = Math.Max(0, ParticlesInUse - amount);
-        Emitters = Math.Max(0, Emitters - 1);
-    }
+    public bool Shows(int upTo, int own) => upTo <= Particles || upTo == own;
 }

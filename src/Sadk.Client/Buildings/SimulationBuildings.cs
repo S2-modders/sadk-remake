@@ -10,7 +10,7 @@ namespace Core.Game.Rendering.Buildings;
 /// <see cref="ConstructionChanged"/>, <see cref="BuildingCompleted"/>, <see cref="HitpointsChanged"/> (the fires), the ruins'
 /// <see cref="RemainsAdded"/> and <see cref="EntityRemoved"/>, and an
 /// upgrade's <see cref="UpgradeStarted"/>, <see cref="UpgradeChanged"/>, <see cref="UpgradeCancelled"/>, and the military flag
-/// and a catapult's running shot from <see cref="BuildingRenderInputsChanged"/>), with the owners' colour indices from
+/// and a catapult's running shot from <see cref="BuildingRenderInputsChanged"/>, its aim from <see cref="CatapultChanged"/>), with the owners' colour indices from
 /// <see cref="PlayerAdded"/>. It reads nothing of the world (docs/remake/sim-boundary.md §4.4). It keeps the buildings it has seen, so a layer that connects later gets them all. An upgrade's
 /// completion is the building's removal (<see cref="BuildingExit.Vanish"/>) and its addition as the target type in the same
 /// tick. It keeps each building's render inputs as the records last said them: the match's <see cref="IBuildingInputs"/>.
@@ -26,6 +26,7 @@ public sealed class SimulationBuildings : IBuildingSource, IBuildingInputs
     readonly Dictionary<long, Sadk.Engine.Content.BuildingDef> flagged = new();
     // the catapults (bp_setCatapult: the renderer makes them CatapultBuildings, BuildingRenderer::AddBuilding S 006a2bf0)
     readonly HashSet<long> catapults = new();
+    static readonly Core.Game.Military.CatapultState NewCatapult = new();
     readonly List<long> order = new();
     readonly int[] colourIndex = Enumerable.Range(0, 8).ToArray();
     readonly Func<int, Color> palette;
@@ -66,10 +67,13 @@ public sealed class SimulationBuildings : IBuildingSource, IBuildingInputs
                     state = state with { Flag = BuildingFlags.FlagOf(def, BuildingRenderInputs.None) };
                 }
                 else flagged.Remove(a.Id.Value);
+                bool catapult = a.Type?.Definition is Sadk.Engine.Content.BuildingDef { Military.Catapult: true };
+                // a new catapult's directions (NVillage::Catapult::ctor S 00567640), until it announces its own
+                if (catapult) state = state with { Catapult = new CatapultChanged(a.Id, NewCatapult.Direction, NewCatapult.PendingDirection, NewCatapult.Aim) };
                 var spawn = new BuildingSpawn(a.Id.Value, a.Type?.Key ?? "", a.Tribe?.Key ?? "", a.Owner, colour, new Cell(a.Cell.X, a.Cell.Y), state);
                 if (!current.ContainsKey(a.Id.Value)) order.Add(a.Id.Value);
                 current[a.Id.Value] = (spawn, state);
-                if (a.Type?.Definition is Sadk.Engine.Content.BuildingDef { Military.Catapult: true }) catapults.Add(a.Id.Value);
+                if (catapult) catapults.Add(a.Id.Value);
                 else catapults.Remove(a.Id.Value);
                 sink?.Add(spawn);
                 break;
@@ -106,7 +110,10 @@ public sealed class SimulationBuildings : IBuildingSource, IBuildingInputs
             {
                 // an upgrade's construction completes the same way: the building keeps the upgrade until its type changes
                 var state = b.State.Upgrade is null
-                    ? BuildingState.Finished with { Health = b.State.Health, Flag = b.State.Flag, CatapultFiring = b.State.CatapultFiring }
+                    ? BuildingState.Finished with
+                    {
+                        Health = b.State.Health, Flag = b.State.Flag, CatapultFiring = b.State.CatapultFiring, Catapult = b.State.Catapult,
+                    }
                     : b.State with { Frame = 1, Build = 1 };
                 current[c.Id.Value] = (b.Spawn, state);
                 sink?.Update(c.Id.Value, state);
@@ -135,6 +142,13 @@ public sealed class SimulationBuildings : IBuildingSource, IBuildingInputs
                 var state = b.State with { Flag = flag, CatapultFiring = firing };
                 current[id] = (b.Spawn, state);
                 sink?.Update(id, state);
+                break;
+            }
+            case CatapultChanged c when current.TryGetValue(c.Building.Value, out var b) && c != b.State.Catapult:
+            {
+                var state = b.State with { Catapult = c };
+                current[c.Building.Value] = (b.Spawn, state);
+                sink?.Update(c.Building.Value, state);
                 break;
             }
             case UpgradeStarted u when current.TryGetValue(u.Id.Value, out var b):

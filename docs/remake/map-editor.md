@@ -196,7 +196,10 @@ one setting of the user's profile (`core.mapeditor.tools`, a `key=value` line ea
 every two seconds and when it closes, and writes only when something changed. One mechanism keeps them all: an option is kept by
 naming it with a getter and a setter in the open editor's `ToolMemory` (`EditorContext.Memory.Keep`), which gives it its stored
 value at once, so a mod keeps its own modes' options the same way (in an `EditorHook` of `MapEditorParts.Hooks`). A test play's way back restores
-the overlays as they were left. [implemented: `ToolMemory`, `EditorSettings.KeepTools`]
+the overlays as they were left. [implemented: `ToolMemory`, `EditorSettings.KeepTools`] In code a
+mode's choices are the open editor's: `EditorContext.Tools` and `.Objects` (shared), `.Choices` (`ModeChoices`: Fill's, Copy's,
+Rotate's, Cliff mode's and Brushes' own) and `.Generators` (the Generate menu's settings, which go from one map to the next while
+the game runs). The numbers a mod may set for an open editor stand there too (`.GhostTint`, `.MaxSeam`, `.GeneratePreviewSide`, …).
 
 ## 3. Menus [draft]
 
@@ -314,7 +317,7 @@ a dialog has the keyboard, unless one of its fields takes the key (a text field'
 | Logical grid | the grid of everything the cells carry: ground patterns (textures), resources, deposits, buildings, … |
 | Detailed grid | the grid of the heights and the doodads |
 | Deposits, Doodads, Blocking doodads, Caves, Animals | these objects on the map (to see the ground under them); doodads by whether they block, as the object list's sections |
-| Ghost object (add mode) | the object about to be placed, at the cursor, a little lighter (tinted light grey) [TODO: the switch is in the View menu, but Add draws no ghost yet] |
+| Ghost object (add mode) | the object about to be placed, at the cursor, a little lighter (tinted light grey), red where it may not stand (§4.3) [implemented: `GhostObject`] |
 | Fog | the map's fog (`world/environment.xml`) |
 
 Several overlays have an original counterpart in the original's editor overlay and info map (map-editor-devtools.md
@@ -348,6 +351,16 @@ is drawn from the finer vertex grid, so the ground between the points could rise
 shader (`shaders/mapeditor/marks.gdshader` of `core.mapeditor`) pulls every vertex one world unit towards the eye along its
 line of sight, the same pixel nearer in depth, so the ground no longer cuts them (the maintainer's tester, 2026-12-11)
 [implemented: `GroundMarks.Material`, `OverlayLook`].
+
+Marks, building icons and labels are drawn on the finished picture, over the lava's and the highland's fog sheets
+(renderer.md §16.2; the original draws its editor overlay after the map objects, S 00680a00): the marks by
+`shaders/mapeditor/marks_display*.gdshader` with the same pull (`GroundMarks.DisplayMaterial`, `DisplayMeshInstance`), the labels
+by one canvas layer per viewport (`MarkLabels`), through the hills as before. The pass mixes display values, the 3D scene light, in which
+the marks' colours were chosen: they are converted to look as they do there (`DisplayMesh.AsInTheScene`). Overlays that lie over one
+another are drawn in the order of their list (`MapEditorParts.Overlays`: the View menu's, then the Map data window's), the modes' marks
+over them. With the
+Compatibility renderer they stay in the 3D scene, as a mark does that a mod draws with `GroundMarks.Material`: a fog sheet in front of
+such a mark covers it. [implemented]
 
 **The camera** turns, tilts, pans and zooms freely (the engine's `OrbitCamera`); its tilt flattens as it comes near the ground,
 as a match's camera does with its zoom: no steeper than the original's tilt by zoom at the eye's distance (about 39° at the
@@ -442,7 +455,7 @@ Render map runs the same render with the user's settings:
   into the image too.
 
 [implemented: the render (`MapPicture`, the overview camera of the match's minimap over the map's width and height in the
-map's light), the dialog with resolution, file and overlays, the settings kept between runs; [TODO] the tiles above what
+map's light; the overlays' marks, icons and labels through the display pass, renderer.md §16.2, without the map's fog), the dialog with resolution, file and overlays, the settings kept between runs; [TODO] the tiles above what
 one image holds]
 
 ### 3.2 Apply heightmap
@@ -746,8 +759,29 @@ way, and an object with a direction of its own (§3.7, "Directions") is turned t
 part without one (a tree, a stone, a fingerpost: the renderer turns it by a number drawn in the order of creation) is first given
 the direction it is drawn with, in the mirror's undo step, so its copies are mirrored from the way it stands and the part and its
 copies still match when the map is opened again (the maintainer's tester, 2026-12-22: copies turned at random, fingerposts not
-turned) [implemented: `MirrorApply.KeepStanding`]. In the Original format, which keeps no directions, the copies keep the turn
-the renderer draws for them. An animal stands at heading 0 until its first step and is not given one.
+turned) [implemented: `MirrorApply.KeepStanding`]. An animal stands at heading 0 until its first step and is not given one.
+
+**Models with a front.** What a mirror turns over is the way a model faces, and most models do not face direction 0: at yaw 0 the
+arm of the fingerpost "E" points to 79.5° and the other seven follow in steps of 45° [measured on the converted meshes]. A copy
+therefore takes the front of its model along: a direction `d` becomes `−2 · front − d` plus the mirror's own turn, so a post that
+points east points west in a copy turned over from left to right, and a wreck, an anchor or a cave's opening lies across too
+[implemented: `DirectionTurn.Of(direction, front)`, `CopyPaste.Turned`; `ModelFrontTests`].
+
+- **The front comes from the mesh** (`ModelFront`): seen from above, the axis through the model's origin across which the model,
+  turned over, covers itself best (its surface by angle, distance and height), and of the axis' two ends the one with more of the
+  surface. No table names a model, so a mod's models have theirs too. A model without a clear axis (a round tree) gets the best of
+  many alike; the ragged wreck `LO_Wreck01` covers 37 % of itself. An animal faces its direction (front 0).
+- **What no mesh tells is data**: `<Front kind="doodad" key="…" degrees="…"/>` in `mapeditor/objects.xml` (a mod's file adds its own).
+  The two ducks have one, 90°: their shader lets them swim in a circle whose centre lies 4.5 beside their place (`duck_shader.fx`),
+  so a copy's circle lies on the mirrored side, on the mirrored water; it swims the same way round there, which no turn changes.
+- **A type that always stands one way** (its element names no `rot` range: the fingerposts, wrecks, ducks, the anchor, the caves)
+  has that as its direction, so Copy's flips and Rotate (§4.3) turn it as Mirror does, though the map gives it none. An object of a
+  type the renderer turns at random has no direction to turn there, and its copy is turned at random as ever.
+- **In the Original format**, which keeps no directions, an object is turned by its type where it has a **family**: types that are
+  one thing facing different ways, `<Family kind="doodad"><Type key="…"/>…</Family>` in `mapeditor/objects.xml` (the eight
+  fingerposts; a mod's file adds its own). The copy is the type of the family that faces most nearly the new way, by the types'
+  fronts less what they all lie beside the family's even steps (the posts' 10°): turned over, E and W change places, NE and NW, SE
+  and SW. Every other object of such a map stands as the renderer turns it [implemented: `ModelFronts.Facing`].
 
 **Players**: a table names, for every start position in the original part, the player who owns it and its copy in each copied
 part. It is filled in by the start positions' numbers (player 1's quarter gives players 2, 3 and 4 in the copies) and can be
@@ -1021,9 +1055,10 @@ S 006ce2c0). A map in the Remake format may give such an object a direction of i
   goes when the object goes (a felled tree, a mined stone's next stage). An animal has it where it stands at the start, until its
   first step. An object without one takes no room in the map and is drawn as ever, and so is every object beside a turned one.
 - **Setting one**: "Turn object" here, or Shift + wheel over an object in Add (§4.3). Copy, Rotate, Mirror and Swap take it
-  along (turned with the part, mirrored with it), Resize keeps it; each is undone with its edit. The status bar's Objects field
-  shows it.
-- **In the Original format** there is none: Set format says how many objects lose theirs, and nothing turns an object.
+  along (turned with the part, mirrored with it about the model's front, §3.4), Resize keeps it; each is undone with its edit.
+  The status bar's Objects field shows it.
+- **In the Original format** there is none: Set format says how many objects lose theirs, and an object is turned by its type
+  alone, where that has a family (§3.4).
 
 **The water surface** lies half a unit below the map's water level `W`: a place is water where its height is below `W`
 (grid bit 0x4, `RefreshBit2FromElevation` S 0067b390, map-resources.md §3.3 [known]), so the lowest land is `W` and the
@@ -1225,7 +1260,7 @@ click does).
   element (its mesh, its shaders and the globals they read) and the character layer's an animal standing in its first clip,
   through an orthographic camera at the game's slant, so the shaders take the map's own light without its local zones and the
   overview's switches (no fog, nothing hidden by the fog of war); each is fitted into a cell of 64 pixels
-  (`PictureFraming`). Up to 16 are drawn in one render, one render every second frame at most, read back the frame after,
+  (`PictureFraming`); a fog sheet, which adds light and covers nothing, takes the light's strength as its alpha. Up to 16 are drawn in one render, one render every second frame at most, read back the frame after,
   and only for the rows in view and a little beyond (`ObjectPictures.Want`), so a long list costs a little per frame and
   never stalls; a row shows its empty picture until then. A row shows an object's picture at 40 pixels, its tooltip at its
   full size with the whole name and the id. A drawn picture is kept in the user folder (`cache/mapeditor/pictures/`: a PNG
@@ -1348,6 +1383,19 @@ editor is the dialog `core.mapeditor.brusheditor` (`Core.MapEditor.Brushes.Brush
 - **Shift + wheel** turns the object under the cursor (a deposit, doodad, animal or cave; §3.7, "Directions") by 15° a notch, up
   clockwise; the turns of one object until Shift is let go, or the wheel rests for a moment, are one undo step (`ObjectTurner`). An object without a
   direction starts from the way it stands. The wheel alone zooms and Ctrl + wheel sets the radius, as everywhere.
+- **The ghost object** (View, Ghost object; `Core.MapEditor.Objects.GhostObject`): the model a click would place stands at the
+  cursor, where, how turned and how large the next object will: the renderer's next four draws (its turn and its three scales,
+  `MapObjLayer::AddInstance` S 0068dd40) and the world's next one (which of six vertices a deposit is drawn at, `Deposit::ctor_AtCell`
+  S 005432d0) are looked at and not taken (`ObjectLayer.NextAt`, `MapEditing.NextDepositVertex`) [implemented; `GhostTests`]. It is
+  tinted light grey where the object may stand and red where it may not, as `ObjectSection.Fits` says by the rule `Place` then
+  follows (`EditorContext.GhostTint`, `.GhostRefusedTint`). With a radius it is still one object, the one at the cursor, turned as
+  the first one placed will be. Every section whose objects have a model has one (`ObjectSection.Ghost`): deposits, doodads, caves
+  and spawn points, animals, chests (the game config's chest), ships (the chosen player's, in the player's colour) and buildings
+  (complete, the chosen player's tribe's); textures, ground resources, sounds and named points have none. It is hidden while the
+  right button or Shift is held, over an object of the chosen entry, and for an entry the map's format does not hold. Over a
+  building that would give way only one of the same size at the same cell is shown as fitting; another may still be placed, or
+  refused, by the click.
+- With "allow replacements", an object that may not stand in place of another leaves that one standing.
 - [implemented] `core.mapeditor.add` (`Core.MapEditor.Modes.AddMode`): the original's Add tools, one per mode
   (`HandleToolClick` S 00604dd0, buttons 0 and 1, map-editor-devtools.md §3.4), are the sections' placements over the
   disc of the radius: the cells whose sample vertices it holds, or its vertices for non-blocking doodads, as the tools
@@ -1755,7 +1803,8 @@ out in the Original format) makes one, and the content mod (§4.4) carries it. [
 - **Started from a look**: the type part its solid wrapper includes (not its light part, its pass or a reflection), with its
   relative includes made `vfs://` paths, so it compiles wherever it is written; the light part the wrapper names; the table's
   flags. The base looks' type parts already follow the terrain on the graphics processor: their functions take the layer drawn
-  (`TerrainLayer`) and read its pictures through `terrain_layer_normal_tex`, never the material's uniforms.
+  (`TerrainLayer`) and read its pictures through `terrain_layer_normal_tex`, never the material's uniforms, and return display
+  values (`TERRAIN_SURFACE_DISPLAY`, renderer.md §10.6).
 - **Keep** checks that every pass compiles and writes the look into the content mod (§4.4) as its texture is written: the map saved
   and opened again with it. The look's key comes from its name (unique among the map's textures, looks and sounds):
 

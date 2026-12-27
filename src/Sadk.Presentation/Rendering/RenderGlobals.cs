@@ -77,6 +77,9 @@ public static class RenderGlobals
         // the world's own light without local zones, for the pictures of the whole world (EnvironmentRig.WorldsOwn)
         new("sadk_map_light_color", GlobalType.Vec3, Vector3.Zero),
         new("sadk_map_ambient", GlobalType.Vec3, Vector3.Zero),
+        // the light a level ground gets in the shadow and in the sun, of both (GroundLight)
+        new("sadk_ground_light", GlobalType.Mat4, Projection.Identity),
+        new("sadk_map_ground_light", GlobalType.Mat4, Projection.Identity),
         new("sadk_shadow", GlobalType.Float, 1f),
         new("sadk_light_dir", GlobalType.Vec3, new Vector3(0, -1, 0)),
         new("sadk_pixel_light", GlobalType.Bool, true),
@@ -95,8 +98,11 @@ public static class RenderGlobals
         new("sadk_sun_tex", GlobalType.Sampler2D, default(Variant)),
         new("sadk_moon_tex", GlobalType.Sampler2D, default(Variant)),
         new("sadk_celestial", GlobalType.Vec3, Vector3.Zero),
-        // time: the presentation clock, which stops when the game is paused (shaders read it instead of TIME)
+        // time: the presentation clock, which stops when the game is paused (shaders read it instead of TIME), wrapped at an
+        // hour, and its whole hours
         new("sadk_time", GlobalType.Float, 0f),
+        new("sadk_hours", GlobalType.Float, 0f),
+        new("sadk_sway_time", GlobalType.Float, 0f),
         new("sadk_real_time", GlobalType.Float, 0f),
         // mirror (the planar reflection picture, read by the water and the ice); the minimum depth of the 1 / depth
         // offsets is the remake's own setting (0 = the original)
@@ -107,6 +113,19 @@ public static class RenderGlobals
         // the mirror picture is taller than the screen (MirrorView.GuardBand): the original's offsets, in screen fractions,
         // shrink by that much vertically in its coordinates
         new("sadk_mirror_offset_scale", GlobalType.Vec2, Vector2.One),
+        // the display pass (DisplayPass, shaders/sadk/display.gdshaderinc): the main and the mirror camera's view and projection,
+        // their depth pictures (reversed: 1 near, 0 far) with what a pixel of each holds, the attached views' matrices and depths,
+        // and the tone mapper's exposure
+        new("sadk_display_view", GlobalType.Mat4, Projection.Identity),
+        new("sadk_display_proj", GlobalType.Mat4, Projection.Identity),
+        new("sadk_display_depth", GlobalType.Sampler2D, default(Variant)),
+        new("sadk_display_mirror_view", GlobalType.Mat4, Projection.Identity),
+        new("sadk_display_mirror_proj", GlobalType.Mat4, Projection.Identity),
+        new("sadk_display_mirror_depth", GlobalType.Sampler2D, default(Variant)),
+        new("sadk_display_samples", GlobalType.Vec2, Vector2.Zero),
+        new("sadk_display_views", GlobalType.Sampler2D, default(Variant)),
+        new("sadk_display_views_depth", GlobalType.Sampler2D, default(Variant)),
+        new("sadk_display_exposure", GlobalType.Float, 1f),
         // the world: the mirror plane (EnvironmentRig.MirrorPlaneY; a map's water level), the world's rectangle beyond
         // which lies its border, and the height scale, set by the world-specific renderer when it shows its world
         new("sadk_water_level", GlobalType.Float, 0f),

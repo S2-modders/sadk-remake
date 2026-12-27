@@ -24,8 +24,10 @@ namespace Core.Game.Rendering;
 /// <item><description>A minimap symbol (<c>menu.addMinimapSymbol(kind, x, y)</c> S 005dd990, <c>menu.removeMinimapSymbol</c>
 /// S 005dd9e0; the quest machine's kind 2 at a quest's cell) goes to the HUD minimap's symbol list
 /// (<see cref="Minimap.MinimapSymbols"/>). The list is not saved; the map script adds its symbols again after a load.</description></item>
+/// <item><description>A particle effect (<c>gfx.createParticel</c> S 005aca40) starts at its cell in the shown map
+/// (<see cref="Particles"/>).</description></item>
 /// </list>
-/// [TODO] Not built, and so without a handler: action overrides, the quest-list widgets (<c>ui.*</c>), particles.
+/// [TODO] Not built, and so without a handler: action overrides, the quest-list widgets (<c>ui.*</c>).
 /// <c>menu.showSacrificeEffect</c> is the HUD's (<see cref="Hud.Sacrifices.SacrificeStartedEffect"/>).
 /// </summary>
 [ModApi(Since = "0.4")]
@@ -52,6 +54,18 @@ public sealed class ScriptUiPresenter
     /// The minimap's symbol list the scripts' symbols go to (the HUD's minimap), or null before it is built.
     /// </summary>
     public Func<Minimap.MinimapSymbols?>? MinimapSymbols { get; set; }
+
+    /// <summary>
+    /// The shown map's particle effects (<c>gfx.createParticel</c>), or null before <see cref="Install"/>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Particles.IParticles? Particles { get; set; }
+
+    /// <summary>
+    /// The shown map's geometry, or null before <see cref="Install"/>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public MapGeometry? Geometry { get; set; }
 
     /// <summary>
     /// The local player's slot: the requests of this player and of every player (−1) are handled.
@@ -93,6 +107,8 @@ public sealed class ScriptUiPresenter
     public Action Install(MatchContext c, LoadedMap map)
     {
         tickSeconds = c.TickSeconds;
+        Particles = c.Renderer.Services.Get<Particles.IParticles>();
+        Geometry = c.Geometry;
         var name = map.Script is { } s ? Path.GetFileNameWithoutExtension(s.Name) : Path.GetFileNameWithoutExtension(map.Ref.Path);
         var screen = Cinematics = new CinematicScreen(c, new CutsceneFiles(name, map.ScriptFiles, c.Render.Vfs), name, submit);
         c.View.AddChild(screen);
@@ -102,6 +118,8 @@ public sealed class ScriptUiPresenter
         {
             Cinematics = null;
             Book = null;
+            Particles = null;
+            Geometry = null;
             if (Godot.GodotObject.IsInstanceValid(screen)) screen.QueueFree();
             if (Godot.GodotObject.IsInstanceValid(book)) book.QueueFree();
         };
@@ -215,6 +233,7 @@ public static class ScriptUiHandlers
         to.Register(Registry, "menu.openBookDialog", OpenBookDialog);
         to.Register(Registry, "menu.addPage", AddPage);
         to.Register(Registry, "menu.addPicture", AddPicture);
+        to.Register(Registry, "gfx.createParticel", CreateParticel);
     }
 
     /// <summary>
@@ -284,4 +303,22 @@ public static class ScriptUiHandlers
     /// <c>menu.addPicture</c>: the book's picture.
     /// </summary>
     public static void AddPicture(ScriptUiPresenter ui, ScriptUi r, int tick) => ui.Book?.SetPicture(r.Text(0));
+
+    /// <summary>
+    /// <c>gfx.createParticel</c> S 005aca40 (effect, cell x, cell y, offset x, y, z in the original's axes, whose z is Godot's
+    /// negated): the effect at the cell's centre plus the offset, unturned. Nobody holds the emitter in the original: an effect
+    /// with <c>maxLoops &gt; 0</c> runs out and goes (<c>Stop(false)</c>), an endless one burns to the end of the match. It
+    /// is not saved: a script starts its lasting effects again in <c>onLoaded</c>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public static void CreateParticel(ScriptUiPresenter ui, ScriptUi r, int tick)
+    {
+        if (ui.Particles is not { } particles || ui.Geometry is not { } geometry || r.Text(0) is not { Length: > 0 } effect) return;
+        var cell = new MapPos(r.Int(1), r.Int(2));
+        if (!GridRect.All(geometry.Map.Width, geometry.Map.Height).Contains(cell.X, cell.Y)) return;
+        var at = geometry.CellCenter(cell);
+        for (int i = 3; i < 6; i++)
+            if (i < r.Args.Count) at[i - 3] += i == 5 ? -ScriptUiPresenter.Float(r, i) : ScriptUiPresenter.Float(r, i);
+        particles.Stop(particles.Start(effect, null, at), immediate: false);
+    }
 }

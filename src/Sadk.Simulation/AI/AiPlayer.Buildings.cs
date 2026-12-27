@@ -55,7 +55,7 @@ public sealed partial class AiPlayer
                 b.Productions.Add(p);
                 p.Building = b;
             }
-            if (AiData.HasProduct(d, 0) && (!d.Production.IgnoreGoodCosts || d.Production.WorkingMode == BuildingWorkingMode.Hunting))
+            if (AiData.HasProduct(d, 0) && (!d.Production.IgnoreGoodCosts || Data.TraitsOf(d).Hunting))
                 AddNeedsForInputsOf(b, slot == 0 ? AiData.InputsOf(d) : AiData.InputsOf(Data.Good(good)));
         }
         if (b.IsConsumer)
@@ -78,7 +78,7 @@ public sealed partial class AiPlayer
         if (!AiData.HasProduct(d, 0) && AiData.PlantedGood(d) != -1) b.IsConsumer = true;
         if (d.Military.Casern) b.IsCasern = true;
         if (Data.HasRole(d, AiRoleNames.Sacrifice)) b.IsKind9 = true;
-        if (Data.HasRole(d, AiRoleNames.Mine) && d.Production.WorkingMode == BuildingWorkingMode.Producing) b.IsMine = true;
+        if (Data.HasRole(d, AiRoleNames.Mine) && Data.TraitsOf(d).Producing) b.IsMine = true;
     }
 
     /// <summary>

@@ -21,15 +21,38 @@ public enum GameSelection
     Street = 4,
     Ship = 5,
     ShipRoute = 6,
+    /// <summary>An object of a mod's kind (<see cref="SelectableKinds"/>); which one is <see cref="SelectionTarget.KindName"/>.</summary>
+    [ModApi(Since = "0.5")]
+    Other = 7,
 }
 
 /// <summary>
-/// The selected object: its kind and id.
+/// The selected object: its kind and id. The base game's kinds are the members of <see cref="GameSelection"/>; a mod's
+/// (<see cref="SelectableKinds.Registry"/>) is <see cref="GameSelection.Other"/> with its <see cref="KindName"/>, made by
+/// <see cref="Of"/>.
 /// </summary>
 [ModApi]
 public readonly record struct SelectionTarget(GameSelection Kind, EntityId Id)
 {
+    // a mod's kind; null for the base game's, whose names are the enum's
+    readonly string? own;
+
     public static SelectionTarget None => new(GameSelection.None, EntityId.None);
+
+    /// <summary>
+    /// An object of a kind given by its name in <see cref="SelectableKinds.Registry"/>, the base game's or a mod's.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public static SelectionTarget Of(string kind, EntityId id) =>
+        SelectableKinds.MemberOf(kind) is var member and not GameSelection.None ? new(member, id) : new(kind, id);
+
+    SelectionTarget(string own, EntityId id) : this(GameSelection.Other, id) => this.own = own;
+
+    /// <summary>
+    /// The kind's name in <see cref="SelectableKinds.Registry"/>, null for nothing selected.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public string? KindName => own ?? SelectableKinds.NameOf(Kind);
 
     public bool IsNone => Kind == GameSelection.None;
 }
@@ -103,21 +126,17 @@ public static class SelectionRules
     /// (<paramref name="drawn"/>; every building without it), any owner; the ship the ray hits (<c>PickShipAtMouse</c>
     /// S 00787a30, <c>NNavy::System::FindShipByUnique</c>, any owner); the sea route whose buoy the ray hits
     /// (<c>PickShipRouteAtMouse</c> S 00787b00); the local player's street on the cell when it has both flags
-    /// (<c>NNet::Street::HasBothFlags</c>).
+    /// (<c>NNet::Street::HasBothFlags</c>). Each test is a kind of <see cref="SelectableKinds.Registry"/>
+    /// (<see cref="SelectableKind.Pick"/>), asked in their order with a mod's among them.
     /// </summary>
     public static SelectionTarget Pick(IWorldView world, int local, MapPos cell, WorldHits hits, Func<EntityId, bool>? drawn = null)
     {
         if (world.Map is not { } map || !map.InMap(cell)) return SelectionTarget.None;
-        var flag = map.ObjectAt(cell, EntityKind.Flag);
-        if (flag.IsValid && world.TryGet<IFlagView>(flag, out var f) && f.Owner == local) return new(GameSelection.Flag, flag);
-        if (hits.Building.IsValid) return new(GameSelection.Building, hits.Building);
-        var building = BuildingAtOrAdjacent(world, cell);
-        if (building.IsValid && (drawn?.Invoke(building) ?? true)) return new(GameSelection.Building, building);
-        if (hits.Ship.IsValid && world.TryGet<IShipView>(hits.Ship, out _)) return new(GameSelection.Ship, hits.Ship);
-        if (hits.Route.IsValid && world.TryGet<IShipRouteView>(hits.Route, out _)) return new(GameSelection.ShipRoute, hits.Route);
-        var street = map.ObjectAt(cell, EntityKind.Street);
-        if (street.IsValid && world.View<IStreetNetView>()?.Street(street) is { } s && s.Owner == local)
-            return new(GameSelection.Street, street);
+        foreach (var (name, kind) in SelectableKinds.Now.InOrder)
+        {
+            var pick = new SelectablePick { World = world, Local = local, Cell = cell, Hit = hits.Of(name), Hits = hits, Drawn = drawn };
+            if (kind.Pick(in pick) is { IsValid: true } id) return SelectionTarget.Of(name, id);
+        }
         return SelectionTarget.None;
     }
 
@@ -132,39 +151,26 @@ public static class SelectionRules
     /// (<c>MenuSelection_MakeUniqueFromState</c> S 00615a10), which it changes for a ship: a ship on a route
     /// (<c>Movement +0x80</c> valid) selects the route (<c>Selection::SelectShipRoute</c>); else a ship whose construction names a
     /// building (<c>Construction +0x28</c>, the ship-building site while it is on the slipway) selects that building
-    /// (<c>Selection::SelectBuilding</c>); else the ship stays. Every other target stays.
+    /// (<c>Selection::SelectBuilding</c>); else the ship stays. Every other target stays. The kind's answer
+    /// (<see cref="SelectableKind.Resolve"/>), so a mod's kind may do as the ship's.
     /// </summary>
-    public static SelectionTarget Resolve(IWorldView world, SelectionTarget target)
-    {
-        if (target.Kind != GameSelection.Ship || !world.TryGet<IShipView>(target.Id, out var ship)) return target;
-        if (ship.Route.IsValid) return new(GameSelection.ShipRoute, ship.Route);
-        if (ship.Shipyard.IsValid) return new(GameSelection.Building, ship.Shipyard);
-        return target;
-    }
+    public static SelectionTarget Resolve(IWorldView world, SelectionTarget target) => SelectableKinds.Of(target)?.Resolve(world, target) ?? target;
 
     /// <summary>
     /// Whether the selected object exists: <c>MenuSelection::Update</c> S 006163f0 closes the box of one that is gone
     /// (<c>InfoBoxShip::Update</c> S 0063c100 and <c>InfoBoxShipRoute::Update</c> S 0063cb70 close theirs once the reference is
-    /// invalid).
+    /// invalid). The kind's answer (<see cref="SelectableKind.Exists"/>); an object of a mod's kind that is not registered any
+    /// more is gone, nothing selected and a settler (which no click selects) exist.
     /// </summary>
-    public static bool Exists(IWorldView world, SelectionTarget t) => t.Kind switch
-    {
-        GameSelection.Flag => world.TryGet<IFlagView>(t.Id, out _),
-        GameSelection.Building => world.TryGet<IBuildingView>(t.Id, out _),
-        GameSelection.Street => world.View<IStreetNetView>()?.Street(t.Id) is not null,
-        GameSelection.Ship => world.TryGet<IShipView>(t.Id, out _),
-        GameSelection.ShipRoute => world.TryGet<IShipRouteView>(t.Id, out _),
-        _ => true,
-    };
+    public static bool Exists(IWorldView world, SelectionTarget t) =>
+        SelectableKinds.Of(t) is { } kind ? kind.Exists(world, t.Id) : t.Kind != GameSelection.Other;
 
     /// <summary>
     /// <c>NVillage::System::FindBuildingAtOrAdjacentCell</c> S 00558990: a cell with the grid bit <c>0x1</c> gives the building
     /// anchored on it; a cell with the bit <c>0x100</c> (part of a building's extent) gives the building anchored on one of its
     /// neighbours in directions 0, 1, 2 whose cell has the bit <c>0x1</c> and whose type's size has bit 2 set and bit 1 clear
     /// (a large building): the placement classes' <see cref="BuildMode.PlotLook.PickedFromExtent"/>, read through the looks of
-    /// the base game's classes (<see cref="BuildMode.PlotLookSet.PickedFromExtent"/>; a mod's look of a base class counts).
-    /// [TODO] a class of a mod is not seen here: the simulation thread's code has the world as a view, which does not name its
-    /// mod set's classes.
+    /// the match's classes (<see cref="BuildMode.PlotLookSet.PickedFromExtent"/>, <see cref="IWorldView.Named"/>), a mod's too.
     /// </summary>
     public static EntityId BuildingAtOrAdjacent(IWorldView world, MapPos cell)
     {
@@ -172,13 +178,14 @@ public static class SelectionRules
         uint bits = map.GridStates[cell.Y * map.Width + cell.X];
         if ((bits & GridBits.Blocked) != 0) return map.ObjectAt(cell, EntityKind.Building);
         if ((bits & GridBits.Building) == 0) return EntityId.None;
+        var looks = BuildMode.PlotLooks.For(world.Named);
         for (int dir = 0; dir < 3; dir++)
         {
             var n = HexGrid.Step(cell, dir);
             if (!map.InMap(n) || (map.GridStates[n.Y * map.Width + n.X] & GridBits.Blocked) == 0) continue;
             var id = map.ObjectAt(n, EntityKind.Building);
             if (id.IsValid && world.TryGet<IBuildingView>(id, out var b) && b.Type?.Definition is BuildingDef def
-                && BuildMode.PlotLooks.For(null).PickedFromExtent(def.Size))
+                && looks.PickedFromExtent(def.Size))
                 return id;
         }
         return EntityId.None;
@@ -189,31 +196,10 @@ public static class SelectionRules
     /// local player 5 / 0x12; a building by <see cref="BuildingKind"/>; a ship of the local player 1; a sea route 0 when its
     /// harbour A is set and the local player's, or else its harbour B is set and the local player's (a harbour's owner, <c>Harbor
     /// +0x08</c>); none (−1) otherwise. The kinds are the base boxes' names (<see cref="SelectionKind"/>, their numbers
-    /// there).
+    /// there). Each kind of object answers for its own (<see cref="SelectableKind.Box"/>).
     /// </summary>
-    public static string? Compute(IWorldView world, int local, SelectionTarget target)
-    {
-        switch (target.Kind)
-        {
-            case GameSelection.Flag:
-                return world.TryGet<IFlagView>(target.Id, out var f) && f.Owner == local ? SelectionKind.Flag : SelectionKind.None;
-            case GameSelection.Street:
-                return world.View<IStreetNetView>()?.Street(target.Id) is { } s && s.Owner == local ? SelectionKind.Street : SelectionKind.None;
-            case GameSelection.Building:
-                return world.TryGet<IBuildingView>(target.Id, out var b) ? BuildingKind(world, local, b) : SelectionKind.None;
-            case GameSelection.Ship:
-                return world.TryGet<IShipView>(target.Id, out var ship) && ship.Owner == local ? SelectionKind.Ship : SelectionKind.None;
-            case GameSelection.ShipRoute:
-                if (!world.TryGet<IShipRouteView>(target.Id, out var route)) return SelectionKind.None;
-                return OwnsHarbour(world, route.HarbourA, local) || OwnsHarbour(world, route.HarbourB, local) ? SelectionKind.ShipRoute : SelectionKind.None;
-            default:
-                return SelectionKind.None;
-        }
-    }
-
-    // a set harbour whose owner (Harbor +0x08) is the player
-    static bool OwnsHarbour(IWorldView world, EntityId harbour, int player) =>
-        harbour.IsValid && world.TryGet<IEntityView>(harbour, out var h) && h.Owner == player;
+    public static string? Compute(IWorldView world, int local, SelectionTarget target) =>
+        SelectableKinds.Of(target)?.Box(new SelectionBoxQuery(world, local, target)) ?? SelectionKind.None;
 
     /// <summary>
     /// The building rows of the table: territory buildings first (an enemy's (<c>Player::IsEnemyOf</c> S 005be280 of the local

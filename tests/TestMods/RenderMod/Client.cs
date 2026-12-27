@@ -1,4 +1,5 @@
 using Core.Game.Rendering;
+using Core.Game.Rendering.Borders;
 using Core.Game.Rendering.Characters;
 using Core.Game.Rendering.Clips;
 using Core.Game.Rendering.FogOfWar;
@@ -31,7 +32,9 @@ namespace RenderMod;
 /// another type, which is left out and reported with both owners;</description></item>
 /// <item><description>a map layer of its own placed right after the terrain by the terrain's name, without a number
 /// (<see cref="GridLayer"/>);</description></item>
-/// <item><description>the map's environment wrapped: the map's day runs twice as fast (<see cref="FastDay"/>).</description></item>
+/// <item><description>the map's environment wrapped: the map's day runs twice as fast (<see cref="FastDay"/>);</description></item>
+/// <item><description>a kind of border post of its own where two players' borders meet, by its layer of
+/// <c>borders.postKind</c> (<see cref="Palisades"/>), its look in <c>patches/looks.xml</c>.</description></item>
 /// </list>
 /// When the mod goes, the base game's sound events, animals, minimap, exploration, layers and environment are back, and its
 /// global is gone.
@@ -78,6 +81,30 @@ public sealed class GridLayer : IMapLayer
     {
         shown += delta;
         RenderGlobals.Set(ClientEntry.Glow, (float)shown);
+    }
+}
+
+/// <summary>
+/// The mod's layer of <c>borders.postKind</c>: a land post beside another player's territory is a palisade, every other post what
+/// the rule below answers. With both constructors it wraps the rule below it, and alone in a set (one without core.game's client
+/// code, a test) it stands over the base game's rule itself.
+/// </summary>
+[SlotImplementation]
+public sealed class Palisades : BorderPostKindLayer
+{
+    public Palisades() : base(new CoreGameBorderPostKind()) { }
+
+    public Palisades(IBorderPostKindRule below) : base(below) { }
+
+    /// <summary>The kind, whose look is the mod's <c>&lt;Post&gt;</c>.</summary>
+    public const string PostKind = "rendermod.palisade";
+
+    public override string Kind(in BorderPostQuery post)
+    {
+        if (post.Water || post.Map is not { } map) return base.Kind(post);
+        foreach (var beside in HexGrid.Neighbours(post.Cell))
+            if (map.InMap(beside) && map.Territory[beside.Y * map.Width + beside.X] is >= 0 and var owner && owner != post.Owner) return PostKind;
+        return base.Kind(post);
     }
 }
 

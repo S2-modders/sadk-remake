@@ -25,23 +25,24 @@ public static class LobbyRooms
     public static IReadOnlyList<LobbyGameInfo> RemakeRooms(IEnumerable<LobbyGameInfo> games) => games.Where(IsRemakeRoom).ToList();
 
     /// <summary>
-    /// The session options of a lobby host: the player's lobby name and id, the remake's protocol, the mod set's content
+    /// The session options of a lobby host: the player's lobby name and avatar
+    /// (<see cref="TinCatLobbyClient.AvatarId"/>), the remake's protocol, the mod set's content
     /// hash (<see cref="NetSession.ContentHash(Sadk.Engine.Simulation.MatchIdentity)"/>).
     /// </summary>
-    public static NetSessionOptions HostOptions(string userName, uint permId, int contentHash) => new()
+    public static NetSessionOptions HostOptions(string userName, uint avatarId, int contentHash) => new()
     {
         Name = userName,
         ProtocolVersion = NetSession.RemakeProtocolVersion,
         ContentHash = contentHash,
-        AvatarId = (int)permId,
+        AvatarId = (int)avatarId,
     };
 
     /// <summary>
     /// The session options of a lobby joiner: as the host's (<see cref="HostOptions"/>), with the password typed for the
     /// room and the lookup of the room's map among the installed ones.
     /// </summary>
-    public static NetSessionOptions JoinOptions(string userName, uint permId, int contentHash, string? password, Func<NetGuid, string, string?> findMap) =>
-        HostOptions(userName, permId, contentHash) with { Password = password, FindMap = findMap };
+    public static NetSessionOptions JoinOptions(string userName, uint avatarId, int contentHash, string? password, Func<NetGuid, string, string?> findMap) =>
+        HostOptions(userName, avatarId, contentHash) with { Password = password, FindMap = findMap };
 
     /// <summary>
     /// The description a host announces its room with (<c>LobbyServerList_BuildGameDescription</c> S 0046a850,

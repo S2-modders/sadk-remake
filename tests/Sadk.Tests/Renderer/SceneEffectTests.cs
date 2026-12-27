@@ -43,8 +43,8 @@ public sealed class SceneEffectTests
         Assert.Equal(("Healed", "Bip01 Spine", 10f), Fx(movies, "heal"));
         Assert.Equal(("Explore", "root", 10f), Fx(movies, "explore"));
         Assert.Equal(("DestroyShip", (string?)null, 10f), Fx(movies, "darkCloudsShip"));
-        Assert.Equal(("SacrificeOrder", "Sacrifice", 0f), Fx(movies, SceneEffects.WaitForGoodsMovie));
-        Assert.Equal("SacrificeResearchFire", movies.Get(SceneEffects.ResearchMovie)!.Keyframes.Single(k => k.Particles is not null).Particles);
+        Assert.Equal(("SacrificeOrder", "Sacrifice", 0f), Fx(movies, SceneEffectLooks.Original.Of(SceneEffectLooks.SacrificeOrdered)));
+        Assert.Equal("SacrificeResearchFire", movies.Get(SceneEffectLooks.Original.Of(SceneEffectLooks.SacrificeResearched))!.Keyframes.Single(k => k.Particles is not null).Particles);
         // the lookup is exact (FindEffectMovieByName S 006858b0 compares bytes and length)
         Assert.Null(movies.Get("Heal"));
         Assert.Null(movies.Get("unknown"));
@@ -67,6 +67,45 @@ public sealed class SceneEffectTests
         Assert.Equal(new EffectMovieFx(0.5f, 0, "Sacrifice", "Fire", null), movies.Get("a")!.Keyframes[0]);
         Assert.Equal(new EffectMovieFx(0, 0, null, null, "x"), movies.Get("a")!.Keyframes[1]);
         Assert.Null(movies.Get("empty"));                                  // no keyframes: AddEffect adds nothing
+    }
+
+    // ── what each callback plays ──────────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TheSceneEffectsDocumentSaysWhatTheOriginalPlays()
+    {
+        var looks = SceneEffectLooks.Parse(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", SceneEffectLooks.Path)));
+        Assert.Empty(looks.Problems);
+        Assert.Equal(SceneEffectLooks.Original.ByCallback.OrderBy(l => l.Key), looks.ByCallback.OrderBy(l => l.Key));
+        Assert.Equal(("sacrificeResearchGfx", "sacrificeWaitForGoodsGfx", "HitDamage"),
+            (looks.Of(SceneEffectLooks.SacrificeResearched), looks.Of(SceneEffectLooks.SacrificeOrdered), looks.Of(SceneEffectLooks.Strike)));
+        // the callbacks that follow a definition play what it names
+        Assert.Equal("carrierSpeedGfx", looks.Of(SceneEffectLooks.SacrificeStarted, "carrierSpeedGfx"));
+        // without the document the original's, with a report
+        var missing = SceneEffectLooks.Parse(null);
+        Assert.Equal(looks.ByCallback.OrderBy(l => l.Key), missing.ByCallback.OrderBy(l => l.Key));
+        Assert.Single(missing.Problems);
+    }
+
+    [Fact]
+    public void AModsSceneEffectReplacesTheOriginalsAndTheDefinitions()
+    {
+        var looks = SceneEffectLooks.Parse(XDocument.Parse("""
+            <SceneEffectLooks>
+              <Look callback="fight.strike" effect="HitDamage"/>
+              <Look callback="fight.strike" effect="MySparks"/>
+              <Look callback="sacrifice.ordered" effect=""/>
+              <Look callback="sacrifice.shipSunk" effect="MyMaelstrom"/>
+              <Look callback="sacrifice.eaten" effect="Nobodys"/>
+              <Look effect="Nobodys"/>
+            </SceneEffectLooks>
+            """));
+        Assert.Equal(2, looks.Problems.Count);
+        Assert.Contains("sacrifice.eaten", looks.Problems[0]);
+        Assert.Equal(("MySparks", "", "MyMaelstrom"),
+            (looks.Of(SceneEffectLooks.Strike), looks.Of(SceneEffectLooks.SacrificeOrdered), looks.Of(SceneEffectLooks.ShipSunk, "darkCloudsShip")));
+        // a callback the document does not name: nothing of its own, the definition's where there is one
+        Assert.Equal(("", "heal"), (looks.Of(SceneEffectLooks.SacrificeResearched), looks.Of(SceneEffectLooks.SoldierHealed, "heal")));
     }
 
     [Fact]
@@ -213,52 +252,5 @@ public sealed class SceneEffectTests
         Assert.Equal(true, Buff(BuildingBuffNames.Territory).Runs(Territorial(10), new Core.Game.Work.ProducingWork(), Table(flags: flags)));
         // the bonus only counts for a range above 0
         Assert.Equal(false, Buff(BuildingBuffNames.Territory).Runs(Territorial(0), new Core.Game.Work.ProducingWork(), Table(flags: flags)));
-    }
-    // ── projectiles ───────────────────────────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void TheProjectileTypesTakeTheirRecordsInTheOriginalsSlotOrder()
-    {
-        var doc = Converted(ProjectileLooks.File);
-        if (doc is null) return;
-        var looks = ProjectileLooks.Parse(doc);
-        // AddProjectile S 006a3d90: 0 → record 1, 1 → record 0, 2 → record 3, 3 → record 2
-        Assert.Equal(new[] { "Arrow", "CatapultStone", "Bolt", "SlingStone" }, Enumerable.Range(0, 4).Select(t => looks.Of(t)!.Name));
-        // the stone's impact sound by its sn_setName name (LoadProjectilesXml S 006a4440: FindSoundIdByName)
-        Assert.Equal(new ProjectileLook("CatapultStone", "BoulderFly", "BoulderHit", "catapult impact"), looks.Of(1));
-        Assert.Equal(new ProjectileLook("Arrow", null, null), looks.Of(0));
-        Assert.Null(looks.Of(4));
-    }
-
-    [Fact]
-    public void AProjectileFliesItsArcToTheTargetInTheRemainingTicks()
-    {
-        var start = new Godot.Vector3(10, 5, -3);
-        var target = new Godot.Vector3(40, 2, -43);
-        var stone = ProjectileFlight.Launch(start, target, 20, 1);
-        Assert.Equal(ProjectileFlight.CatapultGravity, stone.Gravity);
-        Assert.Equal(2.44269013f, System.BitConverter.Int32BitsToSingle(0x401c5509));
-        AssertNear(start, stone.At(0));
-        AssertNear(target, stone.At(2f));                                  // 20 ticks of 0.1 s
-        Assert.True(stone.At(1f).Y > (start.Y + target.Y) / 2);            // above the chord half way
-        var arrow = ProjectileFlight.Launch(start, target, 10, 0);
-        Assert.Equal(1.4715f, arrow.Gravity);
-        AssertNear(target, arrow.At(1f));
-    }
-
-    [Fact]
-    public void AProjectileAimsAtTheNearSideOfItsTargetsBox()
-    {
-        var box = new Godot.Aabb(new Godot.Vector3(-5, 0, -5), new Godot.Vector3(10, 8, 10));
-        // from far along +x on the ground: the box's bottom centre pulled 0.3 of the width towards the launch point
-        var p = ProjectileFlight.ImpactPoint(box, new Godot.Vector3(100, 0, 0));
-        AssertNear(new Godot.Vector3(3, 0, 0), p);
-    }
-
-    static void AssertNear(Godot.Vector3 expected, Godot.Vector3 actual)
-    {
-        Assert.Equal(expected.X, actual.X, 3);
-        Assert.Equal(expected.Y, actual.Y, 3);
-        Assert.Equal(expected.Z, actual.Z, 3);
     }
 }

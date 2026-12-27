@@ -78,6 +78,12 @@ public readonly record struct SessionNotice(SessionNoticeKind Kind, string Text,
     /// logs or does not have (the remake's stall, error, loading and desync-system notices, a refused joiner).
     /// </summary>
     public SessionMessage? Message { get; init; }
+
+    /// <summary>
+    /// The text key of what the player is told, where <see cref="Text"/> is the log's alone (the end of the connection to the host,
+    /// <see cref="NetLinkEvent.Key"/>); null: the text, whose keys the status line translates.
+    /// </summary>
+    public string? Key { get; init; }
 }
 
 /// <summary>
@@ -375,9 +381,10 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
     /// the resync's world carries the host's view of the lockstep, the checks it expects and the players gone for good); 8: the
     /// match's identity (<see cref="SessionDescription.MatchId"/> in the description's remake part, named by the UDP link's ways
     /// back and greetings, <see cref="IRejoinLink.Match"/>), so a host of another match at an address answers no player and no new
-    /// host of this one.
+    /// host of this one; 9: a resync's hold names the part that differs (<see cref="ResyncHoldEvent"/>), and its world no longer carries the
+    /// number of checks the host expects (every machine reads it from the host's description).
     /// </summary>
-    public const int RemakeProtocolVersion = 0x5adc0008;
+    public const int RemakeProtocolVersion = 0x5adc0009;
 
     readonly object sync = new();
     INetLink link;
@@ -511,9 +518,9 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
     /// </summary>
     public bool TryTakeNotice(out SessionNotice notice) => notices.TryDequeue(out notice);
 
-    void Notice(SessionNoticeKind kind, string text, int slot = -1, SessionMessage? message = null)
+    void Notice(SessionNoticeKind kind, string text, int slot = -1, SessionMessage? message = null, string? key = null)
     {
-        var n = new SessionNotice(kind, text, slot) { Message = message };
+        var n = new SessionNotice(kind, text, slot) { Message = message, Key = key };
         notices.Enqueue(n);
         lock (sync) history.Add(n);
     }
@@ -579,7 +586,7 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
                         else if (!IsHost && reconnectState != ReconnectState.None) ReconnectLinkEvent(true, "");
                         break;
                     case NetLinkEventKind.Disconnected:
-                        ConnectionEnded(report.From, report.Reason ?? "connection lost");
+                        ConnectionEnded(report.From, report.Reason ?? "connection lost", report.Key);
                         break;
                     case NetLinkEventKind.Received:
                         Received(report.From, report.Channel, report.Data!);
@@ -590,6 +597,7 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
                 }
             }
             BindLink();
+            if (IsHost && state == NetSessionState.GameRunning) AnswerHeldLeavers();
             double now = clock();
             if (leaveRequested && !leaveCompleted && now >= leaveDeadline) leaveCompleted = true;
             if (IsHost && state == NetSessionState.GameStarting && description.AreAllSlotsLoaded()) BroadcastStartGame();
@@ -797,7 +805,7 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
                 if (IsHost) HandleLeave(leave);
                 break;
             case UserLeftEvent left:
-                HandleLeft(left);
+                HandleLeft(left, into is not null);
                 break;
             case IntEvent { Type: NetEventIds.ChangeNetTickLength } length:
                 if (into is not null)
@@ -812,7 +820,10 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
             case StateHashesEvent hashes:
                 HandleStateHashes(hashes);
                 break;
-            case IntEvent { Type: NetEventIds.ResyncHold or NetEventIds.ResyncReady or NetEventIds.ResyncLoaded } resync:
+            case ResyncHoldEvent hold:
+                HandleResyncHold(hold);
+                break;
+            case IntEvent { Type: NetEventIds.ResyncReady or NetEventIds.ResyncLoaded } resync:
                 HandleResyncEvent(resync);
                 break;
             case IntEvent { Type: NetEventIds.HostMoves } moves:

@@ -55,11 +55,19 @@ public sealed class SlotUse : Freezable
     public DefList<SlotUse> Children { get; } = new();
 
     /// <summary>
-    /// Where the use was written (<c>file:line</c>, as the XML loader names it), for the load's errors; null for a use made in
-    /// code or copied from a parent definition. Not part of the definition: the registry does not walk it.
+    /// Where the use was written (<c>file:line</c>, as the XML loader names it), for the load's errors; a definition made from a
+    /// parent keeps it for the uses it inherits; null for a use made in code. Not part of the definition: the registry does not
+    /// walk it.
     /// </summary>
     [RegistryIgnore]
-    public string? Source { get; init; }
+    public string? Source { get => source; init => source = value; }
+
+    string? source;
+
+    /// <summary>
+    /// A copy of <paramref name="from"/> is written where it is (the registry's copy, which does not walk <see cref="Source"/>).
+    /// </summary>
+    internal void WrittenWhere(SlotUse from) => source = from.source;
 
     /// <summary>
     /// Sets a parameter: replaces the value of a name it has (names compare without case), else appends it.
@@ -83,6 +91,22 @@ public sealed class SlotUse : Freezable
         foreach (var p in Parameters)
             if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) return p.Value;
         return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="other"/> says the same: the name, the parameters (their names compare without case, their order
+    /// does not count) and the children in their order.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public bool Says(SlotUse other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        if (Use != other.Use || Parameters.Count != other.Parameters.Count || Children.Count != other.Children.Count) return false;
+        foreach (var p in Parameters)
+            if (other.Get(p.Name) != p.Value) return false;
+        for (int i = 0; i < Children.Count; i++)
+            if (!Children[i].Says(other.Children[i])) return false;
+        return true;
     }
 
     /// <summary>

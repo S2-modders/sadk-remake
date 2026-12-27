@@ -522,7 +522,7 @@ records last said of its settler:
   and `SettlerRenderInputsChanged`: the values the original's render logic reads of the logic settler every tick besides its
   motion (`SettlerRenderInputs`: the look-at cell, the ship a standing settler faces, a soldier's opponent at its fine position
   and its presence in its building, a builder's site, a worker's work target, deposit, behaviour trait and work animation speed,
-  a carrier's street, the speed effect). They change rarely, so they are an event: core.game's settler system computes them
+  a carrier's street, the speed effect, the buffs that hold: `CarriedBuffs`, a bit per entry of `settlers.settlerBuff`). They change rarely, so they are an event: core.game's settler system computes them
   after the tick's systems, with the motion samples (`SettlerSystem.CollectMotion`, `RenderInputsOf`), each as the view it was
   read through answers it, for the settlers marked where a source of them was written and those whose inputs follow something
   that moves ("The marks" below), and announces those that differ from the last announced: the values are the change stream
@@ -604,9 +604,11 @@ every tick by a fixed step is a course, announced where it starts, turns or ends
   Construction progress, the hit points, the upgrade and the doors were events before (`ConstructionProgressed`,
   `BuildingCompleted`, `BuildingDamaged`, `UpgradeStarted`, `UpgradeChanged`, `EntrancePassed`).
 - *The ships* (`ShipFeed`; `Ship::Update` S 006a54c0, `UpdateVisuals` S 006a5cc0). `ShipRenderInputsChanged` carries a ship's
-  `ShipRenderInputs`: its state (the sink clip in states 6 and 7) and the two remaining-work values of a ship on the slipway
-  (the fade, the frame and its stages; both 0 for a ship afloat) (core.game's navy system, `NavySystem.RenderInputsOf`; the
-  change stream `ship.renderInputs`). The position, the heading and whether it is under way are its motion samples, as before.
+  `ShipRenderInputs`: its state (the sink clip in states 6 and 7), the two remaining-work values of a ship on the slipway
+  (the fade, the frame and its stages; both 0 for a ship afloat) and the buffs that hold (`CarriedBuffs`, a bit per entry of
+  `navy.shipBuff`: `ShipEffects`) (core.game's navy system, `NavySystem.RenderInputsOf`; the change stream
+  `ship.renderInputs`). The position, the heading, whether it is under way and its cell (the exploration its effects ask) are
+  its motion samples.
 - *The sea routes' buoys* (`RouteBuoyFires`; `ShipRoute::Update` S 006a6d50). Whether a route is served, a living ship among
   those assigned to it (`NavySystem.IsServed`), comes as `ShipRouteServedChanged`; the fire burns on the buoys of a served
   route.
@@ -637,7 +639,7 @@ saved nor hashed) and changes no result of the simulation.
   writes of the cell, the start and end of a walk, the flag queue and the ship (`Movement.Changed`), the state and the look-at
   cell, the references a class holds (a worker's workplace, a carrier's street, a builder's site and ship, a soldier's
   building, opponent and fight), the creation, a profession change and a load, and every settler when a sacrifice table is
-  written (`SacrificeModifiers.Version`: the speed effect, the production time). A worker's or a soldier's mark marks its
+  written (`SacrificeModifiers.Version`: the speed effect, the production time, the buffs). A worker's or a soldier's mark marks its
   building too (the building's occupation and flag read them), and a change of a building's links (its deposit, field, animal
   or type) marks its workers. Watched every tick: the sample of a settler that moves; the inputs of a settler whose inputs
   follow something that moves without a write to it (`Settler.RenderInputsFollowMovement`, a member every class answers): the ship it waits for or builds, a soldier's
@@ -655,7 +657,8 @@ saved nor hashed) and changes no result of the simulation.
   view makes every building be compared after every tick; the check (`World.CheckRenderInputMarks`) throws on a buff that
   changed without the number.
 - *Packages* (`TransportSystem`): the writes of the carrier, the flag and the cargo ship, and the added event. *Ships*
-  (`NavySystem`): the writes of the state and the two remaining-work values, and the added event; the routes are compared
+  (`NavySystem`): the writes of the state and the two remaining-work values, the added event, and every ship when the
+  sacrifices view's modifiers change (the buffs, as for the buildings); the routes are compared
   every tick (few, and their ship lists are a public list). *Animals* (`ResourceSystem`): the writes of the next cell, the
   heading and the state, the start and end of a step, the added event; watched while a step runs; every animal after a build
   or a load. *Deposits*: the update list and the courses, as before.
@@ -789,8 +792,8 @@ start flag is a standing question (`FlagOwnerAt`).
 | a click on a statistics building row | the nearest building, read at once | one-shot `NearestBuildingPlace` | the camera moves a frame later |
 | the settings panel (distribution, priorities, arrangement) | the player's settings, read when opened and after each change | one-shot `PlayerSettingsQuestion` when the panel opens; the panel keeps a plain copy and writes the player's own changes into it as it sends the commands | the panel opens a frame after the press |
 | the sacrifice bar | the sacrifices view and each building's owner, every frame | standing `SacrificeBarQuestion` for the whole match (the bar always shows); the bar draws from its own copy (`SacrificeBarFrame`) | the last published tick's |
-| the info overlays | every shown overlay's building, soldier or fight, every frame | the overlays are made and removed by the records (`BuildingAdded`, `SoldierFightLinkChanged`, `EntityAdded`, `EntityRemoved`); one standing `OverlayQuestion` for the whole match whose wanted set is the overlays on the screen and every fight (`OverlayWanted`, swapped when it changes), answered with `OverlayContent` | an overlay's content a frame after it began to show (it fades in from nothing); a fight's overlay is placed with its first answer |
-| the overlays of a loaded world | a walk of the world at set-up | one-shot `OverlaySeedQuery` at set-up | at once (the set-up) |
+| the info overlays | every shown overlay's building, soldier or fight, every frame | the overlays are made and removed by their kinds from the records (`InfoOverlayKind.Apply`: `BuildingAdded`, `SoldierFightLinkChanged`, `EntityAdded`, `EntityRemoved`); one standing `OverlayQuestion` for the whole match whose wanted set is the overlays on the screen and every fight (`OverlayWanted`, swapped when it changes), answered kind by kind (`InfoOverlayKind.Answer`) into `OverlayContent` | an overlay's content a frame after it began to show (it fades in from nothing); a fight's overlay is placed with its first answer |
+| the overlays of a loaded world | a walk of the world at set-up | one-shot `OverlayStartsQuery` at set-up (every kind's `InfoOverlayKind.Seed`) | at once (the set-up) |
 | the music's state | the contacts and the fight list, every frame | standing `MusicQuestion` for the whole match (`MusicFacts`) | the last published tick's |
 | the minimap's ships and fights | all ships and fights, once per tick | standing `MinimapSymbolsQuestion` for as long as the minimap stands | the last published tick's |
 | the minimap's object overlay | all buildings and their chests at a capture | one-shot `MinimapObjectsQuery` per capture, one at a time | the overlay is painted a frame after the capture's mask and territory |
@@ -818,7 +821,7 @@ deposits, doodads, flags, buildings, settlers and ships already carry the identi
 |---|---|---|
 | world | `WorldBuildBegin/End`, `LoadRebuildBegin/End` (bracket around the re-sent "added" events after a load) | callback slots +0x00, +0x04 |
 | entities | `EntityAdded(id, kind, type, owner, cell, finePos, reason)` with reason Placed, Loaded, TypeChanged, Transferred, Spawned; `EntityRemoved(id, kind, reason, info)` with `info` = cell, fine position, type, owner, `leavesRemains`, `destroyed` | the 34 add / remove slots (buildings, flags, settlers, streets, deposits, animals, packages, remains, doodads, ships, harbours, routes, projectiles, sacrifices, chests, spawn points) |
-| state | `EntityTurned(id, kind, direction?)` (the remake's own: the direction a map or a mod gives an object, `EntityAdded.Direction` when it appears with one), `UpgradeStarted(building, targetType)`, `UpgradeCancelled`, `StreetUpgraded`, `DepositShown`, `DepositDepleted(id, depletedTicks)`, `SettlerPathChanged(id)`, `PackagePile(id, flag, attached)`, `ChestOpened(id, player)`, `HarbourLinked(harbour, flag, owner)`, `FightChanged(id)`, `CarriedPackageChanged(settler)`, `ActionTimerStarted(entity, kind, totalTicks)`, `EntityStateChanged(entity, state)`; what the render objects read every tick, announced after the tick where it changed (§4.4): `SettlerRenderInputsChanged`, `PackageHolderChanged(package, holder)`, `SiteStockChanged(building, goods)`, `BuildingRenderInputsChanged(building, inputs)`, `ShipRenderInputsChanged(ship, inputs)`, `ShipRouteServedChanged(route, served)`, `DepositGrowthChanged(deposit, growth, growthPerTick, depletedTicks, depletedPerTick)` | slots +0x10..+0x14, +0x44..+0x50, +0x5c, +0x60..+0x6c, +0xc8..+0xd0; the per-tick polling of action timers and states |
+| state | `EntityTurned(id, kind, direction?)` (the remake's own: the direction a map or a mod gives an object, `EntityAdded.Direction` when it appears with one), `UpgradeStarted(building, targetType)`, `UpgradeCancelled`, `StreetUpgraded(street, owner)` with `StreetType` after the upgrade, `DepositShown`, `DepositDepleted(id, depletedTicks)`, `SettlerPathChanged(id)`, `PackagePile(id, flag, attached)`, `ChestOpened(id, player)`, `HarbourLinked(harbour, flag, owner)`, `FightChanged(id)`, `CarriedPackageChanged(settler)`, `ActionTimerStarted(entity, kind, totalTicks)`, `EntityStateChanged(entity, state)`; what the render objects read every tick, announced after the tick where it changed (§4.4): `SettlerRenderInputsChanged`, `PackageHolderChanged(package, holder)`, `SiteStockChanged(building, goods)`, `BuildingRenderInputsChanged(building, inputs)`, `ShipRenderInputsChanged(ship, inputs)`, `ShipRouteServedChanged(route, served)`, `DepositGrowthChanged(deposit, growth, growthPerTick, depletedTicks, depletedPerTick)` | slots +0x10..+0x14, +0x44..+0x50, +0x5c, +0x60..+0x6c, +0xc8..+0xd0; the per-tick polling of action timers and states |
 | one-shot | `Strike(attacker, target)`, `ProjectileLaunched(id, kind, source, target, launchTick, impactTick)`, `ProjectileEnded(id, impact)`, `SpawnTriggered(id)`, `SacrificeEffect(kind, subject)`, `SacrificeState(building, state)` | slots +0x30, +0x98, +0x9c, +0xa0..+0xc4, +0xdc |
 | map | `MapChanged(layer, rect, player)`, layer = Heights, Patterns, Territory, Exploration, ConstructionFlags, GroundResources, Reinitialised; one merged rectangle per layer, player and tick | `NMap::CallbackReceiver`; **new**: territory with a rectangle (the original rebuilds all borders), construction flags (the original recomputes the build overlay per frame) |
 | players | `PlayerAdded/Renamed/Removed`, `MessagePosted(player, messageKey, type, args, cell?)`, `MessagesLoaded(player, messages)`, `QuestChanged(slot)`, `StatisticsSampled(player)`, `PlayerDefeated(index)`, `MatchDecided(winners)` | player table notifications; message and statistics listeners; the victory code's local-player branches |
@@ -1069,8 +1072,8 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   castle spawns its 10 stocked soldiers at 1410; the first strikes fall at 1686; `!attack failed` and
   `!attack averted` at 1785; the attacker dies at 1815, the fight is deleted at 1986 and the guard house is refilled
   at 2003.
-- **Kept from the original**: the paired-type comparison that is always false, attacks on own and
-  allied buildings, the double kill credit of an overkill (MI).
+- **Kept from the original**: the paired-type comparison that is always false (MI). An attack order (`0x2000D`) names an
+  enemy's building (`not-an-enemy` otherwise; the original asks no owner, S 00782cb0).
 - **Crash guards**, where the original reads unchecked: an allocation index of −1; an empty attacker
   list or no path in the gathering and origin steps; an undefined level in `ConquerBuilding`. Kill credit goes only to
   valid slots.
@@ -1087,7 +1090,10 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   soldier faces it, `CharacterSoldier::Update` S 006c7f80 / `FaceEntity` S 006c7b10) and `IsPresentInBuilding`
   (S 00658f90, the soldier's inside flag); `IMilitaryBuildingView.CatapultFireStamp` (`NVillage::Catapult +0x18`, the
   shot sound).
-- **Open**: capture (built, not yet exercised in a run); `FindOrderForSoldier`; the AI hooks; the hook of the heal
+- **A homeless soldier** takes an open order of the street net it stands in, before it walks to a barracks
+  (`SoldierJobs.TryCompleteOrderAtCurrentPos` S 0065a340 with `VillageSystem.FindOrderForSoldier` S 00561cb0,
+  `HomelessSoldierOrderTests`).
+- **Open**: capture (built, not yet exercised in a run); the AI hooks; the hook of the heal
   sacrifice 1003. The catapult is in §6.15; the sea branches, the soldiers' ship states and order category 6 are
   in §6.14.
 
@@ -1214,8 +1220,7 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   1 soldier; without a street from the stores to the harbour flag it waits in state 3 with its soldier order open,
   the original's rule ([navy.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/navy.md) §3.10).
 - **Open**: why player 5's harbour on `MP_6P_ship_ahoi` does not link; the soldiers' ship states are not tested
-  end to end; `TryCompleteOrderAtCurrentPos` is a stub; the unfinished ship's look, the cargo and expedition
-  overlays, `ShipFX`.
+  end to end; the unfinished ship's look, the cargo and expedition overlays.
 
 ### 6.15 The catapult, the player update and loose ends as built [implemented, sadk-remake c16efa5]
 
@@ -1237,8 +1242,9 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   hands, the flag) and sets them before `EntityAdded`, which keeps its place in the order; the original raises
   "created" inside the constructor and its observer reads the position later (ST §2.5).
 - **Pattern changes** rebuild the terrain blocks that hold the changed cells ([renderer.md](renderer.md) §10.5).
-- **Open**: `Worker::GetWorkProgress` S 0065ce80; a projectile lands at launch + flight − 1, so
-  `ProjectileAdded.ImpactTick` is one tick late (presentation only); a catapult site whose production was switched
+- **A projectile's end**: `ProjectileAdded.ImpactTick` is the launch tick plus the flight ticks, what the original's scene counts with; the
+  projectile ends one tick before, stepped already in the tick of its shot ([renderer.md](renderer.md) §16.3).
+- **Open**: `Worker::GetWorkProgress` S 0065ce80; a catapult site whose production was switched
   off at placement never finished (not investigated); `MapData.Blocks.PatternIds` is not refreshed on pattern
   changes.
 
@@ -1289,9 +1295,16 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   economy controls (lock smith, production control, cell clearing, depot creation, destruction, food arrangement),
   with the original's order owner ids (AP §3).
 - **Measured** (`MP_2P_steinfjord`, a computer Scots player at level 2, 20 000 ticks): the sites come in the order
-  sawmill (tick 129), stone pit 290, guard house 529, woodcutter 672, …, locksmithery 7980, …; at the end 44
-  buildings (7 of them sites), 60 flags and 76 streets; the territory grows from 271 to 360 within 3000 ticks; a tick
+  sawmill (tick 129), stone pit 290, guard house 529, woodcutter 672, …, locksmithery 8228, …; at the end 38
+  buildings (2 of them sites), 64 flags and 80 streets; the territory grows from 271 to 360 within 3000 ticks; a tick
   takes about 3 ms with an active computer.
+- **Where core.game leaves the original's rule**, so that a computer player does not stop for good (known-bugs.md "Bugs of
+  the original that core.game fixes"): a resource need queued with the resource system is placed as soon as the realm has a
+  cell for it (`NeedsArrangement.TryPlaceNeed`, S 00593ea0); a player without a soldier to send orders its first casern with
+  any tool in stock (`CasernPlacement.Update`, S 00598110) and takes the last pieces of an input its realm can make no
+  more of as supplied, for one producer (`NeedsArrangement.IsLastStock`, S 00593aa0); a need for a good that the cost of the
+  best scored building lacks is built for first (`NeedsConstruction.SelectConstruction`, S 00593190). `AiStallTests`; headless
+  `world ... --ai` prints what each computer player waits for.
 - **Tests**: the mechanic tests run with `MatchKit.WithoutComputers` (computer slots played as remote humans).
 - **Script switches** [implemented, sadk-remake 2509f83]: the scripts' `ai_*` functions drive the computer players
   (§6.18, LR §3.6).
@@ -1354,7 +1367,8 @@ Remake-only (no original id): a debug feature put together from three paths of t
   original's debug tool leaves it ([navy.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/navy.md) §3.2).
 - **Scope**: god mode is infinite resources (the stock below), instant building (above) and full sight, nothing
   else; work, transport, production, training and garrisons run as for any player, so the god's buildings need
-  streets. A god's hunter, for example, keeps the original's first wait of the lodge's `restTime` (1500 ticks),
+  streets. It is a debug feature for one's own session: `GodModeSystem` and `DebugGodMode` are not on the marked surface
+  (its sight and top-up are cheat pieces a mod can use, `CheatNames.Explore` and `CheatNames.Jackpot`). A god's hunter, for example, keeps the original's first wait of the lodge's `restTime` (1500 ticks),
   because his lodge has no animal linked yet when he is created inside it.
 - **Stock**: `ItsLikeAJackpot` (`Cheat_FillStoreWithGoods` S 005eba50,
   [camera-input-cutscenes.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/camera-input-cutscenes.md) §3.12) made continuous: every tick, before the
@@ -1629,15 +1643,14 @@ These matter more in the remake than in the original, because Harmony patches ca
      per tick); a new held-good key changes the animation at once (the original's a tick later); no notifier per item;
      items cast shadows; `IPackageCargoView` is declared but not implemented.
    - **Military** (§6.9): crash guards (an allocation index of −1, an empty attacker list or no path in
-     the gathering and origin steps, an undefined level in `ConquerBuilding`); the original's quirks kept (the
-     always-false paired-type comparison, attacks on own and allied buildings, the overkill's double kill credit); kill
-     credit only for valid slots; the removal reasons `Transferred` (capture) and `Destroyed` (catapult); the
-     catapult's fire stamp is the start clock plus one f32 tick interval per tick (the first tick [inferred],
+     the gathering and origin steps, an undefined level in `ConquerBuilding`); the original's quirk kept (the
+     always-false paired-type comparison); kill credit only for valid slots; the removal reasons `Transferred` (capture)
+     and `Destroyed` (catapult); the catapult's fire stamp is the start clock plus one f32 tick interval per tick (the first tick [inferred],
      §6.15).
    - **Barracks, statistics and victory** (§6.10): `!DEFEAT` goes to every other active, not eliminated human slot,
      and only in a network match (`MatchSetup.Network`, the original's `NComm_Manager_IsRole0` test) for an
-     eliminated player of kind 3; `PlayerDefeated` is raised
-     for unused slots too, on tick 0 (`WasActive` false); `VictoryProgress` per active player, on change only;
+     eliminated player of kind 3; an unused slot is never eliminated (the original does it on tick 0, S 00535b90) and
+     raises no `PlayerDefeated`; `VictoryProgress` per active player, on change only;
      `0x2002B` accepts any sender; index guards on `0x20018` and `0x20017`; crash guards (a good with no history, a
      level gap in the promotion, a slot with no level-0 soldier, a kind with no levels, an owner out of range); the
      victory state is saved in the remake's extension (the original loses it on load, §9.1); `Player::Update` runs in
@@ -1687,18 +1700,17 @@ These matter more in the remake than in the original, because Harmony patches ca
      draws it is not established), the loading bar's negative-width pictures are drawn mirrored [inferred], the end
      dialog's title and text sit inside the centred 480 × 244 frame [inferred].
    - **Particles** ([renderer.md](renderer.md) §16.1): GPU particles with hash draws, not the original's sequence
-     (PA §8 allows it); caps of 192 emitters per effect and 24,000 particles in all at Faithful, 64 and 8,000 at
-     Low, a refused start retried at the next state change; `sadk_time` wraps every hour; pass 2's volume uses the
-     box fixed at the start; work-clip emitters fade out when the clip stops [inferred]; a one-shot of an endless
-     effect stops it at once; one fallback fire-point stream per building layer (the original's is process-wide);
+     (PA §8 allows it; the display pass, §16.2, has the original's); no cap at Faithful, at Low the farthest emitters in view
+     beyond 8,000 particles are left out; pass 2's volume uses the box fixed at the
+     start; work-clip emitters fade out when the clip stops [inferred]; one fallback fire-point stream per building layer (the original's is process-wide);
      building attachments (the sacrifice movies) advance per frame, the original's per logic tick (`EffectList::Update`
      inside `Building::Update` S 006abcf0); an emitter takes its link's rotation without scale (a scaled link gives
      the original a non-unit quaternion [inferred]).
      The effects follow-up (5281ab9): the effect and movie names (`sacrificeWaitForGoodsGfx`,
      `sacrificeResearchGfx`, `HitDamage`, `ShipSpeedUp`, `BuildingArmor`, `WorkerPause`) are constants citing the
      exe's strings (they could move to `visuals/particles.xml`); a movie's effects are placed once per keyframe at
-     the bone [inferred]; the research back-date quirk is kept; the projectile's launch point is approximated by the
-     source box's centre; the buffs ignore `showEffects` (its meaning is open).
+     the bone [inferred]; the research back-date quirk is kept; a fogged building's buffs hide with its node instead of running on (`showEffects`, the fog
+     flag of S 006aa150).
    - **The computer player** (§6.17): mechanic tests use `MatchKit.WithoutComputers` (computer slots as remote
      humans); the literal good ids are handled two ways (`AiGoodRolesDef` role flags and `GoodRulesDef` flags), to
      be unified; the construction back-off pair and the street builder's source cell go into the extension of

@@ -33,6 +33,19 @@ public sealed partial class MapEditing
     public bool CanPlaceChest(MapPos cell) => Map.InMap(cell) && ChestAt(cell) is null && IsWalkable(cell);
 
     /// <summary>
+    /// <see cref="CanPlaceChest"/> once the chest of the cell is taken away (Add with "allow replacements"): the cell walkable without
+    /// the bit the chest holds (0x400). The same answer without a chest there.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool CanReplaceChest(MapPos cell)
+    {
+        if (ChestAt(cell) is null) return CanPlaceChest(cell);
+        uint closed = GridBits.Blocked | GridBits.Water | GridBits.Cliff | GridBits.Building;
+        if (World.System<ChestSystem>().IsHeldByAnother(cell)) closed |= GridBits.LogicObject;
+        return Settle() && (Map.GridStateAt(cell) & closed) == 0;
+    }
+
+    /// <summary>
     /// The original editor's Chests tool, left button (S 00604dd0 mode 19): where one may stand (<see cref="CanPlaceChest"/>), a
     /// chest of the good (<see cref="ChestSystem.AddChest(int, Sadk.Engine.Simulation.MapPos)"/> S 0052d560, <see cref="Chest.SetContentGood"/> S 005391e0), which takes
     /// the deposit and the doodad of its cell away. The original puts 10 of the good in; here the amount is the caller's. Returns its

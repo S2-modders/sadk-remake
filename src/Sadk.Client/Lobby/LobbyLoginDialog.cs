@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Godot;
+using Sadk.Engine.Text;
 
 namespace Core.Game.Rendering.Lobby;
 
@@ -64,7 +65,7 @@ public sealed partial class LobbyLoginDialog : Control
             createButton.Pressed += () => Submit(createAccount: true);
 
         if (retrieveButton is not null)
-            retrieveButton.Pressed += () => SetStatus("Account recovery is not available on this server.", isError: true);
+            retrieveButton.Pressed += () => SetStatus(Locale.Fetch("!core.game.lobby.norecovery"), isError: true);
 
         if (closeButton is not null)
             closeButton.Pressed += () => CloseRequested?.Invoke();
@@ -186,13 +187,13 @@ public sealed partial class LobbyLoginDialog : Control
         string server = ServerAddress.Trim();
         if (server.Length == 0)
         {
-            SetStatus("Please enter a server address (host:port).", isError: true);
+            SetStatus(Locale.Fetch("!core.game.lobby.server.missing"), isError: true);
             return;
         }
         string user = Username.Trim();
         if (user.Length == 0)
         {
-            SetStatus("Please enter a username.", isError: true);
+            SetStatus(Locale.Fetch("!core.game.lobby.name.missing"), isError: true);
             return;
         }
         LoginRequested?.Invoke(server, user, Password, CdKey.Trim(), SaveLogin, createAccount);

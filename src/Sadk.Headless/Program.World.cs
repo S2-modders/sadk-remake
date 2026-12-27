@@ -179,8 +179,12 @@ static partial class Program
             // a map script: tick by tick, its events printed, and every cinematic it starts finished at once, as a
             // presentation that skips it would (lua.md §4.3: the command core.game.cinematicfinished)
             clock.Restart();
-            int cinematics = RunScriptTicks(set, host, world, ticks);
+            var scriptTimes = new List<StepTime>(ticks);
+            var scriptWatch = opts.ContainsKey("gc") ? new GcWatch() : null;
+            int cinematics = RunScriptTicks(set, host, world, ticks, scriptTimes);
             long ms = clock.ElapsedMilliseconds;
+            scriptWatch?.Print(scriptTimes);
+            PrintTickTimes(scriptTimes, scriptTimes.Sum(t => t.Bytes), SteadyFrom(opts));
             var log = host.FinishLog();
             Console.WriteLine($"{ticks} ticks in {ms} ms: tick {world.Tick}, net tick {host.Net.NetTick}, state hash {log.EndStateHash:x8}");
             PrintScriptSummary(world, cinematics, scriptLog);
@@ -210,23 +214,16 @@ static partial class Program
                 long allocated = 0;
                 for (int t = 0; t < ticks; t++)
                 {
-                    long a0 = GC.GetAllocatedBytesForCurrentThread();
-                    var p0 = GC.GetTotalPauseDuration();
-                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    var stepped = host.Step(1).Records;
-                    double tickMs = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-                    long bytes = GC.GetAllocatedBytesForCurrentThread() - a0;
-                    double pauseMs = (GC.GetTotalPauseDuration() - p0).TotalMilliseconds;
-                    allocated += bytes;
-                    PrintSlowTick(world, tickMs, slowMs);
+                    var (stepped, time) = MeasuredStep(host, world);
+                    allocated += time.Bytes;
+                    PrintSlowTick(world, time.Ms, slowMs);
                     if (!stream) records.AddRange(stepped);
                     else
                         foreach (var r in stepped)
                             foreach (var e in r.Events.Span)
                                 if (ReportLine(r, e) is { } line) lines.Add(line);
                     census?.Add(stepped);
-                    var check = FirstCheck(stepped);
-                    tickTimes.Add(new StepTime(tickMs, world.Tick, check is { } c ? Sadk.Engine.Simulation.NetTickCheck.PartName(c.Part, world.CheckParts) : "-", bytes, pauseMs));
+                    tickTimes.Add(time);
                     foreach (var b in countdownVillage.Buildings)
                         if (b.DestroyCountdown >= 0 && running.Add(b.Id))
                             countdowns.Add($"  tick {world.Tick}: building {b.Id} ({b.Type?.Key} of player {b.Owner} at {b.Cell}): destroy countdown {b.DestroyCountdown} started");
@@ -261,6 +258,7 @@ static partial class Program
         }
         else if (scripted) PrintScriptSummary(world, messages);
         if (opts.ContainsKey("navy")) PrintNavy(world);
+        if (opts.ContainsKey("ai")) PrintComputerPlayers(world);
         if (opts.ContainsKey("hash-cost")) PrintHashCost(world, IntOption(opts, "hash-cost", 20));
         if (opts.GetValueOrDefault("log") is { Length: > 0 } path)
         {

@@ -513,6 +513,8 @@ public sealed partial class CharacterGalleryStats : Node
 
     public override void _Ready() => RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1009",
+        Justification = "a development view: its line is printed once a window of several frames")]
     public override void _Process(double delta)
     {
         using var timedFrame = Sadk.Presentation.Simulation.FrameProfile.Time(this, "_Process");

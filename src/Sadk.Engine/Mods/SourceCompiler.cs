@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -43,8 +44,9 @@ public sealed record SourceReference(string Name, string Identity, string? File 
 }
 
 /// <summary>
-/// A source part's build: its image and portable symbols (with the sources embedded, so stack traces name file and line),
-/// or the diagnostics (errors and warnings, owned by the mod); whether it came from the cache.
+/// A source part's build: its image and portable symbols (with the sources embedded, so stack traces name file and line)
+/// and the compiler's warnings, a build from the cache too, or the errors and warnings of one that failed (each owned by the
+/// mod); whether it came from the cache.
 /// </summary>
 public sealed record SourceBuild(byte[]? Image, byte[]? Pdb, IReadOnlyList<Diagnostic> Diagnostics, bool FromCache)
 {
@@ -73,7 +75,8 @@ sealed record SourceRules(string Name, string Cache, IReadOnlyList<string> Using
 /// The build is deterministic: the same sources against the same references give the same bytes, so peers with the same
 /// sources run the same code. It is cached in <see cref="CacheFolder"/> (<c>&lt;user data&gt;/cache/mods/&lt;mod id&gt;/</c>) by a
 /// hash of the sources, the references' identities (so a new engine build compiles again), the generators, the engine
-/// version and the compiler version; a cache hit reads two files and never starts the compiler. A client part that
+/// version and the compiler version, with its warnings; a cache hit reads two or three files and never starts the compiler,
+/// and the builds of a mod or a map that no start used for a month go (<see cref="DropUnused"/>). A client part that
 /// defines Godot types runs Godot's source generators and analyzers (<see cref="Analyzers"/>, the SDK's
 /// <c>analyzers/Godot.SourceGenerators.dll</c>) as the SDK's "tools project" does; without them such a part is refused.
 /// </para>
@@ -83,7 +86,7 @@ public sealed class SourceCompiler
     /// <summary>
     /// Changes when the way a part is compiled changes, so older cached builds are not used.
     /// </summary>
-    const string BuildRules = "sadk source part 2";
+    const string BuildRules = "sadk source part 3";
 
     static readonly string[] SimulationAssemblies = { "Sadk.Engine", "Sadk.Formats", "Sadk.Lua", "Sadk.Session", "Sadk.Simulation", "0Harmony" };
     static readonly string[] ClientAssemblies = { "Sadk.Presentation", "Sadk.Client", "Sadk.MainMenu", "Sadk.MapEditor", "GodotSharp" };
@@ -228,20 +231,25 @@ public sealed class SourceCompiler
 
     /// <summary>
     /// <see cref="Build(string, SourcePart, IReadOnlyList{ValueTuple{string, byte[]}}, IReadOnlyList{SourceReference}, bool)"/> with
-    /// the rules of a kind of sources. <paramref name="fresh"/> compiles even what the cache has, so the warnings come again.
+    /// the rules of a kind of sources.
     /// </summary>
     internal SourceBuild Build(string modId, SourcePart part, IReadOnlyList<(string Path, byte[] Text)> sources,
-                               IReadOnlyList<SourceReference> references, bool client, SourceRules? rules, bool fresh = false)
+                               IReadOnlyList<SourceReference> references, bool client, SourceRules? rules)
     {
         var analyzers = client ? Analyzers : Array.Empty<string>();
         var key = Key(part, sources, references, analyzers.Concat(Generators).Select(AnalyzerIdentity), client, rules);
         var folder = Path.Combine(CacheFolder, rules?.Cache ?? modId);
         var dll = Path.Combine(folder, $"{part.Name}-{key[..32]}.dll");
         var pdb = Path.ChangeExtension(dll, ".pdb");
-        if (!fresh && System.IO.File.Exists(dll) && System.IO.File.Exists(pdb))
+        if (System.IO.File.Exists(dll) && System.IO.File.Exists(pdb))
         {
-            try { return new SourceBuild(System.IO.File.ReadAllBytes(dll), System.IO.File.ReadAllBytes(pdb), Array.Empty<Diagnostic>(), true); }
-            catch (IOException) { }   // being written by another process: compiled here as well
+            try
+            {
+                var kept = new SourceBuild(System.IO.File.ReadAllBytes(dll), System.IO.File.ReadAllBytes(pdb), KeptWarnings(modId, dll), true);
+                Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow);   // used now (DropUnused)
+                return kept;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // being written by another process: compiled here as well
         }
         var build = Compile(modId, part, sources, references, analyzers.Select(LoadAnalyzers).ToList(), Generators.Select(LoadAnalyzers).ToList(), client, rules);
         if (build.Succeeded) Keep(folder, part, dll, pdb, build);
@@ -264,7 +272,49 @@ public sealed class SourceCompiler
     }
 
     /// <summary>
-    /// The build into the cache (through a temporary file, so a reader never sees half of it); the part's older builds go.
+    /// How long the builds of a mod or a map are kept that no start uses.
+    /// </summary>
+    static readonly TimeSpan KeptUnused = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Deletes the builds of the mods and maps that no start used for a month before <paramref name="now"/>, so a removed mod's do
+    /// not stay for ever: every folder of <paramref name="cacheFolder"/> is stamped when a build is written to it or read from
+    /// it. The game calls it at its start. Whatever cannot be deleted is left for the next one.
+    /// </summary>
+    public static void DropUnused(string cacheFolder, DateTime now)
+    {
+        if (!Directory.Exists(cacheFolder)) return;
+        foreach (var folder in Directory.GetDirectories(cacheFolder))
+            try
+            {
+                if (now - Directory.GetLastWriteTimeUtc(folder) <= KeptUnused) continue;
+                foreach (var file in Directory.GetFiles(folder))
+                    if (Path.GetExtension(file) is ".dll" or ".pdb" or WarningsExtension or ".tmp") System.IO.File.Delete(file);
+                if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    const string WarningsExtension = ".warnings";
+
+    // the warnings the compiler gave when it made a kept build; a build without any has no such file
+    static IReadOnlyList<Diagnostic> KeptWarnings(string modId, string dll)
+    {
+        var file = Path.ChangeExtension(dll, WarningsExtension);
+        if (!System.IO.File.Exists(file)) return Array.Empty<Diagnostic>();
+        try
+        {
+            return JsonSerializer.Deserialize<KeptWarning[]>(System.IO.File.ReadAllBytes(file))!
+                .Select(w => new Diagnostic(modId, DiagnosticSeverity.Warning, w.At, w.Message)).ToList();
+        }
+        catch (JsonException) { return Array.Empty<Diagnostic>(); }
+    }
+
+    sealed record KeptWarning(string? At, string Message);
+
+    /// <summary>
+    /// The build into the cache with its warnings (through a temporary file, so a reader never sees half of it); the part's older
+    /// builds go.
     /// </summary>
     static void Keep(string folder, SourcePart part, string dll, string pdb, SourceBuild build)
     {
@@ -272,9 +322,14 @@ public sealed class SourceCompiler
         {
             Directory.CreateDirectory(folder);
             foreach (var old in Directory.EnumerateFiles(folder, part.Name + "-*"))
-                if (old != dll && old != pdb && Path.GetFileNameWithoutExtension(old)[(part.Name.Length + 1)..] is { Length: 32 } rest && rest.All(char.IsAsciiHexDigit))
+                if (Path.GetFileNameWithoutExtension(old) != Path.GetFileNameWithoutExtension(dll) && Path.GetFileNameWithoutExtension(old)[(part.Name.Length + 1)..] is { Length: 32 } rest && rest.All(char.IsAsciiHexDigit))
                     System.IO.File.Delete(old);
-            foreach (var (path, bytes) in new[] { (pdb, build.Pdb!), (dll, build.Image!) })
+            var files = new List<(string Path, byte[] Bytes)> { (pdb, build.Pdb!), (dll, build.Image!) };
+            // before the build itself: a reader that finds the build finds its warnings
+            if (build.Diagnostics.Count > 0)
+                files.Insert(0, (Path.ChangeExtension(dll, WarningsExtension),
+                    JsonSerializer.SerializeToUtf8Bytes(build.Diagnostics.Select(w => new KeptWarning(w.Source, w.Message)).ToArray())));
+            foreach (var (path, bytes) in files)
             {
                 var temp = $"{path}.{Environment.ProcessId}.tmp";
                 System.IO.File.WriteAllBytes(temp, bytes);

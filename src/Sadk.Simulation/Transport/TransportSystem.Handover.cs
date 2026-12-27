@@ -276,7 +276,7 @@ public sealed partial class TransportSystem
         if (!Village.WorkOf(b).PutsDownExtraUnits) return;
         if (Core.Game.Village.Kernels.ProductionRules.ProductOutput(b.Definition, 0, b.Owner,
             sacrifices?.CornDoublingFlag(b.Owner) ?? 0,
-            productAmount ??= World.Rules.Get<IProductAmountRule>()) is not { } output) return;
+            productAmount ??= World.Rules.Get<IProductAmountRule>(), Village.TraitsOf(b)) is not { } output) return;
         if (World.TryGetSystem<StatisticsSystem>(out var statistics)) statistics.AddGoodAmount(w.Owner, output.Good, output.Amount);
         if (OwnFlagAt(w, w.Cell) is not { } flag) return;
         for (int i = 1; i < output.Amount; i++)
@@ -291,7 +291,8 @@ public sealed partial class TransportSystem
     /// <c>FindFlagNearPos</c> S 00664c50: the owner's flag on the cell one step in direction 1, else on that cell's neighbours
     /// in directions 0, 1, 2.
     /// </summary>
-    Flag? FindFlagNearPos(Settler s)
+    [ModApi(Since = "0.5")]
+    public Flag? FindFlagNearPos(Settler s)
     {
         var front = HexGrid.Step(s.Cell, 1);
         if (OwnFlagAt(s, front) is { } f) return f;

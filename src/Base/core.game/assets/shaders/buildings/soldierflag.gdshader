@@ -8,7 +8,7 @@ render_mode cull_back;
 //     pixel:   base = tex(uv0);  base.rgb = lerp(flagColor * 1.8, base.rgb, base.a)      alpha 0 = the owner's colour
 //              over = tex(uv1);  rgb = lerp(base.rgb, over.rgb, over.a) * D;  a = 1
 // The original's model and world z are Godot's negated (sadk/axes.gdshaderinc); its timer is the presentation clock
-// (sadk_time, renderer.md §7.3). The owner's colour is per building: a copy of the material per colour
+// (sadk_sway_time, renderer.md §7.3). The owner's colour is per building: a copy of the material per colour
 // (BuildingVisuals.FlagMaterial).
 #include "vfs://shaders/sadk/globals.gdshaderinc"
 #include "vfs://shaders/sadk/gamma.gdshaderinc"
@@ -26,7 +26,7 @@ void vertex() {
 	vec3 p = sadk_to_d3d(VERTEX);
 	vec3 origin = sadk_to_d3d(MODEL_MATRIX[3].xyz);
 	float s = 0.14 * clamp(-0.02 + dot(p.xz, p.xz), 0.0, 1.0);
-	float w = origin.x + origin.z + p.x * 0.5 + p.y * 0.5 + sadk_time;
+	float w = origin.x + origin.z + p.x * 0.5 + p.y * 0.5 + sadk_sway_time;
 	float c = 0.5 + 0.5 * cos(w * 4.0);
 	p.z -= s * c;
 	p.y += s * (1.0 - c);

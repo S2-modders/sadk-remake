@@ -1,3 +1,4 @@
+using Core.Game.Map;
 using Core.Game.Logic;
 using Core.Game.Work;
 using Sadk.Engine;
@@ -135,34 +136,35 @@ public static class ProductionRules
     /// configuration's <see cref="AnimalScheduleSection.BreedingBlockLimit"/>) or, when there are more, fewer than
     /// <paramref name="bredFallbackLimit"/> animals of the bred type there (<paramref name="bredInBlock"/>; [original-bug]
     /// S 00565bd0, core.game's fallback <see cref="AnimalScheduleSection.BreedingFallbackLimit"/>; 0: none, the original's test
-    /// alone); a mine (<see cref="IWorkBehaviour.IsMine"/>): <see cref="MineRules.CanStart"/>;
+    /// alone); a mine (<see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/>): <see cref="MineRules.CanStart"/>;
     /// otherwise the recipe is empty or the input stock holds all of it (<c>Stock::HasAll</c>). <paramref name="work"/> is the
     /// type's work behaviour.
     /// </summary>
     public static bool CanStart(BuildingDef type, IWorkBehaviour work, ProductionState state, int workerCount, Stock input, MineOwner owner,
         bool resourceCellLinked, int animalsInBlock, int animalBreedingLimit, int bredInBlock = 0, int bredFallbackLimit = 0) =>
-        CanStart(type, work, state, workerCount, input, owner, resourceCellLinked, animalsInBlock, animalBreedingLimit, RecipeOf(type),
-            bredInBlock, bredFallbackLimit);
+        CanStart(type, work, PlacementClassSet.Base.ClassOf(type), state, workerCount, input, owner, resourceCellLinked, animalsInBlock,
+            animalBreedingLimit, RecipeOf(type), bredInBlock, bredFallbackLimit);
 
     /// <summary>
     /// <see cref="CanStart(BuildingDef, IWorkBehaviour, ProductionState, int, Stock, MineOwner, bool, int, int, int, int)"/> with the recipe
-    /// given (<see cref="ProductionContext.Recipe"/>: a production cycle asks it with another recipe, the type's by default).
+    /// given (<see cref="ProductionContext.Recipe"/>: a production cycle asks it with another recipe, the type's by default) and the
+    /// type's placement class in the match (<see cref="VillageSystem.PlotOf"/>, which decides what is a mine).
     /// </summary>
-    public static bool CanStart(BuildingDef type, IWorkBehaviour work, ProductionState state, int workerCount, Stock input, MineOwner owner,
-        bool resourceCellLinked, int animalsInBlock, int animalBreedingLimit, IReadOnlyList<GoodAmount> recipe,
+    public static bool CanStart(BuildingDef type, IWorkBehaviour work, PlacementClass plot, ProductionState state, int workerCount, Stock input,
+        MineOwner owner, bool resourceCellLinked, int animalsInBlock, int animalBreedingLimit, IReadOnlyList<GoodAmount> recipe,
         int bredInBlock = 0, int bredFallbackLimit = 0)
     {
         ThrowIfCasern(type);
         if (!state.Enabled || workerCount == 0) return false;
         if (work.LimitsAnimalsInBlock && animalsInBlock > animalBreedingLimit && bredInBlock >= bredFallbackLimit) return false;
-        if (work.IsMine(type))
+        if (work.IsMine(type, plot))
             return MineRules.CanStart(resourceCellLinked, input.TotalUnits, recipe.Count > 0 ? recipe[0].Amount : 0, owner.MustEat);
         return recipe.Count == 0 || input.HasAll(recipe);
     }
 
     /// <summary>
     /// <c>StartProductionCycle</c> S 005657c0: <c>CycleRunning = true</c>; then, when the recipe is not empty (and for a
-    /// mine, <see cref="IWorkBehaviour.IsMine"/> of <paramref name="work"/>, only when it must eat):
+    /// mine, <see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/> of <paramref name="work"/>, only when it must eat):
     /// <list type="bullet">
     /// <item>first input not an <c>EitherGroup</c>: the whole recipe leaves the input stock (<c>RemoveList</c>, its
     /// failure ignored) and one request per unit of every entry is filed at once (<c>AddRequests</c> S 0064ea00);</item>
@@ -172,18 +174,19 @@ public static class ProductionRules
     /// </list>
     /// </summary>
     public static void Start(BuildingDef type, IWorkBehaviour work, ProductionState state, Stock input, IWareRequests requests,
-        TribeDef ownerTribe, MineOwner owner) => Start(type, work, state, input, requests, ownerTribe, owner, RecipeOf(type));
+        TribeDef ownerTribe, MineOwner owner) =>
+        Start(type, work, PlacementClassSet.Base.ClassOf(type), state, input, requests, ownerTribe, owner, RecipeOf(type));
 
     /// <summary>
     /// <see cref="Start(BuildingDef, IWorkBehaviour, ProductionState, Stock, IWareRequests, TribeDef, MineOwner)"/> with the
-    /// recipe given (<see cref="ProductionContext.Recipe"/>).
+    /// recipe and the type's placement class in the match given (<see cref="ProductionContext.Recipe"/>).
     /// </summary>
-    public static void Start(BuildingDef type, IWorkBehaviour work, ProductionState state, Stock input, IWareRequests requests,
-        TribeDef ownerTribe, MineOwner owner, IReadOnlyList<GoodAmount> recipe)
+    public static void Start(BuildingDef type, IWorkBehaviour work, PlacementClass plot, ProductionState state, Stock input,
+        IWareRequests requests, TribeDef ownerTribe, MineOwner owner, IReadOnlyList<GoodAmount> recipe)
     {
         ThrowIfCasern(type);
         state.CycleRunning = true;
-        if (work.IsMine(type) && !owner.MustEat) return;
+        if (work.IsMine(type, plot) && !owner.MustEat) return;
         if (recipe.Count == 0) return;
         var firstGood = GoodLists.GoodOf(recipe[0]);
         if (!IsEitherGroup(firstGood))
@@ -218,14 +221,15 @@ public static class ProductionRules
     /// owned by <paramref name="player"/>, the amount as the match's rule <c>production.productAmount</c> gives it
     /// (<see cref="IProductAmountRule"/>; core.game's: a farm's product and corn doubled while the blessing of the fields runs,
     /// <see cref="Rules.CoreGameProductAmount"/>)
-    /// with the owner's sacrifice flag 12 (<paramref name="doublingFlag"/>). Null for an empty slot.
+    /// with the owner's sacrifice flag 12 (<paramref name="doublingFlag"/>) and the properties of the type's work in the match
+    /// (<paramref name="work"/>, <see cref="VillageSystem.TraitsOf"/>; null outside one). Null for an empty slot.
     /// </summary>
     public static (RegistryEntry Good, int Amount)? ProductOutput(BuildingDef type, int slot, int player, int doublingFlag,
-        IProductAmountRule rule)
+        IProductAmountRule rule, WorkBehaviourTraits? work = null)
     {
         var goods = slot == 0 ? type.Production.Product : type.Production.SecondProduct;
         if (GoodLists.GoodOf(goods) is not { } good) return null;
-        return (good, rule.Amount(new ProductAmountQuery(type, slot, good, goods.Amount, player, doublingFlag)));
+        return (good, rule.Amount(new ProductAmountQuery(type, slot, good, goods.Amount, player, doublingFlag) { Work = work }));
     }
 
     /// <summary>
@@ -289,23 +293,24 @@ public static class ProductionRules
     }
 
     /// <summary>
-    /// <c>RequestAllInputs</c> S 00565a70: nothing without a product in slot 0, for a mine (<see cref="IWorkBehaviour.IsMine"/>
+    /// <c>RequestAllInputs</c> S 00565a70: nothing without a product in slot 0, for a mine (<see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/>
     /// of the type's <paramref name="work"/>) whose owner fails
     /// <see cref="MineOwner.MinesNeedFood"/> (<c>players.startLevel</c>; the original's <see cref="MineRules.IsStateNotDefault"/>), with <c>ignoreGoodCosts</c> or an empty recipe. First input an
     /// <c>EitherGroup</c>: every alternative up to the unscaled <c>stockLimit</c>, further entries not looked at. Otherwise
     /// every recipe entry up to <see cref="HpScaledStockLimit"/>.
     /// </summary>
     public static void RequestAllInputs(BuildingDef type, IWorkBehaviour work, Stock input, IWareRequests requests, TribeDef ownerTribe,
-        MineOwner owner, int hitpoints) => RequestAllInputs(type, work, input, requests, ownerTribe, owner, hitpoints, RecipeOf(type));
+        MineOwner owner, int hitpoints) =>
+        RequestAllInputs(type, work, PlacementClassSet.Base.ClassOf(type), input, requests, ownerTribe, owner, hitpoints, RecipeOf(type));
 
     /// <summary>
     /// <see cref="RequestAllInputs(BuildingDef, IWorkBehaviour, Stock, IWareRequests, TribeDef, MineOwner, int)"/> with the
-    /// recipe given (<see cref="ProductionContext.Recipe"/>).
+    /// recipe and the type's placement class in the match given (<see cref="ProductionContext.Recipe"/>).
     /// </summary>
-    public static void RequestAllInputs(BuildingDef type, IWorkBehaviour work, Stock input, IWareRequests requests, TribeDef ownerTribe,
-        MineOwner owner, int hitpoints, IReadOnlyList<GoodAmount> recipe)
+    public static void RequestAllInputs(BuildingDef type, IWorkBehaviour work, PlacementClass plot, Stock input, IWareRequests requests,
+        TribeDef ownerTribe, MineOwner owner, int hitpoints, IReadOnlyList<GoodAmount> recipe)
     {
-        if (work.IsMine(type) && !owner.MinesNeedFood) return;
+        if (work.IsMine(type, plot) && !owner.MinesNeedFood) return;
         if (type.Production.Product.Good is null) return;
         ThrowIfCasern(type);
         if (type.Production.IgnoreGoodCosts) return;

@@ -89,6 +89,14 @@ public sealed partial class PasteOptions
     public HeightPaste Height { get; set; } = HeightPaste.Copy;
 
     /// <summary>
+    /// How the types' models stand and face, for a copy put down turned or mirrored (<see cref="CopyPaste.Turned"/>); null: every model
+    /// faces its direction, and an object without a direction gets none. The editor gives the options Copy, Rotate and Mirror share
+    /// its own (<see cref="EditorContext.Fronts"/>). Not a choice of the map maker's: no preset and no settings file holds it.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public ModelFronts? Fronts { get; set; }
+
+    /// <summary>
     /// Whether the paste replaces what is there (the remake's; the maintainer's tester, 2026-12-11): the target's objects of every
     /// layer the paste puts down and of every type not switched off (<see cref="Skipped"/>) are taken away first, so the target
     /// holds what the source holds, and what the source does not have is gone. Off (at first), the paste only adds, where the

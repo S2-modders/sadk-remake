@@ -1,6 +1,4 @@
 using Godot;
-using Core.Game.Rendering.Buildings;
-using Core.Game.Rendering.Objects;
 using Core.Game.Rendering.Selection;
 
 namespace Core.Game.Rendering.Hud;
@@ -122,21 +120,23 @@ public sealed partial class SelectionPreview : SubViewport
             camera.Attributes = main.Attributes;
             var (eye, at) = SelectionPreviewCamera.Fit(main.GlobalPosition, -main.GlobalBasis.Z, main.Fov, box);
             camera.LookAtFromPosition(eye, at, Vector3.Up);
-            RenderTargetUpdateMode = UpdateMode.Once;
-            PreviewTiming.Measure(this, $"selection picture of {target.Kind} {target.Id}");
+            renderer.DrawOnce(this, camera);
+            PreviewTiming.Measure(this, () => renderer.DrawOnce(this, camera), $"selection picture of {target.Kind} {target.Id}");
             GD.Print($"core.game.select: preview of {target.Kind} {target.Id}: box {box.Position} + {box.Size}, eye {eye}, at {at}");
         }
         Changed?.Invoke(Showing);
     }
 
     // the object's box: the building's render instance (BuildingRenderer::LookupInstanceIndexByUnique S 00615ee0), else the
-    // map object of the id (MapObjLayer::GetInstanceByUnique S 0068e0f0)
+    // map object of the id (MapObjLayer::GetInstanceByUnique S 0068e0f0), as the object's kind says (SelectableKind.Bounds)
     Aabb? Bounds(SelectionTarget target)
     {
         if (target.IsNone) return null;
-        if (target.Kind == GameSelection.Building) return renderer.Services.Get<IBuildingPlaces>()?.WorldBounds(target.Id.Value);
-        return renderer.Services.Get<IObjectPlaces>()?.WorldBounds(new ObjectId(target.Id.Value));
+        view ??= new SelectableView(renderer.Services, c => renderer.Map?.Geometry.CellCenter(c) ?? Vector3.Zero);
+        return SelectableKinds.Of(target)?.Bounds(view, target.Id);
     }
+
+    SelectableView? view;
 }
 
 /// <summary>
@@ -161,14 +161,14 @@ public static class PreviewTiming
     /// Measures the viewport's render when the stats are on, printed as soon as its times arrive or as
     /// <c>not measured</c> after <see cref="Frames"/> drawings.
     /// <para>
-    /// While it measures, the viewport is drawn with every drawing instead of once, and left disabled afterwards (as a
-    /// viewport drawn once is): Godot's <c>RendererViewport::draw_viewports</c> clears its map of timestamp names to
-    /// viewports with every drawing and <c>handle_timestamp</c> looks the name up in it when the results arrive, so only
-    /// a viewport that is drawn again in that later drawing gets its times; one drawn once never does (0 on every click
-    /// of the game PC). The server's frame profile, which lists the stamps by name, is not open to scripts.
+    /// While it measures, <paramref name="draw"/> asks for the picture again with every drawing: Godot's
+    /// <c>RendererViewport::draw_viewports</c> clears its map of timestamp names to viewports with every drawing and
+    /// <c>handle_timestamp</c> looks the name up in it when the results arrive, so only a viewport that is drawn again in that
+    /// later drawing gets its times; one drawn once never does (0 on every click of the game PC). The server's frame profile,
+    /// which lists the stamps by name, is not open to scripts.
     /// </para>
     /// </summary>
-    public static void Measure(SubViewport viewport, string what)
+    public static void Measure(SubViewport viewport, Action draw, string what)
     {
         if (!BuildMode.UiFrameProfile.Enabled || !viewport.IsInsideTree()) return;
         ulong key = viewport.GetInstanceId();
@@ -178,7 +178,6 @@ public static class PreviewTiming
         // an earlier picture's times stay on the viewport until the new ones arrive
         double cpu0 = RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid), gpu0 = RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
         int frames = 0;
-        viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         void Read()
         {
             bool valid = GodotObject.IsInstanceValid(viewport);
@@ -186,14 +185,12 @@ public static class PreviewTiming
             bool has = valid && (cpu != cpu0 || gpu != gpu0);
             if (valid && !has && ++frames < Frames)
             {
-                // a picture asked for meanwhile set the mode to once
-                viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+                draw();
                 return;
             }
             RenderingServer.FramePostDraw -= Read;
             measuring.Remove(key);
             if (!valid) return;
-            viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
             RenderingServer.ViewportSetMeasureRenderTime(rid, false);
             GD.Print(has ? $"PREVIEW {what}: cpu={cpu:0.00}ms gpu={gpu:0.00}ms" : $"PREVIEW {what}: not measured in {frames} drawings");
         }

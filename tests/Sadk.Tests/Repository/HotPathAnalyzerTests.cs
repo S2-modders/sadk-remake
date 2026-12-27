@@ -243,6 +243,35 @@ public sealed class HotPathAnalyzerTests
         """);
 
     [Fact]
+    public void WhatIsMadeOnceAndKeptIsNoFinding() => Check("""
+        using System;
+        using System.Collections.Generic;
+        using Sadk.Engine;
+
+        public sealed class Panel
+        {
+            List<int>? kept;
+            Action? close;
+            string? Title { get; set; }
+
+            void Close() { }
+            static void Take(Action a) { }
+
+            [HotPath]
+            public void Step(int n)
+            {
+                kept ??= new List<int> { Capacity = n };
+                Take(close ??= Close);
+                Title ??= $"panel {n}";
+                // a local is made again on every call
+                List<int>? local = null;
+                local ??= new List<int>();                                              //! SADK1007
+                Take(Close);                                                            //! SADK1006
+            }
+        }
+        """, godot: false);
+
+    [Fact]
     public void TheMarkWorksWithoutGodot() => Check("""
         using System.Collections.Generic;
         using System.Linq;

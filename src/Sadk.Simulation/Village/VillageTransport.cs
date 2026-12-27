@@ -29,6 +29,9 @@ public sealed class VillageTransport(VillageSystem village, SettlerSystem? settl
     public IWorkBehaviour WorkOf(Building b) => village.WorkOf(b);
 
     /// <inheritdoc/>
+    public WorkBehaviourTraits TraitsOf(Building b) => village.TraitsOf(b.Definition);
+
+    /// <inheritdoc/>
     public bool IsGoodFlagEnabled(Building b, RegistryEntry good) => village.IsGoodFlagEnabled(b, good);
 
     /// <summary>

@@ -12,7 +12,7 @@ namespace Core.Game.Rendering.Streets;
 /// (<c>StreetSet::AttachFlagNodes</c> S 0069eeb0; <c>RegisterCrossing</c> S 006c3160 runs before the street is attached, so a
 /// new node is plain and an existing one keeps its kind); with <see cref="StreetCrossingMode.Paved"/> an upgraded street makes
 /// both nodes kind 1 at once.</description></item>
-/// <item><description><see cref="Upgrade"/>: both nodes of the street become kind 1 and stay so
+/// <item><description><see cref="Upgrade"/>: a paved look promotes both nodes of the street to kind 1 permanently
 /// (<c>StreetSet::PromoteStreetToKind1</c> S 0067f1a0).</description></item>
 /// <item><description><see cref="Remove"/>: a node goes with its last street (<c>DetachFlagNodes</c> S 0069e880); one that
 /// stays keeps its kind.</description></item>
@@ -118,13 +118,14 @@ public sealed class FlagNodes
     }
 
     /// <summary>
-    /// A street became an upgraded one: both its nodes are promoted to kind 1; the cells whose kind changed go to
+    /// A street changed type. A paved look promotes both nodes to kind 1. The cells whose kind changed go to
     /// <paramref name="changed"/>. False for a street not known.
     /// </summary>
-    public bool Upgrade(long street, List<MapPos>? changed)
+    public bool Upgrade(long street, List<MapPos>? changed, bool paved = true)
     {
         if (!ends.TryGetValue(street, out var e)) return false;
-        ends[street] = e with { Upgraded = true };
+        ends[street] = e with { Upgraded = paved };
+        if (!paved) return true;
         Promote(e.First, changed);
         Promote(e.Last, changed);
         return true;

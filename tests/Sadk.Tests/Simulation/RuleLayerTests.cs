@@ -307,6 +307,7 @@ public sealed class RuleLayerTests
         "victory.condition=core.game:Core.Game.Victory.OriginalVictoryCondition>hill:Hill.HillMatches",
         "village.levelPlot=core.game:Core.Game.Village.CoreGameLevelPlot",
         "village.placeBuilding=core.game:Core.Game.Village.CoreGamePlaceBuilding",
+        "village.territoryRange=core.game:Core.Game.Village.CoreGameTerritoryRange",
         "village.upgradeTarget=core.game:Core.Game.Village.CoreGameUpgradeTarget",
         "work.area=core.game:Core.Game.Work.CoreGameWorkArea",
         "work.restTime=core.game:Core.Game.Work.CoreGameRestTime",

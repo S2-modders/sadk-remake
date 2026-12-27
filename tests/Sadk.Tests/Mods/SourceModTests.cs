@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using Sadk.Engine;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.TestTargets;
@@ -135,6 +136,52 @@ public sealed class SourceModTests : IDisposable
         var error = Assert.Single(e.Errors);
         Assert.StartsWith("[broken] src/Entry.cs(5,60): error CS0103: The name 'missing' does not exist in the current context", error.ToString());
         Assert.False(Directory.Exists(Path.Combine(Cache, "broken")));   // nothing cached
+    }
+
+    /// <summary>
+    /// The compiler's warnings are the mod's (<see cref="LoadedMod.SourceWarnings"/>) in the load that compiles it and in every
+    /// one that finds the build in the cache, which keeps them; a build without warnings keeps no file for them.
+    /// </summary>
+    [Fact]
+    public void TheWarningsOfAPartComeAgainFromTheCache()
+    {
+        SourceMod("sloppy", "<SimulationSources>src/</SimulationSources>",
+            ("src/Entry.cs", "namespace Sloppy;\n\npublic sealed class Entry : Sadk.Engine.Mods.IMod\n{\n    public void OnLoad(Sadk.Engine.Mods.ModContext ctx) { int never = 3; }\n}\n"));
+        foreach (var how in new[] { "compiled", "built earlier (cache)" })
+        {
+            kit.Log.Clear();
+            var set = ModSet.Load(Host(), Order("sloppy"));
+            var warning = Assert.Single(set.Mods.Single(m => m.Id == "sloppy").SourceWarnings);
+            Assert.Equal("[sloppy] src/Entry.cs(5,63): warning CS0219: The variable 'never' is assigned but its value is never used", warning.ToString());
+            Assert.Equal((DiagnosticSeverity.Warning, "sloppy"), (warning.Severity, warning.Owner));
+            Assert.Contains(warning.ToString(), kit.Log);
+            Assert.Contains(kit.Log, l => l.StartsWith("[sloppy] ", StringComparison.Ordinal) && l.Contains(how, StringComparison.Ordinal));
+            set.Unload();
+        }
+        Assert.Equal(new[] { ".dll", ".pdb", ".warnings" }, Directory.GetFiles(Path.Combine(Cache, "sloppy")).Select(Path.GetExtension).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// A mod's builds go once no start used them for a month, a build read from the cache counts as used, and a file the
+    /// compiler did not write stays.
+    /// </summary>
+    [Fact]
+    public void TheBuildsOfAModThatNoStartUsesGo()
+    {
+        var part = new SourcePart("Old", "src/");
+        var sources = new[] { ("src/A.cs", System.Text.Encoding.UTF8.GetBytes("namespace Old;\n\npublic static class A;\n")) };
+        var compiler = new SourceCompiler(Cache);
+        var references = compiler.EngineReferences(client: false);
+        foreach (var id in new[] { "removed", "used", "noted" }) Assert.True(compiler.Build(id, part, sources, references, client: false).Succeeded);
+        File.WriteAllText(Path.Combine(Cache, "noted", "note.txt"), "");
+        var now = DateTime.UtcNow;
+        foreach (var id in new[] { "removed", "used", "noted" }) Directory.SetLastWriteTimeUtc(Path.Combine(Cache, id), now.AddDays(-31));
+        Assert.True(compiler.Build("used", part, sources, references, client: false).FromCache);
+        SourceCompiler.DropUnused(Cache, now);
+        Assert.False(Directory.Exists(Path.Combine(Cache, "removed")));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(Cache, "used")).Length);
+        Assert.Equal("note.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(Path.Combine(Cache, "noted")))));
+        SourceCompiler.DropUnused(Path.Combine(Cache, "none"), now);
     }
 
     [Fact]

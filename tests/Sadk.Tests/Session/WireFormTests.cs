@@ -28,6 +28,9 @@ public sealed class WireFormTests
             Hex(Codec.Encode(new TextEvent(NetEventIds.ChatToAll, "hello") { SenderId = 0x1234, SenderSlot = 2 })));
         Assert.Equal("1010111111000300341200000200000001000000",
             Hex(Codec.Encode(new IntEvent(NetEventIds.PlayerReady, 1) { SenderId = 0x1234, SenderSlot = 2 })));
+        // protocol 9: a resync's hold with the part that differs
+        Assert.Equal("0702DC5A02F00300341200000000000003000000050077" + "6F726C64",
+            Hex(Codec.Encode(new ResyncHoldEvent(3, "world") { SenderId = 0x1234, SenderSlot = 0 })));
         // a command log's form was always the remake's
         Assert.Equal("89809BB608042A000000", Hex(Catalog.Commands.Encode(new Note(42))));
         Assert.Equal("A380080403000000", Hex(Catalog.Commands.Encode(new Core.Game.SetGameSpeed(3))));

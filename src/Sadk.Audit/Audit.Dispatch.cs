@@ -25,7 +25,7 @@ public sealed partial class Audit
         // the client's selection, camera, input and view state
         "GameSelection", "ViewChange", "CameraRules.CameraMode", "MatchCameraStyle", "MatchCameraZoom", "StreetClick", "BuildingExit",
         "EntrancePasses.Logic", "ObjectPass", "MapObjectList", "PauseBar", "OverlayBar", "MinimapView.SymbolLayer.Kind",
-        "InfoOverlayPanel.OverlayKind", "UiTipAlign", "LabelTint", "CountColour", "GaramondRole", "InterfaceFont",
+        "UiTipAlign", "LabelTint", "CountColour", "GaramondRole", "InterfaceFont",
         // render and graphics settings
         "PfxRenderer", "GroundOcclusionLevel", "ReflectionMode", "BuildingLodMode", "CharacterLodMode", "TerrainLodMode", "WindowMode",
         "FogMode", "FogCurve", "SkyStyle", "SurfaceMode", "StreetCrossingMode", "ParticleDetail", "TerrainDetail", "DdsFormat", "ShadowSplits",

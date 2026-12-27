@@ -102,7 +102,11 @@ public static class GameMods
         TakeOverGameFolderProfiles();
         Profile = ModProfile.Load(ProfilesFolder);
         foreach (var p in Catalog.Problems) GD.PrintErr($"mods: {p}");
+        SourceCompiler.DropUnused(SourceCache, DateTime.UtcNow);
     }
+
+    // the source mods' and map scripts' builds (mods.md §7.5)
+    static string SourceCache => Path.Combine(UserData.Root, "cache", "mods");
 
     // the shader globals of the old set held until the next set declared its own; the rendering server following the loaded
     // set's declarations
@@ -126,7 +130,7 @@ public static class GameMods
         // source mods (mods.md §7.5): their builds in the user data's cache, Godot's generators (client parts), the read
         // model's (every part, sim-boundary.md §4.4), the slots' (every part: a mod's own rules get their layer classes) and
         // the game's analyzers (every part: SADK1003 over a simulation part) from the game's sdk/
-        Sources = new SourceCompiler(Path.Combine(UserData.Root, "cache", "mods"),
+        Sources = new SourceCompiler(SourceCache,
                                      new[] { Path.Combine(Boot.GameFolder, "sdk", "analyzers", "Godot.SourceGenerators.dll") },
                                      generators: new[]
                                      {

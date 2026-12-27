@@ -87,21 +87,20 @@ static class LuaBinder
     }
 
     /// <summary>
-    /// A binding call: the arguments as plain values, <c>LuaState.Current</c> set for the binding, a
+    /// A binding call: the arguments in an array of the call's own, <c>LuaState.Current</c> set for the binding, a
     /// <c>LuaBindingException</c> turned into a Lua error at the calling statement (lua.md §2.7). Any other exception
     /// of the binding is a Lua error too, so that the script's call aborts cleanly instead of the exception leaving
     /// the interpreter half-unwound; it is logged with its stack.
     /// </summary>
     static DynValue Invoke(LuaState state, string fullName, Func<LuaArgs, LuaResult> fn, CallbackArguments args)
     {
-        var values = new object?[args.Count];
-        for (int i = 0; i < values.Length; i++) values[i] = LuaValues.ToPlain(args.RawGet(i, true), state);
-
+        // an array of the call's own: a binding may keep its arguments, while the interpreter uses its list again
+        var arguments = new LuaArgs(args.GetArray(), state);
         var previous = LuaState.Current;
         LuaState.Current = state;
         try
         {
-            return LuaValues.FromResult(fn(new LuaArgs(values)), state.Script);
+            return LuaValues.FromResult(fn(arguments), state.Script);
         }
         catch (LuaBindingException e)
         {

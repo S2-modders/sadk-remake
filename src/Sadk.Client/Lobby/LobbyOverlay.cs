@@ -33,9 +33,11 @@ namespace Core.Game.Rendering.Lobby;
 /// </para>
 /// <para>
 /// [TODO] lobby-screens.md: the account and avatar screens (character selection) and the 3D village (<c>WorldScreen</c>)
-/// with the village connection; the room is opened from the game list instead. [TODO] MATCH_START.md: the referee's
-/// connection in and after the match (<c>0xDC0 FinishGame</c>, <c>0xDD4 GiveUpGame</c>, <c>0xDAC ClaimChest</c>): the
-/// staged client is held by the match but not pumped.
+/// with the village connection; the room is opened from the game list instead.
+/// </para>
+/// <para>
+/// The referee's connection goes with the match (<see cref="ActiveNetworkMatch"/>), which tells it how the match ends and which chests
+/// were opened (<see cref="MatchReferee"/>, docs/remake/multiplayer.md §10).
 /// </para>
 /// </summary>
 [Overlay("core.game.lobby", Modal = true)]
@@ -85,6 +87,7 @@ public sealed class LobbyOverlay : Overlay<LobbyParams>, IMapMode
             rc.Document(LobbySetupGameDialog.LayoutFile),
             rc.Document(LobbySelectMapDialog.LayoutFile),
             rc.Document(LobbySetPasswordDialog.LayoutFile),
+            rc.Document(RoomChat.LayoutFile),
             config,
             maps,
             name => LoadMapAndPreview(rc, maps, name),
@@ -230,6 +233,7 @@ public sealed partial class LobbyOverlayView : Control
         System.Xml.Linq.XDocument? setupLayout,
         System.Xml.Linq.XDocument? selectMapLayout,
         System.Xml.Linq.XDocument? setPasswordLayout,
+        System.Xml.Linq.XDocument? chatLayout,
         LobbyServerConfig config,
         IReadOnlyList<FreeGameMap> maps,
         Func<string, (S2mMap? Map, byte[]? Preview)> loadMap,
@@ -266,8 +270,11 @@ public sealed partial class LobbyOverlayView : Control
         BrowseDialog = new LobbyBrowseGameDialog(ui, browseLayout, passwordLayout, bodySize) { Visible = false };
         SetupDialog = new LobbySetupGameDialog(ui, setupLayout, selectMapLayout, setPasswordLayout, maps, loadMap, bodySize, entry,
             settings is not null ? FreeGameOverlay.SlotColumnOf(settings, registry) : null) { Visible = false };
+        Chat = new RoomChat(ui, chatLayout, () => !SetupDialog.Visible || SetupDialog.DialogOpen);
+        SetupDialog.KeepClearOf = Chat.RightEdge;
         AddChild(LoginDialog);
         AddChild(BrowseDialog);
+        AddChild(Chat);
         AddChild(SetupDialog);
 
         LoginDialog.LoginRequested += OnLoginRequested;
@@ -295,6 +302,12 @@ public sealed partial class LobbyOverlayView : Control
     public LobbyLoginDialog LoginDialog { get; } = null!;
     public LobbyBrowseGameDialog BrowseDialog { get; } = null!;
     public LobbySetupGameDialog SetupDialog { get; } = null!;
+
+    /// <summary>
+    /// The open room's chat.
+    /// </summary>
+    public RoomChat Chat { get; } = null!;
+
     public TinCatLobbyClient Client => lobby;
     public NetSession? ActiveSession => activeSession;
 
@@ -344,7 +357,7 @@ public sealed partial class LobbyOverlayView : Control
     void Say(RoomStatus status)
     {
         BrowseDialog.SetStatus(status.Text, status.IsError);
-        if (status.Box) intents?.Emit(EngineIds.Message, ("title", "!engine.map.title"), ("text", status.Text));
+        if (status.Box) intents?.Emit(EngineIds.Message, ("title", status.Title), ("text", status.Text));
     }
 
     void Refuse(string text) => Say(new(text, IsError: true, Box: true));
@@ -577,31 +590,7 @@ public sealed partial class LobbyOverlayView : Control
             activeSession.Pump();
             assets?.Pump();
             while (activeSession.TryTakeNotice(out var notice))
-            {
-                if (notice.Kind == SessionNoticeKind.Joined && hostLink is not null) GD.Print($"core.game.lobby: the room's players came in as {HostReach.Paths(hostLink)}");
-                if (notice.Kind == SessionNoticeKind.Kicked && notice.Text.Contains(RoomEntry.Reopens, StringComparison.Ordinal))
-                {
-                    LeaveRoomToBrowser(Locale.Fetch(RoomEntry.Reopens), isError: false, box: true);
-                    return;
-                }
-                if (notice.Kind == SessionNoticeKind.Kicked && joinedAt is { } at
-                    && (activeSession.RefusedNeeds ?? (notice.Text.Contains(NetSession.MapNotExisting, StringComparison.Ordinal) ? activeSession.Description.Needs : null)) is { } needs)
-                {
-                    var verdict = entry.Join(needs);
-                    LeaveFor(verdict.Text.Length > 0 ? verdict : verdict with { Text = LobbyDialogHelper.NoticeText(notice.Text) }, needs, at.Game, at.Password);
-                    return;
-                }
-                bool isErr = notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost or SessionNoticeKind.Error;
-                var text = LobbyDialogHelper.NoticeText(notice.Text);
-                if (SetupDialog.Visible) SetupDialog.SetStatus(text, isErr);
-                else BrowseDialog.SetStatus(text, isErr);
-
-                if (notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost)
-                {
-                    LeaveRoomToBrowser(text, isError: true);
-                    return;
-                }
-            }
+                if (!TakeNotice(activeSession, notice)) return;
 
             if (checkRoom) CheckRoom();
             if (activeSession is { LoadingRequested: true } && !matchLaunchPending)
@@ -609,6 +598,37 @@ public sealed partial class LobbyOverlayView : Control
         }
 
         PumpRefereeLogin();
+    }
+
+    /// <summary>
+    /// A notice of the room's session: a line of the room's chat or its status, or the way out of the room. False when the room is left.
+    /// </summary>
+    bool TakeNotice(NetSession session, in SessionNotice notice)
+    {
+        if (notice.Kind == SessionNoticeKind.Joined && hostLink is not null) GD.Print($"core.game.lobby: the room's players came in as {HostReach.Paths(hostLink)}");
+        if (notice.Kind == SessionNoticeKind.Kicked && notice.Text.Contains(RoomEntry.Reopens, StringComparison.Ordinal))
+        {
+            LeaveRoomToBrowser(Locale.Fetch(RoomEntry.Reopens), isError: false, box: true);
+            return false;
+        }
+        if (notice.Kind == SessionNoticeKind.Kicked && joinedAt is { } at
+            && (session.RefusedNeeds ?? (notice.Text.Contains(NetSession.MapNotExisting, StringComparison.Ordinal) ? session.Description.Needs : null)) is { } needs)
+        {
+            var verdict = entry.Join(needs);
+            LeaveFor(verdict.Text.Length > 0 ? verdict : verdict with { Text = LobbyDialogHelper.NoticeText(notice) }, needs, at.Game, at.Password);
+            return false;
+        }
+        // a join or a leave is a line of the room's chat (S 00431ba0), everything else the room's status
+        if (Chat.Take(notice)) return true;
+        bool isErr = notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost or SessionNoticeKind.Error;
+        var text = LobbyDialogHelper.NoticeText(notice);
+        if (notice.Key is not null) GD.Print($"core.game.lobby: {notice.Text}");
+        if (SetupDialog.Visible) SetupDialog.SetStatus(text, isErr);
+        else BrowseDialog.SetStatus(text, isErr);
+        if (notice.Kind is not (SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost)) return true;
+        // a kick in a box titled !ERROR (S 004330c0)
+        LeaveRoomToBrowser(text, isError: true, box: notice.Kind == SessionNoticeKind.Kicked, title: RoomStatus.ErrorTitle);
+        return false;
     }
 
     /// <summary>
@@ -649,7 +669,7 @@ public sealed partial class LobbyOverlayView : Control
     {
         if (!LobbyServerConfig.TryParseEndpoint(serverAddress, out string host, out int port))
         {
-            LoginDialog.SetStatus("Invalid server address. Use host or host:port (e.g. 127.0.0.1:7070).", isError: true);
+            LoginDialog.SetStatus(Locale.Fetch("!core.game.lobby.server.invalid"), isError: true);
             return;
         }
         config = new LobbyServerConfig(host, port);
@@ -657,7 +677,7 @@ public sealed partial class LobbyOverlayView : Control
         pendingSaveLogin = saveLogin;
         pendingUsername = username;
         pendingCdKey = cdKey;
-        LoginDialog.SetBusy(true, $"Connecting to {host}:{port}...");
+        LoginDialog.SetBusy(true, Locale.Format("!core.game.lan.joining", $"{host}:{port}"));
         GD.Print($"core.game.lobby: connecting to {host}:{port} as '{username}' (create={createAccount})");
         lobby.ConnectAndLogin(host, port, username, password, cdKey, createAccount);
     }
@@ -672,14 +692,14 @@ public sealed partial class LobbyOverlayView : Control
         SetupDialog.Visible = false;
         BrowseDialog.Visible = true;
         SyncGameList();
-        BrowseDialog.SetStatus($"Logged in as {lobby.Username} (ID {lobby.PermId}).", isError: false);
+        BrowseDialog.SetStatus(Locale.Format("!core.game.lobby.loggedin", lobby.Username, lobby.PermId), isError: false);
     }
 
     void OnLobbyLoginFailed(string reason)
     {
         GD.PrintErr($"core.game.lobby: login failed: {reason}");
         LoginDialog.SetBusy(false);
-        LoginDialog.SetStatus(reason, isError: true);
+        LoginDialog.SetStatus(lobby.LastErrorKey is { } key ? Locale.Fetch(key) : reason, isError: true);
     }
 
     void OnLobbyDisconnected(string reason)
@@ -691,7 +711,7 @@ public sealed partial class LobbyOverlayView : Control
         BrowseDialog.Visible = false;
         LoginDialog.Visible = true;
         LoginDialog.SetBusy(false);
-        LoginDialog.SetStatus(reason, isError: true);
+        LoginDialog.SetStatus(lobby.LastErrorKey is { } key ? Locale.Fetch(key) : reason, isError: true);
     }
 
     /// <summary>
@@ -710,7 +730,7 @@ public sealed partial class LobbyOverlayView : Control
         CloseActiveSession();
         if (string.IsNullOrWhiteSpace(game.Ip) || game.Port == 0)
         {
-            BrowseDialog.SetStatus("Hosted game has no reachable address.", isError: true);
+            BrowseDialog.SetStatus(Locale.Fetch("!core.game.lobby.noaddress"), isError: true);
             return;
         }
         try
@@ -719,14 +739,14 @@ public sealed partial class LobbyOverlayView : Control
             // the connection ladder (docs/remake/multiplayer.md §3): the listed address, then punched through the lobby's rendezvous, then its relay
             SayTheLobbyRunsOnUdp();
             var link = LadderLink.Connect(new IPEndPoint(NetAddress.Resolve(game.Ip), (int)game.Port), RendezvousServer(), (int)game.ServerId);
-            var opts = LobbyRooms.JoinOptions(lobby.Username, lobby.PermId, entry.ContentHash, password, (guid, hash) => findMap(guid.Value, hash)?.Name) with { Tribe = SetupDialog.DefaultNation };
+            var opts = LobbyRooms.JoinOptions(lobby.Username, lobby.AvatarId, entry.ContentHash, password, (guid, hash) => findMap(guid.Value, hash)?.Name) with { Tribe = SetupDialog.DefaultNation };
             AttachSession(NetSession.Join(link, commands, opts));
             joinedAt = (game, password);
             OpenRoomView($"Connecting to '{game.Name}' ({game.Ip}:{game.Port})...");
         }
         catch (Exception ex)
         {
-            LeaveRoomToBrowser($"Join failed: {ex.Message}", isError: true);
+            LeaveRoomToBrowser(Locale.Format("!core.game.lan.joinfailed", ex.Message), isError: true);
         }
     }
 
@@ -744,7 +764,7 @@ public sealed partial class LobbyOverlayView : Control
         try
         {
             var link = ListenOnHostPort();
-            var opts = LobbyRooms.HostOptions(lobby.Username, lobby.PermId, entry.ContentHash) with
+            var opts = LobbyRooms.HostOptions(lobby.Username, lobby.AvatarId, entry.ContentHash) with
             {
                 Password = kept?.Password, Tribe = SetupDialog.DefaultNation,
                 AcceptSlotValue = settings is not null ? SlotColumn.Accepts(settings, registry) : null, SlotSetting = settings is not null ? settings.Find : null,
@@ -783,7 +803,7 @@ public sealed partial class LobbyOverlayView : Control
         catch (Exception ex)
         {
             CloseActiveSession();
-            BrowseDialog.SetStatus($"Host failed: {ex.Message}", isError: true);
+            BrowseDialog.SetStatus(Locale.Format("!core.game.lan.hostfailed", ex.Message), isError: true);
         }
     }
 
@@ -803,6 +823,7 @@ public sealed partial class LobbyOverlayView : Control
             }
         };
         session.DescriptionChanged += descriptionHandler;
+        Chat.Bind(session);
     }
 
     /// <summary>
@@ -813,6 +834,7 @@ public sealed partial class LobbyOverlayView : Control
     {
         if (activeSession is not null && descriptionHandler is not null) activeSession.DescriptionChanged -= descriptionHandler;
         descriptionHandler = null;
+        if (IsInstanceValid(Chat)) Chat.Bind(null);
     }
 
     void OpenRoomView(string status)
@@ -827,12 +849,12 @@ public sealed partial class LobbyOverlayView : Control
     {
         activeSession?.SetGameIdAndBroadcast(gameId);
         PushHostRoomUpdate();
-        SetupDialog.SetStatus($"Room open (Lobby ID {gameId}).", isError: false);
+        SetupDialog.SetStatus(Locale.Format("!core.game.lobby.roomopen", gameId), isError: false);
     }
 
     void OnGameCreateFailed(byte err, string msg)
     {
-        LeaveRoomToBrowser($"Could not register game in lobby: {msg} (error {err}).", isError: true);
+        LeaveRoomToBrowser(Locale.Format("!core.game.lobby.notregistered", msg, err), isError: true);
     }
 
     void PushHostRoomUpdate()
@@ -857,14 +879,17 @@ public sealed partial class LobbyOverlayView : Control
             passwordProtected: SetupDialog.HasPassword);
     }
 
-    void OnLeaveRoom() => LeaveRoomToBrowser("Left game room.", isError: false);
+    void OnLeaveRoom() => LeaveRoomToBrowser(Locale.Fetch("!core.game.lan.left"), isError: false);
 
     /// <param name="status">what the list says</param>
     /// <param name="isError">the player could not take part</param>
     /// <param name="goesOn">the room is joined again at once: the loaded set is not given back before</param>
     /// <param name="box">the reason is shown in a box too</param>
-    void LeaveRoomToBrowser(string status, bool isError, bool goesOn = false, bool box = false)
+    /// <param name="title">the box's title, null for the map's</param>
+    void LeaveRoomToBrowser(string status, bool isError, bool goesOn = false, bool box = false, string? title = null)
     {
+        var said = new RoomStatus(status, isError, box);
+        if (title is not null) said = said with { Title = title };
         CloseActiveSession();
         SetupDialog.BindSession(null);
         SetupDialog.Visible = false;
@@ -873,11 +898,11 @@ public sealed partial class LobbyOverlayView : Control
         if (!goesOn && entry.HoldsMapSet)
         {
             // the room's map brought mods: the player's own set comes back, and the list with it
-            listStatus = new(status, isError, box);
+            listStatus = said;
             Again();
             return;
         }
-        Say(new(status, isError, box));
+        Say(said);
     }
 
     // ---- Referee match-start handoff (docs/MATCH_START.md) ----
@@ -903,7 +928,7 @@ public sealed partial class LobbyOverlayView : Control
 
         if (lobby.State == LobbyClientState.LoggedIn && lobby.RefereeServerId != 0 && lobby.SessionKey is { Length: >= 16 })
         {
-            SetupDialog.SetStatus("Registering match with referee...", isError: false);
+            SetupDialog.SetStatus(Locale.Fetch("!core.game.lobby.referee.registering"), isError: false);
             refereeArmed = refereeLoginDue = true;
             refereeTries = 0;
             refereeDelay = 0x10;
@@ -925,7 +950,7 @@ public sealed partial class LobbyOverlayView : Control
         if (!refereeArmed || matchLaunched) return;
         if (refereeTries > 4 || activeSession is null || activeSession.State == NetSessionState.None)
         {
-            AbortMatchStart(refereeTries > 4 ? "The referee did not accept the login." : "The session ended before the match started.");
+            AbortMatchStart(refereeTries > 4 ? Locale.Fetch("!core.game.lobby.referee.nologin") : Locale.Fetch("!core.game.lobby.referee.ended"));
             return;
         }
         if (!refereeLoginDue) return;
@@ -969,10 +994,13 @@ public sealed partial class LobbyOverlayView : Control
             return;
         }
 
+        // as the avatar this player's slot names, the one the match is registered with
+        uint avatar = activeSession is { } room && room.LocalSlot is >= 0 and var own && room.Description.Slots[own].AvatarId is not 0 and var named
+            ? named : lobby.AvatarId;
         referee?.Dispose();
         var client = referee = new TinCatRefereeClient();
-        // the handlers act for the current referee client only: a client replaced or handed to the match (whose connection
-        // the referee closes after its answer) reports nothing to the start any more
+        // the handlers act for the current referee client only: a client that was replaced, or handed to the match (its connection
+        // stays open for as long as the match lasts), reports nothing to the start any more
         bool Current() => referee == client && refereeArmed && !matchLaunched;
         client.LoginSucceeded += () => { if (Current()) OnRefereeLoginSucceeded(); };
         client.LoginFailed += reason => { if (Current()) RefereeLoginFailed(reason); };
@@ -989,21 +1017,14 @@ public sealed partial class LobbyOverlayView : Control
         {
             // [TODO] refConn+0x5c: the original's handler of a refused registration is not read; the remake ends the start
             // as the abort does
-            if (Current()) AbortMatchStart($"Referee refused match: {reason}");
+            if (Current()) AbortMatchStart(Locale.Format("!core.game.lobby.referee.refused", reason));
         };
-        client.Connect(cd.Ip, (int)cd.Port, lobby.PermId, lobby.Username, lobby.SessionKey!, lobby.CdKey);
+        client.Connect(cd.Ip, (int)cd.Port, avatar, lobby.Username, lobby.SessionKey!, lobby.CdKey);
     }
 
     void OnRefereeLoginSucceeded()
     {
-        if (activeSession is null || referee is null) return;
-        var d = activeSession.Description;
-        string mapSettings = $"{(char)('0' + d.WinCondition)}{(char)('0' + d.StartResources)}{(char)('0' + d.FogOfWar)}";
-        byte aiCount = (byte)d.Slots.Count(s => s.Kind == SlotKindNet.Ai);
-        uint[] avatars = new uint[6];
-        for (int i = 0; i < 6; i++)
-            avatars[i] = d.Slots[i].Kind == SlotKindNet.Human ? d.Slots[i].AvatarId : 0u;
-        referee.RegisterGame(d.GameId, d.MapGuid.Value.ToByteArray(), d.MapName, mapSettings, d.RankedGame != 0, d.Wager, aiCount, avatars);
+        if (activeSession is not null && referee is not null) MatchReferee.Register(referee, activeSession.Description);
     }
 
     /// <summary>
@@ -1148,10 +1169,11 @@ public sealed class LobbyHandlers
         if (screen.View is not { } v || !v.SetupDialog.Visible) return;
         if (p.Map is { Length: > 0 } map) v.SetupDialog.TriggerMap(map);
         if (p.Leave) v.SetupDialog.TriggerLeave();
+        if (p.Chat is { } line) v.Chat.Submit(line);
         if (p.Ready) v.SetupDialog.TriggerReady();
     }
 }
 
 public sealed record LobbyLoginParams(string? Server = null, string? User = null, string? Password = null, string? CdKey = null, bool Submit = true, bool CreateAccount = false);
 public sealed record LobbyBrowseParams(int Select = -1, bool Join = false, bool Create = false);
-public sealed record LobbyRoomParams(bool Ready = false, bool Leave = false, string? Map = null);
+public sealed record LobbyRoomParams(bool Ready = false, bool Leave = false, string? Map = null, string? Chat = null);

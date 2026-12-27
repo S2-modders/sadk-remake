@@ -107,6 +107,11 @@ public sealed class MapDataTests
         return vfs;
     }
 
+    /// <summary>
+    /// A map as the renderer shows it, over game settings that give a scaling and an environment and nothing else.
+    /// </summary>
+    internal static MapData Shown(S2mMap map) => MapData.Load(CreateRenderContext(CreateBaseVfs()), "maps/<none>.sadkmap", map);
+
     static byte[] SyntheticMapPackageBytes(EnvData mapEnv)
     {
         var s2mBytes = S2mWriter.Write(SyntheticMap());

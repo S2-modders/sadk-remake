@@ -5,6 +5,7 @@
 // found while the picture is not drawn (sadk_mirror_enabled false).
 #include "reflection.gdshaderinc"
 #include "mirror.gdshaderinc"
+global uniform sampler2D sadk_mirror_tex : filter_linear, repeat_disable;
 
 vec4 sadk_reflect(SadkView view, vec3 world, vec3 normal, vec2 offset) {
 	if (!sadk_mirror_enabled) return vec4(0.0);

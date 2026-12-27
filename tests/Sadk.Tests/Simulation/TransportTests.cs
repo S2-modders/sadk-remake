@@ -148,7 +148,7 @@ public sealed class TransportTests(ITestOutputHelper output)
         return s;
     }
 
-    Package? TickUntilAssigned(Session s, Package p)
+    static Package? TickUntilAssigned(Session s, Package p)
     {
         for (int i = 0; i < 10 && p.TargetBuilding is null; i++) s.Tick();
         return p;
@@ -313,10 +313,11 @@ public sealed class TransportTests(ITestOutputHelper output)
         Assert.True(Core.Game.Settlers.Kernels.PhaseSchedule.IsDue(unchecked((uint)claimed), carrier.IdLo, 7), $"claimed at {claimed}, id phase {carrier.IdLo % 7}");
     }
 
-    [Fact]
-    public void ACarrierAtAFullFlagGivesThePackageUpAfterThreeHundredSixtyFailedTries()
+    // the site's street split by a flag in its middle, both halves manned, and a plank on the site's flag that the site half's
+    // carrier has claimed for the way over the middle flag to the castle
+    static (Session S, Flag Middle, Street ToSite, Street ToCastle, Package Plank)? OpenSplitStreet(Sadk.Engine.Registry.Registry? registry = null)
     {
-        if (OpenManned() is not { } s) return;
+        if (OpenManned(registry) is not { } s) return null;
         var plank = s.Castle.OutputStock.Entries.Select(e => e.Key).First(g => g.Key.Contains("plank"));
         var siteFlag = s.Net.FlagById(s.Site.EntranceFlag)!;
         var castleFlag = s.Net.FlagById(s.Castle.EntranceFlag)!;
@@ -339,6 +340,79 @@ public sealed class TransportTests(ITestOutputHelper output)
         // the site's carrier claims the package at his next look (every 20 ticks, in his id's phase)
         for (int i = 0; i < 2 * new GameConfigDef().Settlers.CarrierLookPeriod && !p.Carrier.IsValid; i++) s.Tick();
         Assert.True(p.Carrier.IsValid);
+        return (s, m, toSite, toCastle, p);
+    }
+
+    static void ChangeCarriers(Sadk.Engine.Registry.Registry r, Action<SettlerLimitsSection> change) =>
+        change(r.Get(BaseKinds.Config, BaseKinds.GameConfigKey).As<GameConfigDef>().Settlers);
+
+    /// <summary>
+    /// The carriers' retry period as data (<c>GameConfigDef.Settlers.CarrierRetryPeriod</c>, the executable's 10 in
+    /// <c>GoToPackageTarget::Update</c> S 0077a2f0): a carrier who waits before a full flag asks it again at every
+    /// 10th tick of his phase, with a mod's 4 at every 4th.
+    /// </summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(4)]
+    public void ACarrierAsksAFullFlagAgainAtTheConfiguredPeriod(int period)
+    {
+        var registry = MatchKit.RegistryWith(r => ChangeCarriers(r, c => c.CarrierRetryPeriod = period));
+        if (registry is null || OpenSplitStreet(registry) is not var (s, m, toSite, toCastle, p)) return;
+        s.Hold(toCastle);
+        s.Net.UnlinkCarrier(toCastle, 1, false);
+        for (int i = 0; i < 12; i++) s.Transport.PutPackageOnFlag(m, p.Good);
+        var carrier = Assert.IsAssignableFrom<Carrier>(s.World.System<SettlerSystem>().ById(toSite.Carrier));
+        var walk = s.Transport.MoviesOf(carrier).GoToPackageTarget;
+        var tries = new List<int>();
+        for (int i = 0; i < 2000 && tries.Count < 6; i++)
+        {
+            // on the way to the flag he asks it at every tick; the period is that of the waiting carrier
+            bool waiting = walk.CurrentStep == Core.Game.Settlers.Kernels.MovieSteps.WaitingAtTarget;
+            int blocked = p.BlockedCount;
+            s.Tick();
+            if (waiting && p.BlockedCount > blocked) tries.Add(s.World.Tick);
+        }
+        Assert.Equal(6, tries.Count);
+        Assert.All(tries.Skip(1).Zip(tries), t => Assert.Equal(period, t.First - t.Second));
+        Assert.All(tries, t => Assert.True(Core.Game.Settlers.Kernels.PhaseSchedule.IsDue(unchecked((uint)t), carrier.IdLo, (uint)period)));
+    }
+
+    /// <summary>
+    /// The street swap's period as data (<c>GameConfigDef.Settlers.CarrierSwapPeriod</c>, the executable's 200 in
+    /// <c>GoToPackageTarget::Update</c> S 0077a2f0): a refused carrier trades streets with the free carrier beyond the flag at
+    /// the first tick of his phase of the configured period, not before.
+    /// </summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(7)]
+    public void ARefusedCarrierTradesStreetsAtTheConfiguredPeriod(int period)
+    {
+        var registry = MatchKit.RegistryWith(r => ChangeCarriers(r, c => c.CarrierSwapPeriod = period));
+        if (registry is null || OpenSplitStreet(registry) is not var (s, m, toSite, toCastle, p)) return;
+        var settlers = s.World.System<SettlerSystem>();
+        var mine = Assert.IsAssignableFrom<Carrier>(settlers.ById(toSite.Carrier));
+        var other = Assert.IsAssignableFrom<Carrier>(settlers.ById(toCastle.Carrier));
+        Assert.True(s.Transport.IsFreeForStreetSwap(other));
+        Assert.False(s.Transport.IsFreeForStreetSwap(mine) && mine.Package.IsValid);
+        var behaviour = new StreetCarrier();
+        var refused = new CarrierContext(s.Transport, mine, s.Transport.MoviesOf(mine), toSite);
+        int swapped = -1;
+        for (uint tick = 1; tick <= (uint)period && swapped < 0; tick++)
+        {
+            behaviour.OnRefusedAtFlag(new RefusedAtFlagContext(refused, p, m, m.Cell, tick));
+            if (toSite.Carrier != mine.Id) swapped = (int)tick;
+        }
+        Assert.InRange(swapped, 1, period);
+        Assert.True(Core.Game.Settlers.Kernels.PhaseSchedule.IsDue((uint)swapped, mine.IdLo, (uint)period));
+        Assert.DoesNotContain(Enumerable.Range(1, swapped - 1), t => Core.Game.Settlers.Kernels.PhaseSchedule.IsDue((uint)t, mine.IdLo, (uint)period));
+        Assert.Equal((other.Id, mine.Id), (toSite.Carrier, toCastle.Carrier));
+    }
+
+    [Fact]
+    public void ACarrierAtAFullFlagGivesThePackageUpAfterThreeHundredSixtyFailedTries()
+    {
+        if (OpenSplitStreet() is not var (s, m, toSite, toCastle, p)) return;
+        var (plank, settlers) = (p.Good, s.World.System<SettlerSystem>());
         // the street to the castle loses its carrier and gets none; the middle flag fills with planks nobody takes away
         s.Hold(toCastle);
         s.Net.UnlinkCarrier(toCastle, 1, false);

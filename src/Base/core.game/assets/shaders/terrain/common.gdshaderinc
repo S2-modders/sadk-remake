@@ -1,19 +1,28 @@
 // The terrain's shared part, a port of terrain_shader.fx (sadk-resurrected docs/sim/rendering.md §3.3, §3.4; remake
 // docs/remake/renderer.md §7.1, §10.1). A terrain shader is composed of this file, one type part (types/*: the
 // pattern type's texture coordinate and surface), one light part (light/*) and one pass (passes/solid or
-// passes/blend; a blend pass's wrapper defines TERRAIN_BLEND_PASS before its includes). Colours are computed in gamma
-// space and handed to Godot as linear values (sadk/gamma).
+// passes/blend; a blend pass's wrapper defines TERRAIN_BLEND_PASS before its includes). Colours are computed, and the layers of
+// the ground mixed, on display values, and handed to Godot as linear ones (terrain/display).
 //
 // A type part defines:
 //   vec2 terrain_uv(vec2 uv, vec3 p)
-//       the diffuse texture coordinate; uv = the original's world x, z through the pattern's texScale, p = the point
-//       in the original's axes
+//       the texture coordinate; uv = the original's world x, z through the pattern's texScale, p = the point in the original's
+//       axes. It is asked for the normal map's too (x, z through nrmScale), which moves with the picture as in the original
 //   vec3 terrain_surface(TerrainLayer layer, SadkView view, vec3 rgb, float alpha, vec3 p, vec3 cam, vec2 uv, vec4 nm, vec4 color, out vec3 emission)
-//       the lit part (returned, as Godot albedo) and the part that replaces the lit colour after lighting (emission);
-//       rgb, alpha = the diffuse sample, cam = the eye in the original's axes, nm = the normal map's sample (its alpha
+//       the lit part (returned: what the light multiplies) and the part that replaces the lit colour after lighting (emission),
+//       both in display values when the part defines TERRAIN_SURFACE_DISPLAY before its includes, as the base game's do: the pixel
+//       shows light · returned + emission, as in the original. Without the define both are linear (through sadk_lin), as Godot's
+//       ALBEDO and EMISSION, and the emission is added in linear light. rgb, alpha = the diffuse sample, cam = the eye in the original's axes, nm = the normal map's sample (its alpha
 //       masks the specular light and the ice's bump), color = the vertex colour (the under-water tint); layer = the layer drawn
 //       (its pictures through terrain_layer_normal_tex, its values), never the material's uniforms, which the terrain on the
 //       graphics processor does not have (one material draws the layers of many patterns)
+// and where its ground sways or wobbles, before it includes this file:
+//   #define TERRAIN_SWAY
+//   vec4 terrain_sway(vec3 v)
+//       up to four values at a vertex of the terrain (the original's axes), which the functions above read between the vertices as
+//       terrain_swayed. terrain_shader.fx works its sways out per vertex and the card draws straight lines between them; their
+//       waves are as short as the triangles, so worked out per pixel the ground would ripple in fine lines the original does not
+//       have. Where a level of detail splits the original's triangles its new vertices lie on those lines.
 // A type part that reflects calls sadk_reflect() (sadk/reflection.gdshaderinc); its wrappers include one of the
 // sadk/reflection_*.gdshaderinc files first, which one per reflection mode being the table's (types.xml). The passes
 // hand it the pixel's view.
@@ -26,6 +35,7 @@
 #include "../sadk/reflection.gdshaderinc"
 #include "../fow/fow.gdshaderinc"
 #include "occlusion.gdshaderinc"
+#include "display.gdshaderinc"
 #include "vfs://shaders/overlay/markers.gdshaderinc"
 #include "../sadk/pull.gdshaderinc"
 uniform sampler2D diffuse_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -44,6 +54,9 @@ struct TerrainLayer {
 };
 varying vec3 wpos;
 varying float spec_mask;
+#ifdef TERRAIN_SWAY
+varying vec4 terrain_swayed;
+#endif
 // The levels of detail (docs/remake/renderer.md §10.3; core.game's globals, set by the terrain layer every frame): the
 // refined settings' vertices blend toward the next coarser level's position and normal, which the CPU stored in CUSTOM0
 // and CUSTOM1, by their x, z distance from the point the levels are chosen from (CUSTOM0.w where the blend starts,
@@ -105,6 +118,9 @@ void vertex() {
 	int level = int(UV.x + 0.5);
 	baked_weight = level < sadk_terrain_fine_levels - 1 ? 1.0 : level == sadk_terrain_fine_levels - 1 ? 1.0 - m : 0.0;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef TERRAIN_SWAY
+	terrain_swayed = terrain_sway(sadk_to_d3d(wpos));
+#endif
 #ifdef TERRAIN_BLEND_PASS
 	// a blend layer lies on the solid pass's triangles (the same positions and blend targets: TerrainMesher), but its vertex
 	// code is compiled apart from the solid pass's, and [inferred] that gave depths differing from theirs in the last bits:
@@ -130,13 +146,14 @@ vec3 terrain_debug(vec3 albedo, vec2 uv) {
 	return mix(albedo, c[clamp(int(uv.x + 0.5), 0, 4)] * 0.6, 0.6);
 }
 
-// The normal map at a point in the original's axes: rgb the normal, a the mask of the specular light and the ice's
-// bump; flat and unmasked without a map.
+// The normal map at its texture coordinate (terrain_uv of x, z through nrmScale): rgb the normal, a the mask of the specular
+// light and the ice's bump; flat and unmasked without a map. terrain_normal() reads it at a point, at rest.
 #ifndef TERRAIN_GPU
 // The layer's normal map at a texture coordinate (a type part that reads it itself: the lava's glow).
 vec4 terrain_layer_normal_tex(TerrainLayer layer, vec2 uv) { return texture(normal_tex, uv); }
-vec4 terrain_normal(TerrainLayer layer, vec3 p) { return has_normal ? texture(normal_tex, p.xz * nrm_scale) : vec4(0.5, 0.5, 1.0, 0.0); }
+vec4 terrain_normal_at(TerrainLayer layer, vec2 uv) { return has_normal ? texture(normal_tex, uv) : vec4(0.5, 0.5, 1.0, 0.0); }
 #endif
+vec4 terrain_normal(TerrainLayer layer, vec3 p) { return terrain_normal_at(layer, p.xz * layer.scales.zw); }
 
 // The depth map of a pattern that has one (terrain_static_data.xml <Pattern depth>, the remake's own attribute; a mod's or a
 // map's own texture, renderer.md §25 item 3): one channel, 1 the drawn surface and 0 parallax_depth world units below it

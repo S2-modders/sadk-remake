@@ -141,6 +141,7 @@ public sealed partial class VillageSystem : IWorkerJobs, IConstructorJobs, ISpec
     IReadOnlyList<Building> ITransportVillage.Depots => Transport.Depots;
     Building? ITransportVillage.BuildingById(EntityId id) => Transport.BuildingById(id);
     IWorkBehaviour ITransportVillage.WorkOf(Building b) => Transport.WorkOf(b);
+    WorkBehaviourTraits ITransportVillage.TraitsOf(Building b) => Transport.TraitsOf(b);
     bool ITransportVillage.IsGoodFlagEnabled(Building b, RegistryEntry good) => Transport.IsGoodFlagEnabled(b, good);
     int ITransportVillage.SpawnCooldown(Building b) => Transport.SpawnCooldown(b);
     bool ITransportVillage.IsReadyToSpawn(Building b) => Transport.IsReadyToSpawn(b);

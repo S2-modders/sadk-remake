@@ -30,6 +30,22 @@ static partial class Program
     }
 
     /// <summary>
+    /// One step with its time, the bytes it allocated on this thread and the collector's pauses inside it.
+    /// </summary>
+    static (IReadOnlyList<TickRecord> Records, StepTime Time) MeasuredStep(SimHost host, World world)
+    {
+        long a0 = GC.GetAllocatedBytesForCurrentThread();
+        var p0 = GC.GetTotalPauseDuration();
+        long t0 = Stopwatch.GetTimestamp();
+        var records = host.Step(1).Records;
+        double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - a0;
+        double pauseMs = (GC.GetTotalPauseDuration() - p0).TotalMilliseconds;
+        string part = FirstCheck(records) is { } check ? NetTickCheck.PartName(check.Part, world.CheckParts) : "-";
+        return (records, new StepTime(ms, world.Tick, part, bytes, pauseMs));
+    }
+
+    /// <summary>
     /// The line of the end report of a run without a script that an event makes (a building placed or completed, a street
     /// upgraded, an attack, a territory building removed), else null.
     /// </summary>
@@ -37,7 +53,7 @@ static partial class Program
     {
         BuildingAdded { Reason: AddReason.Placed } a => $"  tick {r.Tick}: building {a.Id} placed: {a.Type?.Key} of player {a.Owner} at {a.Cell}",
         BuildingCompleted c => $"  tick {r.Tick}: building {c.Id} completed",
-        StreetUpgraded u => $"  tick {r.Tick}: street {u.Street} of player {u.Owner} upgraded",
+        StreetUpgraded u => $"  tick {r.Tick}: street {u.Street} of player {u.Owner} upgraded to {u.StreetType}",
         // the attacks: StartAttack's message to the defender
         MessagePosted { MessageKey: "!You are under attack!" } m => $"  tick {r.Tick}: player {m.Player}: {m.MessageKey} at {m.Cell}",
         // a territory building gone (captured, destroyed, burnt by its owner's destroy countdown)

@@ -39,10 +39,9 @@ public static class GroundMarks
         Vector3 Pos(FinePos v) => small ? centrePos.Lerp(At(c, v), 0.5f) : At(c, v);
         var reached = reach is null || reach is WholeDisc || small ? null : reach.Vertices(centre, r).ToHashSet();
         bool In(FinePos v) => map.InVertexGrid(v) && HexGrid.Distance(v, centre) <= r && (reached is null || reached.Contains(v));
-        var mesh = new ImmediateMesh();
+        var mesh = new MarkMesh();
         var inside = colour with { A = InsideAlpha };
-        int added = 0;
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, Material(onTop));
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, onTop);
         foreach (var v in HexGrid.Spiral(centre, r))
         {
             if (!In(v)) continue;
@@ -57,26 +56,22 @@ public static class GroundMarks
                     mesh.SurfaceSetColor(inside);
                     mesh.SurfaceAddVertex(Pos(p));
                 }
-                added++;
             }
         }
-        // an empty surface is not allowed: one degenerate triangle
-        if (added == 0)
-            for (int i = 0; i < 3; i++) mesh.SurfaceAddVertex(centrePos);
         mesh.SurfaceEnd();
         if (reached is null) AddOutline(mesh, HexGrid.Ring(centre, r).Where(map.InVertexGrid).Select(Pos).ToList(), colour, onTop);
         else AddOutlinePieces(mesh, HexGrid.Ring(centre, r).Select(v => In(v) ? Pos(v) : (Vector3?)null).ToList(), colour, onTop);
-        return Instance(mesh);
+        return mesh.Instance();
     }
 
     // the ring's pieces between neighbouring drawn vertices (a ring the reach cut)
-    static void AddOutlinePieces(ImmediateMesh mesh, List<Vector3?> ring, Color colour, bool onTop)
+    static void AddOutlinePieces(MarkMesh mesh, List<Vector3?> ring, Color colour, bool onTop)
     {
         var pieces = new List<(Vector3, Vector3)>();
         for (int i = 0; i < ring.Count; i++)
             if (ring[i] is { } a && ring[(i + 1) % ring.Count] is { } b) pieces.Add((a, b));
         if (pieces.Count == 0) return;
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, Material(onTop));
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, onTop);
         foreach (var (a, b) in pieces)
         {
             mesh.SurfaceSetColor(colour with { A = 1 });
@@ -101,12 +96,10 @@ public static class GroundMarks
             float a = Mathf.DegToRad(30 + 60 * k);
             return new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
         }).ToArray();
-        var mesh = new ImmediateMesh();
-        bool any = false;
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, Material(onTop));
+        var mesh = new MarkMesh();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, onTop);
         foreach (var (cell, colour) in cells)
         {
-            any = true;
             var ctr = g.CellCenter(cell);
             Vector3 P(Vector2 o)
             {
@@ -127,13 +120,8 @@ public static class GroundMarks
                 }
             }
         }
-        if (!any)
-        {
-            // an empty surface is not allowed: one degenerate triangle
-            for (int i = 0; i < 3; i++) mesh.SurfaceAddVertex(Vector3.Zero);
-        }
         mesh.SurfaceEnd();
-        return Instance(mesh);
+        return mesh.Instance();
     }
 
     /// <summary>
@@ -146,10 +134,10 @@ public static class GroundMarks
         return p with { Y = MathF.Max(p.Y, g.WaterY) + Lift };
     }
 
-    static void AddOutline(ImmediateMesh mesh, List<Vector3> ring, Color colour, bool onTop)
+    static void AddOutline(MarkMesh mesh, List<Vector3> ring, Color colour, bool onTop)
     {
         if (ring.Count < 2) return;
-        mesh.SurfaceBegin(Mesh.PrimitiveType.LineStrip, Material(onTop));
+        mesh.SurfaceBegin(Mesh.PrimitiveType.LineStrip, onTop);
         foreach (var p in ring.Append(ring[0]))
         {
             mesh.SurfaceSetColor(colour with { A = 1 });
@@ -157,9 +145,6 @@ public static class GroundMarks
         }
         mesh.SurfaceEnd();
     }
-
-    static MeshInstance3D Instance(ImmediateMesh mesh) =>
-        new() { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 
     static Material? normal, through;
 
@@ -181,6 +166,25 @@ public static class GroundMarks
     internal static (Shader Normal, Shader OnTop)? Shaders { get; private set; }
 
     /// <summary>
+    /// The shaders of the marks in the display pass (<see cref="MarkMesh"/>): their surfaces and their lines.
+    /// </summary>
+    internal const string DisplayShaderPath = "shaders/mapeditor/marks_display.gdshader", DisplayLinesShaderPath = "shaders/mapeditor/marks_display_lines.gdshader";
+
+    static (Shader Surfaces, Shader Lines)? displayShaders;
+
+    /// <summary>
+    /// The material of a mark's surfaces or lines in the display pass; null without their shaders, and the mark stays in the 3D
+    /// scene.
+    /// </summary>
+    internal static ShaderMaterial? DisplayMaterial(bool lines, bool onTop)
+    {
+        if (displayShaders is not { } s) return null;
+        var m = new ShaderMaterial { Shader = lines ? s.Lines : s.Surfaces };
+        m.SetShaderParameter("on_top", onTop);
+        return m;
+    }
+
+    /// <summary>
     /// Loads the marks' shaders (the editor, when it opens); a shader that cannot be loaded is reported and the marks keep a plain
     /// material, without the pull.
     /// </summary>
@@ -189,6 +193,8 @@ public static class GroundMarks
         if (Shaders is not null) return;
         try
         {
+            displayShaders = (rc.Assets.Load<Shader>(DisplayShaderPath, Sadk.Engine.Assets.AssetKinds.Shader),
+                rc.Assets.Load<Shader>(DisplayLinesShaderPath, Sadk.Engine.Assets.AssetKinds.Shader));
             Shaders = (rc.Assets.Load<Shader>(ShaderPath, Sadk.Engine.Assets.AssetKinds.Shader),
                 rc.Assets.Load<Shader>(OnTopShaderPath, Sadk.Engine.Assets.AssetKinds.Shader));
             normal = through = null;

@@ -24,6 +24,15 @@ public readonly record struct DirectionTurn(bool Mirrored, int Degrees)
     /// </summary>
     public int? Of(int? direction) => direction is { } d ? MapDirections.Wrap((Mirrored ? -d : d) + Degrees) : null;
 
+    /// <summary>
+    /// An object's direction after the turn when its model faces <paramref name="front"/> with direction 0 (<see cref="ModelFront"/>);
+    /// null for one without any. Turned over, the way the model faces (its direction + its front) is mirrored and the front taken off
+    /// again: a post that points east by its model alone points west with <c>−2 · front</c>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int? Of(int? direction, double front) => direction is { } d
+        ? MapDirections.Wrap((Mirrored ? (int)Math.Round(-d - 2 * front, MidpointRounding.AwayFromZero) : d) + Degrees) : null;
+
     // how far the places asked for lie apart, in steps: a map that only lands near a place (a quarter turn of the hex grid) is then
     // off by far less than a degree
     const int Far = 1 << 12;

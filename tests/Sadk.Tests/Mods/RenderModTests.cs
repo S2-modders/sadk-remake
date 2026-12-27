@@ -6,6 +6,7 @@ using Core.Game.Rendering.Characters;
 using Core.Game.Rendering.Clips;
 using Core.Game.Rendering.FogOfWar;
 using Core.Game.Rendering.Minimap;
+using Core.Game.Rendering.Particles;
 using Core.Game.Rendering.Streets;
 using Core.Game.Rendering.Terrain;
 using Sadk.Engine.Assets;
@@ -21,7 +22,7 @@ namespace Sadk.Tests.Mods;
 /// (<c>tests/TestMods/RenderMod</c>) loaded with its client code over the base game's entries: its clip event kind makes the
 /// events its element names, its wrap of the sound events leaves one sound out, its character family stands beside the base
 /// game's four and its animal class replaces the base game's; unloaded, the base game's are back and the mod unloads clean.
-/// Its patches of the look documents (the streets', the borders', the buildings' and the ground's) add an entry and change
+/// Its patches of the look documents (the streets', the borders', the buffs', the buildings' and the ground's) add an entry and change
 /// one, and without the mod the base game's documents are served again. Its minimap part stands among the base game's in its
 /// order, its exploration source wraps the one the map offers, its patches add a minimap symbol and a soldier kind's flag. Its
 /// map layer stands right after the terrain by name, its wrap of the environment runs the day twice as fast, its shader global
@@ -57,6 +58,7 @@ public sealed class RenderModTests : IDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "testmods", "RenderMod", "bin", "RenderMod.dll"), Path.Combine(dir, "bin", "RenderMod.dll"));
         var set = Load();
         Check(loaded: true);
+        CheckPosts(set);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
         Check(loaded: false);
@@ -156,7 +158,7 @@ public sealed class RenderModTests : IDisposable
         // the map's layers: the mod's right after the terrain, named and without a number of its own
         var layers = MapLayers.Registry.Current;
         var baseLayers = layers.Entries.Select(e => e.Name).Where(n => n != ClientName.Grid).ToArray();
-        Assert.Equal(15, baseLayers.Length);
+        Assert.Equal(16, baseLayers.Length);
         Assert.Equal(loaded ? baseLayers[..4].Append(ClientName.Grid).Concat(baseLayers[4..]) : baseLayers, layers.Entries.Select(e => e.Name));
         Assert.Empty(layers.Problems);
 
@@ -170,6 +172,43 @@ public sealed class RenderModTests : IDisposable
             RenderGlobals.Registry.Current.Problems);
         followed.Dispose();
         Assert.Empty(server.Declared);
+    }
+
+    // borders.postKind: the mod's palisade where two owners meet on land, the base game's kinds everywhere else
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static void CheckPosts(ModSet set)
+    {
+        Assert.True(set.PresentationRules.TryGet<IBorderPostKindRule>(out var rule));
+        var map = new TwoOwners();
+        string Kind(int x, bool water) => rule.Kind(new BorderPostQuery { Cell = new MapPos(x, 2), Owner = x < 3 ? 0 : 1, Water = water, Map = map });
+        Assert.Equal((BorderLooks.Land, "rendermod.palisade", "rendermod.palisade", BorderLooks.Land), (Kind(0, false), Kind(2, false), Kind(3, false), Kind(5, false)));
+        Assert.Equal(BorderLooks.Water, Kind(2, true));
+        // a map without a world: what the rule below answers
+        Assert.Equal(BorderLooks.Land, rule.Kind(new BorderPostQuery { Cell = new MapPos(2, 2), Owner = 0 }));
+        var original = new CoreGameBorderPostKind();
+        Assert.Equal((BorderLooks.Land, BorderLooks.Water), (original.Kind(default), original.Kind(new BorderPostQuery { Water = true })));
+    }
+
+    // a map of 6 by 6 cells, player 0's west of column 3 and player 1's from it on
+    sealed class TwoOwners : IMapView
+    {
+        readonly int[] territory = Enumerable.Range(0, 36).Select(i => i % 6 < 3 ? 0 : 1).ToArray();
+        public int Width => 6;
+        public int Height => 6;
+        public int VertexWidth => 25;
+        public int VertexHeight => 25;
+        public int WaterLevel => 0;
+        public ReadOnlySpan<int> Heights => default;
+        public ReadOnlySpan<int> Patterns => default;
+        public ReadOnlySpan<uint> GridStates => default;
+        public ReadOnlySpan<int> Territory => territory;
+        public bool InMap(MapPos c) => c.X is >= 0 and < 6 && c.Y is >= 0 and < 6;
+        public int HeightAt(FinePos v) => 0;
+        public uint ConstructionFlagsAt(MapPos c, int player) => 0;
+        public CellResource ResourceAt(MapPos c) => default;
+        public bool IsExplored(MapPos c, int player) => true;
+        public int ContinentAt(MapPos c) => 0;
+        public EntityId ObjectAt(MapPos c, CellLayer layer) => EntityId.None;
     }
 
     // the rendering server's globals as a test sees them: name and type of each declared one
@@ -225,13 +264,15 @@ public sealed class RenderModTests : IDisposable
     // ── looks as documents (B4b) ──
 
     // the base game's look documents, as core.game's assets give them
-    static readonly string[] LookDocuments = [StreetLooks.Path, BorderLooks.Path, "visuals/buildings.xml", TerrainTypes.Path];
+    static readonly string[] LookDocuments = [StreetLooks.Path, BorderLooks.Path, BuffLooks.Path, SceneEffectLooks.Path, "visuals/buildings.xml", TerrainTypes.Path,
+        Core.Game.Rendering.Projectiles.ProjectileLooks.DocumentPath];
 
     static string Repo() => TestPaths.Repository;
 
     /// <summary>
-    /// The mod's patches of the four look documents: a street kind's look beside the base game's four and the water street's
-    /// changed, the border buoys' shader, the default building look and a ground look of its own as the default; without
+    /// The mod's patches of the look documents: a street kind's look beside the base game's four and the water street's
+    /// changed, the border buoys' shader, a buff's look beside the base game's six and one of them changed, the default
+    /// building look, a projectile type of its own and the arrow's trail, and a ground look of its own as the default; without
     /// the mod the base game's documents are served again.
     /// </summary>
     [Fact]
@@ -292,6 +333,20 @@ public sealed class RenderModTests : IDisposable
 
     static void CheckLooks(PresentationDocuments docs, bool modded)
     {
+        // the buffs: the base game's six looks and the wake as the original's; with the mod its own beside them, the blinded
+        // soldier's without a bone
+        var buffs = BuffLooks.Parse(docs.Get(BuffLooks.Path));
+        Assert.Empty(buffs.Problems);
+        Assert.Equal(modded ? 7 : 6, buffs.ByBuff.Count);
+        Assert.Equal(modded ? null : "Bip01 Head", buffs.ByBuff["settlers.buff.blindSoldier"].Bone);
+        if (modded) Assert.Equal(new BuffLook("rendermod.glowing") { Effect = "ShipSpeedUp", Bone = "Bip01 Head" }, buffs.ByBuff["rendermod.glowing"]);
+        else Assert.Equal(BuffLooks.Original.ByBuff.OrderBy(k => k.Key, StringComparer.Ordinal), buffs.ByBuff.OrderBy(k => k.Key, StringComparer.Ordinal));
+        Assert.Equal("ShipFX", buffs.Wake);
+        // the scene's effects: another strike and one movie for every sunk ship, else the definition's
+        var scene = SceneEffectLooks.Parse(docs.Get(SceneEffectLooks.Path));
+        Assert.Empty(scene.Problems);
+        Assert.Equal(modded ? ("BoulderHit", "explore") : ("HitDamage", "darkCloudsShip"),
+            (scene.Of(SceneEffectLooks.Strike), scene.Of(SceneEffectLooks.ShipSunk, "darkCloudsShip")));
         // the streets: the tests' causeway (number 4) by the mod's look, else the default with a report; the water street a
         // strip beside its buoys with the mod
         var streets = StreetLooks.Parse(docs.Get(StreetLooks.Path));
@@ -322,6 +377,12 @@ public sealed class RenderModTests : IDisposable
         Assert.Equal(BorderLooks.Original[0], borders.Of(BorderLooks.Land));
         Assert.Equal(modded ? BorderLooks.Original[1] with { Shader = "shaders/objects/rendermod/border_buoy.gdshader" } : BorderLooks.Original[1],
             borders.Of(BorderLooks.Water));
+        // the mod's own kind by its look, its shader and height the default's; a kind without a look by the default
+        Assert.Equal(BorderLooks.Original[0] with { Kind = "" }, borders.Default);
+        Assert.Equal(modded ? new BorderPostLook("rendermod.palisade", @"[data]\map\objects\buoy.GR2", BorderLooks.Original[0].Shader, false) : borders.Default,
+            borders.Of("rendermod.palisade"));
+        Assert.Equal(modded ? 3 : 2, borders.ByKind.Count);
+        Assert.Same(borders.Default, borders.Of("nobody.wall"));
 
         // the buildings' default look: the castle with the mod, the depot without
         var buildings = BuildingLooks.Parse(docs.Get("visuals/buildings.xml"));
@@ -334,6 +395,15 @@ public sealed class RenderModTests : IDisposable
         Assert.Equal(modded ? 23 + 2 : 1 + 5, BuildingRules.FlagMesh(third, buildings));
         Assert.Equal(modded ? 26 : 23, buildings.FlagMeshes.Count);
         Assert.Equal(0, BuildingRules.FlagMesh(third with { Active = false }, buildings));
+
+        // the projectiles: a type of the mod's by its data alone, and the base game's arrow with a trail
+        var projectiles = Core.Game.Rendering.Projectiles.ProjectileLooks.Parse(docs.Get(Core.Game.Rendering.Projectiles.ProjectileLooks.DocumentPath), null);
+        var pot = projectiles.Of(100, out bool own);
+        Assert.Equal((modded, modded ? "rendermod.firepot" : "type 0"), (own, pot!.Name));
+        if (modded)
+            Assert.Equal(("rendermod/firepot.glb", new Godot.Vector3(6, 0, 0), 2.4f, "BoulderFly", "BoulderHit", "catapult impact"),
+                (pot.Mesh, pot.Rotation, pot.Gravity, pot.FlightEffect, pot.ImpactEffect, pot.ImpactSound));
+        Assert.Equal(modded ? "WhiteSmoke" : null, projectiles.Of(0)!.FlightEffect);
 
         // the minimap's symbols: the mod's, without a number of its own, numbered after the document's largest
         var symbols = MinimapSymbols.Read(docs.Get(MinimapSymbols.File));

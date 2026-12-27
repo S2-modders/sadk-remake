@@ -9,11 +9,9 @@ namespace MoonSharp.Interpreter.Execution.VM
 			int from = I.NumVal;
 			int to = I.NumVal2;
 
-			var array = this.m_ExecutionStack.Peek().LocalScope;
-
 			if (to >= 0 && from >= 0 && to >= from)
 			{
-				Array.Clear(array, from, to - from + 1);
+				this.m_ExecutionStack.Peek().ClearLocals(from, to);
 			}
 		}
 
@@ -27,9 +25,9 @@ namespace MoonSharp.Interpreter.Execution.VM
 				case SymbolRefType.Global:
 					return GetGlobalSymbol(GetGenericSymbol(symref.i_Env), symref.i_Name);
 				case SymbolRefType.Local:
-					return GetTopNonClrFunction().LocalScope[symref.i_Index];
+					return GetTopNonClrFunction().GetLocal(symref.i_Index);
 				case SymbolRefType.Upvalue:
-					return GetTopNonClrFunction().ClosureScope[symref.i_Index];
+					return GetTopNonClrFunction().ClosureScope.Cells[symref.i_Index].Value;
 				default:
 					throw new InternalErrorException("Unexpected {0} LRef at resolution: {1}", symref.i_Type, symref.i_Name);
 			}
@@ -60,26 +58,10 @@ namespace MoonSharp.Interpreter.Execution.VM
 					SetGlobalSymbol(GetGenericSymbol(symref.i_Env), symref.i_Name, value);
 					break;
 				case SymbolRefType.Local:
-					{
-						var stackframe = GetTopNonClrFunction();
-
-						DynValue v = stackframe.LocalScope[symref.i_Index];
-						if (v == null)
-							stackframe.LocalScope[symref.i_Index] = v = DynValue.NewNil();
-
-						v.Assign(value);
-					}
+					GetTopNonClrFunction().SetLocal(symref.i_Index, value);
 					break;
 				case SymbolRefType.Upvalue:
-					{
-						var stackframe = GetTopNonClrFunction();
-
-						DynValue v = stackframe.ClosureScope[symref.i_Index];
-						if (v == null)
-							stackframe.ClosureScope[symref.i_Index] = v = DynValue.NewNil();
-
-						v.Assign(value);
-					}
+					GetTopNonClrFunction().ClosureScope.Cells[symref.i_Index].Value = value;
 					break;
 				case SymbolRefType.DefaultEnv:
 					{
@@ -120,7 +102,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 						{
 							var l = stackframe.Debug_Symbols[i];
 
-							if (l.i_Name == name && stackframe.LocalScope[i] != null)
+							if (l.i_Name == name && stackframe.GetLocal(i) != null)
 								return l;
 						}
 					}

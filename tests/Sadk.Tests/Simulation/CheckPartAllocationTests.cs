@@ -28,10 +28,7 @@ public sealed class CheckPartAllocationTests
         {
             int index = world.CheckParts.ToList().IndexOf(part);
             Assert.True(index >= 0, part);
-            world.ComputePartHash(index);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            world.ComputePartHash(index);
-            return GC.GetAllocatedBytesForCurrentThread() - before;
+            return Allocation.Of(() => world.ComputePartHash(index));
         }
         Assert.Equal(0, Bytes("core.game.sacrifices"));
         Assert.InRange(Bytes("core.game.settlers"), 0, 256);

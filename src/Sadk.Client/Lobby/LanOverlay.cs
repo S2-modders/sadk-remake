@@ -104,6 +104,7 @@ public sealed class LanOverlay : Overlay<LanParams>, IMapMode
             rc.Document(LobbySetupGameDialog.LayoutFile),
             rc.Document(LobbySelectMapDialog.LayoutFile),
             rc.Document(LobbySetPasswordDialog.LayoutFile),
+            rc.Document(RoomChat.LayoutFile),
             ini,
             maps,
             name => LobbyOverlay.LoadMapAndPreview(rc, maps, name),
@@ -172,7 +173,7 @@ public sealed partial class LanOverlayView : Control
     LanAnnouncement? announcement;
     (string Host, int Port)? pendingJoin;
     (string Host, int Port, string? Password)? joinedAt;
-    bool matchLaunched, skipOwnJoin;
+    bool matchLaunched;
     // the overlay was asked for again with another map or without one: what it leaves behind if the set is switched for it
     bool switching;
     RoomStatus? listStatus;
@@ -192,6 +193,7 @@ public sealed partial class LanOverlayView : Control
         System.Xml.Linq.XDocument? setupLayout,
         System.Xml.Linq.XDocument? selectMapLayout,
         System.Xml.Linq.XDocument? setPasswordLayout,
+        System.Xml.Linq.XDocument? chatLayout,
         NetworkIni ini,
         IReadOnlyList<FreeGameMap> maps,
         Func<string, (S2mMap? Map, byte[]? Preview)> loadMap,
@@ -224,7 +226,10 @@ public sealed partial class LanOverlayView : Control
             settings is not null ? FreeGameOverlay.SlotColumnOf(settings, registry) : null) { Visible = false };
         joinIpDialog = new LanJoinIpDialog(ui, joinIpLayout, bodySize);
         passwordDialog = new LobbyPasswordDialog(ui, passwordLayout, bodySize);
+        Chat = new RoomChat(ui, chatLayout, () => !SetupDialog.Visible || SetupDialog.DialogOpen);
+        SetupDialog.KeepClearOf = Chat.RightEdge;
         AddChild(BrowseDialog);
+        AddChild(Chat);
         AddChild(SetupDialog);
         AddChild(joinIpDialog);
         AddChild(passwordDialog);
@@ -256,6 +261,11 @@ public sealed partial class LanOverlayView : Control
 
     public LanBrowseGameDialog BrowseDialog { get; } = null!;
     public LobbySetupGameDialog SetupDialog { get; } = null!;
+
+    /// <summary>
+    /// The open room's chat.
+    /// </summary>
+    public RoomChat Chat { get; } = null!;
 
     /// <summary>
     /// Join with IP's dialog.
@@ -298,7 +308,7 @@ public sealed partial class LanOverlayView : Control
     {
         BrowseDialog.SetStatus(status.Text, status.IsError);
         statusHeld = true;
-        if (status.Box) intents?.Emit(EngineIds.Message, ("title", "!engine.map.title"), ("text", status.Text));
+        if (status.Box) intents?.Emit(EngineIds.Message, ("title", status.Title), ("text", status.Text));
     }
 
     void Refuse(string text) => Say(new(text, IsError: true, Box: true));
@@ -465,50 +475,57 @@ public sealed partial class LanOverlayView : Control
         announcement?.Pump();
         while (activeSession is not null && activeSession.TryTakeNotice(out var notice))
         {
-            if (notice.Kind == SessionNoticeKind.Kicked && pendingJoin is not null
-                && notice.Text.Contains("!PASSWORD_MISMATCH", StringComparison.OrdinalIgnoreCase))
-            {
-                // the host wants a password: ask for it, then join again with it
-                var join = pendingJoin;
-                LeaveRoomToList(Text("!core.game.lan.password"), isError: false);
-                pendingJoin = join;
-                passwordDialog?.Open();
-                return;
-            }
-            // a host's own join, made with the room, keeps the line that says where the room is open
-            if (skipOwnJoin && notice.Kind == SessionNoticeKind.Joined)
-            {
-                skipOwnJoin = false;
-                continue;
-            }
-            if (notice.Kind == SessionNoticeKind.Kicked && notice.Text.Contains(RoomEntry.Reopens, StringComparison.Ordinal))
-            {
-                LeaveRoomToList(Locale.Fetch(RoomEntry.Reopens), isError: false, box: true);
-                return;
-            }
-            if (notice.Kind == SessionNoticeKind.Kicked && joinedAt is { } at
-                && (activeSession.RefusedNeeds ?? (notice.Text.Contains(NetSession.MapNotExisting, StringComparison.Ordinal) ? activeSession.Description.Needs : null)) is { } needs)
-            {
-                // refused for another mod set or without the map: what differs is said, or what is missing comes from the host, or the
-                // map's mods are loaded, and the join goes out again
-                var verdict = entry.Join(needs);
-                bool goesOn = verdict.Step is RoomStep.Enter or RoomStep.Fetch;
-                LeaveRoomToList(verdict.Text.Length > 0 ? verdict.Text : LobbyDialogHelper.NoticeText(notice.Text), isError: !goesOn, goesOn: goesOn, box: !goesOn);
-                if (verdict.Step == RoomStep.Enter) RequestJoin(verdict, needs, at.Host, at.Port, at.Password);
-                else if (verdict.Step == RoomStep.Fetch) StartFetch(verdict, needs, at.Host, at.Port, at.Password);
-                return;
-            }
-            bool isError = notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost or SessionNoticeKind.Error;
-            var text = LobbyDialogHelper.NoticeText(notice.Text);
-            SetupDialog.SetStatus(text, isError);
-            if (notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost)
-            {
-                LeaveRoomToList(text, isError: true);
-                return;
-            }
+            if (!TakeNotice(activeSession, notice)) return;
         }
         if (checkRoom) CheckRoom();
         if (activeSession is { LoadingRequested: true } && !matchLaunched) LaunchNetworkMatch();
+    }
+
+    /// <summary>
+    /// A notice of the room's session: a line of the room's chat or its status, or the way out of the room. False when the room is left.
+    /// </summary>
+    bool TakeNotice(NetSession session, in SessionNotice notice)
+    {
+        if (notice.Kind == SessionNoticeKind.Kicked && pendingJoin is not null
+            && notice.Text.Contains("!PASSWORD_MISMATCH", StringComparison.OrdinalIgnoreCase))
+        {
+            // the host wants a password: ask for it, then join again with it
+            var join = pendingJoin;
+            LeaveRoomToList(Text("!core.game.lan.password"), isError: false);
+            pendingJoin = join;
+            passwordDialog?.Open();
+            return false;
+        }
+        if (notice.Kind == SessionNoticeKind.Kicked && notice.Text.Contains(RoomEntry.Reopens, StringComparison.Ordinal))
+        {
+            LeaveRoomToList(Locale.Fetch(RoomEntry.Reopens), isError: false, box: true);
+            return false;
+        }
+        if (notice.Kind == SessionNoticeKind.Kicked && joinedAt is { } at
+            && (session.RefusedNeeds ?? (notice.Text.Contains(NetSession.MapNotExisting, StringComparison.Ordinal) ? session.Description.Needs : null)) is { } needs)
+        {
+            // refused for another mod set or without the map: what differs is said, or what is missing comes from the host, or the
+            // map's mods are loaded, and the join goes out again
+            var verdict = entry.Join(needs);
+            bool goesOn = verdict.Step is RoomStep.Enter or RoomStep.Fetch;
+            LeaveRoomToList(verdict.Text.Length > 0 ? verdict.Text : LobbyDialogHelper.NoticeText(notice), isError: !goesOn, goesOn: goesOn, box: !goesOn);
+            if (verdict.Step == RoomStep.Enter) RequestJoin(verdict, needs, at.Host, at.Port, at.Password);
+            else if (verdict.Step == RoomStep.Fetch) StartFetch(verdict, needs, at.Host, at.Port, at.Password);
+            return false;
+        }
+        // a join or a leave is a line of the room's chat (S 00431ba0), everything else the room's status
+        if (Chat.Take(notice)) return true;
+        bool isError = notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost or SessionNoticeKind.Error;
+        var text = LobbyDialogHelper.NoticeText(notice);
+        if (notice.Key is not null) GD.Print($"core.game.lan: {notice.Text}");
+        SetupDialog.SetStatus(text, isError);
+        if (notice.Kind is SessionNoticeKind.Kicked or SessionNoticeKind.ConnectionLost)
+        {
+            // a kick in a box titled !ERROR (S 004330c0)
+            LeaveRoomToList(text, isError: true, box: notice.Kind == SessionNoticeKind.Kicked, title: RoomStatus.ErrorTitle);
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -612,7 +629,6 @@ public sealed partial class LanOverlayView : Control
             session.SetAutosaveSeconds(CoreGameSettings.AutosaveSeconds);
             link = null;
             AttachSession(session);
-            skipOwnJoin = true;
             // assetshare: who lacks the room's map or a mod of its set gets it from here
             assets = entry.Serve(session);
             // a game open to the public: the router forwards the port (UPnP), so players from outside reach it by its address
@@ -756,12 +772,14 @@ public sealed partial class LanOverlayView : Control
             SetupDialog.Refresh();
         };
         session.DescriptionChanged += descriptionHandler;
+        Chat.Bind(session);
     }
 
     void DetachSession()
     {
         if (activeSession is not null && descriptionHandler is not null) activeSession.DescriptionChanged -= descriptionHandler;
         descriptionHandler = null;
+        if (IsInstanceValid(Chat)) Chat.Bind(null);
     }
 
     void OpenRoom(string status)
@@ -776,8 +794,11 @@ public sealed partial class LanOverlayView : Control
     /// <param name="isError">the player could not take part</param>
     /// <param name="goesOn">the room is joined again at once: the loaded set is not given back before</param>
     /// <param name="box">the reason is shown in a box too</param>
-    void LeaveRoomToList(string status, bool isError, bool goesOn = false, bool box = false)
+    /// <param name="title">the box's title, null for the map's</param>
+    void LeaveRoomToList(string status, bool isError, bool goesOn = false, bool box = false, string? title = null)
     {
+        var said = new RoomStatus(status, isError, box);
+        if (title is not null) said = said with { Title = title };
         CloseActiveSession();
         SetupDialog.BindSession(null);
         SetupDialog.Visible = false;
@@ -785,12 +806,12 @@ public sealed partial class LanOverlayView : Control
         if (!goesOn && entry.HoldsMapSet)
         {
             // the room's map brought mods: the player's own set comes back, and the list with it
-            listStatus = new(status, isError, box);
+            listStatus = said;
             Again();
             return;
         }
         OpenList();
-        Say(new(status, isError, box));
+        Say(said);
     }
 
     /// <summary>
@@ -833,7 +854,6 @@ public sealed partial class LanOverlayView : Control
         joinedAt = null;
         seenNeeds = "";
         checkRoom = false;
-        skipOwnJoin = false;
     }
 
     // a text key translated (a notice's text may be a key such as !PASSWORD_MISMATCH, or plain), its {n} filled
@@ -896,6 +916,7 @@ public sealed class LanHandlers
         if (p.Level >= 0) v.SetupDialog.TriggerDifficulty(p.Row, p.Level);
         if (p.Setting >= 0) v.SetupDialog.TriggerSlotSetting(p.Row, p.Setting, p.Entry, p.Text);
         if (p.More) v.SetupDialog.TriggerSlotRest(p.Row);
+        if (p.Chat is { } line) v.Chat.Submit(line);
         if (p.Leave) v.SetupDialog.TriggerLeave();
         if (p.Ready) v.SetupDialog.TriggerReady();
     }
@@ -906,8 +927,8 @@ public sealed record LanBrowseParams(int Select = -1, bool Refresh = false, bool
 /// The LAN room's unattended steps: <c>ready</c>, <c>leave</c>, the host's <c>map</c>, the host's <c>save</c> (a name in the saves
 /// folder, docs/remake/multiplayer.md §9), <c>picker</c> (the Load save button: the save picker opened or closed), a row's type
 /// combo entry <c>type</c> (row <c>row</c>), a computer row's difficulty entry <c>level</c> (<c>AiDifficulties</c>), a row's slot
-/// column control <c>setting</c> (its index) with a combo's <c>entry</c> or an edit field's <c>text</c>, and <c>more</c> the press of
-/// the row's opener of the column's rest.
+/// column control <c>setting</c> (its index) with a combo's <c>entry</c> or an edit field's <c>text</c>, <c>more</c> the press of
+/// the row's opener of the column's rest, and <c>chat</c> a line typed in the room's chat (<see cref="RoomChat"/>).
 /// </summary>
 public sealed record LanRoomParams(bool Ready = false, bool Leave = false, string? Map = null, string? Save = null, bool Picker = false,
-    int Row = 0, int Setting = -1, int Entry = -1, string? Text = null, int Type = -1, bool More = false, int Level = -1);
+    int Row = 0, int Setting = -1, int Entry = -1, string? Text = null, int Type = -1, bool More = false, int Level = -1, string? Chat = null);

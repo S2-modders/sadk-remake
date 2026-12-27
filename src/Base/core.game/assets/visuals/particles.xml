@@ -4,23 +4,28 @@
      <Effects folder>: where the effect files are (EffectScriptMgr::ScanEffectNames S 00686af0 scans
      [data]\scripts\effects\*.pfx); a mod adds an effect by adding a file there.
      <Textures atlas sphereNormal>: the one atlas of every effect (ParticleManager::InitResources S 004e0ad0) and the
-     hemisphere normal map passes 1 and 2 are made for (the original never binds one, sadk-resurrected
-     docs/sim/particles.md §10 Q1).
-     <Shaders process>: the particles' closed-form update; <Pass index shader>: the remake's shader of each pass of
-     particle_shader.fx (particles.md §3.11).
-     <Budget detail emittersPerEffect particles>: the remake's own caps per detail level (the original has none): live
-     emitters of one effect, particles in all; <Budget share>: the part of each effect's pool drawn. -->
+     hemisphere normal map passes 1 and 2 are made for. The original draws without one, so their light is the ambient light
+     alone and none is named here; sphereNormal="[data]\gfx\sphere_normal.tga" lights smoke and dust as round bodies.
+     <Pass index shader display>: the remake's shaders of each pass of particle_shader.fx (sadk-resurrected
+     docs/sim/particles.md §3.11): display draws it in the display pass (renderer.md §16.2) wherever the renderer has one,
+     its particles moved by the processor; shader draws it in the 3D scene elsewhere, and where a pass has no display. A mod
+     that changes the 3D shader of a pass alone (the attribute, or the file) gets it drawn: the pass then stays in the 3D
+     scene.
+     <Shaders process>: the particles' motion in the 3D scene, as a particles shader; a mod that changes it gets every
+     effect drawn there.
+     <Budget detail share particles>: the remake's own detail levels (the original has none): the part of each effect's pool
+     drawn, and the particles shown in view at most, the emitters nearest to the camera first (absent: no bound). -->
 <ParticleLooks>
   <Effects folder="game/scripts/effects"/>
-  <Textures atlas="[data]\gfx\particles_texture.tga" sphereNormal="[data]\gfx\sphere_normal.tga"/>
+  <Textures atlas="[data]\gfx\particles_texture.tga"/>
   <Shaders process="shaders/particles/pfx_process.gdshader">
-    <Pass index="0" shader="shaders/particles/pass_flat.gdshader"/>
-    <Pass index="1" shader="shaders/particles/pass_spherical.gdshader"/>
-    <Pass index="2" shader="shaders/particles/pass_volume.gdshader"/>
-    <Pass index="3" shader="shaders/particles/pass_additive.gdshader"/>
-    <Pass index="4" shader="shaders/particles/pass_flatnormal.gdshader"/>
-    <Pass index="5" shader="shaders/particles/pass_alphatest.gdshader"/>
+    <Pass index="0" shader="shaders/particles/pass_flat.gdshader" display="shaders/particles/display.gdshader"/>
+    <Pass index="1" shader="shaders/particles/pass_spherical.gdshader" display="shaders/particles/display.gdshader"/>
+    <Pass index="2" shader="shaders/particles/pass_volume.gdshader" display="shaders/particles/display.gdshader"/>
+    <Pass index="3" shader="shaders/particles/pass_additive.gdshader" display="shaders/particles/display.gdshader"/>
+    <Pass index="4" shader="shaders/particles/pass_flatnormal.gdshader" display="shaders/particles/display.gdshader"/>
+    <Pass index="5" shader="shaders/particles/pass_alphatest.gdshader" display="shaders/particles/display.gdshader"/>
   </Shaders>
-  <Budget detail="Low" share="0.5" emittersPerEffect="64" particles="8000"/>
-  <Budget detail="Faithful" share="1" emittersPerEffect="192" particles="24000"/>
+  <Budget detail="Low" share="0.5" particles="8000"/>
+  <Budget detail="Faithful" share="1"/>
 </ParticleLooks>

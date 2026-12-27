@@ -20,6 +20,8 @@ static class BaseSelection
         GameActions.Register(to);
         Core.Game.Rendering.Messages.MessageKinds.Register(to);
         Core.Game.Rendering.ScriptUiHandlers.Register(to);
+        SelectableKinds.Register(to);
+        Core.Game.Rendering.InfoMaps.InfoOverlayKinds.Register(to);
         HoverTips.Register(to);
         Core.Game.Rendering.BuildMode.PlotLooks.Register(to);
         return true;

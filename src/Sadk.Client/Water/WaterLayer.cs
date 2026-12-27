@@ -8,7 +8,7 @@ namespace Core.Game.Rendering;
 
 /// <summary>
 /// core.game's water layer (docs/remake/renderer.md §11): one mesh per region with a quad per block below the water level
-/// (<see cref="WaterMesher"/>) and the border skirt (<see cref="BorderSkirt"/>), with no water beyond the map, as the
+/// (<see cref="WaterMesher"/>, each split into parts for the shader's view of the ground below, <see cref="WaterMesher.Surface"/>) and the border skirt (<see cref="BorderSkirt"/>), with no water beyond the map, as the
 /// original (<c>CMapRenderer::RenderObjectsAndWater</c> S 006889d0). Its shaders come from the table
 /// <c>shaders/water/water.xml</c>: the water's own (planar) shader, its variant per reflection mode
 /// (<see cref="ReflectionVariants"/>) and the skirt's. Drawn on <see cref="RenderLayers.Water"/> (and
@@ -467,20 +467,7 @@ public sealed class WaterLayer : IMapLayer, IMapChangeListener
 
     static MeshInstance3D Mesh(string name, List<WaterRect> rects, float y, Material material)
     {
-        var verts = new Vector3[rects.Count * 4];
-        var idx = new int[rects.Count * 6];
-        for (int i = 0; i < rects.Count; i++)
-        {
-            var r = rects[i];
-            int b = 4 * i;
-            verts[b] = new(r.X0, y, r.Z1);
-            verts[b + 1] = new(r.X1, y, r.Z1);
-            verts[b + 2] = new(r.X1, y, r.Z0);
-            verts[b + 3] = new(r.X0, y, r.Z0);
-            int k = 6 * i;
-            idx[k] = b; idx[k + 1] = b + 1; idx[k + 2] = b + 2;
-            idx[k + 3] = b; idx[k + 4] = b + 2; idx[k + 5] = b + 3;
-        }
+        var (verts, idx) = WaterMesher.Surface(rects, y);
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = verts;

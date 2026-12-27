@@ -314,6 +314,64 @@ public sealed class NetSaveTests
     }
 
     /// <summary>
+    /// Leaving while the host loads a save into the running match (docs/remake/multiplayer.md §10): a player who confirms it once the
+    /// match is held is not given the loaded world and goes, and the others play on from the save; a host that leaves with a load due is
+    /// not given it either and takes no other.
+    /// </summary>
+    [Heavy]
+    [Fact]
+    public void WhoLeavesWhileTheHostLoadsASaveIsNotGivenTheLoadedWorld()
+    {
+        if (!MatchKit.Available) return;
+        var (peers, _, _) = SavedMatch();
+        try
+        {
+            var (host, stays, leaver) = (peers[0], peers[1], peers[2]);
+            void StepUntil(Func<bool> done, string what)
+            {
+                var deadline = DateTime.UtcNow.AddSeconds(30);
+                while (!done())
+                {
+                    Assert.True(DateTime.UtcNow < deadline, what);
+                    foreach (var p in peers) Step(p);
+                    Thread.Sleep(1);
+                }
+            }
+
+            LoadIntoMatch(peers, host.Saves[100]);
+            StepUntil(() => leaver.Session.Hang == NetSession.ResyncHangKey, "the leaver was not held for the load");
+            Assert.Null(leaver.Session.ResyncWanted);
+            int slot = leaver.Session.LocalSlot;
+            var world = leaver.World;
+            var exit = new Core.Game.Rendering.Lobby.MatchExit(leaver.Session, null);
+            StepUntil(exit.Update, "the leaver did not get out");
+            Assert.Same(world, leaver.World);
+            leaver.Dispose();
+            peers = new[] { host, stays };
+            Run(peers, 400);
+            // the load went on for those who stayed
+            if (!NetFaults.On) Assert.All(peers, p => Assert.Equal(100, p.World!.BuiltTick));
+            AssertEqual(peers);
+            Assert.Equal(SlotState.Left, host.Session.Description.Slots[slot].State);
+
+            // the host's own: every player held and the save due, the host leaves instead of loading it
+            Assert.True(host.Session.LoadIntoMatch(host.Saves[200], host.World!.Setup));
+            var until = DateTime.UtcNow.AddSeconds(30);
+            while (host.Session.MatchLoadWanted is null)
+            {
+                Assert.True(DateTime.UtcNow < until, $"the host's load did not come due: tick {host.World!.Tick}, a save due {host.Host!.SaveDue}, {host.Session.Waiting}");
+                // the players' own saves are taken as in a run: one due (the run may have ended on its tick) holds the gate
+                foreach (var p in peers) Step(p);
+                Thread.Sleep(1);
+            }
+            host.Session.Leave();
+            Assert.Null(host.Session.MatchLoadWanted);
+            Assert.False(host.Session.LoadIntoMatch(host.Saves[200], host.World.Setup));
+        }
+        finally { foreach (var p in peers) p.Dispose(); }
+    }
+
+    /// <summary>
     /// A save the host loads into the match whose players all dropped before they were held (docs/remake/multiplayer.md §5): the host
     /// loads it alone at its boundary, the players who come back get the loaded world, and a load after it is taken again. Before,
     /// the drops ended the hold with the load still pending: the host went on without it and refused every later one.

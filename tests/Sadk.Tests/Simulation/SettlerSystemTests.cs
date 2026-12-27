@@ -1,5 +1,6 @@
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
+using Core.Game.Military;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
 using Sadk.Engine.Content;
@@ -99,9 +100,13 @@ public sealed class SettlerSystemTests
         return m;
     }
 
-    static Run Make(S2mMap? map = null, params Type[] extra)
+    static Run Make(S2mMap? map = null, params Type[] extra) => MakeWith(null, map, extra);
+
+    // a world whose definitions a mod changed first
+    static Run MakeWith(Action<Sadk.Engine.Registry.Registry>? definitions, S2mMap? map = null, params Type[] extra)
     {
         var types = Types();
+        definitions?.Invoke(types.Registry);
         var setup = new MatchSetup
         {
             Map = new MapRef("maps/flat.sadkmap", ""),
@@ -309,8 +314,72 @@ public sealed class SettlerSystemTests
         Assert.Equal(SettlerStates.Dying, soldier.State);
     }
 
+    /// <summary>
+    /// The skeleton's tick as data (<c>GameConfigDef.Settlers.SkeletonTick</c>, the executable's 14 in <c>Settler::Update</c>
+    /// S 00656f0c): with a mod's 5 it lies five ticks after the settler began to die.
+    /// </summary>
     [Fact]
-    public void ASettlerGoingHomeEntersAHomeWithinHexDistanceTwo()
+    public void TheSkeletonIsLaidAtTheConfiguredTick()
+    {
+        var run = MakeWith(r => r.Get(BaseKinds.Config, BaseKinds.GameConfigKey).As<GameConfigDef>().Settlers.SkeletonTick = 5);
+        var worker = run.Settlers.CreateSettler(0, new MapPos(5, 5), run.Good("woodcutter"), false)!;
+        worker.StartDying();
+        run.Tick(20);
+        Assert.Equal(SettlerStates.Dying, worker.State);
+        // the dying timer runs from the first tick (0), which is its first
+        Assert.Equal(4, run.Events.Single(e => e.Event is EntityAdded { Kind.Name: "doodad" }).Tick);
+    }
+
+    /// <summary>
+    /// The reach of a home as data (<c>GameConfigDef.Settlers.HomeReach</c>, the executable's 1 in <c>Settler::Update</c>
+    /// S 00657009): a settler whose way home ended far from its home dies there, and enters it with a reach as long as the map.
+    /// </summary>
+    [Fact]
+    public void ASettlerEntersAHomeWithinTheConfiguredReach()
+    {
+        var anchor = new MapPos(1, 11);
+        Settler Ended(Run run)
+        {
+            run.World.System<OneHome>().Home = new HomeBuilding(new EntityId(77), anchor, EntityId.None);
+            var soldier = run.Settlers.CreateSettler(0, new MapPos(5, 5), run.Good("swordman"), false)!;
+            for (int i = 0; i < 400 && soldier.State is not (SettlerStates.Dying or SettlerStates.Entered); i++) run.Tick();
+            Assert.True(HexGrid.Distance(anchor, soldier.Cell) > 1, $"the soldier strayed to {soldier.Cell}");
+            return soldier;
+        }
+        var types = new[] { typeof(HarmlessStrays), typeof(HomelessLog), typeof(OneHome), typeof(HomeOnlyOnArrival) };
+        Assert.Equal(SettlerStates.Dying, Ended(Make(null, types)).State);
+        var far = MakeWith(r => r.Get(BaseKinds.Config, BaseKinds.GameConfigKey).As<GameConfigDef>().Settlers.HomeReach = 24, null, types);
+        Assert.Equal(SettlerStates.Entered, Ended(far).State);
+    }
+
+    /// <summary>
+    /// A walking soldier explores around the cell it left (<see cref="SoldierJobs.Explore"/>, <c>Soldier::Update</c> S 006594a0)
+    /// in the radius <c>MilitaryConfigDef.Limits.SoldierExploreRadius</c>: the executable's 2 (S 0065954c), or a mod's.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AWalkingSoldierExploresInTheConfiguredRadius(int radius)
+    {
+        var map = Flat(24, 24);
+        map.Exploration[0] = new byte[24 * 24];
+        var run = MakeWith(r => r.Get(BaseKinds.Config, BaseKinds.MilitaryConfigKey).As<MilitaryConfigDef>().Limits.SoldierExploreRadius = radius, map);
+        // a homeless soldier strays, which explores nothing by itself (its state is not active): walking, it left the cell beside it
+        var soldier = (Soldier)run.Settlers.CreateSettler(0, new MapPos(12, 12), run.Good("swordman"), false)!;
+        for (int i = 0; i < 100 && !soldier.Movement.IsBusy; i++) run.Tick();
+        Assert.True(soldier.Movement.IsBusy);
+        var from = HexGrid.Step(soldier.Cell, 0);
+        var system = run.World.System<MapSystem>();
+        var cells = Enumerable.Range(0, 24 * 24).Select(i => new MapPos(i % 24, i / 24)).ToArray();
+        var before = cells.Where(c => system.IsExplored(c, 0)).ToHashSet();
+        Assert.DoesNotContain(from, before);
+        run.World.System<MilitarySystem>().SoldierJobs.Explore(soldier, from);
+        Assert.Equal(cells.Where(c => HexGrid.Distance(from, c) <= radius && !before.Contains(c)),
+            cells.Where(c => system.IsExplored(c, 0) && !before.Contains(c)));
+    }
+
+    [Fact]
+    public void ASettlerGoingHomeEntersAHomeBesideItsCell()
     {
         var run = Make(null, typeof(OneHome));
         var anchor = new MapPos(5, 6);

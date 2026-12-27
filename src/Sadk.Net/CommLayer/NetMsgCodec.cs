@@ -100,6 +100,9 @@ public sealed class NetMsgSchema
     /// <summary>
     /// Built-in schema for the 25 lobby, game-browser, token-auth and referee NETMSG types
     /// (<c>CommLayer_RegisterBuiltinMsgDefs</c> T 10019ad0, matching <c>bin/msgdefs.ini</c> field-for-field) [known][PROVEN].
+    /// One length differs: a game's <c>description</c> takes 2048 bytes, not 128, which the original cuts it to as it reads
+    /// (T 100110e0). A remake's room of eight long names with what it needs of a player (<c>LobbyGameInfo.Needs</c>) is longer; the
+    /// lobby server passes it on whole.
     /// </summary>
     public static NetMsgSchema CreateBuiltinLobbySchema() => Parse(BuiltinLobbyMsgDefs);
 
@@ -109,6 +112,28 @@ public sealed class NetMsgSchema
 type="UNSHORT"
 errorcode="UNBYTE"
 errormsg="STRING 32"
+ticket_id="UNLONG"
+# RequestCharacters
+[NETMSG_TYPE_72]
+type="UNSHORT"
+char_id="UNLONG"
+name="STRING 128"
+selection="UNLONG"
+ticket_id="UNLONG"
+# CharacterData
+[NETMSG_TYPE_75]
+type="UNSHORT"
+char_id="UNLONG"
+name="STRING 128"
+owner_id="UNLONG"
+owner_name="STRING 128"
+guild_id="UNLONG"
+guild_name="STRING 128"
+guild_role="UNBYTE"
+status="UNBYTE"
+server_id="UNLONG"
+server_name="STRING 128"
+data="MEMBLOCK 0"
 ticket_id="UNLONG"
 # SendGameDataBundle
 [NETMSG_TYPE_73]
@@ -153,7 +178,7 @@ ticket_id="UNLONG"
 [NETMSG_TYPE_168]
 type="UNSHORT"
 name="STRING 128"
-description="STRING 128"
+description="STRING 2048"
 ip="STRING 128"
 port="UNLONG"
 server_type="UNBYTE"
@@ -185,7 +210,7 @@ type="UNSHORT"
 server_id="UNLONG"
 name="STRING 128"
 owner_id="UNLONG"
-description="STRING 128"
+description="STRING 2048"
 ip="STRING 128"
 port="UNLONG"
 password_required="LBOOL"
@@ -221,7 +246,7 @@ ticket_id="UNLONG"
 [NETMSG_TYPE_177]
 type="UNSHORT"
 name="STRING 128"
-description="STRING 128"
+description="STRING 2048"
 cipher="MEMBLOCK 0"
 max_players="UNSHORT"
 max_spectators="UNSHORT"

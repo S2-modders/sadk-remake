@@ -79,6 +79,32 @@ public sealed class PresentationClock : IPresentationClock
         Game += GameDelta;
     }
 
+    const double Hour = 3600;
+
+    /// <summary>
+    /// A presentation time as the shaders' <c>sadk_time</c> gives it: the seconds since the last whole hour.
+    /// </summary>
+    public static float ShaderSeconds(double time) => (float)(time - Math.Floor(time / Hour) * Hour);
+
+    /// <summary>
+    /// A presentation time's whole hours, the shaders' <c>sadk_hours</c>. What a shader times across an hour's change it takes
+    /// from both: <c>(sadk_hours - hours) * 3600.0 + (sadk_time - seconds)</c>.
+    /// </summary>
+    public static float ShaderHours(double time) => (float)Math.Floor(time / Hour);
+
+    /// <summary>
+    /// The wrap of <c>sadk_sway_time</c>: 14,200 s are 2,260 turns of a sine of the time (355/113 for π), so a sine of it times a
+    /// multiple of 0.05 closes there, to a thousandth of a turn. The original's shaders sway by such multiples (trees by 1, flags
+    /// by 4, the willow's branches by 2.6); of them only the ice floe's second axis (1.2 · 0.73) does not close.
+    /// </summary>
+    public const double SwayWrap = 14200;
+
+    /// <summary>
+    /// A presentation time as the shaders' <c>sadk_sway_time</c> gives it. At an hour's wrap (<see cref="ShaderSeconds"/>) every
+    /// tree and flag would jump to another phase.
+    /// </summary>
+    public static float SwaySeconds(double time) => (float)(time - Math.Floor(time / SwayWrap) * SwayWrap);
+
     /// <summary>
     /// Sets the game speed (<c>Engine.TimeScale</c>); only simulation state may call this. A speed of 0 or below is
     /// refused: pausing is <c>SceneTree.Paused</c>, which Godot's own animations, particles and timers obey.
@@ -127,7 +153,7 @@ public interface IPresentationClock
 /// <summary>
 /// Advances <see cref="PresentationClock.Current"/> every frame, before every other node, also while the tree is paused,
 /// and hands both clocks to the shaders (<c>sadk_time</c>, <c>sadk_real_time</c>, wrapped at an hour so float precision
-/// holds). There is one, under the tree's root: the game adds it at the start, a world renderer where none is
+/// holds, and the game clock's whole hours, <c>sadk_hours</c>). There is one, under the tree's root: the game adds it at the start, a world renderer where none is
 /// (<see cref="Ensure"/>).
 /// </summary>
 public sealed partial class ClockDriver : Node
@@ -155,7 +181,9 @@ public sealed partial class ClockDriver : Node
     {
         var clock = PresentationClock.Current;
         clock.Advance(delta, Time.GetTicksUsec() / 1e6, GetTree().Paused);
-        RenderGlobals.Set("sadk_time", (float)(clock.Game % 3600));
+        RenderGlobals.Set("sadk_time", PresentationClock.ShaderSeconds(clock.Game));
+        RenderGlobals.Set("sadk_hours", PresentationClock.ShaderHours(clock.Game));
+        RenderGlobals.Set("sadk_sway_time", PresentationClock.SwaySeconds(clock.Game));
         RenderGlobals.Set("sadk_real_time", (float)(clock.Real % 3600));
     }
 

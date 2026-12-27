@@ -1,4 +1,6 @@
 using Core.MapEditor.Objects;
+using Godot;
+using Sadk.Engine;
 
 namespace Core.MapEditor;
 
@@ -30,7 +32,7 @@ public sealed partial class EditorContext
         {
             if (brushes is not null) return brushes;
             brushes = BrushStore.Load(Render.Vfs, Registry,
-                System.IO.Path.Combine(Sadk.Engine.UserData.Root, "mapeditor", "brushes"), m => Godot.GD.PushWarning(m));
+                System.IO.Path.Combine(Sadk.Engine.UserData.Root, "mapeditor", "brushes"), m => GD.PushWarning(m));
             Pick.Brush = brushes.Follow(Pick.Brush);
             brushes.Moved += (old, now) =>
             {
@@ -44,6 +46,18 @@ public sealed partial class EditorContext
     /// The object list's pictures (map-editor.md §4.2), made once and kept while the editor is open.
     /// </summary>
     public ObjectPictures Pictures => pictures ??= new ObjectPictures(this);
+
+    /// <summary>
+    /// The tint of Add's ghost object where it may stand (a light grey over its texture, <see cref="Core.Game.Rendering.ModelTint"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Color GhostTint { get; set; } = new(0.88f, 0.92f, 0.98f, 0.35f);
+
+    /// <summary>
+    /// The tint of Add's ghost object where it may not stand.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Color GhostRefusedTint { get; set; } = new(1f, 0.12f, 0.08f, 0.55f);
 
     /// <summary>
     /// The editor's own random numbers (probability, brushes, scatter): never the simulation's generator, as the original

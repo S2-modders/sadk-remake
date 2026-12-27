@@ -261,7 +261,18 @@ public sealed record RoomSettings(sbyte StartResources, sbyte WinCondition, sbyt
 /// <param name="Text">the line, in the game's language</param>
 /// <param name="IsError">shown in red</param>
 /// <param name="Box">shown in a box as well: a reason the line may be too short for</param>
-public sealed record RoomStatus(string Text, bool IsError = false, bool Box = false);
+public sealed record RoomStatus(string Text, bool IsError = false, bool Box = false)
+{
+    /// <summary>
+    /// The box's title: the map's, whose reasons most of them are, or <see cref="ErrorTitle"/>.
+    /// </summary>
+    public string Title { get; init; } = "!engine.map.title";
+
+    /// <summary>
+    /// The title of a kick's box (<c>ChatSink_ShowError</c> S 004330c0: <c>ShowMessageBox("!ERROR", text)</c>).
+    /// </summary>
+    public const string ErrorTitle = "!ERROR";
+}
 
 /// <summary>
 /// What an overlay of rooms leaves to the one that opens after the mod set was switched for a room's map, or back

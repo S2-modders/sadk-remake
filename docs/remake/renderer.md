@@ -127,7 +127,7 @@ core.game (`Core.Game.Rendering`):
 | `MapData` | one map: the package, the parsed `.s2m`, `world/environment.xml` (else `local_enviroment.xml`; null when neither gives a complete one), the water preset (null when there is none; a preset may be incomplete), `MapGeometry`, the terrain patterns by map pattern id (registry `PatternDef` gfx name → `<Pattern>`), the terrain blocks (`TerrainBlock`: bounds, lowest and highest height, pattern ids); mounts the package's `assets/` as a layer while open |
 | `MapGeometry` | grid to world; `HeightAt` is the plane of the drawn terrain triangle (§10.1), used for placement, picking and the camera |
 | `MapRenderer` | a `WorldRenderer` of kind `core.game.map`: `Show(map)`, `Clear`, `HeightAt`, `CellAt` |
-| `IMapLayer`, `MapLayers` | a map layer (`Show(renderer, map)`) and `MapLayers.Registry`, the same as `WorldLayers.Of("core.game.map")` (`ctx.Register(MapLayers.Registry, name, factory, after: MapLayers.Terrain)`, `[MapLayer(name)]`); core.game's fifteen by name (`MapLayers.Fog` 50, `.Environment` 100, `.Weather` 110, `.Terrain` 200, `.Occlusion` 210, `.Water` 300, `.Objects` 400, `.PlotCover` 440, `.Streets` 450, `.Borders` 460, `.Particles` 480, `.Buildings` 500, `.Characters` 600, `.Items` 650, `.BuildOverlay` 700; `RendererMod.RegisterLayers`) with the constraints their orders keep: the fog of war before the map objects (the first reader of the exploration it takes from the frame's changes), the weather after the environment that blends it, the ground's occlusion after the terrain that sets its surface and before the map objects and buildings that report occluders, the plots' cover before the streets it cuts off, the particles before the buildings that start fires as they are added, the goods after the characters whose bones they read (`WorldRendererTests` keeps the order) |
+| `IMapLayer`, `MapLayers` | a map layer (`Show(renderer, map)`) and `MapLayers.Registry`, the same as `WorldLayers.Of("core.game.map")` (`ctx.Register(MapLayers.Registry, name, factory, after: MapLayers.Terrain)`, `[MapLayer(name)]`); core.game's sixteen by name (`MapLayers.Fog` 50, `.Environment` 100, `.Weather` 110, `.Terrain` 200, `.Occlusion` 210, `.Water` 300, `.Objects` 400, `.PlotCover` 440, `.Streets` 450, `.Borders` 460, `.Particles` 480, `.Buildings` 500, `.Characters` 600, `.Items` 650, `.Projectiles` 660, `.BuildOverlay` 700; `RendererMod.RegisterLayers`) with the constraints their orders keep: the fog of war before the map objects (the first reader of the exploration it takes from the frame's changes), the weather after the environment that blends it, the ground's occlusion after the terrain that sets its surface and before the map objects and buildings that report occluders, the plots' cover before the streets it cuts off, the particles before the buildings that start fires as they are added, the goods and the projectiles after the characters whose bones they read (`WorldRendererTests` keeps the order) |
 | `MapServices` | `ctx.Register(MapServices.Registry, name, MapServices.Of<T>((renderer, current) => …))`, the same as an entry of `WorldServices.Of("core.game.map")`; core.game's services in §2.2 |
 
 The mode `core.game.mapview {map, back, x, z, yaw, pitch, distance}` shows a map outside a match with a HUD of the
@@ -163,9 +163,10 @@ core.game's map layers offer:
 | `IFogOfWar` (viewer, active, explored cell, shown cell, revealed block) | fog of war | buildings, characters, streets (door paths) |
 | `IGroundOcclusion` (occluders by `OccluderKey`) | ground occlusion | map objects, buildings |
 | `IMapEnvironment` (light and additions at the focus, hour, clock, weather seed; the editor's probe, fog switch, preview, hour) | environment | weather, the match's environment part, the map editor's environment controls (§11.3) |
-| `IParticles` (start, one-shot, follow, stop, movies; handles `IEffectHandle`, `IMovieHandle`) | particles | buildings (fires, dust, clip events), characters (clip events, wakes), the scene's effects |
-| `IBuildingPlaces` (node, world box, pick box, ray test, bone transform, turned box, hit distance, containment) | buildings | the scene's effects; the selection ring, picks, previews and the catapult box |
-| `ICharacterPlaces` (bones, link bone, attachment, drawn, explored, position, top, records) | characters | goods, the scene's effects; the ship and settler picks, the selection ring, the ship box's picture, the soldier overlays |
+| `IParticles` (start, one-shot, follow, stop, movies, an owner's node let go; handles `IEffectHandle`, `IMovieHandle`) | particles | buildings (fires, dust, clip events), characters (clip events, wakes), map objects (a gate's fire), the scene's effects, the projectiles, the resource hints, a map script's effects |
+| `IBuildingPlaces` (node, world box, pick box, ray test, bone transform, turned box, hit distance, containment, shot point) | buildings | the scene's effects; the projectiles; the selection ring, picks, previews and the catapult box |
+| `ICharacterPlaces` (bones, link bone, attachment, link point, world box, drawn, explored, position, top, records) | characters | goods, the scene's effects, the projectiles; the ship and settler picks, the selection ring, the ship box's picture, the soldier overlays |
+| `IProjectiles` (hold, release, drop) | projectiles | buildings (a catapult's arm) |
 | `IObjectPlaces` (records, world box, near fade, hold all) | map objects | the selection picture, the buoy picks, the minimap's overview, a mod's camera |
 | `IBuildOverlay` (flags, alpha, excluded cell, map changes) | build overlay | the build placement (the info map) |
 | `IStreetBuoys` (buoy mesh, buoy pass material) | streets | the street placement's preview of a water street |
@@ -441,7 +442,8 @@ descriptor format and extends them.
 | `settings/animals.xml` | animal species | animal gfx name |
 | `settings/ships.xml` | ships per tribe, status meshes | tribe name |
 | `settings/items.xml` | goods as objects | good name |
-| `settings/projectiles.xml`, `effectMovies.xml`, `decals.xml` | projectiles, effect movies (sacrifices), selection decals | names in the registry and in code |
+| `settings/projectiles.xml` | projectiles | the projectile type's `<Type number record>` in `visuals/projectiles.xml` (§16.3) |
+| `effectMovies.xml`, `decals.xml` | effect movies (sacrifices), selection decals | names in the registry and in code |
 | `settings/terrain_static_data.xml` `<Pattern>` | terrain patterns; blend rank = order in the file | pattern gfx name |
 | `settings/graphics.xml` | map scaling, water and its presets, streets, skydomes, shadows, post effects, landscape | fixed |
 | `settings/local_enviroment.xml`, `daytimes.xml`; the map's environment | light, fog, colours | the map |
@@ -462,6 +464,7 @@ Optional attributes the remake understands on every descriptor element; without 
 | `shadowCast`, `shadowReceive`, `forceShadowPass` | as the original (the viewer ignores `forceShadowPass`; the game reads it) | the original's |
 | `lodRanges`, `scale` | for kinds whose original values were code constants | the original's constants (settler scale 1.2 and LOD ranges 30/40/60 are in `settler_config.xml` and are read from there) |
 | `groundDecal` (core.game's `visuals/map-objects.xml` `<Type>`) [implemented, sadk-remake c8f44a0] | a ground decal file for every element of that type: laid at the object's transform, mesh or not, laid again when a height change touches its terrain block (the original's 4 × 4-cell block rule, `UpdateCellHeightsInRegion` S 006b7220) or the terrain detail changes, removed with the object; drawn by the shared house-decal code (`HouseDecalSet`) | none; the `harbor` type names `buildings/Harbour_decal.KEX`, the original's code constant (`Harborplace::ctor` S 006db7a0) |
+| `effect` (same file, `<Type>`) [implemented] | a particle effect that burns at the centre of the world box of every element of that type once its block of the map is explored, and ends with the object (§16.1) | none; the `gate` type names `Fire`, the original's code constant (`Stargate::CreateFireEffect` S 006dc310) |
 | `fells="true"` (same file, on tree types) [implemented, sadk-remake 1fd328c] | the object falls when worked (§13 "Trees fall") | the original picks the felling path by the workplace's good, wood (hash 0xCD6EC133, `UpdateFellingObject` S 006c87d0); in the shipped data both select the same objects |
 
 ### 5.3 Resolution [draft]
@@ -474,6 +477,19 @@ descriptor `visuals/buildings.xml <Default building ruin>` names (the base game'
 original draws nothing, `BuildingRenderer::AddBuilding` S 006a2bf0, `AddRuin` S 006a19b0), a street kind without a look
 by `visuals/streets.xml <Default>`, a ground pattern without its type by `shaders/terrain/types.xml <Default>`; only a
 document without a default leaves such a thing undrawn.
+
+### 5.4 What a look document gets wrong [implemented]
+
+- **In the log**: `RenderContext.LogProblems` writes every problem to the game's log, each once per context; the debug panel shows the
+  same lines, cut to its height. The layers and the looks call it where they add to their own report: the buildings, the map
+  objects, the figures, the items and projectiles, the streets, the borders, the ground and the particle effects. What the shipped
+  data itself lacks stays in the panel (the Scots' olympic flame without a look, their settler `Sword0` drawn as the first
+  settler, the ships' empty idle clips): nobody can mend it.
+- **Checked names**: the documents of the effects (`projectiles.xml`, `buffs.xml`, `map-objects.xml`, `resource-hints.xml`) are read by
+  `LookReader` against `LookNames`, what the loaded mod set has: the effects of the folder of `particles.xml`, the sounds and goods of the
+  registry, the models and textures of the file system. A name nobody declares and a value that is none are reported with
+  the mod, the file and the line (`DocumentSource`, [mods.md](mods.md) §6.6) and left out, so nothing asks for them again every frame. The
+  buffs are the match's (`BuffLookChecks`), a bone the figure's (reported at the first figure without it).
 
 ## 6. From assets to Godot resources [draft]
 
@@ -508,6 +524,7 @@ The shared includes `sadk/*` and the sky shaders come with the engine (`engine/s
 | `sadk/mirror.gdshaderinc` | `is_mirror_pass()` from `CAMERA_VISIBLE_LAYERS` (§8.3), the projective lookup into the mirror picture, the capped 1 / depth offset |
 | `sadk/reflection.gdshaderinc` | the view a reflecting pixel needs (`SadkView`, `sadk_view(...)`); `sadk_reflect(view, world, normal, offset)` comes from one of `reflection_planar` (the mirror picture), `reflection_ssr` (traced through the screen and depth textures, the sky where the ray leaves the screen) and `reflection_none` (nothing found), picked by the reflection mode through the material's `<Reflection>` variants |
 | `sadk/haze.gdshaderinc` | the water haze of rocks, water plants, lilies and ducks |
+| `sadk/tint.gdshaderinc` | `sadk_tint(colour)`: the material parameter `model_tint` over a model's texture, none at first (`ModelTint`; the previews, §12) |
 | `sadk/instance.gdshaderinc` | decoding `INSTANCE_CUSTOM` and `COLOR` per the layout of §7.4 |
 | `sadk/skin.gdshaderinc` | GPU skinning from the animation texture (§9) |
 | `sadk/wind.gdshaderinc`, `sadk/flagwave.gdshaderinc` | the tree wind and the flag wave, shared by their kinds |
@@ -539,7 +556,10 @@ adds on the framebuffer's display values; Godot's Forward+ adds linear light, wh
 times weaker on mid-tone ground. `pass_add` therefore adds as `sadk/gamma_add.gdshaderinc` says (the additive sibling of
 `sadk/gamma_blend.gdshaderinc`: what lies below read from Godot's screen copy, the original's sum handed over as a
 premultiplied difference) and brings its own `light()`, so it goes with a kind's include without one
-(`objects/doodad_core.gdshaderinc`; `objects/doodad.gdshaderinc` is that plus the plain light).
+(`objects/doodad_core.gdshaderinc`; `objects/doodad.gdshaderinc` is that plus the plain light). That sum is right for one
+layer over what the opaque pass drew: the copy holds neither the other layers of a stack nor what Godot draws in the
+transparent pass (the cutouts, whose `ALPHA_ANTIALIASING_EDGE` puts them there, and the terrain's blend layers). The display
+pass (§16.2) has neither limit; `pass_add` draws an additive element only where that pass does not.
 
 **No matrices as varyings** [implemented 2026-10-15]: Forward+ and Mobile give a shader 32 varying slots (a `vec4`
 each, a `mat4` four); the Compatibility renderer does not count them. A shader over the limit compiles there and fails
@@ -591,13 +611,14 @@ nothing of the kind: they are set as they come, every frame where a service does
 
 | Group | Globals |
 |---|---|
-| light | `sadk_light_color`, `sadk_ambient`, `sadk_shadow`, `sadk_light_dir` (in the original's axes), `sadk_light_lum`, `sadk_ambient_lum`; `sadk_map_light_color`, `sadk_map_ambient` (the map's own light without its environment zones, for the orthographic pictures of the whole map: a material reads `SADK_LIGHT_COLOR`, `SADK_AMBIENT`, which pick the view's, §8.5) |
+| light | `sadk_light_color`, `sadk_ambient`, `sadk_shadow`, `sadk_light_dir` (in the original's axes), `sadk_light_lum`, `sadk_ambient_lum`; `sadk_ground_light`, `sadk_map_ground_light` (a level ground's light in the shadow and in the sun, `GroundLight`: §10.6); `sadk_map_light_color`, `sadk_map_ambient` (the map's own light without its environment zones, for the orthographic pictures of the whole map: a material reads `SADK_LIGHT_COLOR`, `SADK_AMBIENT`, which pick the view's, §8.5) |
 | fog and sky | `sadk_fog_start`, `sadk_fog_end`, `sadk_background`, `sadk_sky_tex`, `sadk_sky_rot`, `sadk_sky_apex`; `sadk_sky_zenith` (the map's sky colour overhead, alpha its weight over the remake's gradient), `sadk_sun_disc` (the sun's disc in degrees, 0 none; §11.3), `sadk_sun_tex`, `sadk_moon_tex`, `sadk_celestial` (the sun's and the moon's pictures of `graphics.xml`, whether each is shown, the moon's disc over the sun's; §11.3) |
 | water colour | core.game's own (`MapEnvironmentLayer.Globals`): `sadk_water_tint` (the map's water colour baked over the map, premultiplied, strength in alpha), `sadk_water_tint_map` (its mapping from the original's x, z), `sadk_water_tint_on` (§11.3) |
-| time | `sadk_time` (simulation-scaled presentation time; stops when the game is paused), `sadk_real_time`, `sadk_tick_alpha` |
+| time | `sadk_time` (simulation-scaled presentation time; stops when the game is paused; wrapped at an hour), `sadk_hours` (its whole hours: what is timed across the wrap reads both), `sadk_sway_time` (the same clock for a sine of the time: wrapped at 14,200 s, where a sine of a multiple of 0.05 rad/s closes, `PresentationClock.SwayWrap`; at the hour every tree and flag would jump to another phase), `sadk_real_time`, `sadk_tick_alpha` |
 | map | `sadk_map_rect`, `sadk_water_level` (from the geometry; the viewer's shaders default to −0.1), `sadk_height_scale` |
 | fog of war | core.game's own (`FogOfWarLayer.Globals`): `sadk_fow_tex`, `sadk_fow_tiles`, `sadk_fow_noise`, `sadk_fow_blocks`, `sadk_fow_block_tiles`, `sadk_fow_map`, `sadk_fow_grid`, `sadk_fow_on` (§4.5) |
-| mirror | `sadk_mirror_tex`, `sadk_mirror_vp`, `sadk_mirror_enabled`, `sadk_mirror_min_depth` |
+| mirror | `sadk_mirror_vp`, `sadk_mirror_enabled`, `sadk_mirror_min_depth`; the picture `sadk_mirror_tex` is declared by its reader, `sadk/reflection_planar.gdshaderinc`: Godot refuses a draw into a texture the shader has bound, read or not |
+| the display pass | `sadk_display_view`, `sadk_display_proj`, `sadk_display_depth`, the same three of the mirror, `sadk_display_exposure` (§16.2) |
 | players | `sadk_player_colors` (a texture one texel high, one per colour index of the players' palette, below) |
 | animation | `sadk_anim_speed` (`graphics.xml <Animations globalSpeed>`, 1.8) |
 | switches | `sadk_pixel_light`, `sadk_original_sky`, `sadk_reflect_objects`, ... (§19) |
@@ -666,7 +687,8 @@ channels. Player colours are a global table (`sadk_player_colors`, §7.3), index
 
 `shaders/fx-map.xml` (a presentation document) maps each original `.fx` name to the remake shader per blend mode
 and the default render kind, so the original's descriptors keep working unchanged and a mod's new descriptor can
-name either.
+name either. `display` names the `canvas_item` shader of the additive state in the display pass (§16.2); a mod that changes
+the additive shader alone (`add`, or its file) gets that one drawn, in the 3D scene.
 
 ```xml
 <ShaderMap>
@@ -737,8 +759,9 @@ water itself (after blended objects, RR §4.1); the build overlay; particles. Th
 map, water included, and before the particles (`Scene::RenderPostFxAndOverlay` S 00680a00), and after the post-process
 combine, so the depth of field never blurs it. Godot sorts transparent objects by distance; render priorities enforce
 the pass boundaries where the original's order matters. As built (sadk-remake d515744, `src/Sadk.Client/DrawOrder.cs`): the
-map passes stay at priority 125 at most, the build overlay is at 126 and the particles at 127 (pass 0x100,
-the original's last); the remake's optional depth of field still blurs the overlay. Inside the map the terrain's solid
+map passes stay at priority 125 at most. The display pass (§16.2) comes after all of it: the additive map objects, the build
+overlay, then the particles (pass 0x100, the original's last), none of them blurred by the remake's optional depth of field. Without that pass
+(the Compatibility renderer) they are drawn in the 3D scene, the build overlay at 126 and the particles at 127. Inside the map the terrain's solid
 patches take −128, its blend layers −127 to −8 (`DrawOrder.BlendLayer`: one priority per blend layer the map draws, in
 record order, for up to 120; more share them in rank order) and the street passes −7 to −2, the buildings' ground decals −1 (`DrawOrder.Plots`, blended over the streets as the
 original's), all below the default 0 of the map objects: the streets write no depth, so a blend layer drawn after them would paint
@@ -843,7 +866,8 @@ was not traced.
   (500), the view frame (600) and the list symbols (700). The capture waits until every part is ready (the picture drawn).
   A minimap symbol is a `<symbol>` of `mapSymbols.xml`; a mod's without a `type` is numbered after the document's largest
   and found by its name (`MinimapSymbols.TypeOf`).
-- Object previews in the UI (a building in its panel) render through one shared preview `SubViewport`.
+- Object previews in the UI (a building in its panel) render through one shared preview `SubViewport`, drawn once when asked for,
+  the display pass with it (`WorldRenderer.DrawOnce`, §16.2).
 
 ### 8.6 Post effects [draft]
 
@@ -855,18 +879,36 @@ switches: SSAO, anti-aliasing, upscaling, a gentler depth of field (Forward+).
 Godot builds a surface's pipelines when the surface first joins the scene, and the first surface of a shader pays for
 the shader; a look that first appears in the middle of play holds that frame (the maintainer's rig, a 1024 × 1024 map,
 2026-12-19: the first crop of a match, the first use of the wheat shader, 90 ms with 3 pipelines built for the surface
-cache). `WorldRenderer.Warmup` (`PipelineWarmup`) takes such looks in a layer's `Show`: a mesh with its materials is put
-before the camera at a size below a pixel for three frames, as a multimesh when its real instances are batches, and the
-renderer counts as preparing meanwhile, so the cost lies under the loading panel. Any layer and any mod may add to it.
+cache). `WorldRenderer.Warmup` (`PipelineWarmup`) takes such looks in a layer's `Show`, or where a layer prepares them for
+the match: a mesh with its materials (its own, or those its instances have in their place) is put before the camera at a
+size below a pixel for three frames, as a multimesh when its real instances are batches and with a skeleton when theirs
+have one, and the renderer counts as preparing meanwhile, so the cost lies under the loading panel. What decides a surface's
+pipelines is its shader, its mesh's vertex arrays and whether a skeleton moves it (`LookSurface.Key`), so a layer hands over
+all its looks and the warm-up draws one of each kind. Any layer and any mod may add to it.
 
 - **Map objects**: after placing a match's objects the object layer builds, for every shader file the settings' elements
   can be drawn with and no placed object uses, one element drawn with it (`ObjectVisuals.BuildUnused`; up to three tries
   per file, since an element's render state follows from its textures) and hands it over: 17 looks in about 0.4 s on the
   megagrid and on Steinfjord. The built visuals are the real ones, kept for the match.
+- **Every other layer** hands over what a match can show, whether the world shows it yet or not: the streets a strip (the
+  crossings and door paths are the same shader and arrays) and the water streets' buoy, the borders each post kind, the
+  buildings every prepared type whole and cut, their ruins, construction frames and plots and the military flags, the
+  characters every prepared figure, animal and ship and the ships' frames on the slipway, the goods, tools and projectiles
+  their models. The frames on the slipway and the carriers' paddle are built with the rest while the match loads.
+- **The display pass's layers** (particles, sheets, the build overlay) go through `DisplayPass.Warm` (§16.2).
 - **The mirror** has its own warm-up (§8.3), **the terrain's pictures** theirs (§10.6 "Pictures").
-- **To see what is left**: a frame of 50 ms or more, or one in which pipelines were built while drawing or for the
-  surface cache, is logged with `--stats` as `LONG FRAME` with the engine's own times and the pipelines built by cause
-  (docs/development.md "Performance").
+- **To see what is left**: a frame of 50 ms or more, or one in which pipelines were built while drawing, for the surface
+  cache or for a canvas, is logged with `--stats` as `LONG FRAME` with the engine's own times, the pipelines built by cause
+  and the looks first drawn in it by name (`LookTrace`; docs/development.md "Performance").
+- **Measured** (2026-12-27, release exports on the development machine, Forward+, 1600 × 900, speed 20, the first three
+  minutes after the panel; the map objects' looks alone warmed against every layer's). A new match on `MP_6P_ship_ahoi` with
+  empty pipeline caches: 19 pipelines of the surface cache built in 7 frames (the first cut house, pickaxe, ruin, buoy, sack of
+  salt, ship's frame and ship; the ruin's 131 ms, the ship frame's 421 ms, the longest of the match, the ship's
+  142 ms) against none, the longest frame 137 ms once the panel is gone. A late save on the
+  megagrid, twice: 7 in 3 frames (a ruin, milk, a buoy; 47 to 62 ms, no longer than that scene's other frames here) and 6 in
+  the background against none, both times. The warm-up costs 1.3 and 1.4 s of loading there and brings the match 1.8 and 1.9 s later;
+  with empty caches the panel went 9.6 s earlier on the save and 3.5 s later on the new match, one run each on a machine with
+  other work on it, so what a first start pays is not settled.
 
 ## 9. Characters: GPU skinning [draft]
 
@@ -1009,9 +1051,7 @@ animals, ships and animated building parts use one skinning path of their own in
   - *First work tick and the door* (`SettlerFeed`): the door test uses the clip and key the figure played before
     (`HasSlotOverrideForCurrent` S 006c61a0), an endless loop opens no door, and the animated building is the render
     logic's target building (S 006c88c0).
-- **Not built yet**: idle variations (§3.11 of AM; the data is read), tools in hands (the animated tool and `bWorking`, S 006c8ab0), boats and boat bobbing (render
-  logic slot `+0x1c`, movement `+0x135`), swim types (`IsBelowWaterLevel` S 006c4820), the soldier buff emitters
-  (S 006c7f80), the `SettlerSpeed` effect (S 006c4f40 / S 006c57b0), the two-bone Low technique (Q16). The fog
+- **Not built yet**: idle variations (§3.11 of AM; the data is read), tools in hands (the animated tool and `bWorking`, S 006c8ab0), swim types (`IsBelowWaterLevel` S 006c4820), the two-bone Low technique (Q16). The fog
   of war came with §4.5 (as built). Open: the atlas's untouched texels (Q15; the remake starts them transparent
   black).
 - **Gallery**: `core.game.charactergallery {map, tribe (Bavarian by default), clip, owner, walkers, field, view=grid|
@@ -1467,6 +1507,33 @@ fragment shader samples each layer's pictures, calls the type's `terrain_surface
 their masks in drawing order and lights the result once; the mask's coordinates are worked out per pixel from the blend
 corner by the patch meshes' formula, which was linear over each triangle. Draws per chunk and level: one per type and run
 position present, where the patch meshes had one per pattern and pass.
+- **On display values** [implemented]: the original lights and blends in an 8-bit back buffer without sRGB states, so a
+  ground pixel shows `D · a + e` (`a` the lit texture, `e` what replaces it unlit: the lava's glow, what the ice and the
+  swamp mirror, the under-water tint) and a layer over it `lerp(below, layer, alpha)` of the values shown: 0.2 half
+  covered by 0.6 shows 0.4 (102 of 255), where Godot's blend of linear light shows 0.46 (117). The type parts return `a`
+  and `e` in display values, a run mixes its layers there, and `terrain/display.gdshaderinc` hands Godot the albedo and
+  the emission whose light is `lin(D · a + e)` in the sun and in its shadow on level ground (`ground_split`; the two
+  lights come from the CPU once a frame, `GroundLight`); a slope and a shadow's soft edge lie on the straight line
+  through the two, on average less than 1 of 255 off. A later run is blended over what the runs below it drew: it works
+  their colour out too, where it shows through, from the same cell triangle's lower layers (three at most) at rest and
+  at one mipmap level (`tg_ground_layer`), and gives the `ALPHA` and the colour that Godot's linear blend turns into the
+  original's (`ground_over`, `ground_over_unlit`). A street's border does the same over the cell triangle it finds under
+  the pixel (`terrain/below.gdshaderinc`), and the water over the ground its vertices see below them (§11). Nothing
+  reads the screen back. That is exact where the ground below is as worked out; where it differs (a bump, a wave of the
+  ground below, a street under the street) it follows it to first order, since the share kept of what lies there is the
+  derivative of the original's blend (at most 1.3 times what a plain blend keeps). What a type adds unlit is not worked
+  out below but estimated by the table's `glow` (its mean colour) and `tinted` (the under-water tint), read from the
+  pattern table (`TerrainGpu.WriteRow`). The Compatibility renderer blends display values itself and gets the plain
+  layers.
+  Cost [measured, UHD 630, 1600 × 900, Godot's light, medians, two runs each in turn with the plain blends]: the transparent
+  pass of a shore full of transitions 24.0 → 27.0 ms, of a mountain valley 19.0 → 20.5 ms, of a small settlement 23.8 → 24.7 ms,
+  the opaque pass the same; the frames 67.4 → 70.5, 63.1 → 64.4 and 67.6 → 69.0 ms.
+- **The sways are the original's vertices'**: `terrain_shader.fx` works the lava's, the swamp's and the under-water ground's sways
+  out per vertex and the card draws straight lines between them. Their waves are as short as the triangles, so a sway
+  per pixel ripples in fine lines the original does not have. A type part gives them as a function of a vertex (`TERRAIN_SWAY`,
+  `terrain_sway`), the vertex stage calls it and the card interpolates (`terrain_swayed`); a vertex with which a refined level
+  splits a triangle of the fine height grid takes the straight line between that triangle's corners (`tg_sway`). It costs
+  nothing per pixel.
 - **Exact inside a pattern, mixed in its transitions**: where one layer covers a pixel the result is the separate
   passes' result. Where layers mix, the light is linear in the colour but each layer has its own normal map, so the
   run mixes its layers' colours, normal maps and specular values by coverage and lights the mix once: in a transition
@@ -1590,6 +1657,15 @@ of 16.6 (the main view's GPU time unchanged, 48 ms).
   overlay, planar reflection (default), screen-space (option) or none. No water beyond the map: the original's two
   border-water techniques are never used (RE §3.5). [implemented, sadk-remake e94cc01: `WaterMesher`; block counts
   Icebound 423 → 419, Ship Ahoi 544 → 529.] The mirror request still uses the at-or-below test, a harmless superset.
+- **The water's blend** [implemented]: the original blends the water over the ground on the values shown (SrcAlpha / InvSrcAlpha).
+  Godot's blend of linear light gave far more weight to the bright reflection over the dark ground: on two shores the water
+  came out 11 to 31 of 255 too light, up to 58 [measured against the same pictures' own layers put together by the original's
+  rule]. The shader now works out what the eye sees below the surface (`water/below.gdshaderinc`): the vertex stage follows the
+  eye's ray to the ground, reads the ground's layers there averaged over about a vertex step (`ground_below`) with their
+  under-water tint, and the pixel gives Godot the `ALPHA` and colour whose linear blend is the original's (`water_over`, §10.6
+  "On display values"). What the estimate does not know (a plant, a stone, the ground's detail) is followed to first order. The
+  same shores: the mean within 2 of 255. The quads are split 8 × 8 for it (`WaterMesher.Surface`, half a cell a part); nothing
+  is read back from the screen. The refined look takes the same path; the Compatibility renderer blends display values itself.
 - **Border skirt** [implemented, sadk-remake e94cc01, `src/Sadk.Client/Water/BorderSkirt.cs`]: the original's skirt
   (RE §3.5: `BuildMapBorderSegments` S 006a7fa0, `ComputeMapEdgeExtents` S 006a77d0, `RenderMapBorder` S 006a7400):
   one edge height for the map (the lowest edge cell), one segment per edge block plus the four corners with the
@@ -1770,6 +1846,11 @@ original's spheres with two additions, stored in `world/environment.xml` and ble
   hides every record it holds true while it is registered, a record placed later included; a hidden record leaves its batch
   (as one out of view) and stays out of a render's held batches. No kind is named in the layer: the test is the caller's
   [implemented].
+- **Previews** (`Core.Game.Rendering.Previews`, the map editor's ghost object, [map-editor.md](map-editor.md) §4.3): one model shown on
+  the map without being on it, by the kind's own visuals and shaders with materials of its own, so a tint (`ModelTint`) touches
+  nothing else: `MapObjectPreview` (an element, standing as the next object placed will), `CharacterPreview` (an animal, a ship),
+  `BuildingPreview` (a finished building). It lies in no layer: no picking, no visibility region, no ground occlusion, not in the
+  minimap's overview [implemented].
 - **Kinds by the element's `type`** instead of names in code: `mapobject.tree` (growth scale `(min(1, 3g), g,
   min(1, 3g))`, sway while being felled, fall, fallen; changes faded at 10 per second: the fall angle is drawn per frame
   between two ticks' angles, `TreeFall.DrawnAt`), `mapobject.stone` (a new
@@ -1781,9 +1862,9 @@ original's spheres with two additions, stored in `world/environment.xml` and ble
 - **Level fade**: `DepositDepleted` starts the 20-tick fade (the pile sinks by `level × extentY`); removal follows.
 - **Foliage as opaque cutouts** (maintainer, 2026-10-15): the elements the original blends (blend mode 1 and the
   shaders whose passes blend: `tree_shader2`, `_winter`, `_willow`, `weed_shader`) are drawn alpha-tested at the
-  original's threshold in the opaque pass. Alpha to coverage is on every cutout: the map objects, the houses, the ships
-  and their frames and the animals; it has an effect when MSAA is on (§19). They need no sorting, write depth,
-  cast their own shadows (no shadow-only copies) and appear in the opaque picture. The original's blending softens only
+  original's threshold (Godot draws them in its transparent pass, because their shader sets `ALPHA_ANTIALIASING_EDGE`). Alpha to coverage is on every cutout: the map objects, the houses, the ships
+  and their frames and the animals; it has an effect when MSAA is on (§19). They need no sorting, write depth and
+  cast their own shadows (no shadow-only copies); Godot's copy of the opaque picture does not hold them. The original's blending softens only
   the filtered edge pixels (the leaf textures have one-bit alpha); in the viewer the difference is barely visible.
   The switch "Blended foliage (original)" draws them blended, sorted back to front per batch, with the shadow-only
   cutout copies of §7.1.
@@ -1945,10 +2026,16 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
   that lean along the terrain's packed vertex normals and lays every piece 0.01 above the ground
   (`GroundDecalMesh::Build` S 006da2a0, RE §3.9), which leaves notches and holes on slopes (on the Ship Ahoi harbour plot
   6.8 % of the plot under the terrain); that cut is not reproduced. The remake draws the mesh itself, with its own texture
-  coordinates and texture: each `GROUND` mesh (18 to 40 triangles) is split once, on the main thread, into triangles whose
-  edges are at most half a fine vertex step long (`DecalMeshes.Subdivide`, `EdgeSteps`: an edge too long is cut at its
-  middle from whichever triangle it is seen, so the mesh stays closed; the 102 meshes of the three tribes come to 256 to 2,560 triangles, the median 964, drawn
-  indexed with 145 to 1,520 vertices, 67,568 in all),
+  coordinates and texture: each `GROUND` mesh (18 to 40 triangles) is split along the triangles of the terrain's finest
+  drawn level (`DecalMeshes.Split`: every triangle is cut wherever it crosses one of the three directions of the level's
+  lines, two triangles sharing an edge at the same points, so the mesh stays closed). The levels nest, so the edges of the
+  coarser levels lie on those lines too, and a piece never reaches over an edge of the ground: between its vertices the
+  plot lies in the terrain's own triangles, on a harbour place's spikes, which nobody levels, as on a levelled plot (at
+  most 0.0013 units off at every level of every detail on ground with 1.5 units between neighbouring vertices,
+  `DecalMeshTests`). A mesh is split once for all owners that lie on the grid alike (`DecalLattice`: turn, scale and place
+  within a grid step): once per building type, whose cells' middles are grid vertices, and once per harbour place, turned at
+  random. A plot of 9 by 9 units comes to about 170 triangles at Faithful and Low, 510 at Moderate, 1,020 at High and 1,690
+  at Very high; another terrain detail splits every mesh again (`HouseDecalSet.Follow`),
   and each owner gets a mesh instance of it (`HouseDecalSet`, under the owner's node, whose visibility it shares; the
   owners of one mesh share the mesh, and every mesh of one texture one material). The decal shader
   (`visuals/buildings.xml <Shaders decal>`, `shaders/buildings/decal.gdshader`) puts every vertex on the level of detail
@@ -1956,8 +2043,7 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
   texture of §10.3, that level's surface from the heights' texture of §10.6 as `TerrainSurface.LevelHeight` has it, blended
   toward the next coarser level as the block's vertices blend; in the water mirror the level the mirror draws; the chain of
   levels in the global `sadk_terrain_chain`, `TerrainLodChain.GlobalValue`) and draws it 0.1 units toward the eye
-  (`depth_bias`), more than the mesh leaves the terrain's triangles by between its vertices (at most 0.077 units on steep
-  test hills at every level of every detail, `DecalMeshTests`). It is the original's pass otherwise: drawn after the streets
+  (`depth_bias`), so that rounding and the levels' blend never put it behind the ground it lies on. It is the original's pass otherwise: drawn after the streets
   (`DrawOrder.Plots`), depth test without depth write, lit by the mesh's normals with the sun's shadow, fogged and
   darkened by the fog of war and by the ground's occlusion factor, blended on display values as the original blends
   (`sadk/gamma_blend.gdshaderinc`), and covered by what stands on the ground (§8.2). So the plot lies on whatever level of
@@ -2011,6 +2097,20 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
   them to the clock's time on entering view (§4.7). Two types move the same bones from both clips (Bavarian_Fisher
   `DOOR`, Scots_Smeltery 12 bones): the original averages them while both play, Godot lets the later one win; only the
   short door clip is affected.
+- **Catapult** (`CatapultArm`, `BuildingLayer.Catapults.cs`; `S2CG::CatapultBuilding`, RE
+  [military.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/military.md) §3.10) [implemented]: the frame turns on `ROTATE` and the arm swings on
+  `ARM_ROTATE`, stepped once per logic tick (S 006d6000) and drawn between two steps (S 006d61a0); the bones, the arm's limit and
+  its speeds are `visuals/buildings.xml <Catapult>`. It follows the logic catapult's announcements: the directions and the aim
+  (`CatapultChanged`, `BuildingState.Catapult`) and the running shot (`BuildingState.CatapultFiring`).
+  - *Turn*: as the worker's rotation starts (action kind 4, `PlayOneShotAnimation` S 006d6510) the yaw of the aim, or of the pending
+    hex direction without one, is taken (S 006d62c0) and the frame runs there the shorter way in the rotation's ticks. A turn to an
+    aim lays the projectile in the arm (`BULLET_POS`, §16.3).
+  - *Shot*: in the first tick the arm gets its 3.0 rad/s and stands still, it stops at 80° in the sixth, in the seventh the
+    projectile leaves and the arm sinks at 1.0 rad/s, at rest 14 ticks later (`CatapultArmTests`).
+  - *Bugs of the original not kept*: the last tick of a turn is lost (S 006d6000 zeroes the rate before it steps, so the
+    frame stops a fifth to a twentieth of the turn short); the yaw is an arc cosine of the 3D direction, 0 or −180° within 8° of
+    the z axis (S 006d62c0), so the frame looks past a target there or uphill; a catapult that turns back without ammunition leaves
+    a stone behind that is never freed (S 006d6510); without a stone in it (a match loaded during a shot) the arm stays up.
 - **Data facts** (checked by tests): 112 `<Building>` entries, 3 with `<Production>`, 106 model files, 36 with a `LOD0`
   file, none with `LOD1`; root values lodBias −70, lodScale 1.2, numVariations 8; only Bavarian_Castle sets
   enterDistance; every type uses heading −30. Gaps in the shipped data: Egyptian and Scots list OlympicFlame but
@@ -2057,7 +2157,7 @@ the GPU skinning of §9. [draft; suggestion forwarded by the maintainer 2026-10-
 ### 15.1 Streets and routes
 
 The original's route spline (Hermite, tangent factor 1.3), the street strip clipped against the terrain triangles,
-crossings as hexagon fans, water-street buoy chains (WO §3.5 to §3.8; the sea-route strip is not ported, see below); built per street on a worker thread from `EntityAdded` / `StreetUpgraded` / removal, rebuilt on height
+crossings as hexagon fans, water-street buoy chains (WO §3.5 to §3.8; the sea-route strip is not ported, see below); built per street on a worker thread from `StreetAdded` / `StreetUpgraded` / removal, rebuilt on height
 changes under it. Street previews of the placement mode come from `IQueries` and draw with the preview tint.
 
 **A street draws by its kind's look** [implemented, 0.4.0, api-35]: `visuals/streets.xml` (`StreetLooks`) gives every
@@ -2068,8 +2168,9 @@ and a kind without a look reported once each), never by the number itself. A loo
 nodes, a spline; the sea street has none), `strip`, `paved` (the second texture set of `graphics.xml <Street>` for the
 strip and its crossings, the original's kind 1), `texture`/`normal` (a strip's own), `buoys`, `atSeaLevel` (the walking
 spline and a crossing's corners at the sea level), `boat` (the carrier rows). The base game's four say the original's
-rule (`StreetLooks.Original`, which a world without the document draws with). An upgraded street becomes its kind's
-upgrade (`StreetKind.UpgradesTo`; the base game's kind 1 for a kind without one).
+rule (`StreetLooks.Original`, which a world without the document draws with). On an upgrade, `SimulationStreets` passes
+`StreetUpgraded.StreetType` to `IStreetSink.Upgrade(id, type)` and keeps it for layers that connect later. The layer draws
+the new type's look.
 
 **Sea routes are not drawn as a ribbon.** The remake does not port the route pass (`RenderRoutes`,
 `StreetRenderer::DrawRoutes` S 006c29a0, with `RouteDecal::BuildFromSpline` S 006e2450 and the route shader): the
@@ -2107,7 +2208,7 @@ deliberate omission, not a `[TODO]`; a mod that wants the ribbon draws its own.
   original's fan. A harbour flag reached only by sea routes has no crossing, as in the original (`AttachFlagNodes`
   S 0069eeb0 runs on "street added", which a sea route never raises); the stone circle at a harbour flag is not a
   crossing but the harbour place's ground plot (§13.1). A crossing is drawn with set 1 (kind 1) once one of its
-  streets is upgraded while it exists (`PromoteStreetToKind1` S 0067f1a0); one made by an upgraded street stays plain,
+  streets upgrades to a paved look while it exists (`PromoteStreetToKind1` S 0067f1a0); one made by an upgraded street stays plain,
   as in the original (`AttachFlagNodes` registers the node before attaching the street, `RegisterCrossing`
   S 006c3160), so a loaded match shows plain crossings between paved streets. The look setting `<Streets crossings>`
   draws such a crossing with set 1 at once (`Paved`, the default by the maintainer's decision of 2026-11-30; `Original`
@@ -2135,10 +2236,13 @@ Per player the border points (land: `limes`, water: `buoy`), instanced; rebuilt 
   (`border_shader.fx`: z write, alpha blend, alpha test 127, fog-of-war alpha), presentation only. Models and the
   shader's colour rule `lerp(colour × 1.8, texture, texture alpha) × light` as the original's; the colour is the
   owner's, white without a player.
-- **Layer**: map layer order 460; one `MultiMesh` per region and set (land, water); the colour goes in
-  `INSTANCE_CUSTOM`, since the buoy's vertex colours are black. The two kinds' looks (model, shader, at the sea level) are
-  `visuals/borders.xml` (`BorderLooks`, over the original's code constants `BorderLooks.Original`, S 006b3290), which a
-  mod patches; a kind no rule makes is reported. The kind of a post is the original's rule (the cell's water bit).
+- **Layer**: map layer order 460; one `MultiMesh` per region and post kind; the colour goes in
+  `INSTANCE_CUSTOM`, since the buoy's vertex colours are black. A post's kind is what the presentation rule
+  `borders.postKind` answers (`IBorderPostKindRule`; core.game's is the original's: `water` on a cell with the water bit,
+  else `land`), asked for every post of a region when its posts are laid. The kinds' looks (model, shader, at the sea
+  level) are `visuals/borders.xml` (`BorderLooks`, over the original's code constants `BorderLooks.Original`, S 006b3290),
+  which a mod patches; a mod's kind takes what its `<Post>` leaves out from `<Default>`, and a kind without a `<Post>` is
+  drawn with it and reported once.
 - **Differences from the original** (to review, [sim-boundary.md](sim-boundary.md) §11 item 4): the posts are laid
   again on a height change (the original keeps the old height until the next territory change, so its posts float or
   sink; presentation only). The posts cast shadows only from shadow level 5, as in the original (§10: the border bit
@@ -2158,18 +2262,20 @@ Per player the border points (land: `limes`, water: `buoy`), instanced; rebuilt 
   simulation seconds × 2π / 250) and `sadk_marker_textures` (the textures of `settings/decals.xml` as the layers of one
   array), and the terrain passes, the streets and the ground decals add each marker's light to their pixel
   (`shaders/overlay/markers.gdshaderinc`: the original's projection frame and side-plane clip as texture coordinates
-  over the pixel's x, z), so nothing is laid when a marker moves and it lies exactly on every terrain detail. A blended
-  layer adds it so that the whole marker shows over the ground's (the decals' premultiplied Forward+ path weights it by
-  its own alpha). The ground under the water carries it and the water drawn over it dims it by its alpha, as the
-  original's water covers the marker it lifts to the sea level (here at the point under the pixel). A view without the
+  over the pixel's x, z), so nothing is laid when a marker moves and it lies exactly on every terrain detail. The light is the
+  texture's colour by its alpha as the file holds them, with the vertex colour white (`SelectionMarker::CreateDecal` S 006b0b50),
+  added on display values: the ground's shaders add it to the unlit part they hand to Godot (§10.6 "On display values"), a
+  blended layer so that the whole marker shows over the ground's, the plots through `sadk_blend_light`'s added light.
+  The ground under the water carries it and the water drawn over it dims it by its alpha, as the original's water covers the marker it lifts to the sea level (here at the point under the pixel). A view without the
   overlay layer in its cull mask draws none (the HUD hidden, the mirror). Godot's `Decal` is not used: the Compatibility
   renderer has none.
 
 **As built** [implemented, sadk-remake d2d47ee]:
 
-- **Overlay**: `BuildOverlayLayer` (an `IMapLayer`, `src/Sadk.Client/BuildMode/`) keeps one rendering-server MultiMesh per
-  4 × 4-cell terrain block (sadk-remake d515744), one instance per cell with an icon at the cell's point on the drawn
-  terrain surface, and Godot sorts the blocks back to front by distance. The original's order is the reversed
+- **Overlay**: `BuildOverlayLayer` (an `IMapLayer`, `src/Sadk.Client/BuildMode/`) keeps the icons per 4 × 4-cell terrain block, one
+  instance per cell with an icon at the cell's point on the drawn terrain surface, and draws the blocks in view back to front by
+  distance, as one draw of the display pass (`BuildOverlayDisplay`, §16.2: over the additive sheets, under the particles). Without
+  that pass each block is a rendering-server MultiMesh and Godot sorts them. The original's order is the reversed
   quadtree collection order (`RenderBuildPlacementOverlay` S 00688c40 walks the visible block list backwards and
   calls `AddCellsInRect` S 006b36d0 per block; the list is collected nearest child first only per quadtree level,
   by the table S 007fc1b8, and wholly visible subtrees use stale nearest-child bits, S 006db220, S 006dad30,
@@ -2189,7 +2295,7 @@ Per player the border points (land: `limes`, water: `buoy`), instanced; rebuilt 
   `CellToWorldPos` S 00687790 every frame). The flag source answers 0 while the local player's active byte (+0x50) is
   clear, as `AddCellsInRect` S 006b36d0 does. A block is read one frame after the change reaches the presentation
   (the original reads in the same frame). Icon index, atlas cell and quad follow RE §3.14 (`ConstructionIcons`, shader
-  `shaders/overlay/buildicons.gdshader`); the cell under the cursor gets no icon; nothing draws while the info-map
+  `shaders/overlay/buildicons_display.gdshader`, without the display pass `buildicons.gdshader`); the cell under the cursor gets no icon; nothing draws while the info-map
   fade's alpha is 0.
 - **Menu**: built at run time from `menuingame.xml`, `templates.xml` and `iconconfig.xml`: the original's tabs, grid,
   icons and filter (ingame-ui §3.8.10).
@@ -2314,8 +2420,12 @@ Per player the border points (land: `limes`, water: `buoy`), instanced; rebuilt 
 
 ## 16. Particles
 
+The particles are drawn in the display pass (§16.2), computed and sorted on the processor. The Compatibility renderer, which has
+no rendering device for that pass, draws them as described here and in §16.1, as Godot GPU particles in the 3D scene: its
+transparent pass blends display values, as the original does.
+
 The original's particle state is a closed function of the time since the emitter's start (PA §3.4 to §3.7), so the
-remake draws Godot GPU particles: a process shader computes every particle each frame from that time alone. No particle
+GPU particles compute every particle each frame from that time alone in a process shader. No particle
 state is stored or integrated, there is no per-particle work on any CPU thread, and an emitter out of view costs nothing
 and is right again when it comes into view. The price is the original's draw sequence: the shader draws from a hash,
 one stream per emitter, instead of the original's seeded sequence and its reseed by the start position, which PA §8
@@ -2324,41 +2434,74 @@ per-frame work on the GPU. The viewer keeps a CPU emitter of its own (`src/Sadk.
 an `ArrayMesh` per emitter per frame); the game does not use it.
 
 - **Owners**: an emitter is a handle owned by a render object (building fires, buffs, clip events, effect movies,
-  projectiles, a settler's speed, a carrier's wake) or fire-and-forget (strikes, impacts, demolition dust); an owner's
-  removal stops or frees its emitters. The layer frees only an emitter its owner let go (PA §3.8: `CullAndSortEmitters`
+  projectiles, a settler's speed and a soldier's buffs, a carrier's and a ship's wake, a gate's fire) or fire-and-forget
+  (strikes, impacts, demolition dust, a spawn point's and a resource hint's sparkles, a map script's effects); an owner's end
+  stops its emitters, and what is in flight finishes, since the particles are not the owner's (§16.1 "The owner's end"). The
+  layer frees only an emitter its owner let go (PA §3.8: `CullAndSortEmitters`
   deletes only `autoDelete` 0/1, `Particles::Stop` lets go): one the owner holds stays, paused or run out, so a held
   handle is always valid.
 
-### 16.1 As built [implemented, sadk-remake fd8bd29]
+### 16.1 As built [implemented]
 
 - **Layer**: `ParticleLayer` (`core.game.particles`, order 480) starts effects, plays one-shots, stops them and
   frees them when done; one `GpuParticles3D` per emitter of an effect (`EffectEmitter`), set up once from its `.pfx`
   by `EmitterSetup` (pool, drawn share, pass, builder switches, the box every particle stays in, a one-shot's
-  length); `EmitterBudget` keeps the caps per effect and in all.
+  length). Every start is granted, as in the original, which has no cap; `EmitterBudget` only bounds what a detail level
+  shows ("Bound" below).
 - **Life** (`EmitterLife`): an emitter is attached to its owner from the start until `Stop` lets it go (immediate:
   any effect; otherwise one with `maxLoops > 0`; `OneShot` and a movie's keyframe let go at once). Once nothing of it
-  shows (`EndsAt`), a let-go emitter is freed and a held one is parked: hidden, so Godot neither processes nor draws it,
-  and outside the budget, until its owner makes it emit again and the budget has room. The original keeps updating a
-  held emitter in view to the same picture, and never deletes a let-go one that shows no particle again [inferred].
-- **Process shader**: `pfx_process.gdshader` computes each particle from the time since the start, without
-  accumulation: the original's stagger, life time, draws per cycle, `maxLoops`, emit window and curved velocity
-  (`Restart`, `Particle::Update` and `ApplyCurves`, PA §3.4 to §3.7).
+  shows (`EndsAt`), a let-go emitter is freed and a held one is parked: hidden, so nothing processes or draws it, until its
+  owner makes it emit again. The original keeps updating a held emitter in view to the same picture, and never deletes a
+  let-go one that shows no particle again [inferred].
+- **The owner's end** (`IParticles.LetGo`) [known]: `Building::dtor` S 006ab040 ends a building's fires, buffs, clip events and
+  movies through their handles, and the particle manager keeps the emitters until their particles are done. The remake's
+  emitters stand under the building's node, so the building layer lets go of the node before it frees it: its movies stop,
+  every held emitter under it stops emitting, and each moves to the layer's own node at its place in the world. A building
+  hidden by the fog of war takes them along at once. Until then a demolished building keeps its buffs and its sacrifice's
+  movie: `Building::Update` S 006abcf0 returns while `demolishProgress >= 0`, and the logic's callbacks no longer find the
+  object (`BeginDemolition` S 006a18e0). Fires and clip events sink with it (S 006aa8d0, S 006b0710), buffs and movies stay at the
+  height they started at (`IEffectHandle.Anchor`). [measured: a demolished smelter's smoke fades for 7 s after its
+  node is gone]
+- **Bound** (`EmitterBudget`, `<Budget detail particles>` in `visuals/particles.xml`): none at Faithful. At Low at most
+  8,000 particles of the emitters in the camera's view show; beyond that the farthest are left out until there is room,
+  and the nearest always shows. An effect is started and runs on whether it shows or not; one out of view is not counted, since the
+  display pass (§16.2) neither updates nor draws it. [measured, a match of six computer players on a 1024 × 1024 map after
+  300,000 ticks, everything explored: 9 to 15 live emitters with 270 to 520 particles, 1 to 5 of them with 4 to 230
+  particles in view]
+- **Process shader** (the 3D scene's way): `pfx_process.gdshader` makes the original's update (`Restart`, `Spawn`,
+  `Particle::Update` and `ApplyCurves`, PA §3.4 to §3.7) for each particle, as `ParticleBodies` does for the display pass (§16.2): the
+  stagger, the life time, the draws of a cycle, `maxLoops`, the curved velocity, and the switch: particles in flight
+  finish their cycle when the emitter is switched off, and one that starts switched off gives its first ones one to two lives after
+  it is switched on. A particle keeps its birth and its cycle's number (`USERDATA1.w`, `USERDATA2.w`); what the emitter missed
+  while it was not in view is made up in one step. Of several switches it missed there the last one counts. [measured, 2026-12-27,
+  `core.game.displayproof` part *life*, both renderers] in every frame the same particles as `ParticleBodies`.
 - **Passes**: the six passes of `particle_shader.fx` as small shaders over `particle.gdshaderinc` (and
-  `sphere.gdshaderinc` for the sphere lighting of passes 1 and 2): billboard or ground quads, flip-book, half texel,
-  the distance fade.
+  `sphere.gdshaderinc` for passes 1 and 2, lit by the ambient light alone while no sphere map is named, §16.2): billboard or
+  ground quads, flip-book, half texel, the distance fade, the colour limited as the original's.
 - **Data**: `assets/visuals/particles.xml` (the effect folders, the atlas, the sphere normal map, the shaders, the
-  caps); the effect table is built from the effect folder.
+  detail levels); the effect table is built from the effect folder.
 - **Setting**: `<Particles detail="Off|Low|Faithful">`, Faithful the default; Low halves the pools (§19).
-- **Owners built**: building fires at `FIRE_03`, `FIRE_06`, ... or the five fallback points (RE §3.9), one
-  `BuildingFire` per burning point from `HitpointsChanged`; the demolition dust (`DemolitionDust`, or
-  `SmallDemolitionDust` by bit 0x4 of the size mask); the `<Particle>` events of the Working clips at their slot
-  bones (chimney smoke, sparkles, saw dust).
+- **Owners built**: every site of the original's match that starts an effect (the callers of the loaders S 006964c0, S 00696620,
+  S 00685bb0 and S 00685e10 [known]):
+  - *buildings*: the fires at `FIRE_03`, `FIRE_06`, ... or the five fallback points (RE §3.9), one `BuildingFire` per burning
+    point from `HitpointsChanged`; the demolition dust (`DemolitionDust`, or `SmallDemolitionDust` by bit 0x4 of the size mask);
+    the six buffs and the sacrifice building's movies ("Scene effects" below);
+  - *clips*, of buildings and characters: the `<Particle>` events at their slot bones (chimney smoke, sparkles, saw dust);
+  - *figures and ships*: strikes and movies ("Scene effects"), a settler's speed, the soldiers' buffs, a carrier's boat, a ship's
+    wake and speed ("Carried effects");
+  - *the map*: a gate's fire and the resource hints (their bullets below), the sea route buoys' fire (`RouteBuoyFires`, §12), the spawn
+    points ("Scene effects"), a map script's effects;
+  - *projectiles*: the effect in flight and at the landing (§16.3).
+
+  [TODO] Not built: the clips' `<Item>` events (S 006b0800, no shipped clip has one), and the lobby's own emitters (S 0051cfe0: `pfx:`
+  nodes of its interiors, the minigames), which belong to screens the remake does not have.
 - **Measured**: 158 emitters with 9,322 particles add 314 draw calls (main view and mirror) and about 37,000
   primitives, with no per-particle CPU work.
-- **Differences from the original** (to review, [sim-boundary.md](sim-boundary.md) §11 item 4): hash draws in the
-  shader instead of the original's sequence; the caps; `sadk_time` wraps every hour; pass 2's volume uses the
-  box fixed at the start; work-clip emitters fade out when the clip stops [inferred]; a one-shot of an endless
-  effect stops it at once; one fallback fire-point stream per building layer (the original's is process-wide).
+- **Differences from the original** (to review, [sim-boundary.md](sim-boundary.md) §11 item 4): in the 3D scene's way only,
+  hash draws in the shader instead of the original's sequence and pass 2's volume from the
+  box fixed at the start (the display pass has the original's in both, §16.2); in both, Low's bound; work-clip emitters
+  fade out when the clip stops [inferred]; a one-shot of an endless effect stops emitting at once, as `Particles::dtor`
+  S 00696570 does; one fallback fire-point stream per building layer (the original's is process-wide).
 - **Scene effects** [implemented, sadk-remake 5281ab9]: `SceneEffects` applies the scene's effect callbacks to each
   published tick record (PA §3.13):
   - *effect movies* (`EffectMovies`, `MoviePlay`): `effectMovies.xml` read as `LoadEffectMovies` S 00686160 does
@@ -2371,14 +2514,21 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
     +0xb4 stop it;
   - *`SacrificeEffectApplied`*: the `buffGfxName` as a movie on the sinking ship, the healed soldier and the revealed
     building, a one-shot at a revealed harbour's cell only when the viewer has explored it (S 00681fd0);
-  - *strikes*: `HitDamage` at the striker (`StrikeLanded`, `Scene::OnFightStrike`);
+  - *movies on figures and ships* (`CarriedMovies`): each keyframe follows its link (below); a link that cannot be asked any
+    more keeps its last place. The owner's end stops the movie where it was (`EffectList::Destroy` S 006c6940 from
+    `CCharacter::ClearEffects` S 00691650 and `Ship::FreeOwnedObjects` S 006a4c70), and it hides while the owner stands on
+    ground the viewer has not explored (`EffectList::SetVisible` S 006c66d0 from S 006919b0 and S 006a5120, which hide it
+    outside the camera's view too; the remake culls the particles themselves there). [measured: a ship under
+    `darkCloudsShip` goes 7.6 s after the start, 2.4 s before the keyframe's end, and its clouds fade there for 6 s];
+  - *strikes*: `HitDamage` at the struck soldier (`StrikeLanded`, `Scene::OnFightStrike` S 00683530, whose subject is the one
+    hit), turned by the yaw to the striker's position (`Fight::TryApplyStrike` S 00779980) or to the source cell of the
+    projectile (`MilitaryProjectile::Update` S 00572fa0): the effect sprays along its own +z, towards where the blow came from;
+  - *spawn points* (`SpawnPointEffects`, `Scene::OnSpawnTriggered` S 00682100): the type's `particleName`, `AnimalSpawned` for the
+    twelve shipped animal points, once at the point's cell. [original-bug] S 00682100: the original plays it on
+    unexplored ground too; the remake only where the viewer has explored the cell;
   - *building buffs* (`BuildingBuffs`): the six buffs of `Building::Update` S 006abcf0, tested after each record
     against the owners' modifier tables (`ISacrificesView`) and the garrison's zone;
-  - *projectiles* (`ProjectileEffects`, `ProjectileFlight`): the `projectiles.xml` record in the slot order of
-    `AddProjectile` S 006a3d90, the arc of S 006a32b0 / S 006a3400 (0.1 s per flight tick, gravity 2.44269 for the
-    catapult stone, 1.4715 otherwise) and the target point of S 006a3610; `flightPFX` follows the arc
-    (`ParticleLayer.Follow`), `impactPFX` plays at the target and the trail is released (S 006a3af0): in the shipped
-    data the stone's `BoulderFly` and `BoulderHit`;
+  - *projectiles*: their own layer (§16.3);
   - *clip particles* (`ClipEventRunner`, shared by buildings and characters, the original's one `AnimatedVisual`
     path: `EventBase::Tick` S 006b00f0, `PlayAnimationWithEffects` S 006d8670; every child element of a clip is made into
     an event by the kind of its element's name in `core.game.clipEventKinds`, the base game's `Sound` and `Particle`, an
@@ -2389,15 +2539,14 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
     end; events start only while the model is enabled (fog-visible, not hidden) [inferred for characters].
   The building gallery plays a movie (`movie=<name>`) on every building, or a one-shot (`effect=<name>`) in front
   of every building each second. Tests: the shipped movies, the keyframe timing, the back-dating, the buff rules.
-- **Scene effects, decisions to review** ([sim-boundary.md](sim-boundary.md) §11 item 4): the effect and movie names
-  (`sacrificeWaitForGoodsGfx`, `sacrificeResearchGfx`, `HitDamage`, `ShipSpeedUp`, `BuildingArmor`, `WorkerPause`)
-  are constants citing the exe strings (could move to `visuals/particles.xml`); the research back-dating quirk is
-  kept; the projectile launch point is the source building's box centre, the shooter's position or the fine
-  position, a deviation: the original starts at the translation of the owner's matrix at launch and the projectile
-  follows that matrix until it is launched (RE [rendering.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/rendering.md), `Projectile::ctor` /
-  `Update` / `Launch` S 006a3720 / S 006a3400 / S 006a3a40 [known]), and the catapult's stone is launched only when
-  the arm reaches its limit (`CatapultBuilding::Update` S 006d6000), not at `ProjectileAdded` ([TODO] S 006a3a40);
-  the buffs ignore `showEffects` (its meaning is open).
+- **What each callback plays** [implemented] is `visuals/scene-effects.xml` (`SceneEffectLooks`), by the callback's name:
+  `sacrifice.researched` (`sacrificeResearchGfx`), `sacrifice.ordered` (`sacrificeWaitForGoodsGfx`) and `fight.strike`
+  (`HitDamage`), the exe's strings S 007fa8a4, S 007fa8bc and S 007f9254; `sacrifice.started`, `.shipSunk`,
+  `.soldierHealed`, `.buildingRevealed` and `.harbourRevealed` play what the sacrifice's definition names (`gfxName`,
+  `buffGfxName`) unless a `<Look>` gives one effect for all of them. An empty effect plays nothing.
+- **Scene effects, decisions to review** ([sim-boundary.md](sim-boundary.md) §11 item 4): the research back-dating quirk is
+  kept; a fogged building's buffs hide with its node, where the original leaves a running one running and starts none
+  (`showEffects` is the fog flag of `Building::SetFogVisible` S 006aa150).
 - **Emitters turn with their links** [implemented, sadk-remake d8f9737]: a movie element takes the link bone's matrix
   times the owner's (`MoviePlay.Place`, `EffectMovieElement::Start` S 006c6bc0 / `GetWorldRotationAndPosition`
   S 006c6a60), and `FollowLinks` moves and turns the emitter as `EffectList::UpdateEmitterTransforms` S 006c6da0 does
@@ -2411,12 +2560,266 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
   buffs (S 006abcf0), dust and one-shots pass the identity quaternion S 008828d4 and stay upright in world space.
   The heal movie therefore follows the "Bip01 Spine" bone's rotation (not yet seen in a match).
 - **Sounds** [implemented, sadk-remake b4dbe0c]: keyframe sounds of effect movies follow their element
-  (`GetSoundPositionAndVelocity` S 006c6910, stopped with the keyframe, S 006c6790); `impactSound` plays with
-  `impactPFX`, and only the catapult stone reaches the impact (`Scene::OnShipFxEnded` S 0067f340 removes other types
-  at once).
-- **Open**: `ShipFX` and `BoatFX` (S 006a4a20, S 006a5bf0), the projectile model, the meaning
-  of `showEffects`; besides `SettlerSpeed`, the soldier buffs, resource hints, buoy and gate fires and Lua
-  `createParticel` (the `StoneDust` event of `WorkLoop0Forester` now plays through the character clip particles).
+  (`GetSoundPositionAndVelocity` S 006c6910, stopped with the keyframe, S 006c6790).
+- **Carried effects** [implemented]: what a figure or a ship has on it while it walks, fights and sails.
+  One rule for all (`CarriedEffects.Step`): the owner holds one emitter per effect, which is started when it is first
+  wanted, follows the owner every frame and pauses with it; `Stop` lets it go and its particles in flight finish.
+  - *What holds* is tested by the simulation, after a tick, for the entities whose render inputs it compares
+    ([sim-boundary.md](sim-boundary.md) §4.4): the buffs of the registries `settlers.settlerBuff` and `navy.shipBuff`
+    ([mods.md](mods.md) §14.6), as the bits of `CarriedBuffs` in `SettlerRenderInputs.Buffs` and `ShipRenderInputs.Buffs`.
+  - *How it shows* is `visuals/buffs.xml` (`BuffLooks`): per buff name the effect, the bone it stands on and turns with,
+    and whether it emits only while its owner moves; a `<Default>` for a buff without a look (the base game has none: such a
+    buff shows nothing and is reported); the ships' wake. A `<Look>` of a building buff's name replaces the effect its kind
+    names.
+  - *Soldiers* (`CharacterLayer.UpdateBuffs`; `CharacterSoldier::Update` S 006c7f80, `UpdateAttachedItem` S 006c7b50, the
+    constructor S 006c7d90 [known]): `SoldierDamage` on the bone `Bip01 R Hand` while his hit damage is above his good's
+    (S 00663610), `BlindSoldier` on `Bip01 Head` while a shooter's hit threshold is raised by a point or more (S 006633d0),
+    `SoldierDefense` while his armour is above his good's (S 00663370) and `ArcherSpeed` while a shooter's strike does not
+    take his good's attack time (S 006633b0), both at the figure's place and turned with it. All four are let go while he is
+    not drawn, inside his building or aboard, and start anew after it. The original tests this in the logic tick, the remake
+    every frame.
+  - *Ships* (`ShipEffects`; `Ship::UpdateVisuals` S 006a5cc0, `UpdateFxEmitter` S 006a4a20, `Ship::Update` S 006a54c0,
+    `Ship_SpawnParticleEffect` S 006a5bf0, `Ship::dtor` S 006a4d80 [known]): the wake `ShipFX`, and `ShipSpeedUp` or
+    `ShipSpeedDown` while the ship is faster or slower than its type, at the ship's place at the sea level, turned with its
+    bow. They emit while it is under way. Out of view and on unexplored ground the wake is let go; a speed effect stays with
+    the ship and pauses on unexplored ground (the original leaves it emitting at the last place it was seen [original-bug]
+    S 006a5cc0). The wake is faint by its data: opacity 0.3 over a texture a quarter opaque, fading over 2.3 s.
+  - *Walkers* (`SettlerSpeed`; `CharacterMovement::UpdateRender` S 006c57b0): the original does not update a figure out of
+    view (S 00692a30), so its emitter's time runs on; here it is let go out of view and made anew, dated back to when the
+    walk began.
+  - *Boats* (`BoatFX`, `CarrierBoats`; S 006c8ee0): made not emitting when the carrier is first on the water, switched on
+    while he rows.
+  - *Switched on again*: a particle not born when the emitter was switched off waits whole lives (`Particle::Update` S 004f16c0, §16.2), so
+    the first ones show one to two lives later: `BoatFX` 3.2 s, `ShipFX` 2.3 s, `SettlerSpeed` 0.7 s [measured,
+    `ParticleBodiesTests`]. A carrier's short trip shows none, as in the original.
+- **Effects of map objects** (`ObjectEffects`, the `effect` attribute of a type, §5.2): a gate burns with `Fire` at the centre
+  of its world box, from the first frame its block of the map is explored (`Stargate::UpdateAnimation` S 006dc410,
+  `CreateFireEffect` S 006dc310). Only `Presentation.s2m` has a gate. [original-bug] S 006dbef0: the gate's destructor does not release the
+  emitter, so the fire outlives the gate; the remake ends it with the object. Trees and stones carry the same field and never get
+  an effect.
+- **Resource hints** (`ResourceHints`, `ResourceHintView`, part `core.game.resourceHints`;
+  `CLandscape::CollectResourceParticleCandidates` S 0068b220, `SpawnRandomResourceParticle` S 0068ac10): every
+  `resourceFXMinTime` to `resourceFXMaxTime` seconds (8 to 25) of game time one cell of the view sparkles for what lies in
+  its ground: `Scene::realTime`, which the original compares with, is the simulation's accumulated time (S 0067f6b0 copies
+  `NLogic::System +0x7c`, S 00527070 adds the frame's time times the game speed to it) [known], so the hints come faster with the
+  game speed and stand still in a pause. Each explored block in the camera's frustum with ground above
+  the sea offers one cell drawn at random; one of those with a known resource gets `Resource_<name>` once. Without a
+  candidate the next look is 4 to 8 seconds away. A look asks the boxes and heights the shown map keeps of its blocks
+  (`MapData.Blocks`), a region of 16 × 16 blocks before its blocks: 0.1 ms on a 115 × 115 and on a 1024 × 1024 map, where reading
+  the height samples of every block takes 2 ms and 41 ms [measured, medians of the release export on a loaded machine]. The draws
+  come from a stream of their own (seed 0x400), away from the match's.
+  [original-bug] S 00545f50: the effect is chosen by the good's name, and the name leads to the first good by signed id. The
+  data has three goods of each name, a common one and one of each of two tribes; the maps' ground holds the common ones,
+  and only for the gemstones is that the first. So iron ore, gold, coal and stone have effects that no shipped map ever shows.
+  `visuals/resource-hints.xml` keeps what the player sees (`goods="first"`); `goods="all"` gives every good of a name its
+  effect, and a mod adds or replaces a `<Hint good effect>`.
+- **A map script's effects** (`gfx.createParticel` S 005aca40, `ScriptUiPresenter`): the named effect at the cell's centre plus the
+  offset, let go at once with `Stop(false)`: one with `maxLoops > 0` runs out (`BuildingFireShort`, `WhiteSmokeShort` and `Spawning`
+  of the shipped scripts), an endless one burns until the map goes. Not saved. Only `C08` calls it; the campaign's
+  other maps load `mapTools/spawnDepots.lua` and set up no depot.
+
+### 16.2 The display pass: blending display values [implemented]
+
+The original draws on an 8-bit back buffer without sRGB states: every draw is
+`round8(clamp(src * Fs + dst * Fd))` on the values that are shown. Ten flames of (63 47 16) over grass (102 115 71) give
+(255 255 231). Godot's Forward+ and Mobile blend linear light in a float target; the same ten give (202 172 83): a stack
+stays dark and coloured. No shader can correct a layer for the layers under it, which it cannot read.
+
+**The pass** (`DisplayPass`, `Sadk.Presentation/Rendering`): after the 3D scene, its tone mapping and its anti-aliasing Godot
+draws a viewport's 2D canvases into the same 8-bit target, with the hardware's blending. The pass is a `CanvasLayer` under the whole
+interface (layer -100). An item (`DisplayPass.Add`) is a mesh drawn at many places with a `canvas_item` shader that includes
+`sadk/display.gdshaderinc`: it projects world points through the camera, compares their depth with the scene's (the original's
+Z test, `LESS`, S 004d8c10) and writes display values from end to end. The shaders have `blend_premul_alpha` (One /
+InvSrcAlpha): a colour with alpha 0 is added (`display_added`, the original's SrcAlpha / One and One / One), one times its alpha
+is mixed (`display_mixed`, SrcAlpha / InvSrcAlpha), so one draw can hold both. What is added is rounded to whole steps of the target in the
+shader, which gives the same sum as the blend's rounding on every graphics card: a value that lies near a tie would otherwise hang on how finely the
+card blends, one step for every layer. The order of the items and of their instances is the draw order.
+
+- **Depth** (`SceneDepth`): Godot binds its depth texture in the 3D pass alone, so a `CompositorEffect` copies it after the
+  transparent pass into a float picture (`DepthPicture`), made on the main thread before the view is drawn, so the first picture
+  after a rest has its depth too. Only tiles of 64 x 64 pixels are copied that an item lies in (`DisplayItem.Cover`, boxes of
+  the world), and the effect is off while no item draws. A pixel holds one depth, or four, a quarter of the pixel each, which are compared
+  one by one: a layer's edge at a silhouette is then as smooth as the picture's. With MSAA they are the pixel's own samples. With
+  TAA and FSR 2 the scene is drawn a part of a pixel beside the last frame every time; the picture then keeps, for each quarter of a pixel, the depth of
+  the frame that came nearest to it, takes the shift out of the comparison and holds it while the camera stands still. A held
+  depth that the frame's own neighbourhood does not show for four frames is taken anew: something moved there.
+- **Meshes** (`DisplayMesh`, `sadk/display_mesh.gdshaderinc`): a canvas divides nothing by a depth and cuts nothing at the near
+  plane. The vertex shader does both: a triangle comes as four vertices that only say which corner they are, takes its corners
+  from a data texture and becomes what the near plane leaves of it. Values on the surface go through as `value / w`. The near
+  plane is the camera's own, read from its projection (`display_near`). A `DisplayMeshInstance` cuts a mesh of more than 4,096 triangles
+  into items with boxes of their own, so that of an overlay over the whole map only the part in view is drawn.
+- **Instances** (`DisplayItem.Set`) are written into the multimesh's buffer on the rendering device, from its start, where a canvas
+  reads them. Godot's own `multimesh_set_buffer` does not do for a canvas while any viewport has motion vectors (TAA, FSR 2): it keeps the
+  instances of the picture before in a second half of the buffer and writes the halves by turns, of which the canvas always reads the
+  first, and it exchanges the buffer without telling an item that was drawn before (`MeshStorage::_multimesh_set_buffer`,
+  `_multimesh_enable_motion_vectors`, Godot 4.7.2).
+- **Views**: the mirror gets the same canvas over its own picture, with its own view and depth. Any other viewport that shows the
+  world through a camera of its own is attached (`DisplayPass.Attach`; `WorldRenderer.DrawOnce` for one that is drawn on demand):
+  the selection's picture, the catapult's target and the ends of a ship's route (`RenderPreviewTexture` S 00681300 draws the
+  particle pass too, sorted for its own camera). The canvas transform tells the shaders which view is drawn. Each item belongs to render layers,
+  and a view draws it as its camera's cull mask says.
+- **What is drawn in it** (`DrawOrder.Display...`), as `Scene::RenderPostFxAndOverlay` S 00680a00 has it: the additive map objects without
+  a shadow on them (`<Fx display="...">` of the shader map, §7.5: the highland and lava fog sheets), the map editor's marks and
+  overlays (the remake's own), the build overlay's icons (§15.3), the particles. The original draws the selection's marker before the
+  sheets (a decal of the map pass 0x80, S 0067eb20), so it stays in the 3D scene, under them, as do the street preview and the
+  placement marker.
+- **Pipelines** are made while the world loads: `DisplayPass.Warm` draws each mesh and material for a few frames with one empty
+  instance (§8.7).
+
+**The particles** (`ParticleField`, `ParticleBodies`): Godot sorts no particles outside its 3D pass, so the processor computes
+them with the original's own update (`Restart` S 004f04b0, `ParticleEmitter::Update` S 004f0790, `Particle::Update` S 004f16c0,
+`Spawn` S 004f1660, `ApplyCurves` S 004f1960), its generator and its seeds. The emitters are drawn far to near and the
+particles of one far to near (`CullAndSortEmitters` S 004e0660, `RenderAll` S 004dfdc0); as there, an emitter's distance is
+that of its box of the frame before, so its place is known before it is updated. [original-bug] The original sorts the emitters
+into 20 buckets by distance and draws the ones inside a bucket near to far; the remake sorts all of them far to near.
+One shader (`shaders/particles/display.gdshader`) draws all six passes of `particle_shader.fx`, so every particle in view is one draw, or one
+per 4,096. An emitter out of the main view and the mirror's, or wholly beyond the fog, is not updated and catches up in one
+step; one switched on again goes on from the state it was switched off in (`ParticleBodies.Resume`).
+
+A graphics chip that shares the memory with the processor makes every byte dear while it draws, so little is sent and nothing is
+worked out on the main thread: a particle is eight floats, what an emitter's particles share is a row of a small data texture
+(`EmitterTable`), and the thread pool's threads (`FrameLoop`) write the particles where they are sent from. They start with the
+particle layer's frame and the main thread comes back for them right before Godot draws (`DisplayPass.Finishing`), when the pass
+has its own frame, and hands the filled part of each draw's buffer over; until then it does the rest of its work. The order of
+the last frame is the start of the next sort.
+
+**What a frame allocates** on the main thread [measured, 2026-12-27, the proof's *garbage*]: the particles nothing. The pass, as soon as
+an item is drawn, 392 bytes for every view that has it (the main view, the mirror while it draws), 792 with TAA or FSR 2, and 112
+more while the camera moves: the objects Godot makes for each call of a `CompositorEffect`, which `SceneDepth` releases at once
+(performance.md §3.4), and the matrices the shaders get. The map editor's overlays add nothing to that. Its labels are written again when the view or a
+label changes, and four times a second for a text that changed in place; a frame that writes them makes about 2 KB more.
+
+- **Light**: passes 1 and 2 (smoke, dust) are lit by the ambient light alone. Their sphere normal map is texture stage 1, and the
+  original has none bound there when it draws particles (`Texture::LinkToStage(-1)` S 004e7520 in `RenderAll`): the sampler reads
+  black, the normal is no direction and the sun adds nothing [known]. `visuals/particles.xml` can name a map (`<Textures sphereNormal>`,
+  the original's own is `[data]\gfx\sphere_normal.tga`); core.game names none.
+- **Colour**: the curved colour with the distance fade, limited to 0..1 and rounded to 8 bits as the D3DCOLOR pack does (S 004a8380), times the
+  texture's display value, limited to 1 before the blend.
+- **The near plane** cuts a quad that reaches it, as the original's clipping does; nothing is dropped as a whole.
+
+**The sheets** (`shaders/objects/doodad_display.gdshader`): blend mode 2 of `MapObjLayer::RenderPerInstance` S 006b8600. They take no fog
+colour; they fade with the distance instead, `1 - (d² - start²) / (end² - start²)` in the alpha, and have no alpha test
+(`RenderEntries` S 0068d360, `RenderClippedEntries` S 0068d610). They have no ground occlusion.
+
+**In the 3D scene** the same layers are drawn by `pass_*.gdshader`, `pfx_process.gdshader` and `doodad_add.gdshader`: with the
+Compatibility renderer, whose 3D pass blends display values, and where a mod asks for it. Their arithmetic is the same.
+
+**A mod** changes the particles in these ways:
+
+- the effect files (`game/scripts/effects/*.pfx`): the curves, the counts, the atlas frames;
+- `visuals/particles.xml`: the atlas, the sphere map, the shaders and caps;
+- the look in the display pass: a shader of its own for a pass (`<Pass index display>`), which includes
+  `shaders/particles/display.gdshaderinc` and writes `fragment()`. A pass with a shader of its own is drawn apart, in its place in the
+  order;
+- the motion runs in C# (`ParticleBodies`): a shader cannot change it there. A mod that changes the 3D scene's shaders alone (a
+  file `pass_*.gdshader`, `pfx_process.gdshader`, a part only they include, or the attributes `shader` and `process`) is drawn by them: these
+  passes stay in the 3D scene, blended by Godot, and the log says which and why (`DisplayShaders.Overruled`). The same rule holds for
+  the additive map objects (`doodad_add.gdshader`, the attribute `add`).
+- a layer of its own: `WorldRenderer.Display`, `DisplayPass.Add` and a `canvas_item` shader over `sadk/display.gdshaderinc` (the SDK's
+  README, "A layer on the finished picture").
+
+**Proof** (`core.game.displayproof`): known layers in the game's own shaders over known grounds, read back from the screen and compared with the
+original's arithmetic on the same ground, pixel by pixel.
+
+- *Colours*: 72 cells of 1, 4, 10 and 30 layers, added, mixed and both, over a dark, a middle and a bright ground, a post in front of half of
+  them and one in front of all, in every anti-aliasing and scaling setting, in the mirror and in an attached view.
+- *Passes*: all six passes with a texture, a sun, a sphere map, in the fog and under an exposure.
+- *Sheets*: the sheets' shader, faint, strong, in the fog and under an exposure.
+- *Near*: a particle on the ground and a map object that pass under the eye, against the same quad in the 3D scene, near plane at 1 and at 0.05.
+- *Edges*: 40 still frames of posts before layers: how many pixels jump from one frame to the next by more than 32 of 255.
+- *Moving*: two items that change, one in every frame and one in every fifth, in every anti-aliasing setting switched on while they are
+  drawn and before they are made: 40 frames each, in which every cell has to show what was given last.
+- *Garbage*: what the main thread allocates in a frame with nothing drawn, with an item that stands and with 40 fires and 20 smokes, and
+  while the camera moves; the pass may take 1,024 bytes, the particles none.
+- *Life*: the particles of the 3D scene's way, read back in every frame and compared with `ParticleBodies` under the same clock and
+  switches: over the change of an hour, switched off and on within a life and after a rest out of view, started switched off, with
+  `maxLoops`, and an hour later. It runs in the Compatibility renderer too.
+- *Cost* (only when asked for): fields of fires and smoke in both ways.
+
+[measured, 2026-12-26, release export, Intel UHD 630, 1600 x 900] It passes: *colours* 530,574 pixels in each of the 16 configurations and
+the mirror, 206,501 in an attached view, at least 99.5 % of them exact and none off by more than 1 of 255 (the 3D scene's way: 29 % exact, up to
+170 off); *passes* 99.4 to 99.5 % exact, none off by more than 1 (43 %, up to 154 off); *sheets* and *near* without a difference; *edges* with
+TAA, FSR 2 at 0.67 and 0.5 and MSAA 4x with TAA 1, 4, 2 and 2 pixels that jump, in the 3D scene of the same picture 498, 2,729, 2,972 and 1, and
+none in either without a temporal filter. The proof allows a difference of 1 and 8 jumping pixels.
+An RTX 4080, measured before added layers were rounded in the shader, was off by at most 2, but by 10 under an exposure of 1.4: ten equal
+layers there add a blue of 20.519 steps each, next to a tie that the card rounds the other way every time [inferred, computed]. The
+proof was not run on that card since [TODO].
+
+**Cost** [measured, 2026-12-26, release export, 1600 x 900, a six-core desktop processor (2.2 GHz) with its Intel UHD 630, one run]: building fires and black
+smoke over an empty scene, the median of 180 frames. The main thread's time is that of the particles alone: when nothing else is
+to do in the frame it helps the threads and waits for them; with 3 ms of other work in the frame they are done when it comes back.
+Handing the instances over takes it 0.04 ms for every 4,096 particles [measured, 2026-12-27, from source], which the table does not hold: the
+threads did that when it was measured.
+
+| fires + smokes | particles | draws | main thread alone, with 3 ms of other work | frame, display pass | frame, 3D scene |
+|---|---|---|---|---|---|
+| 10 + 10 | 1,310 | 1 | 0.15 ms, 0.13 ms | 5.8 ms | 5.5 ms |
+| 40 + 20 | 3,800 | 1 | 0.29 ms, 0.08 ms | 8.2 ms | 8.7 ms |
+| 170 + 0 | 10,030 | 3 | 1.36 ms, 0.26 ms | 13.1 ms | 14.2 ms |
+| 170 + 120 | 18,670 | 5 | 2.65 ms, 0.45 ms | 35.0 ms | 48.1 ms |
+| 192 + 192 | 25,152 | 7 | 3.10 ms, 0.53 ms | 55.0 ms | 76.6 ms |
+
+In a late settlement with few particles in view the whole pass takes about half a millisecond of a frame of 96 ms: the main view's GPU time
+was 69.1 ms, 68.7 ms without the pass (0.4.0). Such a match runs as fast with it as without; where smoke
+fills the view it is faster than the 3D scene's way. On other machines the two were not compared.
+
+The map editor's overlays (Ship Ahoi at distance 150, the grid, the resources, the building spots and two map data layers) take 6.6 ms
+of the main view's GPU time on that chip, 3.5 ms in the 3D scene of 0.4.0 [measured, 2026-12-27, from source, 101.5 ms with and 94.9 ms without
+them, shown and hidden by turns in one run].
+
+**With the picture settings**: the layers are drawn on the finished picture, so TAA and FSR 2 leave no trails behind them and the
+depth of field does not blur them. Below render scale 1 they are drawn at the window's size and their cuts at silhouettes have
+the scene's lower resolution, enlarged smoothly. A map's exposure is applied by the shaders. `HDR 2D` must stay off: it would make the target
+linear.
+
+**Limits**
+- An additive element with `shadowReceive="true"` and one shown in the minimap's overview (none is shipped of either) stay in the 3D pass.
+- The light of a mesh is taken at its vertices, also with the setting for light per pixel.
+- A camera that moves takes the depth of the frame it is in: with TAA and FSR 2 the edges are then as rough as one frame's.
+
+**Weighed and not taken**: encoding the target before the transparent pass and decoding it after (every transparent shader
+must write display values, Godot's light adds the ambient light and the fog after `light()`, MSAA needs both passes per sample;
+5.4 to 6.0 ms on a UHD 630); one separate picture for the layers with premultiplied alpha, composed at the end (exact for
+adding and mixing, but not for the limit to 1 after each draw: smoke over fire that has reached white; and a second camera on
+the scene for its depth); a correction of every layer in the 3D pass by a factor of what lies below (1 to 10 of 255 off, additive
+layers only, needs the copy of the screen).
+
+### 16.3 Projectiles [implemented]
+
+`ProjectileLayer` (`core.game.projectiles`, order 660; `S2CG::ProjectileTable`, `S2CG::Projectile`) draws every arrow, bolt and
+stone in flight and the stones in the catapults' arms: no node each, one MultiMesh per model (`ProjectileBatch`), written every
+frame, culled by that frame's box, with nothing drawn or sent while there is none. It takes the tick records
+(`core.game.feeds.projectiles`, order 653, after the buildings, their tick and the settlers) and what the building layer's
+catapults ask of it (`IProjectiles`).
+
+- **Looks** (`ProjectileLooks`): `visuals/projectiles.xml` gives every projectile type a `<Type number>`: model, texture, tumbling,
+  gravity, the effect in flight, the effect and the sound where it lands. The base game's four name their record of the installation's
+  `settings/projectiles.xml` by its place (`AddProjectile` S 006a3d90: type 0 takes record 1, 1 takes 0, 2 takes 3, 3 takes 2) and
+  add the gravity, a constant of the exe (S 006a32b0). A mod's type is an entry with any other number; a type without one is
+  drawn as `<Default number>`, reported once.
+- **Material**: `mesh_shader.fx` (`shaders/projectiles/mesh.gdshader`): the model's one texture under the original's light, opaque (the .fx writes
+  alpha 1), fogged and darkened by the fog of war as the map objects are; it casts a shadow (S 0069e2a0).
+- **Launch** (S 006a3a40): from the shooter's link bone, the bone his bow hand carries goods on (`CCharacter` slot 0x24, S 006c7a10),
+  posed also for a figure that is not drawn. A catapult's stone lies on `BULLET_POS` from the start of the turn to the aim
+  on; the logic's shot (`ProjectileAdded`) is bound to it, and it flies when the arm lets go (§13.1), six ticks later, for the ticks
+  that are left, so it lands when the logic says.
+- **Flight** (`ProjectileFlight`; S 006a32b0, S 006a3400): a ballistic arc in 0.1 s per tick, gravity 2.44269 for the stone, 1.4715 for
+  the others. A projectile points along its way (the tip leads; `Matrix44::FromZAxis` S 006e99e0 over the last 0.1 s) or
+  tumbles by three rates drawn when it is made (S 006a3720, seed 0x7D6, every projectile draws): the stone by up to 3 rad/s about x and 1.5
+  about y. `flightPFX` follows its place, `BoulderFly` for the stone.
+- **Target** (S 006a3890, S 006a3610): the bottom centre of the box of the building or figure aimed at, pulled towards the launch point by
+  0.3 of its width and depth and half its height; a figure's box is the one around its posed bones (`ICharacterPlaces.WorldBounds`); without
+  either the cell's centre.
+- **Landing** (`ProjectileEnded`; S 0067f340, S 006a3af0): the target point is taken again, `impactPFX` and `impactSound` play there, the
+  trail stops. The original plays an impact for the type 1 only; here the look says so, and in the shipped data only the stone
+  has one (`BoulderHit`, `catapult impact`). An arrow's arc is one tick longer than the logic's flight: the shot is stepped
+  in its own tick already, so the arrow goes a tenth of a second before the target, as in the original.
+- **Beyond the original**: a shot on its way when a match is loaded flies on from the shooter or the arm (the original draws no stone
+  whose arm held none); a building without an arm (a mod's tower, `ShootAt`) shoots from the middle of its box; the stone of a
+  catapult that falls between its shot and the arm's release flies on from where it lay [deviation: presentation only], where
+  `CatapultBuilding::dtor` S 006d5d00 removes every projectile not launched yet and the logic lands a shot nobody sees; an arm
+  holds one projectile at most, where the original leaves one behind for good each time a catapult out of ammunition turns back
+  [original-bug] S 006d6510.
 
 ## 17. Interpolation and time [draft]
 
@@ -2441,7 +2844,7 @@ an `ArrayMesh` per emitter per frame); the game does not use it.
   clip, door, effect and movie times read it, never the process clock, so a gallery or a test drives a renderer's time
   with a clock of its own (it advances it itself; the driver node advances only the process clock). The renderer hands
   the clock out as `IPresentationClock`, its reading side (marked); advancing a clock and setting the game speed stay
-  on the unmarked class, the driver's. The shaders' time globals (`sadk_time`, `sadk_real_time`) are process-wide and
+  on the unmarked class, the driver's. The shaders' time globals (`sadk_time`, `sadk_hours`, `sadk_sway_time`, `sadk_real_time`) are process-wide and
   stay the process clock's: what a shader times by itself (the characters' skinning, §9) follows the process clock in
   any renderer.
 
@@ -2708,8 +3111,7 @@ sets its values. Choosing *Custom* changes nothing.
 2. The shadow defaults (RR §6): light by default (§8.4); the exact cascade count and map size after measuring.
 3. Which height sampler the original uses to place objects (§10).
 4. The building and settler descriptor keys ([assets.md](assets.md) §9 item 1).
-5. The remaining picture-affecting reverse engineering: selection marker styles and the build icon atlas (RE §10
-   Q13), ship player-colour values, the loader of building-level particle elements (PA
+5. The remaining picture-affecting reverse engineering: ship player-colour values, the loader of building-level particle elements (PA
    §10 Q3), the texture particle passes 1 and 2 sample (Q1). The tree states are settled: the sway never runs and the
    fall is the woodcutter's (RE §3.11).
 6. Settled 2026-10-16: `ATEST127` is AlphaFunc Greater with AlphaRef 127, so alpha 127 is rejected; the house and

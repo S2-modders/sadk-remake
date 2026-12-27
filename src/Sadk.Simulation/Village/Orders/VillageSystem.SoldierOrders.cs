@@ -89,6 +89,74 @@ public sealed partial class VillageSystem
         else AddSoldiersOfKind(into, config, tribe, kind);
     }
 
+    /// <summary>
+    /// <c>OrderSystem::FindOrderForSoldier</c> S 00561cb0, complete: the open order a soldier can fulfil at the flag
+    /// <paramref name="at"/>, or null. The order index is walked as <see cref="UpdateOrders"/> walks it (players, categories, entries
+    /// in creation order, per entry one node per goods network), without the skip of a served category: a node in the flag's
+    /// walking net (net continent 1) whose entry wants a soldier good this soldier satisfies (<see cref="SoldierSatisfies"/>)
+    /// has its order selected for the flag (<see cref="ISettlerOrders.Select"/>, S 00569500); the first one found is taken. A
+    /// replacement (<see cref="OrderCategory.Replacement"/>, the original's 5) is not for a soldier below its health
+    /// (<c>Livepoints::IsBelowMax</c> S 0065da70). As a supplier's soldier, it must be one the ordering building's garrison policy
+    /// accepts (<c>IGarrisonPolicy.Accepts</c>; the original's accepts every one).
+    /// </summary>
+    public SettlerOrder? FindOrderForSoldier(Soldier soldier, Flag at)
+    {
+        var service = OrderService;
+        var index = OrderIndex;
+        for (int player = 0; player < index.GetLength(0); player++)
+            foreach (var category in CategoryTable)
+            {
+                if (category.Replacement && soldier.HitPoints < soldier.MaxHealth) continue;
+                foreach (var entry in index[player, category.Index])
+                {
+                    if (entry.Orders.Count == 0 || !IsSoldierGood(entry.Good) || !SoldierSatisfies(soldier, entry.Good, category)) continue;
+                    foreach (var node in Nodes(entry, category))
+                        if (node.NetContinent(1) == at.NetContinent(1)
+                            && service.Select(new OrderContext(this, at.Owner, entry.Good, category), entry.Orders, at) is { } order
+                            && GarrisonAccepts(order, soldier.Profession))
+                            return order;
+                }
+            }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether a soldier satisfies an order for the soldier good <paramref name="wanted"/> under <paramref name="category"/>
+    /// (<c>OrderSystem_GetAcceptableSoldierGoods(tribe, the soldier's good, category, descending)</c> S 005619d0, asked for the
+    /// wanted good): a promotion's category the same kind up to the soldier's own level, a replacement's exactly its good, an
+    /// expedition's any soldier of the tribe, any other every level of its kind.
+    /// </summary>
+    public bool SoldierSatisfies(Soldier soldier, RegistryEntry wanted, OrderCategory category)
+    {
+        if (category.Replacement) return ReferenceEquals(wanted, soldier.Profession);
+        if (!PlayerTable.IsSlot(soldier.Player) || World.System<PlayerTable>()[soldier.Player].Tribe is not { } tribe) return false;
+        var config = MilitaryConfig;
+        int level = SoldierTable.FindSoldierLevel(config, tribe, wanted);
+        if (level < 0) return false;
+        if (category.EverySoldierKind) return true;
+        if (wanted.Definition is not GoodDef want || soldier.Profession.Definition is not GoodDef own || want.Soldier.Kind != own.Soldier.Kind) return false;
+        return category.PromotionZone == 0 || level <= SoldierTable.FindSoldierLevel(config, tribe, soldier.Profession);
+    }
+
+    /// <summary>
+    /// <c>OrderSystem::AssignOrderToSettler</c> S 00562580 for a settler no supplier released: linked to the order's destination
+    /// (<see cref="ISettlerOrders.Deliver"/>), announced (<see cref="SettlerOrderServed"/> without a supplier), the order removed.
+    /// </summary>
+    public void ServeOrderWith(Settler settler, SettlerOrder order)
+    {
+        OrderService.Deliver(new OrderContext(this, settler.Player, order.Good, order.IndexCategory ?? CategoryOf(order)), settler.Id, order);
+        World.Emit(new SettlerOrderServed(order.Id, order.Good, order.Building?.Id ?? EntityId.None, EntityId.None, settler.Id));
+        RemoveOrder(order);
+    }
+
+    // the ordering building's garrison policy asked for a soldier good (an order of no building: accepted)
+    bool GarrisonAccepts(SettlerOrder order, RegistryEntry good)
+    {
+        if ((order.SlotBuilding ?? order.Building) is not { } orderer || MilitarySys is not { } military) return true;
+        var (policy, context) = military.Garrisons.PolicyOf(orderer);
+        return policy.Accepts(context, order, good);
+    }
+
     // the tribe's soldiers of a kind, level 0 up to its maximum (SoldierLevelRange S 005703d0, ascending)
     // [decision: closed — a step of the soldier supplier search under FindSupplierOriginal, which a mod calls]
     static void AddSoldiersOfKind(List<RegistryEntry> into, MilitaryConfigDef config, RegistryEntry tribe, int kind)

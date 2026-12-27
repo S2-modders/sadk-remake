@@ -52,6 +52,18 @@ public interface IComponentType : ISlotUseCheck
     ComponentState Create(in ComponentContext component);
 
     /// <summary>
+    /// The holder's definition now gives the component other parameters than it had (<paramref name="before"/>; a building's
+    /// upgrade to a type that lists it with another <c>limit</c>): the state that goes on, with
+    /// <paramref name="component"/>'s use the new one. Null, the default: the store makes a new state (<see cref="Create"/>) and
+    /// reads into it what <paramref name="state"/> saves (<see cref="ComponentState.Save"/>, <see cref="ComponentState.Load"/>),
+    /// as a save and its load would, so a match that ran on and one loaded in between hold the same. A type that returns
+    /// <paramref name="state"/> itself, or one of its own making, keeps to that too: what it decides here must come back from
+    /// the save.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    ComponentState? ParametersChanged(ComponentState state, in ComponentContext component, SlotUse before) => null;
+
+    /// <summary>
     /// The check of an action of the component's command (a button of its panel section, <see cref="ComponentButton"/>) at
     /// execution, the same on every machine. Refused by default: a type without actions takes none.
     /// </summary>

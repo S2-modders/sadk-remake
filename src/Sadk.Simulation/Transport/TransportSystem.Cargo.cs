@@ -71,6 +71,7 @@ public sealed partial class TransportSystem
     int ShipOwner(EntityId ship) => Navy?.ShipById(ship)?.Owner ?? 0;
 
     // the flag of the ship's harbour (S 0064ef20's ship branch: ship +0x24 → +0x60 → harbour +0x38)
+    // [decision: closed — the transport's door to the navy's HarbourFlagOf]
     Flag? ShipHarbourFlag(EntityId ship) => Navy?.HarbourFlagOf(ship);
 
     /// <summary>
@@ -126,6 +127,7 @@ public sealed partial class TransportSystem
     }
 
     // NeedSystem::RemoveUnassignedNeed(ship, good) S 00651a30: the first unserved need of the ship and the good in the needs vector
+    // [decision: closed — a step of the ship's cargo order, whose needs are RemoveRequest's]
     void RemoveUnassignedShipNeed(EntityId ship, RegistryEntry good)
     {
         foreach (var n in needs)

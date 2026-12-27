@@ -52,6 +52,21 @@ public interface ICharacterPlaces
     bool TryTop(long id, out Vector3 top);
 
     /// <summary>
+    /// Where a character's link bone is (what it carries its goods on and a soldier's projectile leaves from), in world space:
+    /// as drawn this frame, or on its latest sample while it is not drawn; its own transform when its skeleton has no such bone.
+    /// False when there is no such character or it has no visual.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool TryLinkPoint(long id, out Transform3D world) => TryAttachment(id, LinkBone(id) ?? -1, out world);
+
+    /// <summary>
+    /// A character's box in world space around the bones of the pose it shows (<c>CharacterAnimation +0x18</c>,
+    /// <c>UpdateWorldBounds</c> S 006c6340), what a projectile aims at; null when there is no such character or it has no visual.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    Aabb? WorldBounds(long id) => null;
+
+    /// <summary>
     /// A character's render record (its visual, transform, drawn state), or null when there is no such character: what the
     /// interface's picks test (a ship's hull, a settler's sphere).
     /// </summary>

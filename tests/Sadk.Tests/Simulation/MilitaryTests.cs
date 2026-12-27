@@ -174,13 +174,18 @@ public sealed class MilitaryTests(ITestOutputHelper output)
     /// <summary>
     /// <c>Fight::ReleaseTargetBuilding</c> S 00571720 from <c>Military::dtor</c> S 005606f0: the target building, still reached
     /// through the fight's target reference, gives the phase Fighting (<c>GetPhase</c> S 005708a0); with an engageable defender
-    /// left the fight ends after <c>actionsInFightDelayTime / 10</c>, and the target is cleared.
+    /// left the fight ends after <c>actionsInFightDelayTime / 10</c> (the executable's division, data in
+    /// <c>MilitaryConfigDef.Limits.TargetLostDelayDivisor</c>), and the target is cleared.
     /// </summary>
-    [Fact]
-    public void RemovingTheTargetDuringTheFightStartsTheEnding()
+    [Theory]
+    [InlineData(10)]
+    [InlineData(3)]
+    public void RemovingTheTargetDuringTheFightStartsTheEnding(int divisor)
     {
-        if (!MatchKit.Available) return;
-        var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
+        if (MatchKit.RegistryWith(r => r.Get(BaseKinds.Config, BaseKinds.MilitaryConfigKey).As<MilitaryConfigDef>().Limits.TargetLostDelayDivisor = divisor)
+            is not { } registry) return;
+        var map = MatchMaps.Load(MatchKit.Vfs, registry, "MP_2P_steinfjord");
+        var world = new World(MatchKit.Catalog(), MatchKit.WithoutComputers(map), new WorldInputs(registry, map.Map));
         world.TakeEvents();
         var village = world.System<VillageSystem>();
         var military = world.System<MilitarySystem>();
@@ -210,7 +215,7 @@ public sealed class MilitaryTests(ITestOutputHelper output)
 
         village.RemoveBuilding(enemyCastle, false);
         Assert.True(fight.Ending);
-        Assert.Equal(military.Config.ActionsInFightDelayTime / 10, fight.EndCountdown);
+        Assert.Equal(military.Config.ActionsInFightDelayTime / divisor, fight.EndCountdown);
         Assert.False(fight.Target.IsValid);
     }
 }

@@ -7,9 +7,10 @@ using Sadk.Tests.Simulation;
 namespace Sadk.Tests.Mods;
 
 /// <summary>
-/// The mod <c>src/Mods/BalancePatch</c>, loaded as a player's mod after core.game: its XML and Lua apply without an error, its
-/// code patches the scholars' search (the patch refuses to load when the search is not as it expects), a changed effect replaces
-/// the original's instead of standing beside it, and no cost is left at zero or below. Skipped without a conversion.
+/// The mod <c>src/Mods/BalancePatch</c>, a mod of data alone, loaded as a player's mod after core.game: its XML and Lua apply
+/// without an error (the scholars' search radius among them), it names no code and still counts as a mod that changes the
+/// simulation, a changed effect replaces the original's instead of standing beside it, and no cost is left at zero or below.
+/// Skipped without a conversion.
 /// </summary>
 public sealed class BalancePatchTests : IDisposable
 {
@@ -41,6 +42,9 @@ public sealed class BalancePatchTests : IDisposable
         vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
         var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
+        var mod = set.Mods.Single(m => m.Id == "balance-patch");
+        Assert.False(mod.Source.HasCode);
+        Assert.True(mod.Source.ChangesSimulation, "every player of a match needs the mod");
 
         SacrificeDef Sacrifice(string key) => set.Registry.Get(BaseKinds.Sacrifice, key).As<SacrificeDef>();
         var pause = Assert.Single(Sacrifice("sacrifice_workerPause").Effects);

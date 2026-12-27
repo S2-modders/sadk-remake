@@ -144,6 +144,17 @@ public sealed partial class UiEdit : Control, IUiWidget
         Changed();
     }
 
+    /// <summary>
+    /// Puts the caret behind the text's last character.
+    /// </summary>
+    public void CaretToEnd()
+    {
+        caret = text.Length;
+        selection = 0;
+        ScrollToCaret();
+        Layout();
+    }
+
     string Shown => password ? new string('*', text.Length) : text;
 
     float X(int index)

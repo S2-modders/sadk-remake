@@ -207,7 +207,9 @@ public sealed partial class AvatarView : Control, IUiWidget
             if (player is not null && player.IsPlaying()) player.Pause();
             return;
         }
+#pragma warning disable SADK1004 // only when the animation starts, or goes on after the pause above
         if (player is not null && !player.IsPlaying()) player.Play("idle");
+#pragma warning restore SADK1004
         var screen = GetViewportRect().Size;
         float dist = Dist;
         Vector2 point;

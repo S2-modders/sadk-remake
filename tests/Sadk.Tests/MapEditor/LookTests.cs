@@ -1,9 +1,13 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Core.Game.Net;
+using Core.Game.Rendering.Streets;
 using Core.MapEditor;
 using Core.MapEditor.Objects;
 using Godot;
 using Sadk.Engine.Mods;
+using Sadk.Engine.Simulation;
+using Sadk.Tests.Simulation;
 using Xunit;
 
 namespace Sadk.Tests.MapEditor;
@@ -148,6 +152,25 @@ public sealed class LookTests
     }
 
     /// <summary>
+    /// A street of a mod's kind in an edited map is drawn by its kind's look: the shown map's kinds
+    /// (<c>MapData.StreetKinds</c>, set by <see cref="MapEditorMode"/>) are those of the edited world's mod set, the base game's
+    /// four where it has none.
+    /// </summary>
+    [Fact]
+    public void TheEditedMapsStreetKindsAreTheModSets()
+    {
+        if (!MatchKit.Available) return;
+        var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.CausewayStreet), typeof(SimTestTypes.StraightStreetSearch)));
+        var session = EditorSession.Open(catalog, MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
+        var kinds = StreetKindSet.For(session.World.Named);
+        Assert.Equal([0, 1, 2, 3, 4], kinds.All.Select(k => (int)k.Type));
+        var looks = StreetLooks.Parse(XDocument.Parse($"<StreetLooks><Look kind='{SimTestTypes.CausewayStreet.Name}' paved='true'/></StreetLooks>"));
+        Assert.True(new StreetLookTable(looks, kinds).Of((StreetType)4).Paved);
+        Assert.Same(StreetKindSet.Base, StreetKindSet.For(null));
+        Assert.Same(StreetKindSet.Base, StreetKindSet.For(NamedImplementations.Empty));
+    }
+
+    /// <summary>
     /// A kept picture's name is the same for the same description and another for any change of it.
     /// </summary>
     [Fact]
@@ -158,5 +181,17 @@ public sealed class LookTests
         Assert.Equal(a, ObjectPictures.CacheNameOf("1|64|element:tree01|tree01.glb|tree"));
         Assert.NotEqual(a, ObjectPictures.CacheNameOf("1|64|element:tree01|tree02.glb|tree"));
         Assert.NotEqual(a, ObjectPictures.CacheNameOf("1|48|element:tree01|tree01.glb|tree"));
+    }
+
+    /// <summary>
+    /// A fog sheet adds its colour to the clear target and no alpha: its picture takes the light's strength as the alpha. What an
+    /// object covers stays as it was drawn.
+    /// </summary>
+    [Fact]
+    public void AddedLightAloneIsSeenInAPicture()
+    {
+        byte[] pixels = [96, 48, 24, 0, 0, 0, 0, 0, 200, 100, 50, 10, 9, 8, 7, 255];
+        PictureFraming.LightAlone(pixels);
+        Assert.Equal([255, 127, 63, 96, 0, 0, 0, 0, 200, 100, 50, 10, 9, 8, 7, 255], pixels);
     }
 }

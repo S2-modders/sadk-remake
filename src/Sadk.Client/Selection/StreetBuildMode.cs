@@ -74,9 +74,7 @@ public sealed class StreetBuildMode
     /// <summary>
     /// The street kinds of the host's mod set (without a host, a test's planning: the base game's).
     /// </summary>
-    internal static Core.Game.Net.StreetKindSet KindsOf(IMatchHost? host) =>
-        host?.Named is { } named && named.Registry(Core.Game.Net.StreetKindNames.Registry) is not null
-            ? Core.Game.Net.StreetKindSet.Resolve(named) : Core.Game.Net.StreetKindSet.Base;
+    internal static Core.Game.Net.StreetKindSet KindsOf(IMatchHost? host) => Core.Game.Net.StreetKindSet.For(host?.Named);
 
     // whether a street type's kind lies on water (StreetKind.OnWater); a type no kind has is a land street's
     bool OnWater(StreetType type) => kinds.Find(type)?.OnWater == true;

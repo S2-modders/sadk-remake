@@ -67,4 +67,16 @@ public interface IBuildingPlaces
     /// clip). False for no such building, a building that goes or a type without that clip.
     /// </summary>
     bool PlayClip(long id, string clip, float duration, float speed = 1) => false;
+
+    /// <summary>
+    /// Where a projectile lies before it leaves a building, in world space: the bone a catapult's arm carries it on as it is
+    /// drawn this frame (<c>CatapultBuilding +0x22c</c>, S 006d61a0), also while the demolished building sinks. False for no such
+    /// building or one without an arm.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    bool TryShotPoint(long id, out Transform3D world)
+    {
+        world = Transform3D.Identity;
+        return false;
+    }
 }

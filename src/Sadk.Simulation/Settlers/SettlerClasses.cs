@@ -216,6 +216,7 @@ public partial class Carrier : Settler
     protected override void ReleaseLinks() => System.CarrierJobs?.ReleaseLinks(this);
 
     // Carrier::dtor S 0065afb0: the carrier jobs
+    // [decision: closed — the class's own links, released under SettlerSystem.RemoveSettler, which a mod calls; the moment is EntityRemoved]
     internal override void DestroyClass() => System.CarrierJobs?.Destroyed(this);
 
     bool HoldsDeliverablePackage => System.CarrierJobs?.HoldsDeliverablePackage(this) ?? false;
@@ -229,6 +230,7 @@ public partial class Carrier : Settler
     }
 
     // Carrier::UpdateDropOffAfterSpawn S 0065ad70 (settlers-jobs.md §3.6.1), the parts without a package
+    // [decision: closed — a step of UpdateClass, which a derived class overrides; the part with a package is ICarrierJobs.UpdateDropOff]
     void UpdateDropOffAfterSpawn()
     {
         switch (State)
@@ -308,6 +310,7 @@ public partial class Constructor : Settler
     public override EntityId Workplace => Site;
 
     // Constructor::dtor S 0065e600: the ship link (the site link is the village's, released with the base's part)
+    // [decision: closed — the class's own links, released under SettlerSystem.RemoveSettler, which a mod calls; the moment is EntityRemoved]
     internal override void DestroyClass()
     {
         if (ConstructionShip.IsValid) System.UnlinkShipConstructor(this);
@@ -643,6 +646,7 @@ public partial class Soldier : Settler
     protected override void ReleaseLinks() => System.SoldierJobs?.ReleaseLinks(this);
 
     // Soldier::dtor S 0065a4e0: the soldier jobs
+    // [decision: closed — the class's own links, released under SettlerSystem.RemoveSettler, which a mod calls; the moment is EntityRemoved]
     internal override void DestroyClass() => System.SoldierJobs?.Destroyed(this);
 
     // the soldier's own way to death (Soldier::Update S 0065a130 below 1 life point): its home and projectiles go first

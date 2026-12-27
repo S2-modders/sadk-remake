@@ -1,20 +1,26 @@
 // What every pass of particle_shader.fx shares (sadk-resurrected docs/sim/particles.md §3.10, §3.11; docs/remake/renderer.md
 // §16): the quad of one particle from the process shader's transform (pfx_process.gdshader), its atlas rectangle and
-// flip-book frame, and the colour with the distance fade, clamped as the original packs it into a D3DCOLOR.
+// flip-book frame, and the colour with the distance fade, packed as the original's D3DCOLOR.
 //   camera-facing (Decal, TexAnim): P + size (x right + y up) with the viewing camera's axes, so the mirror camera gets
 //   quads facing it too; flat (GroundDecal, GroundDecalAnimated): P + x A + y B with the axes the process shader made.
 //   uv: texMin + half texel (Decal only) .. texMax; a flip-book shows frame k = trunc((numFrames - 1) t + 0.5), the
 //   frames side by side to the right of the first.
 //   fade = 1 - (d² - start²) / (end² - start²) on the squared distance to the eye with the fog in effect (FillVertices
 //   S 004f0530); the scene's fog is off for particles.
-// A pass shader includes this file, calls pfx_vertex in its vertex() with render_mode skip_vertex_transform and writes
+// These passes draw the particles in Godot's 3D scene: where the renderer has no display pass (Compatibility, whose 3D
+// scene blends the display values itself), or where a mod names or replaces a shader for it (visuals/particles.xml). The
+// colours are the original's display values: the atlas is read as it is stored, the product is limited to 1 as a pixel
+// shader's output, and pfx_albedo hands it to Godot as the linear value that Godot shows as it. In Forward+ the scene
+// blends linear light, so what overlaps comes out darker than the original there.
+// A pass shader includes this file, calls pfx_view_vertex in its vertex() with render_mode skip_vertex_transform and writes
 // its own fragment().
 #include "vfs://shaders/sadk/globals.gdshaderinc"
 #include "vfs://shaders/sadk/gamma.gdshaderinc"
 #include "vfs://shaders/sadk/fog.gdshaderinc"
+#include "vfs://shaders/sadk/srgb.gdshaderinc"
 
-// [data]\gfx\particles_texture.tga (ParticleManager::InitResources S 004e0ad0), sampler 0: wrap, linear
-uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_enable;
+// [data]\gfx\particles_texture.tga (ParticleManager::InitResources S 004e0ad0), sampler 0: wrap, linear, one level
+uniform sampler2D atlas : filter_linear, repeat_enable;
 uniform vec2 tex_min;
 uniform vec2 tex_max = vec2(1.0);
 uniform int num_frames = 1;
@@ -47,10 +53,10 @@ vec2 pfx_uv(vec2 uv, float t) {
 	return mix(a, b, uv);
 }
 
-// the vertex colour: rgb and alpha times the distance fade, each clamped to 0..1 (the D3DCOLOR pack)
+// the vertex colour: rgb and alpha times the distance fade, limited to 0..1 and rounded to 8 bits (the D3DCOLOR pack S 004a8380)
 vec4 pfx_colour(vec4 c, vec3 world, vec3 eye) {
-	float s2 = sadk_fog_range.x * sadk_fog_range.x, e2 = sadk_fog_range.y * sadk_fog_range.y;
-	vec3 d = world - eye;
-	float fade = e2 > s2 ? 1.0 - (dot(d, d) - s2) / (e2 - s2) : 1.0;
-	return clamp(vec4(c.rgb, c.a * fade), 0.0, 1.0);
+	return floor(clamp(vec4(c.rgb, c.a * sadk_distance_fade(world - eye)), 0.0, 1.0) * 255.0 + 0.5) / 255.0;
 }
+
+// the original's colour of a pixel as Godot's ALBEDO
+vec3 pfx_albedo(vec3 c) { return sadk_srgb_decode(clamp(c, 0.0, 1.0)); }

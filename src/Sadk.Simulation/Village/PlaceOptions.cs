@@ -3,7 +3,7 @@ using Sadk.Engine;
 namespace Core.Game.Village;
 
 /// <summary>
-/// How <see cref="VillageSystem.PlaceBuilding(Player, Sadk.Engine.Registry.RegistryEntry, Sadk.Engine.MapPos, in PlaceOptions)"/>
+/// How <see cref="VillageSystem.PlaceBuilding(Player, Sadk.Engine.Registry.RegistryEntry, Sadk.Engine.Simulation.MapPos, in PlaceOptions)"/>
 /// places a building: the branches of <c>NVillage::System::PlaceBuilding</c> S 0055a090 and <c>Building::ctor_Place</c>
 /// S 0055d980 that the original chooses by its batch-editing state (<c>NLogic::Edit</c>) and the remake's set-up mode. The
 /// default (<see cref="Play"/>) places as a match does: a construction site, materials requested, the territory once the
@@ -15,7 +15,7 @@ public readonly record struct PlaceOptions
     /// <summary>
     /// The original's batch-editing branch (the editor's and the map scripts' placement): the building complete at once, its
     /// territory activated without the occupancy test, its worker inside, a depot's initial stock or a territory building's
-    /// first soldier (<see cref="VillageSystem.PlaceBuilding(Player, Sadk.Engine.Registry.RegistryEntry, Sadk.Engine.MapPos, in PlaceOptions)"/>'s
+    /// first soldier (<see cref="VillageSystem.PlaceBuilding(Player, Sadk.Engine.Registry.RegistryEntry, Sadk.Engine.Simulation.MapPos, in PlaceOptions)"/>'s
     /// remarks). A building is placed so as well when its owner's god mode says so (<see cref="IVillageBatchEditing"/>).
     /// </summary>
     public bool BatchEditing { get; init; }

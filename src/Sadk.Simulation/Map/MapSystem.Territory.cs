@@ -44,11 +44,13 @@ public sealed partial class MapSystem
     /// <c>MapModifier::RemoveTerritorySource(cell, radius, owner)</c> S 00673b20 → <c>NMap::Territory::RemoveSource</c> S 0067a320
     /// (read 2026-10-16; the owner is not read): with a radius other than 0, the remaining sources collected (the collector
     /// leaves out the building anchored on <c>cell</c>, and the removed building has already left the vector) and the same
-    /// spiral recomputed without notification; then <see cref="OnTerritoryChangedAt"/>. Its caller is the territory updater's
-    /// destructor (<c>TerritoryUpdater::dtor</c> S 00565270, <see cref="VillageSystem"/>'s removal).
+    /// spiral (for a radius below 4 that of <see cref="TerritoryReach"/>) recomputed without notification; then
+    /// <see cref="OnTerritoryChangedAt"/>. Its caller is the territory updater's destructor (<c>TerritoryUpdater::dtor</c>
+    /// S 00565270, <see cref="VillageSystem"/>'s removal).
     /// </summary>
     public void RemoveTerritorySource(MapPos cell, int radius)
     {
+        radius = TerritoryReach(radius);
         if (radius != 0)
         {
             sourceScratch.Clear();
@@ -56,6 +58,32 @@ public sealed partial class MapSystem
             RecalcArea(cell, radius, sourceScratch, false);
         }
         OnTerritoryChangedAt(cell, radius);
+    }
+
+    /// <summary>
+    /// How far from its cell a source of <paramref name="radius"/> can own land: the radius, and for one below 4 what the owner
+    /// formula adds near a source (<see cref="ComputeCellOwner"/>: every cell nearer than 3, twice the radius below 5). The
+    /// original recomputes the radius itself (S 0067a260, S 0067a320), which is the same for every range of its data (4 to 11).
+    /// </summary>
+    public static int TerritoryReach(int radius) => radius is > 0 and < 4 ? Math.Min(4, 2 * radius) : radius;
+
+    /// <summary>
+    /// A territory source that stays with another range (a remake addition; the original only adds and removes sources): the
+    /// owners of the larger of the two areas computed once with the new range (0: the source holds nothing any more), so land
+    /// both ranges cover never changes hands; then what follows a source that comes or goes (<see cref="AddTerritorySource"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void ChangeTerritorySource(MapPos cell, int oldRadius, int radius, int player, bool notify)
+    {
+        int reach = TerritoryReach(Math.Max(oldRadius, radius));
+        if (reach > 0)
+        {
+            sourceScratch.Clear();
+            if (radius > 0) sourceScratch.Add(new TerritorySource(cell, player, radius));
+            if (World.TryGetSystem<VillageSystem>(out var village)) village.CollectTerritorySources(cell, reach, sourceScratch);
+            RecalcArea(cell, reach, sourceScratch, notify);
+        }
+        OnTerritoryChangedAt(cell, reach);
     }
 
     /// <summary>

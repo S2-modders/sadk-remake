@@ -134,6 +134,13 @@ public sealed class CharacterRecord
     // (IsMoving S 006c4770), its speed effect flag +0x136 and emitter +0x138, the frame's position (+0x58)
     internal bool NoSnap, Moving, SpeedFlag;
     internal IEffectHandle? SpeedFx;
+    // the presentation time from which it has walked with the speed effect wanted, NaN while it does not
+    internal double SpeedSince = double.NaN;
+    // the buffs its settler has (CharacterLayer.SetBuffs), whether it is in the layer's list for them, and the effects it
+    // carries for them by the buffs' places
+    internal Sadk.Engine.Simulation.CarriedBuffs Buffs;
+    internal bool InBuffed;
+    internal CarriedEffect[] BuffEffects = [];
     internal Vector3 FramePosition;
     internal int DrawnIndex = -1;
     internal bool Still;
@@ -175,7 +182,7 @@ public readonly record struct CharacterCounters(double InterpolationMs, double N
 /// Every character has a Godot visibility notifier (a node-free one of the rendering server, its box moved once per tick):
 /// out of view of every camera its slot leaves its batch and its per-frame work stops (§4.7).
 /// </summary>
-public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlaces
+public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlaces
 {
     /// <summary>
     /// The global with the player colour table (a texture one texel high, one per colour index of the palette, renderer.md
@@ -412,6 +419,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         fog = null;
         logical.Clear();
         speedy.Clear();
+        buffed.Clear();
         if (ownSounds)
         {
             Sounds = null;
@@ -497,6 +505,16 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
                 library.Get(entry.Name, type);
                 yield return $"{entry.Name} {type}";
             }
+        // and the frames of their ships on the slipway
+        foreach (var tribe in tribeList)
+            if (tribe.Definition is TribeDef { Name: { } name })
+            {
+                if (ShipFrames.LookOf(library, name) is { } frame) renderer?.Warmup.Add(frame.Mesh, RenderLayers.Terrain, batched: false);
+                yield return $"ship frame {name}";
+            }
+        if (renderer is null) yield break;
+        foreach (var look in library.Looks)
+            foreach (var mesh in look.Meshes) renderer.Warmup.Add(mesh, RenderLayers.Characters, batched: true);
     }
 
     // ── the interface the simulation feeds ──────────────────────────────────────────────────────────────────────────────
@@ -579,6 +597,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         calls?.Add($"remove {id}");
         r.SpeedFlag = false;
         StopSpeedEffect(r);
+        EndBuffs(r);
         Forget(r);
         return true;
     }
@@ -785,11 +804,29 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
     public bool TryAttachment(long id, int bone, out Transform3D world)
     {
         world = Transform3D.Identity;
-        if (!records.TryGetValue(id, out var r) || r.Visual is not { } v || !r.Drawn) return false;
+        return records.TryGetValue(id, out var r) && r.Visual is { } v && r.Drawn && Attached(r, v, r.Transform, bone, out world);
+    }
+
+    /// <summary>
+    /// Where a character's link bone is (<see cref="LinkBone"/>), as <see cref="TryAttachment"/> places it, for a character out of
+    /// view on its latest sample: a soldier's projectile starts there whether he is seen or not (the original poses every
+    /// character's link, <c>CCharacter</c> vftable slot 0x24 S 006c7a10). The character's own transform without such a bone.
+    /// </summary>
+    public bool TryLinkPoint(long id, out Transform3D world)
+    {
+        world = Transform3D.Identity;
+        return records.TryGetValue(id, out var r) && r.Visual is { } v
+               && Attached(r, v, r.Drawn ? r.Transform : TransformOf(r, r.Current), LinkBone(id) ?? -1, out world);
+    }
+
+    // a bone of the pose a character shows now, on a transform
+    bool Attached(CharacterRecord r, CharacterVisual v, Transform3D transform, int bone, out Transform3D world)
+    {
+        world = Transform3D.Identity;
         var look = v.Look;
         if (bone < 0)
         {
-            world = CharacterAttachment.World(r.Transform, look.Scale, Transform3D.Identity);
+            world = CharacterAttachment.World(transform, look.Scale, Transform3D.Identity);
             return true;
         }
         var baked = look.Skeleton.Baked;
@@ -798,7 +835,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         float time = (float)CharacterInstance.ClipTime(now, r.ClipStart, r.Once, renderer?.Settings.CharacterOwnPhase ?? false,
             library?.GlobalSpeed ?? 1, r.Speed);
         var pose = CharacterAttachment.BonePose(baked, r.ClipIndex, r.Once, time, bone);
-        world = CharacterAttachment.World(r.Transform, look.Scale, CharacterAttachment.ToTransform(pose));
+        world = CharacterAttachment.World(transform, look.Scale, CharacterAttachment.ToTransform(pose));
         return true;
     }
 
@@ -823,6 +860,12 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         top = transform.Origin + new Vector3(0, box.Size.Y, 0);
         return true;
     }
+
+    /// <summary>
+    /// A character's world box (<see cref="ICharacterPlaces.WorldBounds"/>): the box <see cref="TryTop"/> measures.
+    /// </summary>
+    public Aabb? WorldBounds(long id) =>
+        records.TryGetValue(id, out var r) && r.Visual is { } v ? PosedBox(r, v, r.Drawn ? r.Transform : TransformOf(r, r.Current)) : null;
 
     // the world box around the bone positions of the pose a character shows now (KModel::ComputeBoneMatrix S 0072bf20,
     // KModel::GetBounds S 0072c1a0, CharacterAnimation::UpdateWorldBounds S 006c6340), on a transform
@@ -908,6 +951,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         library.Atlas.Flush();
         upload += Stopwatch.GetTimestamp() - uploadStart;
         UpdateSpeedEffect();
+        UpdateBuffs();
         Framed?.Invoke();
         clipEvents.Tick(this, presentation.Game, library.GlobalSpeed);
         sounds.Tick(Sounds, drawn, eye, (float)presentation.GameDelta, library.GlobalSpeed);
@@ -921,10 +965,12 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
     /// </summary>
     public event Action? Framed;
 
-    // CharacterMovement::Update S 006c57b0, its effect part, for the drawn figures: on an explored cell (+0x04) with the speed
-    // flag the effect runs (StepSpeedEffect); without the flag or explored cell it is stopped at once (Stop(true)) and started
-    // again when wanted (StartByName, active, emitting). A figure out of view stops it too [inferred: the original updates only
-    // the figures it draws]
+    // CharacterMovement::Update S 006c57b0, its effect part: on an explored cell (+0x04) with the speed flag the effect runs
+    // (StepSpeedEffect); without the flag or explored cell it is stopped at once (Stop(true)) and started again when wanted
+    // (StartByName, active, emitting). The original keeps the effect of a figure that leaves the view and catches its particles
+    // up when it is seen again (CCharacterMgr::Update S 00692a30 runs figures beyond the view's edge, ParticleEmitter::Update
+    // S 004f0790 only emitters in view); here such a figure lets its emitter go, so it takes no room from those in view, and
+    // comes back with one that has run since it walked, which gives the same particles
     void UpdateSpeedEffect()
     {
         if (speedy.Count == 0) return;
@@ -933,41 +979,25 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         speedScratch.AddRange(speedy);
         foreach (var r in speedScratch)
         {
-            if (r.Drawn && r.Explored && r.SpeedFlag)
-            {
-                var at = new Transform3D(EffectEmitter.RotationOf(r.Transform.Basis), r.FramePosition);
-                r.SpeedFx = StepSpeedEffect(particles, r.SpeedFx, r.Moving, at, now);
-                continue;
-            }
-            StopSpeedEffect(r);
+            bool wanted = r.Explored && r.SpeedFlag;
+            if (!wanted || !r.Moving) r.SpeedSince = double.NaN;
+            else if (double.IsNaN(r.SpeedSince)) r.SpeedSince = now;
+            if (wanted && r.Drawn)
+                r.SpeedFx = StepSpeedEffect(particles, r.SpeedFx, r.Moving, new Transform3D(r.Transform.Basis, r.FramePosition), now, r.SpeedSince);
+            else StopSpeedEffect(r);
         }
     }
 
     /// <summary>
-    /// One frame of a figure's <c>SettlerSpeed</c> effect while it is wanted (drawn, on an explored cell, with the speed flag;
+    /// One frame of a figure's <c>SettlerSpeed</c> effect while it is wanted (on an explored cell, with the speed flag;
     /// <c>CharacterMovement::Update</c> S 006c57b0, its effect part): at the frame's position (<c>+0x58</c>) turned with the
     /// figure (<c>+0x64</c>) it emits while the step runs (progress &gt;= 0) and pauses while the figure stands
-    /// (<c>SetEmitterLooping</c>). Returns the handle to keep.
-    /// <para>
-    /// The figure holds its effect while it stands (the particle layer parks a held emitter, it never frees it); a handle that
-    /// is no longer <see cref="IEffectHandle.Alive"/> all the same (the shown map cleared, or a mod's particle service that
-    /// frees its own way) is dropped and the effect started anew, never touched: a freed node throws
-    /// <c>ObjectDisposedException</c>, which would cost every frame the figure walks the rest of its work.
-    /// </para>
+    /// (<c>SetEmitterLooping</c>); <paramref name="since"/> the time it has walked from. Returns the handle to keep
+    /// (<see cref="CarriedEffects.Step"/>).
     /// </summary>
-    public static IEffectHandle? StepSpeedEffect(IParticles? particles, IEffectHandle? fx, bool moving, Transform3D at, double now)
-    {
-        if (fx is { Alive: false }) fx = null;
-        if (!moving)
-        {
-            fx?.SetEmitting(false, now);
-            return fx;
-        }
-        if (fx is null) return particles?.Start("SettlerSpeed", null, at);
-        fx.TurnTo(at);
-        fx.SetEmitting(true, now);
-        return fx;
-    }
+    public static IEffectHandle? StepSpeedEffect(IParticles? particles, IEffectHandle? fx, bool moving, Transform3D at, double now,
+                                                 double? since = null) =>
+        CarriedEffects.Step(particles, "SettlerSpeed", fx, moving, at, now, since);
 
     readonly List<CharacterRecord> speedScratch = new();
     // the height of each look's first mesh (the movement's +0x24)
@@ -975,8 +1005,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
 
     void StopSpeedEffect(CharacterRecord r)
     {
-        if (r.SpeedFx is { } e) particles?.Stop(e, true);
-        r.SpeedFx = null;
+        CarriedEffects.Stop(particles, ref r.SpeedFx);
         if (!r.SpeedFlag) speedy.Remove(r);
     }
 
@@ -1045,7 +1074,7 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
 
     // CharacterMovement::Update S 006c57b0: +0x04 = 1 while the landscape's fog-of-war overlay is off, else
     // Exploration::IsExplored at the settler's logic cell for the viewing player
-    bool ExploredAt(Sadk.Engine.Simulation.MapPos cell) =>
+    internal bool ExploredAt(Sadk.Engine.Simulation.MapPos cell) =>
         fog is null || fog.ShowsCell(cell.X, cell.Y);
 
     // the instance transform: the model scale, the heading (a Direct3D RotationY is a Godot turn by its negative), the
@@ -1245,8 +1274,10 @@ public sealed class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlac
         else Unslot(r);
     }
 
-    void Report(string line)
+    internal void Report(string line)
     {
-        if (reported.Add(line)) log.Add(line);
+        if (!reported.Add(line)) return;
+        log.Add(line);
+        library?.Context.LogProblems(line);
     }
 }

@@ -108,7 +108,8 @@ public sealed partial class SacrificeSystem
     /// <c>SacrificePlayerTable::RecomputeModifiers</c> S 00662fb0: all eight tables reset to neutral, then for players 0..7 and
     /// each of their running sacrifices in list order, the sacrifice offered to all eight tables
     /// (<c>ApplySacrificesToAllPlayers</c> S 00661ec0). The village's buildings then take their owner's territory bonus, which
-    /// the original reads from the table whenever it needs a range (<c>Military::GetTerritoryRange</c> S 0055fca0).
+    /// the original reads from the table whenever it needs a range (<c>Military::GetTerritoryRange</c> S 0055fca0); a building
+    /// whose bonus changed asks <c>village.territoryRange</c> again.
     /// [decision: closed — the tables are a cache of the running sacrifices, rebuilt by StartSacrifice, RemoveSacrifice and the load]
     /// </summary>
     void RecomputeModifiers()
@@ -119,7 +120,13 @@ public sealed partial class SacrificeSystem
             foreach (var s in p.Sacrifices)
                 foreach (var t in players) t.Modifiers.ApplySacrifice(s, EffectsOf(s));
         if (Village is { } village)
-            foreach (var b in village.Buildings) b.TerritoryBonus = TerritoryBonus(b.Owner);
+            foreach (var b in village.Buildings)
+            {
+                int bonus = TerritoryBonus(b.Owner);
+                if (bonus == b.TerritoryBonus) continue;
+                b.TerritoryBonus = bonus;
+                village.TakeTerritoryRange(b);      // the effect that changed it recomputes the land (RecalcTerritoryForPlayer)
+            }
     }
 
     /// <summary>

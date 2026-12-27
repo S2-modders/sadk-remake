@@ -16,7 +16,7 @@ sim.saves | Simulation.Save Simulation.OriginalLayout Simulation.OriginalSave Si
 sim.ai | Simulation.Ai | src/Sadk.Simulation/AI/ src/Sadk.Simulation/AiRemakeStateSystem.cs
 sim.navy | Simulation.Navy Simulation.Sea Simulation.Ship Simulation.Expedition Mods.NavalCombatFix | src/Sadk.Simulation/Navy/ src/Mods/NavalCombatFix/
 sim.military | Simulation.Military Simulation.Soldier Simulation.Catapult Simulation.FightEnd Simulation.Territory Simulation.PromotionOrder | src/Sadk.Simulation/Military/ src/Sadk.Simulation/MilitarySettings src/Mods/HighestFirst/
-sim.scripts | Simulation.MapScript Simulation.NpcBinding Simulation.CinematicSpeed Simulation.ContinentRebuild Sadk.Tests.Campaign. | src/Sadk.Simulation/MapScript/ src/Sadk.Presentation/Campaign/
+sim.scripts | Simulation.MapScript Simulation.NpcBinding Simulation.CinematicSpeed Simulation.ContinentRebuild Sadk.Tests.Campaign. | src/Sadk.Simulation/MapScript/ src/Sadk.Presentation/Campaign/ src/Sadk.Lua/
 sim.kernel | Simulation.Kernels. Simulation.ReadModel. Simulation.Slot Simulation.Rule Simulation.Command Simulation.EntityTable Simulation.IdMap Simulation.SimRandom Simulation.SimHostClock Simulation.SimThread Simulation.System Simulation.SimulationCatalog Simulation.StackedPiece Simulation.StepList Simulation.MatchPiece Simulation.MatchIdentity Simulation.MatchSettings Simulation.MatchSeed Simulation.SettingSwitch Simulation.GameRules Simulation.SimMod | src/Sadk.Engine/Simulation/ src/Sadk.Simulation/Rules/ src/Sadk.Simulation/ReadModel/ src/Sadk.ReadModel.Generator/ src/Sadk.Slots.Generator/ tests/SimTestTypes/
 sim | Sadk.Tests.Simulation. | src/Sadk.Simulation/ src/Mods/BuilderProfession/ src/Mods/Salzfeld/ src/Mods/WarehouseBan/ src/Mods/ScotsRoads/ src/Mods/AntiStall/ src/Mods/Guild/
 
@@ -29,5 +29,5 @@ net | Sadk.Tests.Net. Sadk.Tests.Session. | src/Sadk.Net/ src/Sadk.Session/ src/
 mods | Sadk.Tests.Mods. | src/Sadk.Engine/Mods/ src/Sadk.Engine/Assets/ src/Sadk.Engine/Intents/ src/Mods/ src/Sdk/ tests/TestMods/ tests/Sadk.TestTargets/ tools/check-sdk.sh tools/SdkCheck/ tools/source-mod.sh tools/compile-mods.sh
 convert | Sadk.Tests.Convert. Images.TextureInstall | src/Sadk.Convert/ src/Sadk.Headless/
 formats | Sadk.Tests.Formats. Sadk.Tests.Images. Sadk.Tests.Gltf. Sadk.Tests.Lua. | src/Sadk.Formats/ src/Sadk.Lua/ src/Sadk.Viewer/
-engine | Sadk.Tests.Assets. Sadk.Tests.Base. Sadk.Tests.Registry. Sadk.Tests.LuaHost. Sadk.Tests.Settings. Sadk.Tests.Text. Sadk.Tests.Updates. Sadk.Tests.Diagnostic | src/Sadk.Engine/ src/Base/
+engine | Sadk.Tests.Allocation Sadk.Tests.Assets. Sadk.Tests.Base. Sadk.Tests.Registry. Sadk.Tests.LuaHost. Sadk.Tests.Settings. Sadk.Tests.Text. Sadk.Tests.Updates. Sadk.Tests.Diagnostic | src/Sadk.Engine/ src/Sadk.Lua/ src/Base/
 repo | Sadk.Tests.Repository. | docs/ .github/ .gitignore LICENSE src/Sadk.Audit/ src/Sadk.Analyzers/ src/Sdk/api/ AGENTS.md README.md tests/segments.txt tools/

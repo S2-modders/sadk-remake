@@ -253,7 +253,7 @@ public abstract class StepBehaviour : WorkBehaviour
             : ReferenceEquals(type.Production.SecondProduct.Good?.Entry, good) ? 1 : -1;
         if (slot >= 0)
             amount = village.ProductAmount.Amount(new ProductAmountQuery(type, slot, good, amount, b.Owner,
-                village.Sacrifices?.CornDoublingFlag(b.Owner) ?? 0));
+                village.Sacrifices?.CornDoublingFlag(b.Owner) ?? 0) { Work = village.TraitsOf(type) });
         village.GathererJobs.RegisterProductionEvent(b, events);
         village.GathererJobs.Stamp(worker);
         if (amount <= 0) return;

@@ -253,7 +253,8 @@ public sealed class MatchEvents
 /// <item><term>900 <see cref="Build"/></term><description>the build mode (its menu, the placement, the selection)</description></item>
 /// </list>
 /// The frame's: 100 <see cref="Answers"/> (the players' rows and the one-shot questions' continuations), 200
-/// <see cref="MapChanges"/> (the map's changes drawn), 300 <see cref="Hud"/> (the widgets' <c>Flush</c>: the minimap's).
+/// <see cref="MapChanges"/> (the map's changes drawn), 300 <see cref="Hud"/> (the widgets' <c>Flush</c>: the minimap's),
+/// 400 <see cref="BaseMatchParts.ResourceHints"/> (the sparkles over what lies in the ground).
 /// </summary>
 [ModApi(Since = "0.4")]
 public static class BaseRecordConsumers
@@ -291,6 +292,6 @@ public static class BaseRecordConsumers
     /// </summary>
     public static class FrameOrder
     {
-        public const int Answers = 100, MapChanges = 200, Hud = 300;
+        public const int Answers = 100, MapChanges = 200, Hud = 300, ResourceHints = 400;
     }
 }

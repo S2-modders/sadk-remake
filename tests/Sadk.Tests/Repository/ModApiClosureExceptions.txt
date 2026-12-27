@@ -24,6 +24,10 @@ Sadk.Engine.Simulation.SessionState
 # WorldFeeds, NetSession, the HUD frame's binding, the panels' builder), which a mark of the whole record would freeze as stable
 Core.Game.Rendering.MatchContext
 
+# reviewed, stays member-marked (0.5): the pass a mod draws a layer of its own in; its marked members are what that takes (Supported,
+# Add, Warm, Attach), its other public ones the renderer's and core.game's wiring (the views' order, the frame, reports)
+Sadk.Presentation.Rendering.DisplayPass
+
 # not reviewed: named by marked members in Core.Game.AI; the API round of that area marks each or closes it with a reason
 Core.Game.AI.AiNeed
 Core.Game.AI.AiPlayer
@@ -110,6 +114,7 @@ Core.Game.Rendering.Objects.ObjectId
 Core.Game.Rendering.Objects.ObjectView
 Core.Game.Rendering.Objects.ObjectVisual
 Core.Game.Rendering.Options.OptionsParams
+Core.Game.Rendering.Particles.DisplayProofParams
 Core.Game.Rendering.Selection.CostButton
 Core.Game.Rendering.Selection.InfoBoxView
 Core.Game.Rendering.Selection.MenuSelection

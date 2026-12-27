@@ -75,6 +75,7 @@ public sealed partial class NetSession
     bool Admit(NetEvent e, uint from)
     {
         e.SenderId = from;
+        if (goneIds.Contains(from)) return false;
         // a mod's message names its sender's slot by the connection whatever its policy, never by what the peer wrote
         if (e is SessionMessageEvent) e.SenderSlot = description.FindSlotByNetId(from);
         string? why = e is CommandEvent ? "a command outside a package" : (e is SessionMessageEvent m ? m.Sender : SenderOf(e.Type)) switch

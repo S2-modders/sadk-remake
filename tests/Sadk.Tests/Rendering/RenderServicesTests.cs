@@ -188,8 +188,8 @@ public sealed class RenderServicesTests
     {
         var hits = Hits([.. LayerFolders, "src/Sadk.Presentation/Rendering"],
                 new Regex(@"PresentationClock\.Current\b", RegexOptions.CultureInvariant),
-                // the clock itself and its driver
-                ["src/Sadk.Presentation/Rendering/PresentationClock.cs"])
+                // the clock itself and its driver, and the proof that sets it before an hour's change
+                ["src/Sadk.Presentation/Rendering/PresentationClock.cs", "src/Sadk.Client/Particles/DisplayProof.Life.cs"])
             // the renderer's default clock
             .Where(hit => !hit.StartsWith("src/Sadk.Presentation/Rendering/WorldRenderer.cs:", StringComparison.Ordinal)
                           || !hit.EndsWith("public IPresentationClock Clock { get; init; } = PresentationClock.Current;", StringComparison.Ordinal))

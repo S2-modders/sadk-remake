@@ -81,6 +81,8 @@ public sealed partial class PerformanceHud : Control
         Dim = new(0.62f, 0.65f, 0.70f), MainColour = new(0.36f, 0.62f, 0.98f), RenderColour = new(0.30f, 0.82f, 0.72f),
         RestColour = new(0.60f, 0.63f, 0.70f, 0.75f), GpuColour = new(1.0f, 0.66f, 0.20f), PauseColour = new(0.96f, 0.30f, 0.30f),
         BarBack = new(1, 1, 1, 0.10f);
+    static readonly (string Label, Color Colour)[] Legend =
+        { ("updates", MainColour), ("renderer", RenderColour), ("wait", RestColour), ("GPU", GpuColour), ("GC", PauseColour) };
 
     // per frame: the frame's real length, the main thread's work before the drawing, the renderer's on the processor, the
     // graphics processor's time and the collector's pause (milliseconds), a ring written at head
@@ -101,6 +103,8 @@ public sealed partial class PerformanceHud : Control
     readonly Color[] colours = new Color[History * 16];
     readonly int[] indices = new int[History * 24];
     float scaleMs = 1000f / 30f;
+    // the scale's text, made when the scale is another
+    (float Scale, string Text) scaleText = (0, "");
 
     // the rows as last made, and where their window started
     readonly List<(string Label, string Value, float Fraction, Color Colour, bool Heading)> lines = new();
@@ -457,11 +461,13 @@ public sealed partial class PerformanceHud : Control
             float at = bottom - ms / scaleMs * GraphHeight;
             DrawLine(new Vector2(Pad, at), new Vector2(Pad + History, at), Guide);
         }
-        DrawString(font, new Vector2(Pad + 2, top + baseline - 2), F($"{scaleMs:0.#} ms"), HorizontalAlignment.Left, -1, size - 2, Dim);
+#pragma warning disable SADK1009 // only when the scale is another
+        if (scaleText.Scale != scaleMs) scaleText = (scaleMs, F($"{scaleMs:0.#} ms"));
+#pragma warning restore SADK1009
+        DrawString(font, new Vector2(Pad + 2, top + baseline - 2), scaleText.Text, HorizontalAlignment.Left, -1, size - 2, Dim);
         // the legend
         float y = bottom + 4, x = Pad;
-        foreach (var (label, colour) in new (string, Color)[] { ("updates", MainColour), ("renderer", RenderColour),
-                     ("wait", RestColour), ("GPU", GpuColour), ("GC", PauseColour) })
+        foreach (var (label, colour) in Legend)
         {
             DrawRect(new Rect2(x, y + 4, 6, 6), colour);
             DrawString(font, new Vector2(x + 8, y + baseline - 3), label, HorizontalAlignment.Left, -1, size - 2, Dim);

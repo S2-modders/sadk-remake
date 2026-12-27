@@ -2,6 +2,10 @@
 !engine.language.name	Deutsch
 // who translated the original game's texts into this language (empty: the original's own texts)
 !engine.language.credit	
+// a language that lacks some of the installation's language: its entry in the list, and what it lacks
+!engine.language.partial	{0}, unvollständig
+!engine.language.partial.texts	{0} von {1} Texten fehlen und erscheinen in der Sprache der Installation ({2}).
+!engine.language.partial.voices	Die Stimmen sind die der Installation ({0}).
 // the options screen (engine.options)
 !engine.options	Einstellungen
 !engine.options.tab.display	Anzeige
@@ -287,6 +291,8 @@
 !engine.mods.simulation	verändert die Simulation
 !engine.mods.patches	Harmony-Patches: {0}, davon {1} auf Simulationscode
 !engine.mods.patchsimmod	patcht Simulationscode ohne Simulationsteil und zählt deshalb als Simulations-Mod
+!engine.mods.warnings	Compilerwarnungen: {0}, für den Autor
+!engine.mods.morewarnings	und {0} weitere, im Log
 !engine.mods.ondefault	standardmäßig eingeschaltet
 !engine.mods.lingering	bis zum Neustart noch im Speicher: {0}
 !engine.mods.notunloaded	ließen sich nicht entladen, ein Neustart entfernt sie: {0}

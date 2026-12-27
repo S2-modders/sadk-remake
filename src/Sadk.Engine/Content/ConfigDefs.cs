@@ -244,12 +244,13 @@ public class GathererLimitsSection : DefSection
 
 /// <summary>
 /// The settlers' and homes' constants of the executable (settlers-jobs.md §6; docs/remake/mod-api.md M1, "defaults as data"),
-/// each field's initial value the original's (but <see cref="BreedingFallbackLimit"/>, core.game's own).
+/// each field's initial value the original's.
 /// </summary>
 [ModApi(Since = "0.4")]
 public class SettlerLimitsSection : DefSection
 {
     int strayRetries = 0x1a, strayDamage = 1, carrierLookPeriod = 20, carrierRetryPeriod = 10, carrierSwapPeriod = 200;
+    int skeletonTick = 14, homeReach = 1, queueParkTicks = 10, queueReplanPeriod = 23;
 
     /// <summary>
     /// The strays a settler without a home makes before it gives up (<c>LeaveMap</c> S 00776bd0, step 0x19: <c>CMP 0x1a</c>);
@@ -280,11 +281,44 @@ public class SettlerLimitsSection : DefSection
     /// </summary>
     public int CarrierSwapPeriod { get => carrierSwapPeriod; set => Set(ref carrierSwapPeriod, value); }
 
+    /// <summary>
+    /// The tick of a settler's dying time (<see cref="GameConfigDef.SettlerDyingTime"/>) at which its skeleton is laid
+    /// (<c>Settler::Update</c> S 00656ec0 compares the ticks passed with the double 14.0 of S 007f83f8, at S 00656f0c); default
+    /// 14. A tick the dying time does not reach lays none.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int SkeletonTick { get => skeletonTick; set => Set(ref skeletonTick, value); }
+
+    /// <summary>
+    /// The hex distance to a home's anchor up to which a settler that ended its way home enters it; farther away it dies
+    /// (<c>Settler::Update</c> S 00656ec0: <c>CMP EAX,1; JG</c> at S 00657009); default 1.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int HomeReach { get => homeReach; set => Set(ref homeReach, value); }
+
+    /// <summary>
+    /// The ticks a settler queued at a flag for a ship stands on it before it walks to a parking spot; it parks after more than
+    /// this many, when another settler waits too (<c>SettlerMovement::Update</c> S 00658140, state 2: <c>CMP 0xa; JLE</c> at
+    /// S 006581de); default 10.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int QueueParkTicks { get => queueParkTicks; set => Set(ref queueParkTicks, value); }
+
+    /// <summary>
+    /// The phase period of a parked settler's new look at its way (<c>SettlerMovement::Update</c> S 00658140, state 3:
+    /// <c>(tick + id) mod 23</c>, <c>MOV ECX,0x17</c> at S 00658243): it leaves the queue when its next flag changed; default 23, at
+    /// least 1.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int QueueReplanPeriod { get => queueReplanPeriod; set => Set(ref queueReplanPeriod, value); }
+
     internal void Check(ValidationContext ctx)
     {
-        if (StrayRetries < 0) ctx.Error($"Settlers.StrayRetries is {StrayRetries}: it must be 0 or more");
+        foreach (var (name, value) in new[] { (nameof(StrayRetries), StrayRetries), (nameof(SkeletonTick), SkeletonTick), (nameof(HomeReach), HomeReach),
+            (nameof(QueueParkTicks), QueueParkTicks) })
+            if (value < 0) ctx.Error($"Settlers.{name} is {value}: it must be 0 or more");
         foreach (var (name, value) in new[] { (nameof(CarrierLookPeriod), CarrierLookPeriod), (nameof(CarrierRetryPeriod), CarrierRetryPeriod),
-            (nameof(CarrierSwapPeriod), CarrierSwapPeriod) })
+            (nameof(CarrierSwapPeriod), CarrierSwapPeriod), (nameof(QueueReplanPeriod), QueueReplanPeriod) })
             if (value < 1) ctx.Error($"Settlers.{name} is {value}: it must be 1 or more");
     }
 }
@@ -326,7 +360,7 @@ public class BuildingTimingsSection : DefSection
 
 /// <summary>
 /// The animals' shared constants of the executable (map-resources.md §3.10; docs/remake/mod-api.md M1, "defaults as data"),
-/// each field's initial value the original's (but <see cref="BreedingFallbackLimit"/>, core.game's own).
+/// each field's initial value the original's (but <see cref="AnimalScheduleSection.BreedingFallbackLimit"/>, core.game's own).
 /// </summary>
 [ModApi(Since = "0.4")]
 public class AnimalScheduleSection : DefSection
@@ -454,6 +488,7 @@ public class MilitaryLimitsSection : DefSection
     int nearZone = 19, mediumZone = 24, releaseCooldown = 10, upkeepPeriod = 20, unconnectedMessagePeriod = 600, flagSoldierCap = 10;
     int replacementHealthDivisor = 2, enemyDistancePeriod = 10, garrisonAllocationPeriod = 20, pathLengthLifetime = 111;
     int targetScoreHealth = 100, targetScoreDistance = 50, targetScoreInBuilding = 100, seaReach = 24, strikePauseRandom = 10;
+    int soldierExploreRadius = 2, meleeReach = 1, targetLostDelayDivisor = 10;
 
     /// <summary>
     /// The enemy distance below which a building is in the near zone 2 (<c>ClassifyIndex_0_1_2</c> S 00553f20: <c>CMP 0x13</c>);
@@ -542,13 +577,37 @@ public class MilitaryLimitsSection : DefSection
     /// </summary>
     public int StrikePauseRandom { get => strikePauseRandom; set => Set(ref strikePauseRandom, value); }
 
+    /// <summary>
+    /// The radius a walking soldier explores around each cell it leaves (<c>Soldier::Update</c> S 006594a0: <c>PUSH 0x2</c> at
+    /// S 0065954c for the test, at S 00659561 for <c>MapModifier::ExploreArea</c>); default 2.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int SoldierExploreRadius { get => soldierExploreRadius; set => Set(ref soldierExploreRadius, value); }
+
+    /// <summary>
+    /// The distance on the fine grid up to which a sword fighter strikes its standing opponent (<c>Soldier::Update</c>
+    /// S 006594a0, state 0x2e: <c>CMP EAX,1; JLE</c> at S 0065a0c4); default 1. A bow's is its good's <c>BowRange</c>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int MeleeReach { get => meleeReach; set => Set(ref meleeReach, value); }
+
+    /// <summary>
+    /// What <see cref="MilitaryConfigDef.ActionsInFightDelayTime"/> is divided by for the end of a fight whose target building
+    /// goes while a defender still stands (<c>Fight::ReleaseTargetBuilding</c> S 00571720: the division by 10 at S 00571761 to
+    /// S 00571770); default 10, at least 1.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public int TargetLostDelayDivisor { get => targetLostDelayDivisor; set => Set(ref targetLostDelayDivisor, value); }
+
     internal void Check(ValidationContext ctx)
     {
         foreach (var (name, value) in new[] { (nameof(UpkeepPeriod), UpkeepPeriod), (nameof(UnconnectedMessagePeriod), UnconnectedMessagePeriod),
-            (nameof(ReplacementHealthDivisor), ReplacementHealthDivisor), (nameof(StrikePauseRandom), StrikePauseRandom) })
+            (nameof(ReplacementHealthDivisor), ReplacementHealthDivisor), (nameof(StrikePauseRandom), StrikePauseRandom),
+            (nameof(TargetLostDelayDivisor), TargetLostDelayDivisor) })
             if (value < 1) ctx.Error($"Limits.{name} is {value}: it must be 1 or more");
         foreach (var (name, value) in new[] { (nameof(EnemyDistancePeriod), EnemyDistancePeriod), (nameof(GarrisonAllocationPeriod), GarrisonAllocationPeriod),
-            (nameof(PathLengthLifetime), PathLengthLifetime), (nameof(ReleaseCooldown), ReleaseCooldown), (nameof(FlagSoldierCap), FlagSoldierCap) })
+            (nameof(PathLengthLifetime), PathLengthLifetime), (nameof(ReleaseCooldown), ReleaseCooldown), (nameof(FlagSoldierCap), FlagSoldierCap),
+            (nameof(SoldierExploreRadius), SoldierExploreRadius), (nameof(MeleeReach), MeleeReach) })
             if (value < 0) ctx.Error($"Limits.{name} is {value}: it must be 0 or more");
     }
 }
@@ -637,6 +696,13 @@ public class ShipConfigDef : Def
     public RefMap<TribeDef, Ref<BuildingDef>> ExpeditionBuilding { get; } = new();
 
     /// <summary>
+    /// The ships' constants the executable compiled into its code, as data (docs/remake/mod-api.md M1).
+    /// </summary>
+    [OmitWhenDefault]
+    [ModApi(Since = "0.5")]
+    public ShipLimitsSection Limits { get; } = new();
+
+    /// <summary>
     /// properties-data.md §9: <c>GetSpeed</c> and <c>GetExpeditionBuilding</c> are fatal for a tribe without an entry; a
     /// warning here.
     /// </summary>
@@ -651,6 +717,99 @@ public class ShipConfigDef : Def
             if (!Speed.ContainsKey(Ref<TribeDef>.To(t))) ctx.Warning($"tribe '{t.Key}' has no ship speed");
             if (!ExpeditionBuilding.ContainsKey(Ref<TribeDef>.To(t))) ctx.Warning($"tribe '{t.Key}' has no expedition building");
         }
+        Limits.Check(ctx);
+    }
+}
+
+/// <summary>
+/// The ships' constants of the executable (navy.md §3; docs/remake/mod-api.md M1, "defaults as data"): each field's initial value
+/// is the original's, with the address that holds it. A ship type of a mod (<see cref="ShipTypeDef"/>) has its own; those that
+/// concern no single ship (<see cref="HarbourExploreRadius"/>) are read from the <c>ship</c> entry. The phases count
+/// <c>(tick + ship id) mod period</c>.
+/// </summary>
+[ModApi(Since = "0.5")]
+public class ShipLimitsSection : DefSection
+{
+    int exploreRadius = 3, harbourExploreRadius = 1, cargoPeriod = 3, disembarkPeriod = 5, boardingPeriod = 11;
+    int idleReturnTicks = 100, cargoLookTicks = 100, scheduledSinkingTicks = 30;
+    int anchorageTestPeriod = 111, anchorageSearchRadius = 30, anchorageSearchPause = 100;
+
+    /// <summary>
+    /// The radius a sailing ship explores around each cell it reaches (<c>Ship::Update</c> S 005bb500: <c>PUSH 0x3</c> at
+    /// S 005bb5dc for the test, at S 005bb5f3 for <c>MapModifier::ExploreArea</c>); default 3.
+    /// </summary>
+    public int ExploreRadius { get => exploreRadius; set => Set(ref exploreRadius, value); }
+
+    /// <summary>
+    /// The radius explored around every exit of a harbour that gets its flag
+    /// (<c>Harbor::PlaceFlagAndRevealExitsForCellOwner</c> S 005b5670: <c>PUSH 0x1</c> at S 005b5793); default 1.
+    /// </summary>
+    public int HarbourExploreRadius { get => harbourExploreRadius; set => Set(ref harbourExploreRadius, value); }
+
+    /// <summary>
+    /// The phase period of a ship's step of loading and unloading at a harbour (<c>NavyCargo::LoadAtHarbor</c> S 005bd4e0:
+    /// <c>PUSH 0x3</c> at S 005bd528; <c>UnloadOnePackage</c> S 005bcea0 at S 005bcec7; <c>UnloadStep</c> S 005bcfa0 at S 005bcfc1);
+    /// default 3, at least 1.
+    /// </summary>
+    public int CargoPeriod { get => cargoPeriod; set => Set(ref cargoPeriod, value); }
+
+    /// <summary>
+    /// The phase period at which a ship without a route, or on a military mission, sets one settler ashore
+    /// (<c>NavyCargo::DisembarkOneSettler</c> S 005bcd10: <c>PUSH 0x5</c> at S 005bcd31); default 5, at least 1.
+    /// </summary>
+    public int DisembarkPeriod { get => disembarkPeriod; set => Set(ref disembarkPeriod, value); }
+
+    /// <summary>
+    /// The phase period at which a ship under way to unload takes note of the settlers that wait for it
+    /// (<c>Ship::Update</c> S 005bb500: <c>PUSH 0xb</c> at S 005bb622, <c>NavyCargo::AssignWaitingSettlers</c> S 005bd270); default
+    /// 11, at least 1.
+    /// </summary>
+    public int BoardingPeriod { get => boardingPeriod; set => Set(ref boardingPeriod, value); }
+
+    /// <summary>
+    /// The still ticks after which an anchored ship without a route looks for its nearest own harbour
+    /// (<c>Ship::Update</c> S 005bb500, state 0: <c>CMP 0x64; JLE</c> at S 005bb718); default 100.
+    /// </summary>
+    public int IdleReturnTicks { get => idleReturnTicks; set => Set(ref idleReturnTicks, value); }
+
+    /// <summary>
+    /// The still ticks a ship on a route waits between two looks for cargo at the route's ends (<c>Ship::Update</c> S 005bb500,
+    /// state 1: <c>CMP 0x64; JLE</c> at S 005bb732); after unloading the count starts at this value, so the first look comes at
+    /// once (<c>0x64</c> at S 005bb866); default 100.
+    /// </summary>
+    public int CargoLookTicks { get => cargoLookTicks; set => Set(ref cargoLookTicks, value); }
+
+    /// <summary>
+    /// The still ticks from the order to sink (the sacrifice "destroy ships") to the sinking (<c>Ship::ScheduleSinking</c>
+    /// S 005bb210: <c>0x1e</c> at S 005bb212); default 30. The sinking itself takes <see cref="ShipConfigDef.SinkingTime"/>.
+    /// </summary>
+    public int ScheduledSinkingTicks { get => scheduledSinkingTicks; set => Set(ref scheduledSinkingTicks, value); }
+
+    /// <summary>
+    /// The phase period at which an anchored ship tests that its cell still lies at its owner's coast
+    /// (<c>NNavy::Movement::Update</c> S 005b9b90: <c>PUSH 0x6f</c> at S 005b9c08); default 111, at least 1.
+    /// </summary>
+    public int AnchorageTestPeriod { get => anchorageTestPeriod; set => Set(ref anchorageTestPeriod, value); }
+
+    /// <summary>
+    /// The cells a ship without a route and an anchorage looks for one (S 005b9b90: <c>PUSH 0x1e</c> at S 005b9c67); default 30.
+    /// </summary>
+    public int AnchorageSearchRadius { get => anchorageSearchRadius; set => Set(ref anchorageSearchRadius, value); }
+
+    /// <summary>
+    /// The ticks between two such searches (S 005b9b90: <c>0x64</c> at S 005b9c8c); default 100.
+    /// </summary>
+    public int AnchorageSearchPause { get => anchorageSearchPause; set => Set(ref anchorageSearchPause, value); }
+
+    internal void Check(ValidationContext ctx)
+    {
+        foreach (var (name, value) in new[] { (nameof(CargoPeriod), CargoPeriod), (nameof(DisembarkPeriod), DisembarkPeriod),
+            (nameof(BoardingPeriod), BoardingPeriod), (nameof(AnchorageTestPeriod), AnchorageTestPeriod) })
+            if (value < 1) ctx.Error($"Limits.{name} is {value}: it must be 1 or more");
+        foreach (var (name, value) in new[] { (nameof(ExploreRadius), ExploreRadius), (nameof(HarbourExploreRadius), HarbourExploreRadius),
+            (nameof(IdleReturnTicks), IdleReturnTicks), (nameof(CargoLookTicks), CargoLookTicks), (nameof(ScheduledSinkingTicks), ScheduledSinkingTicks),
+            (nameof(AnchorageSearchRadius), AnchorageSearchRadius), (nameof(AnchorageSearchPause), AnchorageSearchPause) })
+            if (value < 0) ctx.Error($"Limits.{name} is {value}: it must be 0 or more");
     }
 }
 

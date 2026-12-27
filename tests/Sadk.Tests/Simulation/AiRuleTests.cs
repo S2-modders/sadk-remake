@@ -111,7 +111,8 @@ public sealed class AiRuleTests
             Assert.Equal(First(t, b => AiData.HasProduct(b, 0) && b.Production.WorkingMode == BuildingWorkingMode.Fishing && Mined(b, r => r.Fish)),
                 EconomyTribe.FindProducerOfResource(data, t, AiRoleNames.Fisher, AiRoleNames.Fish));
             Assert.Equal(First(t, b => EconomyTribe.Roles(data, AiData.PlantedGood(b)) is { Timber: true }), EconomyTribe.FindPlanterOf(data, t, AiRoleNames.Timber));
-            foreach (var b in AiData.BuildingsOf(t)) Assert.Equal(b.Size == 8, data.HasRole(b, AiRoleNames.Mine));
+            foreach (var b in AiData.BuildingsOf(t))
+                Assert.Equal((b.Size == 8, (b.Size & 0x10) != 0), (data.HasRole(b, AiRoleNames.Mine), data.HasRole(b, AiRoleNames.Shipyard)));
             Assert.NotEqual(-1, EconomyTribe.FindBuildingWithRole(data, t, AiRoleNames.PlainDepot));
         }
         Assert.True(tribes >= 3, $"{tribes} tribes");

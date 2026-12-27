@@ -507,7 +507,7 @@ public sealed partial class NavySystem : SimSystem, IEntityProvider, IMotionSour
             var m = s.Movement;
             bool moving = m.UnderWay && !m.Next.IsNone;
             var sample = new MotionSample(s.Id, m.Cell.SampleVertex, moving ? m.Next.SampleVertex : m.Cell.SampleVertex,
-                moving ? m.Interpolator.Progress : -1f, EntityId.None, (byte)m.Heading, MotionFlags.None);
+                moving ? m.Interpolator.Progress : -1f, EntityId.None, (byte)m.Heading, MotionFlags.None) { Cell = m.Cell };
             if (moving || s.LastSample != sample) into.Add(sample);
             s.LastSample = sample;
         }

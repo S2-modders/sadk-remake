@@ -32,10 +32,18 @@ public sealed class ModelAsset
     /// </summary>
     public void AddSurfaceTo(Rid mesh, string meshName, int surface)
     {
-        var m = Sources[meshName];
-        var primitive = m.Primitives.Where(p => p.Indices.Length > 0).ElementAt(surface);
-        using var arrays = ModelLoader.Arrays(ModelLoader.Attributes(m), primitive);
+        using var arrays = SurfaceArrays(meshName, surface);
         MeshSurfaces.Add(mesh, RenderingServer.PrimitiveType.Triangles, arrays);
+    }
+
+    /// <summary>
+    /// The arrays of a surface of one of <see cref="Meshes"/> (<c>Mesh.ArrayType</c>), made on the CPU from the model's data; the
+    /// caller disposes of them.
+    /// </summary>
+    public Godot.Collections.Array SurfaceArrays(string meshName, int surface)
+    {
+        var m = Sources[meshName];
+        return ModelLoader.Arrays(ModelLoader.Attributes(m), m.Primitives.Where(p => p.Indices.Length > 0).ElementAt(surface));
     }
 }
 

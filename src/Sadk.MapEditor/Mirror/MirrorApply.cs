@@ -26,8 +26,10 @@ namespace Core.MapEditor.Mirror;
 /// <item>The copies are put down (the heights by Copy's height option, the patterns, the objects, each where its rule allows).</item>
 /// <item>The harbours of the source part go to their places in each copy, each turned to the facing whose exits land where the
 /// mirrored exits do (a model is never drawn mirrored; the other objects' directions are mirrored with the ground, <see cref="DirectionTurn"/>:
-/// the editor's mirror first gives a source object without a direction the one it is drawn with, <see cref="KeepStanding"/>; in a map
-/// that keeps none, the Original format, a copy is turned by the renderer's random numbers, <c>MapObjLayer::AddInstance</c> S 0068dd40);
+/// the editor's mirror first gives a source object without a direction the one it is drawn with, <see cref="KeepStanding"/>, and it is
+/// mirrored about its model's front, <see cref="CopyPaste.Turned"/>; in a map that keeps none, the Original format, an object of a
+/// family goes down as the type that faces the mirrored way, any other is turned by the renderer's random numbers,
+/// <c>MapObjLayer::AddInstance</c> S 0068dd40);
 /// a harbour that may not stand there is left out and listed. A route between two harbours of the source part joins their copies
 /// along its mirrored cells, or, where those may not be a route, through them as waypoints or as the cheapest route between the
 /// two (<see cref="MapEditing.FindRouteBetween"/>); one that finds no way is listed. [TODO] A route from the source part into

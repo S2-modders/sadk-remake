@@ -294,7 +294,9 @@ public sealed partial class UiGraph : Control
         if (texture is null || indices.Length == 0) return;
         var c = Colour;
         if (Style.AlphaAni.X != 0f) c.A *= 1f - (MathF.Sin((float)seconds * Style.AlphaAni.X) * Style.AlphaAni.Y + Style.AlphaAni.Y);
+#pragma warning disable SADK1007 // only when the graph has another number of points
         if (colours.Length != positions.Length) colours = new Color[positions.Length];
+#pragma warning restore SADK1007
         Array.Fill(colours, c);
         RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, positions, colours, uvs, null, null, texture.GetRid());
     }

@@ -1,7 +1,10 @@
+using Core.Game.Navy;
 using Core.Game.Rendering.Buildings;
 using Core.Game.Rendering.Characters;
 using Core.Game.Rendering.LivingMap;
 using Core.Game.Rendering.Objects;
+using Core.Game.Sacrifices;
+using Core.Game.Settlers.Kernels;
 using Godot;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -36,10 +39,12 @@ public sealed class WorldFeeds : IDisposable
     Goods.GoodsFeed? goods;
     // the scene's effect callbacks: sacrifice movies, strikes, building buffs (particles.md §3.13)
     Particles.SceneEffects? effects;
-    // the carriers' boats placed after the characters' frame (CarrierBoats.Frame)
-    Action? boatFrames;
+    // the carriers' boats and the ships' effects placed after the characters' frame (CarrierBoats.Frame, ShipEffects.Frame)
+    Action? boatFrames, shipEffectFrames;
     CharacterLayer? characters;
     MapGeometry? geometry;
+    // the projectiles' records, with the world's tick now (ProjectileLayer.Apply)
+    Action<TickRecord>? projectiles;
     // the building layer's logic tick, the followed deposits' objects set after a frame's records (FeedParts)
     Action<float>? buildingTick;
     Action? depositObjects;
@@ -111,6 +116,8 @@ public sealed class WorldFeeds : IDisposable
         var clock = c.Clock;
         // the world's map changes reach the shown map and its layers (renderer.md §10.1, §15.2)
         mapChanges = new MapChangeRelay(renderer, c.Grids()!);
+        // what the rule of the border posts' kinds may read of the map
+        if (renderer.Layer<Borders.BorderLayer>() is { } borders) borders.Grids = c.Grids;
         // the sea route buoys' fire (RouteBuoy::Tick S 006dbd10)
         var objectLayer = renderer.Layer<ObjectLayer>();
         RouteBuoyFires? buoys = objectLayer is not null
@@ -121,8 +128,6 @@ public sealed class WorldFeeds : IDisposable
         if (buildingLayer is not null) buildingLayer.LogicTime = () => clock().NextTickTime;
         var passes = renderer.Services.Get<IBuildingEntrances>() is { } entrances ? new EntrancePasses { Buildings = entrances } : null;
         var streetLayer = renderer.Layer<Streets.StreetLayer>();
-        // an upgraded street becomes its kind's upgrade, kept for a layer that connects later
-        streets.Kinds = map.StreetKinds;
         var deposits = new DepositGrowth(MapObjectVisuals.Of(rc)) { RemovalTicks = c.DepositRemovalTicks };
         // a tree's fall sound at the tree (TreeInstance::StartFalling S 006dd050)
         var treeSounds = Audio.WorldSounds.Of(rc);
@@ -154,6 +159,7 @@ public sealed class WorldFeeds : IDisposable
             TakeBuildings = buildingLayer is not null ? buildingLayer.AddSource : null,
             TakeStreets = streetLayer is not null ? streetLayer.AddSource : null,
             BuildingTick = buildingLayer is not null ? buildingLayer.LogicTick : null,
+            Projectiles = renderer.Layer<Projectiles.ProjectileLayer>() is { } projectileLayer ? r => projectileLayer.Apply(r, clock().Tick) : null,
             DepositObjects = objectLayer is not null ? () => deposits.Update(objectLayer, map) : null, Objects = objectLayer,
         }, connect);
     }
@@ -181,6 +187,7 @@ public sealed class WorldFeeds : IDisposable
         takeStreets = parts.TakeStreets;
         buildingTick = parts.BuildingTick;
         depositObjects = parts.DepositObjects;
+        projectiles = parts.Projectiles;
         fallLayer = parts.Objects;
         if (parts.MapChanges is { } relay) mapChanges = relay;
         entries.Clear();
@@ -197,6 +204,7 @@ public sealed class WorldFeeds : IDisposable
             new(BaseFeeds.Settlers, BaseFeeds.Order.Settlers, ApplySettlers),
             new(BaseFeeds.Ships, BaseFeeds.Order.Ships, ApplyShips),
             new(BaseFeeds.Goods, BaseFeeds.Order.Goods, ApplyGoods),
+            new(BaseFeeds.Projectiles, BaseFeeds.Order.Projectiles, ApplyProjectiles),
             new(BaseFeeds.DepositObjects, BaseFeeds.Order.DepositObjects, ApplyDepositObjects),
             new(BaseFeeds.BuoyFires, BaseFeeds.Order.BuoyFires, ApplyBuoyFires),
         ]);
@@ -254,6 +262,16 @@ public sealed class WorldFeeds : IDisposable
         var shipFeed = new ShipFeed(characters, map.Geometry,
             characters.Root is { } shipRoot && characters.Library is { } shipLibrary ? new ShipFrames(shipLibrary, shipRoot) : null,
             ShipSwell.Process);
+        // the ships' wake and speed effects follow the drawn hulls (Ship::UpdateVisuals S 006a5cc0); their looks come with the
+        // match's effects (CarriedLooks)
+        float sea = map.Geometry.WaterY;
+        var shipEffects = shipFeed.Effects = new ShipEffects(
+            id => characters.TryPose(id, out var pose)
+                ? new ShipPlace(new Transform3D(new Basis(Vector3.Up, ShipFeed.YawOffset - pose.Heading), pose.Position with { Y = sea }), characters.IsDrawn(id))
+                : null,
+            characters.ExploredAt) { Particles = renderer.Services.Get<Particles.IParticles>() };
+        shipEffectFrames = () => shipEffects.Frame(characters.PresentationTime);
+        characters.Framed += shipEffectFrames;
         return (feed, shipFeed);
     }
 
@@ -299,17 +317,40 @@ public sealed class WorldFeeds : IDisposable
         int viewer = c.Local;
         // the demolition's dust by the looks of the match's placement classes
         if (c.Renderer.Layer<BuildingLayer>() is { } dust) dust.Looks = BuildMode.PlotLooks.For(c.Host.Named);
+        var callbacks = Particles.SceneEffectLooks.Of(c.Render);
+        foreach (var p in callbacks.Problems) characters?.Report(p);
         effects = new Particles.SceneEffects(c.Renderer, c.Geometry, c.TickSeconds)
         {
-            BuffEffects = Particles.BuildingBuffs.EffectsOf(Core.Game.Village.Kernels.BuildingBuffSet.Resolve(c.Host.Named)),
+            Looks = callbacks,
+            BuffEffects = Particles.BuildingBuffs.EffectsOf(Core.Game.Village.Kernels.BuildingBuffSet.Resolve(c.Host.Named),
+                Particles.BuffLooks.Of(c.Render)),
             // a revealed harbour's effect plays on a cell the viewing player is shown explored (the map's exploration source)
             Explored = cell => c.Grids is { } grids && grids.InMap(cell)
                                && (c.Renderer.Services.Get<FogOfWar.IExplorationSource>()?.IsExplored(cell.X, cell.Y) ?? grids.IsExplored(cell, viewer)),
         };
+        CarriedLooks(c);
         var entry = new FeedEntry(BaseFeeds.Effects, BaseFeeds.Order.Effects, ApplyEffects);
         int at = entries.FindIndex(e => e.Order > entry.Order);
         entries.Insert(at < 0 ? entries.Count : at, entry);
         return entry;
+    }
+
+    // the looks of the buffs the figures and ships carry (visuals/buffs.xml), by the places of the match's buffs
+    void CarriedLooks(MatchContext c)
+    {
+        if (characters is null) return;
+        var looks = Particles.BuffLooks.Of(c.Render);
+        var named = c.Host.Named;
+        void Report(string line)
+        {
+            characters.Report(line);
+            c.Render.LogProblems(line);
+        }
+        foreach (var p in looks.Problems.Concat(Particles.BuffLookChecks.Undeclared(c.Render.Document(Particles.BuffLooks.Path), named))) Report(p);
+        characters.SettlerBuffLooks = looks.For(BuffSet<ISettlerBuff>.Resolve(named, SettlerBuffNames.Registry, SettlerBuffNames.Base), Report);
+        if (ships?.Effects is not { } effects) return;
+        effects.Looks = looks.For(BuffSet<IShipBuff>.Resolve(named, ShipBuffNames.Registry, ShipBuffNames.Base), Report);
+        effects.Wake = looks.Wake;
     }
 
     /// <summary>
@@ -366,10 +407,11 @@ public sealed class WorldFeeds : IDisposable
         foreach (var e in record.Events.Span) streets.Apply(e);
     }
 
-    // core.game.feeds.buildingTick: the map renderer's logic tick, the buildings first (CMapRenderer::SyncLogicTick S 006882c0)
+    // core.game.feeds.buildingTick: the map renderer's logic tick, the buildings first (CMapRenderer::SyncLogicTick S 006882c0);
+    // a record of commands between two ticks is none
     void ApplyBuildingTick(TickRecord record)
     {
-        if (record.Tick >= 0 && tickSeconds > 0) buildingTick?.Invoke(tickSeconds);
+        if (record.Tick >= 0 && !record.BetweenTicks && tickSeconds > 0) buildingTick?.Invoke(tickSeconds);
     }
 
     // core.game.feeds.deposits: a tick passed, the followed deposits step their course before the record's events correct it;
@@ -399,6 +441,8 @@ public sealed class WorldFeeds : IDisposable
     void ApplyShips(TickRecord record) => ships?.Apply(record);
 
     void ApplyGoods(TickRecord record) => goods?.Apply(record);
+
+    void ApplyProjectiles(TickRecord record) => projectiles?.Invoke(record);
 
     void ApplyEffects(TickRecord record) => effects?.Apply(record);
 
@@ -446,8 +490,13 @@ public sealed class WorldFeeds : IDisposable
         buildingSource = null;
         streetSource?.Dispose();
         streetSource = null;
-        if (characters is not null) characters.Framed -= boatFrames;
-        boatFrames = null;
+        if (characters is not null)
+        {
+            characters.Framed -= boatFrames;
+            characters.Framed -= shipEffectFrames;
+            characters.SettlerBuffLooks = [];
+        }
+        boatFrames = shipEffectFrames = null;
         animals.Clear();
     }
 }
@@ -499,6 +548,9 @@ public sealed record FeedParts
 
     /// <summary>The building layer's logic tick by the tick's length in seconds (<see cref="BuildingLayer.LogicTick"/>).</summary>
     public Action<float>? BuildingTick { get; init; }
+
+    /// <summary>The projectile layer's records (<see cref="Projectiles.ProjectileLayer.Apply"/>).</summary>
+    public Action<TickRecord>? Projectiles { get; init; }
 
     /// <summary>The followed deposits' objects set after a frame's records (<see cref="DepositGrowth.Update"/>).</summary>
     public Action? DepositObjects { get; init; }

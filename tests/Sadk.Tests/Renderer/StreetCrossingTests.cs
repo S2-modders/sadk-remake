@@ -121,6 +121,28 @@ public sealed class StreetCrossingTests : IDisposable
         Assert.True(Paved(nodes, A) && Paved(nodes, B) && Paved(nodes, C) && Paved(nodes, D));
     }
 
+    [Fact]
+    public void TheStreetSourceGivesBothTheConnectedAndALaterSinkTheAnnouncedType()
+    {
+        var source = new SimulationStreets();
+        var nodes = new FlagNodes(StreetCrossingMode.Paved);
+        var live = new Sink(nodes);
+        var causeway = (StreetType)4;
+        using (source.Connect(live))
+        {
+            source.Apply(Added(1, StreetType.Land, A, B));
+            source.Apply(new StreetUpgraded(new EntityId(1), 0) { StreetType = causeway });
+            Assert.Equal((1L, causeway), Assert.Single(live.Upgrades));
+            Assert.False(Paved(nodes, A) || Paved(nodes, B));
+        }
+
+        var later = new Sink(new FlagNodes(StreetCrossingMode.Paved));
+        using var connection = source.Connect(later);
+        Assert.Empty(later.Upgrades);
+        var added = Assert.Single(later.Added);
+        Assert.Equal((1L, causeway), (added.Id, added.Type));
+    }
+
     // a net as a load hands it over: every street added with its type, none upgraded (PostLoad S 00668d60 adds them all again)
     static FlagNodes Loaded(StreetCrossingMode look)
     {
@@ -133,7 +155,7 @@ public sealed class StreetCrossingTests : IDisposable
         source.Apply(Added(4, StreetType.Land, D, new MapPos(14, 18)));
         // the layer connects after the world stands (a load, a resync, a layer shown later): only adds, with the types as they are now
         var sink = new Sink(nodes);
-        using (source.Connect(sink)) Assert.Equal(0, sink.Upgrades);
+        using (source.Connect(sink)) Assert.Empty(sink.Upgrades);
         return nodes;
     }
 
@@ -161,10 +183,20 @@ public sealed class StreetCrossingTests : IDisposable
 
     sealed class Sink(FlagNodes nodes) : IStreetSink
     {
-        public int Upgrades;
-        public void Add(StreetSpawn street) => nodes.Add(street.Id, street.Path[0], street.Path[^1], Looks.Of(street.Type).Paved);
+        public List<StreetSpawn> Added { get; } = new();
+        public List<(long, StreetType)> Upgrades { get; } = new();
+        public void Add(StreetSpawn street)
+        {
+            Added.Add(street);
+            nodes.Add(street.Id, street.Path[0], street.Path[^1], Looks.Of(street.Type).Paved);
+        }
         public void Remove(long id) => nodes.Remove(id);
-        public void Upgrade(long id) { Upgrades++; nodes.Upgrade(id, null); }
+        public void Upgrade(long id) => throw new InvalidOperationException("the source names the type");
+        public void Upgrade(long id, StreetType type)
+        {
+            Upgrades.Add((id, type));
+            nodes.Upgrade(id, null, Looks.Of(type).Paved);
+        }
         public void HeightsChanged(GridRect vertices) { }
     }
 

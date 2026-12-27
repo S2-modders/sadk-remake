@@ -12,7 +12,7 @@ void vertex() {
 	vec3 o = object_origin_d3d(MODEL_MATRIX);
 	vec3 p = sadk_to_d3d(VERTEX);
 	float m = 0.6 * COLOR.r;
-	float a = sin(sadk_time * 1.2 + o.x + o.y), b = sin(sadk_time * 1.2 * 0.73 + o.x + o.y);
+	float a = sin(sadk_sway_time * 1.2 + o.x + o.y), b = sin(sadk_sway_time * 1.2 * 0.73 + o.x + o.y);
 	p.y += m * a * p.z;
 	p.z -= m * a * p.y;
 	p.x += m * b * p.y;

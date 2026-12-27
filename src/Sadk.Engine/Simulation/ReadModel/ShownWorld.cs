@@ -116,6 +116,9 @@ public sealed class ShownWorld : IWorldView
 
     public RuleSet Rules => live.Rules;
 
+    /// <inheritdoc/>
+    public NamedImplementations Named => live.Named;
+
     /// <summary>
     /// The live world's declared event interest (<see cref="World.Interest"/>), which any thread may use while the simulation
     /// runs: the main thread's handlers declare the types they want made (docs/remake/mod-api.md M5); null for a view that is

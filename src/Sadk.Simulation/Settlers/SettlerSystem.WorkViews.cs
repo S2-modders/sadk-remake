@@ -2,8 +2,10 @@ using Core.Game.Entities;
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Navy;
+using Core.Game.Sacrifices;
 using Core.Game.Settlers.Kernels;
 using Core.Game.Village;
+using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -87,7 +89,7 @@ public sealed partial class SettlerSystem : ISettlerWorkView
     FinePos? ShipRideTargetOf(Settler s)
     {
         var m = s.Movement;
-        if (m.Ship < 0 || (m.WaitFlag < 0 && m.FlagWaitState == 4)) return null;
+        if (m.Ship < 0 || (m.WaitFlag < 0 && m.FlagWaitState == FlagWaitState.Aboard)) return null;
         FindWorkSystems();
         if (workNavy?.ShipById(new EntityId(m.Ship)) is not { } ship) return null;
         var c = ship.Movement.Cell;
@@ -145,7 +147,8 @@ public sealed partial class SettlerSystem : ISettlerWorkView
     /// What the settler's figure's render logic reads of it (<see cref="SettlerRenderInputs"/>), each field as its view answers
     /// it: the look-at cell, the ship ride and the speed effect of every settler, and what its class answers (a worker's work
     /// target, deposit, behaviour trait and animation speed, a builder's site, a carrier's street, a soldier's opponent and
-    /// presence in its building: <see cref="Settler.WorkTarget"/> and the members beside it, a mod's class's overrides). Reads
+    /// presence in its building: <see cref="Settler.WorkTarget"/> and the members beside it, a mod's class's overrides), and its
+    /// buffs (<see cref="BuffsOf"/>). Reads
     /// only: no state written, no random draw, no id taken. <see cref="CollectMotion"/> announces what changed of it after every
     /// tick (<see cref="SettlerRenderInputsChanged"/>).
     /// </summary>
@@ -160,7 +163,36 @@ public sealed partial class SettlerSystem : ISettlerWorkView
         WorkAnimSpeed: s.WorkAnimSpeed,
         CarrierStreet: s.CarrierStreet,
         SpeedRaised: SpeedRaisedOf(s),
-        PresentInBuilding: s.PresentInBuilding);
+        PresentInBuilding: s.PresentInBuilding)
+    {
+        Buffs = BuffsOf(s),
+    };
+
+    BuffSet<ISettlerBuff>? buffKinds;
+    SacrificeModifierSet? buffModifiers;
+
+    /// <summary>
+    /// The settler buffs of the match (<see cref="ISettlerBuff"/>, resolved once): the original's four soldier effects and a
+    /// mod's after them.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public BuffSet<ISettlerBuff> BuffKinds => buffKinds ??= BuffSet<ISettlerBuff>.Resolve(World.Named, SettlerBuffNames.Registry, SettlerBuffNames.Base);
+
+    /// <summary>
+    /// The buffs a settler has now: every <see cref="ISettlerBuff"/> of the match over its owner's sacrifice modifiers
+    /// (<c>CharacterSoldier::Update</c> S 006c7f80 tests the original's every logic tick). Only reads.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public CarriedBuffs BuffsOf(Settler s)
+    {
+        var kinds = BuffKinds;
+        buffModifiers ??= SacrificeSys?.ModifierKinds ?? SacrificeModifierSet.Resolve(World.Named);
+        var modifiers = new OwnerModifiers(buffModifiers, SacrificeSys, s.Player);
+        ulong holds = 0;
+        for (int i = 0; i < kinds.Count; i++)
+            if (kinds[i].Holds(s, modifiers)) holds |= 1ul << i;
+        return new CarriedBuffs(holds);
+    }
 
     // the logic's cells read as map positions, without a copy (valid until the next advance)
     sealed class RouteCells(IReadOnlyList<GridCell> cells) : IReadOnlyList<MapPos>

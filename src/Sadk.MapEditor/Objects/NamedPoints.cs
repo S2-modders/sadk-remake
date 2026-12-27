@@ -127,12 +127,12 @@ internal sealed class NamedPointMarks : IDisposable
         foreach (var p in all)
         {
             var at = c.Geometry.CellCenter(p.Cell);
-            node.AddChild(new Label3D
+            node.AddChild(MarkLabels.Mark(new Label3D
             {
                 Text = p.Name, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, FontSize = 48, PixelSize = 0.02f,
                 Modulate = Colour, OutlineSize = 12, Position = at with { Y = MathF.Max(c.Geometry.HeightAt(at.X, at.Z), c.Geometry.WaterY) + 2.5f },
                 AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
-            });
+            }));
         }
     }
 

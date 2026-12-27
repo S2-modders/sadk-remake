@@ -2,6 +2,8 @@ using System.Diagnostics;
 using Core.Game;
 using Core.Game.Map;
 using Core.Game.Net;
+using Core.Game.Rendering.BuildMode;
+using Core.Game.Rendering.Selection;
 using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
@@ -246,16 +248,13 @@ public sealed class PlacementClassTests(ITestOutputHelper output)
         Func<BuildingDef, MapPos, bool> newPlace = (t, c) => q.CanPlaceBuildingTypeAt(t, c, 0), oldPlace = (t, c) => old.CanPlaceBuildingTypeAt(t, c, 0);
         uint expected = Pass(oldFlags, oldPlace);
         Assert.Equal(expected, Pass(newFlags, newPlace));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Pass(oldFlags, oldPlace);
-        long oldBytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 5; i++) Pass(newFlags, newPlace);
-        long newBytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        before = GC.GetAllocatedBytesForCurrentThread();
         int cells = 0;
-        foreach (var _ in map.PlacementClasses.Footprint(new MapPos(5, 5), 4)) cells++;
-        Assert.Equal((0L, 0L, 0L, 4), (oldBytes, newBytes, GC.GetAllocatedBytesForCurrentThread() - before, cells));
+        Assert.Equal((0L, 0L, 0L), (Allocation.Of(() => Pass(oldFlags, oldPlace)), Allocation.Of(() => Pass(newFlags, newPlace)), Allocation.Of(() =>
+        {
+            cells = 0;
+            foreach (var _ in map.PlacementClasses.Footprint(new MapPos(5, 5), 4)) cells++;
+        })));
+        Assert.Equal(4, cells);
     }
 
     /// <summary>
@@ -406,5 +405,89 @@ public sealed class PlacementClassTests(ITestOutputHelper output)
         Assert.Equal(cells, again.FootprintCells);
         loaded.System<VillageSystem>().RemoveBuilding(again, spill: false);
         Assert.All(cells, c => Assert.False(loadedMap.HasBits(c, GridBits.Building)));
+    }
+
+    /// <summary>
+    /// What a producing building is asks its class (<see cref="IPlacementClass.Mine"/>, <see cref="IPlacementClass.LevelsNeighbours"/>):
+    /// the base game's five answer as the original's tests of the size mask (<c>size == 8</c>, S 0052d900), a mod's class for itself.
+    /// A layer that says nothing of mines passes the class on, one that answers the question without the class is taken at its word.
+    /// The computer players' roles <c>mine</c> and <c>shipyard</c> are the class's (<see cref="IPlacementClass.ShipSite"/>).
+    /// </summary>
+    [Fact]
+    public void AMineAndALevelledPlotAreWhatTheClassSays()
+    {
+        foreach (int m in Masks)
+        {
+            var c = PlacementClassSet.Base.ClassOf(m);
+            Assert.Equal((m == 8, GameQuery.IsLarge(m)), (c.Mine, c.LevelsNeighbours));
+        }
+        var types = PlacementTests.Types(h =>
+        {
+            foreach (var (name, id, size) in new[] { ("pit", "00000207", 8), ("widePit", "00000208", 0x100), ("terraceHouse", "00000206", 0x80),
+                         ("slip", "00000209", 0x10), ("wideSlip", "0000020a", 0x200) })
+            {
+                h.Create(name, "bp_create", id);
+                h.Call("bp_setSize", G(name), size);
+                h.Call("bp_setWorkingMode", G(name), (int)BuildingWorkingMode.Producing);
+                h.Call("tp_addBuilding", G("bavarians"), G(name));
+            }
+        });
+        (bool Pit, bool WidePit, bool Terrace) Mines(params Type[] layers)
+        {
+            var world = PlacementTests.Build(types, catalog: MatchKit.Catalog(SimulationSource.Of("test",
+                [typeof(SimTestTypes.TerracePlot), typeof(SimTestTypes.WideMinePlot), typeof(SimTestTypes.WideSlipPlot), .. layers])));
+            var village = world.System<VillageSystem>();
+            // the computer players' mine and shipyard are the classes' too, whatever the work says
+            var data = new Core.Game.AI.AiData(world.Registry, null, village);
+            string[] With(string role) => new[] { "pit", "widePit", "terraceHouse", "slip", "wideSlip" }
+                .Where(n => data.HasRole((BuildingDef)world.Registry!.Get(BaseKinds.Building, n).Definition!, role)).ToArray();
+            Assert.Equal(new[] { "pit", "widePit" }, With(Core.Game.AI.Economy.AiRoleNames.Mine));
+            Assert.Equal(new[] { "slip", "wideSlip" }, With(Core.Game.AI.Economy.AiRoleNames.Shipyard));
+            bool Is(string name)
+            {
+                var def = (BuildingDef)world.Registry!.Get(BaseKinds.Building, name).Definition!;
+                Assert.Equal(village.IsMine(def), village.TraitsOf(def).Mine);
+                return village.IsMine(def);
+            }
+            var levels = world.Rules.Get<ILevelPlotRule>();
+            Assert.Equal((false, false, true), (Levels("pit"), Levels("widePit"), Levels("terraceHouse")));
+            return (Is("pit"), Is("widePit"), Is("terraceHouse"));
+
+            bool Levels(string name)
+            {
+                var type = world.Registry!.Get(BaseKinds.Building, name);
+                var def = (BuildingDef)type.Definition!;
+                return levels.LevelsNeighbours(new LevelPlotQuery(new MapPos(5, 5), type, def) { Plot = village.PlotOf(def) });
+            }
+        }
+        Assert.Equal((true, true, false), Mines());
+        Assert.Equal((true, true, false), Mines(typeof(SimTestTypes.QuietWork)));
+        Assert.Equal((false, true, false), Mines(typeof(SimTestTypes.NoMineWork)));
+    }
+
+    /// <summary>
+    /// A click on the second cell of a terrace picks its building when the class's look says so (<see cref="PlotLook.PickedFromExtent"/>),
+    /// through the live world and through the view the main thread has of it.
+    /// </summary>
+    [Fact]
+    public void AClickOnTheExtentAsksTheLookOfAModsClass()
+    {
+        using var scope = new TestScope();
+        PlotLooks.Register(TestRegistrar.To);
+        var types = PlacementTests.Types(h =>
+        {
+            h.Create("terraceHouse", "bp_create", "00000206");
+            h.Call("bp_setSize", G("terraceHouse"), 0x80);
+            h.Call("tp_addBuilding", G("bavarians"), G("terraceHouse"));
+        });
+        var world = PlacementTests.Build(types, catalog: WithTerrace());
+        var anchor = new MapPos(13, 12);
+        var b = world.System<VillageSystem>().PlaceBuilding(world.System<PlayerTable>()[0], world.Registry!.Get(BaseKinds.Building, "terraceHouse"), anchor);
+        var extent = HexGrid.Step(anchor, 3);
+        Assert.Equal(b.Id, SelectionRules.BuildingAtOrAdjacent(world, anchor));
+        Assert.Equal(EntityId.None, SelectionRules.BuildingAtOrAdjacent(world, extent));
+        TestRegistrar.To.Register(PlotLooks.Registry, SimTestTypes.TerracePlot.Name, new PlotLook { PickedFromExtent = true });
+        Assert.Equal(b.Id, SelectionRules.BuildingAtOrAdjacent(world, extent));
+        Assert.Same(world.Named, new Sadk.Engine.Simulation.ReadModel.ShownWorldControl(world).Shown.Named);
     }
 }

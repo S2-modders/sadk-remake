@@ -123,12 +123,33 @@ public sealed class WorldPointer
 
     WorldHits Hits(Vector3 origin, Vector3 dir)
     {
-        // every frame (the hover tooltip's probe): the pick without delegates
-        var hit = WorldPicks.MapObject(picks, renderer, origin, dir);
-        var ship = renderer.Services.Get<Characters.ICharacterPlaces>() is { } characters
-            ? WorldPicks.Ship(characters, Ships, origin, dir, Sadk.Presentation.Rendering.PresentationClock.Current.Game) : EntityId.None;
-        return new WorldHits(WorldPicks.Building(hit, picks, host.World.Map), ship, WorldPicks.Route(hit));
+        // every frame (the hover tooltip's probe): the pick without delegates, each selectable kind asked for its own
+        var ray = new SelectableRay
+        {
+            View = view ??= new SelectableView(renderer.Services, c => renderer.Map?.Geometry.CellCenter(c) ?? Vector3.Zero),
+            Origin = origin, Direction = dir,
+            MapObject = WorldPicks.MapObject(picks, renderer, origin, dir), List = picks, Map = host.World.Map, Ships = Ships,
+        };
+        EntityId building = EntityId.None, ship = EntityId.None, route = EntityId.None;
+        others.Clear();
+        foreach (var (name, kind) in SelectableKinds.Now.InOrder)
+        {
+            var id = kind.Ray(in ray);
+            if (!id.IsValid) continue;
+            if (name == SelectableKinds.Building) building = id;
+            else if (name == SelectableKinds.Ship) ship = id;
+            else if (name == SelectableKinds.ShipRoute) route = id;
+            else others.Add(SelectionTarget.Of(name, id));
+        }
+        // the same objects as the frame before are the same value: the hover's question stands
+        if (!otherHits.Same(others)) otherHits = new SelectableHits(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(others));
+        return new WorldHits(building, ship, route) { Others = otherHits };
     }
+
+    // what the kinds' ray tests read, and the hits of the kinds beyond the base game's
+    SelectableView? view;
+    readonly List<SelectionTarget> others = new();
+    SelectableHits otherHits;
 
     /// <summary>
     /// Where a cell's point lies on the screen, or null when it is not in front of the camera.

@@ -91,14 +91,13 @@ public sealed class MapScriptBuild
         : this(compiler, surface, () => Array.Empty<SourceReference>(), _ => null, log ?? (_ => { })) { }
 
     /// <summary>
-    /// The errors and warnings of a map's script, for its author: always compiled, never taken from the cache, which keeps no
-    /// warnings.
+    /// The errors and warnings of a map's script, for its author.
     /// </summary>
     /// <param name="map">the map's name, the owner of the diagnostics</param>
     /// <param name="files">the script's files by their paths in the package</param>
     public IReadOnlyList<Diagnostic> Check(string map, IReadOnlyList<MapScriptFile> files)
     {
-        var build = Compile(map, files, fresh: true);
+        var build = Compile(map, files);
         if (!build.Succeeded) return build.Diagnostics;
         // what only the loaded class shows: a [Saved] member that no save can hold
         try { new MapScriptCode(map, "", build.Image, build.Pdb, resolve).Dispose(); }
@@ -112,7 +111,7 @@ public sealed class MapScriptBuild
     public MapScriptCode Load(string map, IReadOnlyList<MapScriptFile> files)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var build = Compile(map, files, fresh: false);
+        var build = Compile(map, files);
         foreach (var w in build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning)) log($"map script of {map}: {Line(w)}");
         if (!build.Succeeded) throw new MapScriptException(map, build.Diagnostics);
         log($"map script of {map}: {files.Count} source file{(files.Count == 1 ? "" : "s")}, {(build.FromCache ? "built earlier (cache)" : "compiled")} in {watch.ElapsedMilliseconds} ms");
@@ -122,9 +121,9 @@ public sealed class MapScriptBuild
     // the base game's simulation is one of the engine's assemblies and a mod's code
     IEnumerable<SourceReference> References() => compiler.EngineReferences(client: false).Concat(modCode()).DistinctBy(r => r.Name);
 
-    SourceBuild Compile(string map, IReadOnlyList<MapScriptFile> files, bool fresh) =>
+    SourceBuild Compile(string map, IReadOnlyList<MapScriptFile> files) =>
         compiler.Build(map, new SourcePart(AssemblyName, "script/"), files.Select(f => (f.Name, f.Code)).ToList(),
-            References().ToList(), client: false, MapScriptRules.ForCompiler(map, surface), fresh);
+            References().ToList(), client: false, MapScriptRules.ForCompiler(map, surface));
 
     /// <summary>
     /// Writes a C# project beside a map's script files, so that an editor for C# completes and explains what a script can call: the

@@ -182,6 +182,13 @@ public sealed record BuildingState
     public bool CatapultFiring { get; init; }
 
     /// <summary>
+    /// A catapult's directions and aim as it last announced them (<see cref="Sadk.Engine.Simulation.CatapultChanged"/>): what its
+    /// frame turns to; null for a building that is no catapult, which the layer gives no arm.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public Sadk.Engine.Simulation.CatapultChanged? Catapult { get; init; }
+
+    /// <summary>
     /// The construction phases from the simulation's remaining fractions (the construction site's <c>RemainingA</c>,
     /// the main phase, and <c>RemainingB</c>, the frame phase; both 1 at the start, 0 when done):
     /// <code><![CDATA[
@@ -197,7 +204,7 @@ public sealed record BuildingState
 
     /// <summary>
     /// The construction phases from the simulation's remaining fractions (<see cref="FromRemaining(float, float)"/>) with the
-    /// health, the flag and the catapult's shot of <paramref name="from"/>: a construction step's new state, made as one
+    /// health, the flag and the catapult's shot and aim of <paramref name="from"/>: a construction step's new state, made as one
     /// object (a construction step changes it at every tick of every site).
     /// </summary>
     public static BuildingState FromRemaining(float remainingA, float remainingB, BuildingState from)
@@ -206,11 +213,14 @@ public sealed record BuildingState
         bool constructing = remainingA > 0 || remainingB > 0;
         // the flag is kept explicitly only where it differs from what the phases say
         return (frame < 1 || build < 1) == constructing
-            ? new BuildingState { Frame = frame, Build = build, Health = from.Health, Flag = from.Flag, CatapultFiring = from.CatapultFiring }
+            ? new BuildingState
+            {
+                Frame = frame, Build = build, Health = from.Health, Flag = from.Flag, CatapultFiring = from.CatapultFiring, Catapult = from.Catapult,
+            }
             : new BuildingState
             {
                 Frame = frame, Build = build, Health = from.Health, Flag = from.Flag, CatapultFiring = from.CatapultFiring,
-                UnderConstruction = constructing,
+                Catapult = from.Catapult, UnderConstruction = constructing,
             };
     }
 }

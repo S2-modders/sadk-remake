@@ -14,6 +14,12 @@ public static class Subjects
     public static SettlerColours? Colours { get; private set; }
     public static float[][] PlayerColours { get; private set; } = Enumerable.Range(0, 8).Select(_ => new[] { 1f, 1f, 1f }).ToArray();
     public static readonly PaletteGenerator Palettes = new();
+
+    /// <summary>
+    /// The installation's <c>buildings.xml</c>.
+    /// </summary>
+    public static BuildingGfxFile Buildings { get; private set; } = new();
+
     static GameSettings? loadedFor;
     static readonly Dictionary<string, Texture2D?> indexMaps = new(StringComparer.OrdinalIgnoreCase);
 
@@ -28,6 +34,8 @@ public static class Subjects
             log.AddRange(Colours.Log);
         }
         catch (Exception e) { log.Add($"settler colours: {e.Message}"); }
+        try { Buildings = BuildingGfxFile.Load(settings.GameData); }
+        catch (Exception e) { log.Add($"buildings.xml: {e.Message}"); }
     }
 
     public static Vector3 PlayerColour(int index) =>
@@ -105,14 +113,14 @@ public static class Subjects
     }
 
     static Texture2D? colorMap;
-    static Texture2D? ColorMap(GameSettings settings, List<string> log) => colorMap ??= TextureLoader.Load(settings.Resolve(settings.BuildingColorMap), log);
+    static Texture2D? ColorMap(GameSettings settings, List<string> log) => colorMap ??= TextureLoader.Load(settings.Resolve(Buildings.ColorMap), log);
 
     /// <summary>
     /// COLORMAP_OFFSET = (instanceId mod numVariations) / numVariations (rendering.md §3.9 "Colour variation").
     /// </summary>
-    public static float ColorMapOffset(GameSettings settings, int instanceId)
+    public static float ColorMapOffset(int instanceId)
     {
-        int n = Math.Max(settings.BuildingVariations, 1);
+        int n = Math.Max(Buildings.Variations, 1);
         return (float)((uint)instanceId % (uint)n) / n;
     }
 }

@@ -28,6 +28,7 @@ core.game.gamemenu.mainmenu core.game 400
 core.game.gamemenu.quit core.game 500
 [core.game.hoverTips]
 core.game.hover.settler core.game 100
+core.game.hover.selectable core.game 150
 core.game.hover.flag core.game 200
 core.game.hover.building core.game 300
 core.game.hover.ship core.game 400
@@ -85,9 +86,14 @@ core.game.ship core.game 0
 core.game.shipRoute core.game 0
 core.game.street core.game 0
 core.game.territoryBuilding core.game 0
+[core.game.infoOverlayKinds]
+core.game.overlay.building core.game 100
+core.game.overlay.fight core.game 200
+core.game.overlay.soldier core.game 300
 [core.game.matchParts]
 core.game.feeds core.game 100
 core.game.effects core.game 110
+core.game.resourceHints core.game 120
 core.game.audio core.game 200
 core.game.scriptUi core.game 210
 core.game.debugCommands core.game 300
@@ -100,6 +106,7 @@ core.game.settings core.game 600
 core.game.hud core.game 700
 core.game.netInfo core.game 710
 core.game.gameEnd core.game 720
+core.game.referee core.game 730
 core.game.environment core.game 800
 [core.game.messageKinds]
 core.game.message.chest core.game 0
@@ -126,6 +133,7 @@ placement.class.mine core.game 0
 placement.class.ship core.game 0
 placement.class.small core.game 0
 [core.game.scriptUiHandlers]
+gfx.createParticel core.game 0
 menu.addCinematicPage core.game 0
 menu.addMinimapSymbol core.game 0
 menu.addPage core.game 0
@@ -135,6 +143,12 @@ menu.openBookDialog core.game 0
 menu.removeMinimapSymbol core.game 0
 menu.startCinematic core.game 0
 menu.updateCinematic core.game 0
+[core.game.selectableKinds]
+core.game.flag core.game 100
+core.game.building core.game 200
+core.game.ship core.game 300
+core.game.shipRoute core.game 400
+core.game.street core.game 500
 [core.game.selectionActions]
 Action_Attack_Begin core.game 0
 Action_Building_Destroy core.game 0
@@ -567,6 +581,7 @@ core.game.particles core.game 480
 core.game.buildings core.game 500
 core.game.characters core.game 600
 core.game.items core.game 650
+core.game.projectiles core.game 660
 core.game.buildoverlay core.game 700
 [engine.assetKinds (engine)]
 model .glb .gltf .kex

@@ -62,7 +62,7 @@ public sealed partial class CellSystem
         }
         if (pick is null) return;
         pick.ThreatTrigger.StartTime = now;
-        CellExpansionTarget.Set(2, new MapPos(pick.Pos.X << 4, pick.Pos.Y << 4), now);
+        CellExpansionTarget.Set(2, pick.Pos.CellCorner, now);
     }
 }
 
@@ -86,7 +86,7 @@ public sealed partial class AiCell
         var low = GridPos.LowResOf(Centre);
         float e0 = player.Military.EnemyMinusAllied(0, low);
         float e2 = player.Military.EnemyMinusAllied(2, low);
-        var corner = GridPos.LowResOf(new MapPos(Pos.X << 4, Pos.Y << 4));
+        var corner = GridPos.LowResOf(Pos.CellCorner);
         float counter = player.TerritoryMap.At(corner).Counters[TerritoryMapElement.FailedMilitaryOrders];
         float score = ((e0 - e2) / 100.0f + (defaults - military)) / (counter + 1.0f);
         if (score <= 0f)

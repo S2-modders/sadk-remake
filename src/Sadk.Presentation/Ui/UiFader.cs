@@ -9,7 +9,12 @@ namespace Sadk.Presentation.Ui;
 /// paused (<c>AlphaFade::Update</c> S 004d2220 advances by the frame's seconds); linear, or with the original's easing
 /// (<see cref="Smootherstep"/>). Fading in shows the widget, fading out hides it at the end. One fader per widget
 /// (<see cref="Of"/>): a new fade stops the running one where it stands (<c>nUi::Object::ClearAnimations</c> S 004a23a0).
+/// <code><![CDATA[
+/// UiFader.Of(panel).In(0.2f);
+/// UiFader.Of(panel).Out(0.2f, done: () => shown = null);
+/// ]]></code>
 /// </summary>
+[Sadk.Engine.ModApi(Since = "0.4")]
 public sealed class UiFader
 {
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, UiFader> faders = new();

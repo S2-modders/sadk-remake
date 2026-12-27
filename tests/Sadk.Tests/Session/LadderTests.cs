@@ -21,6 +21,7 @@ public sealed class LadderTests : IDisposable
         volatile bool stopping;
         readonly List<UdpClient> relays = new();
         IPEndPoint? host;
+        string hostLocals = "-";
         public bool Relay = true;
         public int Forwarded;
 
@@ -61,6 +62,7 @@ public sealed class LadderTests : IDisposable
                     case "ECHO": Send(main, $"SADKU1 SEEN {w[2]} {r.RemoteEndPoint}", r.RemoteEndPoint); break;
                     case "HOST":
                         host = r.RemoteEndPoint;
+                        hostLocals = w[3];
                         Send(main, $"SADKU1 HOSTED {w[2]} {r.RemoteEndPoint}", r.RemoteEndPoint);
                         break;
                     case "MEET" when w.Length >= 5:
@@ -75,7 +77,7 @@ public sealed class LadderTests : IDisposable
                             var hostAt = host;
                             Run(() => Forward(socket, token, hostAt, r.RemoteEndPoint));
                         }
-                        Send(main, $"SADKU1 PEER {w[2]} {w[3]} {host} - {relay} {token}", r.RemoteEndPoint);
+                        Send(main, $"SADKU1 PEER {w[2]} {w[3]} {host} {hostLocals} {relay} {token}", r.RemoteEndPoint);
                         Send(main, $"SADKU1 PEER {w[2]} {w[3]} {r.RemoteEndPoint} {w[4]} {relay} {token}", host);
                         break;
                 }
@@ -158,6 +160,30 @@ public sealed class LadderTests : IDisposable
         Assert.Equal(new IPEndPoint(IPAddress.Loopback, host.Port), rendezvous.Seen);
     }
 
+    /// <summary>
+    /// Two players behind one NAT (the lobby sees them at one address, as here): the direct try at the listed address ends early, and
+    /// the host's own address is the way in, told to the host as its own network's.
+    /// </summary>
+    [Fact]
+    public void ThePairBehindOneNatMeetsAtTheHostsOwnAddress()
+    {
+        LadderLink.RungSeconds = 6;
+        using var host = UdpLink.Listen(IPAddress.Loopback, 0);
+        using var rendezvous = new Rendezvous(host.Node, lobby.EndPoint);
+        rendezvous.Register(7, new[] { new IPEndPoint(IPAddress.Loopback, host.Port) });
+        rendezvous.Pump();
+        Thread.Sleep(100);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        using var joiner = LadderLink.Connect(new IPEndPoint(IPAddress.Loopback, DeadPort()), lobby.EndPoint, 7);
+        var got = Climb(host, rendezvous, joiner);
+
+        Assert.Contains(got, e => e.Kind == NetLinkEventKind.Connected);
+        Assert.Equal(LinkPath.Lan, joiner.Path);
+        Assert.Equal(LinkPath.Lan, host.PeerOf(joiner.LocalId)!.Path);
+        Assert.StartsWith("Direct", Assert.Single(joiner.Failures));
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0.9, 5);
+    }
+
     [Fact]
     public void TheRelayCarriesThePairBothWays()
     {
@@ -197,6 +223,7 @@ public sealed class LadderTests : IDisposable
         var end = Assert.Single(got, e => e.Kind == NetLinkEventKind.Disconnected);
         Assert.Contains("reached by no way", end.Reason);
         Assert.Contains("nohost", end.Reason);
+        Assert.Equal(LinkEndKeys.Unreachable, end.Key);
         Assert.Equal(LinkPath.Unknown, joiner.Path);
     }
 

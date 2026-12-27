@@ -25,7 +25,7 @@ public sealed class AiTribeData
         for (int i = 0; i < goods.Length; i++) goods[i] = AiData.IdOf(tribe.Goods[i]);
         Goods = goods;
         foreach (var b in Buildings)
-            if (b.Production.WorkingMode == BuildingWorkingMode.Farming)
+            if (data.TraitsOf(b).Farming)
             {
                 FirstFarm = b;
                 break;

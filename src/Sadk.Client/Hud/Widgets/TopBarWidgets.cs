@@ -144,9 +144,9 @@ public sealed class GameMenuWidget : IHudWidget, IGameMenuHud
             : Intent.Of(CurrentMatch.LoadIntoMatchAction, ("path", path)));
         requester.Confirmed += type =>
         {
-            // ExecuteConfirmed S 006008b0: type 1 quits the program, type 2 returns to the main screen
-            if (type == Hud.Requester.ExitToDesktop) intents.Emit("engine.quit", ("code", 0));
-            else intents.Emit(c.Back);
+            // ExecuteConfirmed S 006008b0: type 1 quits the program, type 2 returns to the main screen, a lobby match given up
+            if (type == Hud.Requester.ExitToDesktop) c.View.LeaveMatch(givesUp: false, () => intents.Emit("engine.quit", ("code", 0)));
+            else c.View.LeaveMatch(givesUp: true, () => intents.Emit(c.Back));
         };
         hud.Offer<IGameMenuHud>(this);
     }

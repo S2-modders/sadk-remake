@@ -19,6 +19,7 @@ public sealed partial class Package
     /// <c>placedOnFlag</c>, the i32 <c>revalidateCount</c>, the cache's hop and cell, its net continent, the ship reference);
     /// <c>TransportTarget::Store</c> S 0064ee00 (tag <c>Transport Target</c> v0: the building and ship references); the i32
     /// ticket and blocked count.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal void Save(SaveWriter w)
     {
@@ -48,6 +49,7 @@ public sealed partial class Package
     /// <c>NTransport::Package::Load</c> S 006515a0 for the owner the package list names: a package with the stored id and
     /// fields; the flag and the target building come back as ids (<see cref="LoadedFlag"/>, <see cref="LoadedTargetBuilding"/>)
     /// for the transport's relink.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal static Package Load(SaveReader r, TransportSystem transport, int owner)
     {

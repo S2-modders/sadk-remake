@@ -16,6 +16,7 @@ public partial class Constructor
     /// <c>Constructor::Store</c> S 0065e2e0: the tag <c>SettlersConstructor</c> v0, the ship reference,
     /// <c>GoToConstructionPlace</c>, <c>ConstructBuilding</c>, the site reference, <c>ConstructShip</c> (kept by the navy;
     /// never started when it has none), then the base.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {

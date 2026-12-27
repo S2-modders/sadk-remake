@@ -48,7 +48,15 @@ public sealed class TerritoryChangeTests
         h.Call("bp_setTerritoryRange", G("fort"), 5);
         h.Call("bp_setWorkerLimit", G("fort"), 0);
         h.Call("bp_setConstructionTime", G("fort"), -1);
-        foreach (var b in new[] { "castle", "fort" }) h.Call("tp_addBuilding", G("bavarians"), G(b));
+        h.Call("bp_setHealth", G("fort"), 60);
+        h.Create("outpost", "bp_create", "00000203");
+        h.Call("bp_setName", G("outpost"), "Outpost");
+        h.Call("bp_setSize", G("outpost"), 7 | 0x40);
+        h.Call("bp_setTerritoryBuilding", G("outpost"), true);
+        h.Call("bp_setTerritoryRange", G("outpost"), 2);
+        h.Call("bp_setWorkerLimit", G("outpost"), 0);
+        h.Call("bp_setConstructionTime", G("outpost"), -1);
+        foreach (var b in new[] { "castle", "fort", "outpost" }) h.Call("tp_addBuilding", G("bavarians"), G(b));
         h.Registry.Freeze();
         return h;
     }
@@ -76,8 +84,8 @@ public sealed class TerritoryChangeTests
         return m;
     }
 
-    static World Build() =>
-        new(MatchKit.Catalog(), new MatchSetup
+    static World Build(Type? layer = null) =>
+        new(layer is null ? MatchKit.Catalog() : MatchKit.Catalog(SimulationSource.Of("test", layer)), new MatchSetup
         {
             Map = new MapRef("maps/fixture.sadkmap", ""), StartResources = 2,
             Slots = Enumerable.Range(0, 8).Select(i => i switch
@@ -147,6 +155,101 @@ public sealed class TerritoryChangeTests
         Assert.DoesNotContain(events, e => e is MessagePosted);
         // the contacts are kept (nothing clears them)
         Assert.True(world.System<PlayerTable>()[0].HasReached(1));
+    }
+
+    // the owners as a recomputation of the whole map gives them
+    static int[] Recomputed(World w)
+    {
+        w.System<MapSystem>().RecalcTerritoryAll(Castle0, false);
+        return Territory(w);
+    }
+
+    /// <summary>
+    /// <c>village.territoryRange</c>: a mod's range is taken at the placement and stays in force until the rule is asked again;
+    /// then the land follows in one step and is what a recomputation of the whole map gives; whatever the rule would answer by
+    /// then, the building gives back the land it took.
+    /// </summary>
+    [Fact]
+    public void AModsRangeHoldsUntilItIsAskedAgainAndGivesItsLandBackWhole()
+    {
+        var world = Build(typeof(SimTestTypes.SoundFortsHoldMore));
+        var village = world.System<VillageSystem>();
+        var before = Territory(world);
+        var fort = PlaceFort(world);
+        Assert.Equal((5, 8), (fort.Definition.Military.TerritoryRange, fort.TerritoryRange));
+        Assert.Equal(9, village.Buildings[0].TerritoryRange);
+        Assert.Equal(0, world.System<MapSystem>().TerritoryAt(new MapPos(FortCell.X, FortCell.Y - 8)));
+        var whole = Territory(world);
+        Assert.Equal(whole, Recomputed(world));
+        Assert.False(village.RefreshTerritoryRange(fort));
+
+        // damaged: nothing changes before the rule is asked, then the fort holds 3 cells and stays where it is
+        village.ApplyBuildingDamage(fort, 30);
+        Assert.Equal(8, fort.TerritoryRange);
+        Assert.Equal(whole, Territory(world));
+        Assert.True(village.RefreshTerritoryRange(fort));
+        Assert.Equal(3, fort.TerritoryRange);
+        var small = Territory(world);
+        Assert.NotEqual(whole, small);
+        Assert.Equal(small, Recomputed(world));
+        village.Update();
+        Assert.Contains(fort, village.Buildings);
+
+        // no land at all, and land again
+        village.ApplyBuildingDamage(fort, 25);
+        Assert.True(village.RefreshTerritoryRange(fort));
+        Assert.Equal(0, fort.TerritoryRange);
+        Assert.Equal(before, Territory(world));
+        village.ApplyBuildingDamage(fort, -55);
+        Assert.True(village.RefreshTerritoryRange(fort));
+        Assert.Equal(whole, Territory(world));
+
+        // removed while the rule would answer another range: the 8 cells it took are given back
+        village.ApplyBuildingDamage(fort, 30);
+        village.RemoveBuilding(fort, true);
+        Assert.Equal(before, Territory(world));
+    }
+
+    /// <summary>
+    /// A save holds a range a mod's rule gave; without one, and with a layer that answers as the base game, it holds none and the
+    /// match is the base game's.
+    /// </summary>
+    [Fact]
+    public void ASaveKeepsAModsRange()
+    {
+        var world = Build(typeof(SimTestTypes.SoundFortsHoldMore));
+        var before = Territory(world);
+        var fort = PlaceFort(world);
+        world.System<VillageSystem>().ApplyBuildingDamage(fort, 30);
+        var save = SaveGame.Parse(world.Save(world.CurrentClock), world.Registry!);
+        var loaded = World.Load(world.Catalog, world.Registry!, save);
+        Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
+        var again = loaded.System<VillageSystem>().ById(fort.Id)!;
+        Assert.Equal(8, again.TerritoryRange);
+        loaded.System<VillageSystem>().RemoveBuilding(again, true);
+        Assert.Equal(before, Territory(loaded));
+
+        var (plain, forwarded) = (Build(), Build(typeof(SimTestTypes.ForwardingTerritoryRange)));
+        PlaceFort(plain);
+        PlaceFort(forwarded);
+        Assert.Equal(plain.ComputeStateHashes(), forwarded.ComputeStateHashes());
+    }
+
+    /// <summary>
+    /// A building that becomes one with a smaller range gives back the land outside it (the original only adds the new source,
+    /// S 0055c110).
+    /// </summary>
+    [Fact]
+    public void ATypeWithASmallerRangeGivesTheRestOfTheLandBack()
+    {
+        var world = Build();
+        var fort = PlaceFort(world);
+        var large = Territory(world);
+        world.System<VillageSystem>().ChangeType(fort, world.Registry!.Get(BaseKinds.Building, "outpost"));
+        Assert.Equal(2, fort.TerritoryRange);
+        var small = Territory(world);
+        Assert.NotEqual(large, small);
+        Assert.Equal(small, Recomputed(world));
     }
 
     [Fact]

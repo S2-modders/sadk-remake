@@ -48,4 +48,15 @@ public sealed partial class PlayerTable
         players[player].Rename(name, isKey);
         World.Emit(new PlayerRenamed(player, name, isKey));
     }
+
+    /// <summary>
+    /// <c>PlayerMessages_SendToAllExcept(category, except, key, argument, cell)</c> S 005c0120: a message with one argument
+    /// (<see cref="MessagePosted"/>) to every active player but one, in slot order.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public void TellOthers(int except, string key, string argument, int category, MapPos cell)
+    {
+        for (int i = 0; i < SlotCount; i++)
+            if (i != except && players[i].Active) World.Emit(new MessagePosted(i, key, category, cell) { Args = new[] { argument } });
+    }
 }

@@ -95,7 +95,7 @@ namespace MoonSharp.Interpreter.CoreLib
 
 			return DynValue.NewTuple(
 				DynValue.NewString(closure.Symbols[index]),
-				closure[index]);
+				closure.Cells[index].Value);
 		}
 
 
@@ -114,7 +114,7 @@ namespace MoonSharp.Interpreter.CoreLib
 			if (index < 0 || index >= closure.Count)
 				return DynValue.Nil;
 
-			return DynValue.NewNumber(closure[index].ReferenceID);
+			return DynValue.NewNumber(closure.Cells[index].ReferenceID);
 		}
 
 
@@ -133,7 +133,7 @@ namespace MoonSharp.Interpreter.CoreLib
 			if (index < 0 || index >= closure.Count)
 				return DynValue.Nil;
 
-			closure[index].Assign(args[2]);
+			closure.Cells[index].Value = args[2];
 
 			return DynValue.NewString(closure.Symbols[index]);
 		}
@@ -156,7 +156,7 @@ namespace MoonSharp.Interpreter.CoreLib
 			if (n2 < 0 || n2 >= c2.ClosureContext.Count)
 				throw ScriptRuntimeException.BadArgument(3, "upvaluejoin", "invalid upvalue index");
 
-			c2.ClosureContext[n2] = c1.ClosureContext[n1];
+			c2.ClosureContext.Cells[n2] = c1.ClosureContext.Cells[n1];
 
 			return DynValue.Void;
 		}

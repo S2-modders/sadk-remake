@@ -23,7 +23,7 @@ public static class CellOutline
         // the side of a cell's hexagon: its circumradius (the centres of neighbours lie 4 steps apart)
         float side = 4 * g.StepX / MathF.Sqrt(3);
         Vector3 P(float x, float z) => new(x, MathF.Max(g.HeightAt(x, z), g.WaterY) + GroundMarks.Lift, z);
-        var mesh = new ImmediateMesh();
+        var mesh = new MarkMesh();
         bool any = false;
         for (int y = bounds.Y0; y <= bounds.Y1; y++)
             for (int x = bounds.X0; x <= bounds.X1; x++)
@@ -40,7 +40,7 @@ public static class CellOutline
                     var across = new Vector2(-d.Y, d.X) * (side * 0.5f);
                     if (!any)
                     {
-                        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, GroundMarks.Material(false));
+                        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
                         any = true;
                     }
                     var p0 = P(mid.X - across.X, mid.Z - across.Y);
@@ -55,7 +55,7 @@ public static class CellOutline
             }
         if (!any) return null;
         mesh.SurfaceEnd();
-        return new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return mesh.Instance();
     }
 }
 

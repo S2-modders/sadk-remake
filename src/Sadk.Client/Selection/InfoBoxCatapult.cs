@@ -287,8 +287,8 @@ public sealed partial class CatapultTargetPreview : SubViewport
         camera.Attributes = main.Attributes;
         var (eye, at) = SelectionPreviewCamera.Fit(main.GlobalPosition, -main.GlobalBasis.Z, main.Fov, box);
         camera.LookAtFromPosition(eye, at, Vector3.Up);
-        RenderTargetUpdateMode = UpdateMode.Once;
-        PreviewTiming.Measure(this, $"{Name} of {what}");
+        renderer.DrawOnce(this, camera);
+        PreviewTiming.Measure(this, () => renderer.DrawOnce(this, camera), $"{Name} of {what}");
         GD.Print($"core.game.select: {Name} of {what}: box {box.Position} + {box.Size}");
         return true;
     }

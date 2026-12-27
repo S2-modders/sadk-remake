@@ -190,10 +190,10 @@ public sealed partial class LanBrowseGameDialog : Control
 
     static void FillRow(UiButton row, LanRoomInfo g)
     {
-        SetRowLabel(row, "GameName", g.GameName, localize: false);
-        SetRowLabel(row, "PlayerCount", $"{g.ConnectedHumans}/{g.MaxPlayers}", localize: false);
-        SetRowLabel(row, "MapName", MapTitle(g.MapName), localize: true);
-        SetRowLabel(row, "HostAddress", LanAddress.Format(g), localize: false);
+        LobbyDialogHelper.SetRowLabel(row, "GameName", g.GameName, localize: false);
+        LobbyDialogHelper.SetRowLabel(row, "PlayerCount", $"{g.ConnectedHumans}/{g.MaxPlayers}", localize: false);
+        LobbyDialogHelper.SetRowLabel(row, "MapName", MapTitle(g.MapName), localize: true);
+        LobbyDialogHelper.SetRowLabel(row, "HostAddress", LanAddress.Format(g), localize: false);
     }
 
     /// <summary>
@@ -202,18 +202,6 @@ public sealed partial class LanBrowseGameDialog : Control
     /// </summary>
     public static string MapTitle(string mapName) =>
         mapName.Contains('/') || mapName.Contains('\\') ? Path.GetFileNameWithoutExtension(mapName.Replace('\\', '/')) : mapName;
-
-    static void SetRowLabel(Control row, string childName, string value, bool localize)
-    {
-        if (row.FindChild(childName, true, false) is not Control c) return;
-        Label? lbl = c as Label ?? c.FindChild("Text", false, false) as Label;
-        if (lbl is null) return;
-        lbl.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        lbl.Text = localize ? Locale.Localize(value) : value;
-        // a cell stays in its column (the cell's rectangle is the column's, from the layout): a long text is cut at its edge
-        // instead of running into the next
-        if (c != lbl) c.ClipContents = true;
-    }
 
     /// <summary>
     /// Esc closes the list, Enter joins the selected game (the layout's <c>hotkey="27"</c> and <c>hotkey="13"</c>; an open

@@ -308,6 +308,26 @@ public sealed class StreetNetTests
         Assert.Equal(2, seen.Count);
     }
 
+    [Fact]
+    public void TheUpgradeAnnouncesTheModsCausewayAsTheStreetsNewType()
+    {
+        var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.LandToCauseway),
+            typeof(SimTestTypes.CausewayStreet), typeof(SimTestTypes.StraightStreetSearch), typeof(SimTestTypes.UpgradeLandAtOnce)));
+        var world = PlacementTests.Build(catalog: catalog);
+        var net = world.System<StreetNetSystem>();
+        var start = net.FlagsOf(0)[0].Cell;
+        var end = net.LogicPlaceFlag(0, HexGrid.Step(start, 0, 2));
+        var street = net.BuildStreet(0, [start, HexGrid.Step(start, 0), end.Cell], StreetType.Land)!;
+        street.Traffic.TickCounter = StreetTraffic.MeasuringLimit;
+        world.BeginTick();
+        world.UpdateSystems();
+
+        Assert.Equal(SimTestTypes.CausewayStreet.Name, street.StreetKind.Name);
+        Assert.NotEqual(StreetKindSet.Base.Of(StreetType.Land).UpgradesTo!.Type, street.StreetType);
+        Assert.Equal(new StreetUpgraded(street.Id, street.Owner) { StreetType = street.StreetType },
+            Assert.Single(world.TakeEvents().OfType<StreetUpgraded>()));
+    }
+
     /// <summary>
     /// <c>net.streetUpgrade</c>: a layer over the base game's rule is asked for the order in every update of a street and for
     /// the upgrade at the end of its measuring period, and the match ends as without it; the base game's rule alone runs its

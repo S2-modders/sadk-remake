@@ -86,10 +86,10 @@ public sealed class AudioTests
             sys.Update(0.01f);
             mixer.FreeEnded();
         }
-        for (int i = 0; i < 20; i++) Frame();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) Frame();
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        long bytes = Allocation.Of(() =>
+        {
+            for (int i = 0; i < 1000; i++) Frame();
+        });
         Assert.Single(sys.Music.Channels);
         Assert.Single(sys.Emitters.Channels);
         Assert.Equal(0, bytes);

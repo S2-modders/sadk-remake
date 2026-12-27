@@ -33,6 +33,7 @@ float water_foam(vec3 world, WaterSample s) {
 	return clamp(band * breakup * foam_strength, 0.0, 1.0);
 }
 
+// (display values and alpha, as water_finish_shown)
 vec4 refined_finish(WaterSample s, vec3 M, bool mirrored, float shore, float depth, float foam) {
 	vec3 C = s.C * exp(-depth_absorption * depth * 2.0);
 	float cos_v = clamp(dot(s.V, s.N), 0.0, 1.0);
@@ -49,7 +50,7 @@ vec4 refined_finish(WaterSample s, vec3 M, bool mirrored, float shore, float dep
 	float fa = s.overview ? 1.0 : fow_alpha(s.p);
 	rgb *= fa;
 	a += 1.0 - fa;
-	return vec4(sadk_lin(rgb), clamp(a, 0.0, 1.0));
+	return vec4(rgb, clamp(a, 0.0, 1.0));
 }
 
 void fragment() {
@@ -61,8 +62,9 @@ void fragment() {
 	float foam = water_foam(wpos, s);
 	vec4 c = m.a > 0.0 ? refined_finish(s, m.rgb, true, shore, depth, foam)
 	                   : refined_finish(s, vec3(1.0), false, shore, depth, foam);
-	ALBEDO = c.rgb;
-	ALPHA = c.a;
+	vec3 albedo;
+	ALPHA = water_over(s, c, albedo);
+	ALBEDO = albedo;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = sadk_fog(VERTEX, CAMERA_VISIBLE_LAYERS);

@@ -76,6 +76,8 @@ public sealed partial class LobbyPreview : Node3D
         foreach (var line in world.Problems) GD.Print($"lobbyview: {line}");
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Sadk.HotPath", "SADK1009",
+        Justification = "a measuring run: its line is printed every two seconds")]
     public override void _Process(double delta)
     {
         if (!stats) return;

@@ -1,11 +1,17 @@
 using Core.Game;
+using Core.Game.AI.Economy;
+using Core.Game.AI.Needs;
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Net;
+using Core.Game.Rules;
+using Core.Game.Sacrifices;
 using Core.Game.Settlers;
 using Core.Game.Village;
+using Core.Game.Village.Kernels;
 using Core.Game.Work;
 using Sadk.Engine.Content;
+using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using SimTestTypes;
 
@@ -106,6 +112,54 @@ public sealed class WorkBehaviourTests
         Assert.False(plain.PutsDownExtraUnits);
     }
 
+    /// <summary>
+    /// What a building is to the rules and to the computer players comes from the behaviour its type runs, not from the working
+    /// mode beside it (the data's default, 6): a mod's type that names the farmer's or the hunter's work is a farm or a hunter,
+    /// one with a behaviour of its own over a farm's mode is none.
+    /// </summary>
+    [Fact]
+    public void TheTraitsOfTheBehaviourDecideWhatABuildingIs()
+    {
+        var village = VillageOf(SimKit.Catalog(SimKit.CoreGame, Mod(typeof(NeverWorks))));
+        var registry = new Sadk.Engine.Registry.Registry();
+        BaseKinds.Register(registry, "engine");
+        registry.Define(BaseKinds.Good, "melon", new GoodDef(), "test", 0x3001);
+        var melon = registry.Get(BaseKinds.Good, "melon");
+        BuildingDef Type(string behaviour, BuildingWorkingMode mode)
+        {
+            var d = new BuildingDef { Name = behaviour };
+            d.Production.Behaviour = new SlotUse(behaviour);
+            d.Production.WorkingMode = mode;
+            d.Production.Product = new GoodAmount(Ref<GoodDef>.To(melon), 3);
+            return d;
+        }
+        var farm = Type(WorkBehaviourNames.Farming, BuildingWorkingMode.Producing);
+        var hunter = Type(WorkBehaviourNames.Hunting, BuildingWorkingMode.Producing);
+        var fisher = Type(WorkBehaviourNames.Fishing, BuildingWorkingMode.Producing);
+        var none = Type("test.neverWorks", BuildingWorkingMode.Farming);
+        Assert.Equal((true, false), (village.TraitsOf(farm).Farming, village.TraitsOf(farm).Producing));
+        Assert.True(village.TraitsOf(hunter).Hunting);
+        Assert.False(village.TraitsOf(none).Farming);
+
+        // the blessing of the fields doubles the farm's product and shows on it, and leaves the other's alone
+        int Yield(BuildingDef d) => CoreGameProductAmount.Instance.Amount(new ProductAmountQuery(d, 0, melon, 3, 0, 1) { Work = village.TraitsOf(d) });
+        Assert.Equal((6, 3), (Yield(farm), Yield(none)));
+        var blessed = new BuffInputs(SacrificeModifierSet.Resolve(SimKit.Catalog(SimKit.CoreGame).Named), _ => 1f, _ => 1, false);
+        Assert.True(new CoreGameProductBuff().Runs(farm, village.WorkOf(farm), blessed));
+        Assert.Null(new CoreGameProductBuff().Runs(none, village.WorkOf(none), blessed));
+
+        // the computer players' roles and producer maps
+        var data = new Core.Game.AI.AiData(registry, null, village);
+        Assert.True(data.HasRole(hunter, AiRoleNames.Hunter));
+        Assert.True(data.HasRole(fisher, AiRoleNames.Fisher));
+        Assert.False(data.HasRole(farm, AiRoleNames.Hunter));
+        Assert.False(OriginalAiProducer.IsNormal(fisher, data.BuildingRoles, data));
+        Assert.True(OriginalAiProducer.IsNormal(farm, data.BuildingRoles, data));
+        // without a match the working mode answers, as the original's test does
+        Assert.False(new Core.Game.AI.AiData(registry).HasRole(hunter, AiRoleNames.Hunter));
+        Assert.True(OriginalAiProducer.IsNormal(fisher));
+    }
+
     [Fact]
     public void ANameNothingRegistersIsALoadErrorNamingTheBuilding()
     {
@@ -133,7 +187,8 @@ public sealed class WorkBehaviourTests
     }
 
     // the view the info box reads (SelectionRules.BuildingKind) gives what the working mode tests gave: sacrifice 9, mine
-    // size 8 with 6, scholar 11, and the woodcutter's work object 1, for every shipped building type
+    // size 8 with 6, scholar 11, and the woodcutter's work object 1, for every shipped building type; the traits the rules and the
+    // computer players ask likewise (farm 2, fisher 3, hunter 7, forester 0, producing 6)
     [Fact]
     public void TheInfoBoxViewGivesTheWorkingModesKinds()
     {
@@ -145,8 +200,15 @@ public sealed class WorkBehaviourTests
             var d = e.As<BuildingDef>();
             var mode = d.Production.WorkingMode;
             Assert.Equal(new WorkBehaviourTraits(WorkBehaviourNames.BaseName(mode), mode == BuildingWorkingMode.Sacrifice,
-                d.Size == 8 && mode == BuildingWorkingMode.Producing, mode == BuildingWorkingMode.Scholar, mode == BuildingWorkingMode.Mining),
+                d.Size == 8 && mode == BuildingWorkingMode.Producing, mode == BuildingWorkingMode.Scholar, mode == BuildingWorkingMode.Mining)
+                {
+                    Farming = mode == BuildingWorkingMode.Farming, Fishing = mode == BuildingWorkingMode.Fishing,
+                    Hunting = mode == BuildingWorkingMode.Hunting, Foresting = mode == BuildingWorkingMode.Foresting,
+                    Producing = mode == BuildingWorkingMode.Producing,
+                },
                 ((IWorkBehaviourView)village).TraitsOf(d));
+            // asked outside a match, the working mode gives the same
+            Assert.Equal(village.TraitsOf(d), WorkTraits.OfMode(d));
             n++;
         }
         Assert.True(n > 100, $"{n} building types");

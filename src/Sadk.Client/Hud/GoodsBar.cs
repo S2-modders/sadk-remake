@@ -251,7 +251,9 @@ public sealed partial class GoodsBar : Control
             var (amount, change) = e.Balance.Answer(host, world, question);
             if (e.Label is null || e.Shown == (amount, change)) continue;
             e.Shown = (amount, change);
+#pragma warning disable SADK1009 // only when the good's amount or change is another
             e.Label.Text = $"{amount} / {(change > 0 ? "+" : "")}{change}";
+#pragma warning restore SADK1009
             e.Label.SelfModulate = amount < -change ? red : green;
         }
     }

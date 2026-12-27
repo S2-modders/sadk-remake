@@ -19,6 +19,8 @@ namespace Core.Game.Rendering.Buildings;
 /// <c>&lt;Default kind&gt;</c> names the kind whose flag a kind without meshes shows (<see cref="FlagKind"/>).</description></item>
 /// <item><description><c>&lt;Lod margin&gt;</c>: the hysteresis of the refined LOD switch, in world units (the remake's own;
 /// the faithful switch has none).</description></item>
+/// <item><description><c>&lt;Catapult&gt;</c>: how a catapult turns and swings its arm and what lies in it
+/// (<see cref="CatapultLook"/>).</description></item>
 /// <item><description><c>&lt;Default building ruin&gt;</c>: the gfx names that draw a building or remains type without a
 /// descriptor of its own (<see cref="DefaultBuilding"/>).</description></item>
 /// </list>
@@ -68,6 +70,11 @@ public sealed class BuildingLooks
     /// The refined LOD switch's hysteresis in world units.
     /// </summary>
     public float LodMargin { get; private set; }
+
+    /// <summary>
+    /// <c>&lt;Catapult&gt;</c>: how a catapult moves; null: it stands still, its projectile leaves from the building's middle.
+    /// </summary>
+    public CatapultLook? Catapult { get; private set; }
 
     /// <summary>
     /// What the document lacks.
@@ -129,6 +136,23 @@ public sealed class BuildingLooks
         if (((string?)root.Element("Lod")?.Attribute("margin")) is { } m
             && float.TryParse(m.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var margin))
             l.LodMargin = Math.Max(0, margin);
+        if (root.Elements("Catapult").LastOrDefault() is { } c)
+        {
+            string Bone(string name)
+            {
+                var v = ((string?)c.Attribute(name))?.Trim();
+                if (string.IsNullOrEmpty(v)) l.Problems.Add($"visuals/buildings.xml: <Catapult {name}> missing");
+                return v ?? "";
+            }
+            float Value(string name)
+            {
+                if (float.TryParse((string?)c.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) && v >= 0) return v;
+                l.Problems.Add($"visuals/buildings.xml: <Catapult {name}> is no number of 0 or more");
+                return 0;
+            }
+            l.Catapult = new CatapultLook(Bone("turn"), Bone("arm"), Bone("load"), Value("armLimit"), Value("raise"), Value("lower"),
+                (int)Value("projectile"));
+        }
         if (root.Elements("Default").LastOrDefault() is { } d)
         {
             l.DefaultBuilding = (string?)d.Attribute("building") is { Length: > 0 } b ? b.Trim() : null;

@@ -132,6 +132,7 @@ public sealed partial class VillageSystem
         b.Requests.Transport = TransportSys;
         b.TerritoryBonus = Sacrifices?.TerritoryBonus(owner.Index) ?? 0;
         b.Entrance = EntrancePosition(b);
+        TakeTerritoryRange(b);
         var d = b.Definition;
         if (map.InMap(cell)) map.SetBits(cell, GridBits.Blocked);
         foreach (var c in map.PlacementClasses.Footprint(cell, d.Size))
@@ -222,11 +223,17 @@ public sealed partial class VillageSystem
     /// </summary>
     internal void BeginBulldozing(Building b, RegistryEntry type, MapSystem map) => BeginBulldozing(b, type, map, PlaceOptions.Play);
 
+    LevelPlotQuery LevelPlotOf(MapPos anchor, RegistryEntry type)
+    {
+        var building = (BuildingDef)type.Definition;
+        return new LevelPlotQuery(anchor, type, building) { Plot = PlotOf(building) };
+    }
+
     void BeginBulldozing(Building b, RegistryEntry type, MapSystem map, in PlaceOptions how)
     {
         if (!IsGroundLevel(b.Cell, map)) map.LevelCellToAverageHeight(b.Cell, 2);
         World.MapBatch.Begin();
-        if (LevelPlotRule.LevelsNeighbours(new LevelPlotQuery(b.Cell, type, (BuildingDef)type.Definition)) && !IsGroundLevel(b.Cell, map))
+        if (LevelPlotRule.LevelsNeighbours(LevelPlotOf(b.Cell, type)) && !IsGroundLevel(b.Cell, map))
         {
             var n = HexGrid.Step(b.Cell, 4);
             for (int dir = 0; dir < 6; dir++)
@@ -347,7 +354,7 @@ public sealed partial class VillageSystem
     }
 
     /// <summary>
-    /// <c>TerritoryUpdater::Activate</c> S 00565350 (read 2026-10-16): a type with a territory range above 0 adds a territory
+    /// <c>TerritoryUpdater::Activate</c> S 00565350 (read 2026-10-16): a building with a territory range above 0 adds a territory
     /// source of <see cref="Building.TerritoryRange"/> at the anchor (<see cref="MapSystem.AddTerritorySource"/>, notifying)
     /// and detects border contacts (<see cref="DetectBorderContacts"/>); then the sight (<c>RevealSightArea(0)</c>
     /// S 00565100: for a type with an explore radius above 0, <c>ExploreArea(anchor, territory range)</c> when the range is
@@ -356,12 +363,76 @@ public sealed partial class VillageSystem
     /// </summary>
     public void ActivateTerritory(Building b, MapSystem map) => ActivateTerritory(b, map, notify: true);
 
+    /// <summary>
+    /// The building's range asked of <c>village.territoryRange</c> and put in force without touching the map: its callers put the
+    /// source there afterwards. The base game's own answer is not kept: it follows from the type and the bonus.
+    /// </summary>
+    internal void TakeTerritoryRange(Building b)
+    {
+        var military = b.Definition.Military;
+        b.RuledTerritoryRange = null;
+        if (military.TerritoryRange <= 0 || !TerritoryRangeLayered) return;
+        int range = World.Rules.Slot<ITerritoryRangeRule>().Top.Range(new TerritoryRangeQuery(b, b.Definition, military.TerritoryRange, b.TerritoryBonus));
+        if (range < 0) throw new InvalidOperationException($"village.territoryRange answered {range} for {b}: a range is 0 or more");
+        if (range != b.TerritoryRange) b.RuledTerritoryRange = range;
+    }
+
+    // a mod's layer answers village.territoryRange (a mod set without core.game's rule has none)
+    bool TerritoryRangeLayered => World.Rules.TryGet<ITerritoryRangeRule>(out _) && !World.Rules.Slot<ITerritoryRangeRule>().IsBase;
+
+    /// <summary>
+    /// Asks <c>village.territoryRange</c> (<see cref="ITerritoryRangeRule"/>) for the building's range again: what a mod calls when
+    /// what its rule goes by changed. A range other than the one in force is put on the map in one step when the building
+    /// holds land: the owners of the larger of the two areas computed anew (<see cref="MapSystem.ChangeTerritorySource"/>), the
+    /// border contacts and the sight of the new range (<see cref="RefreshTerritory"/>), <see cref="BuildingTerritoryChanged"/> for the
+    /// old and the new range. Buildings and streets that lie outside their owner's land then go, as when a building is lost.
+    /// Answers whether the range changed.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool RefreshTerritoryRange(Building b)
+    {
+        int old = b.TerritoryRange;
+        TakeTerritoryRange(b);
+        int range = b.TerritoryRange;
+        if (range == old) return false;
+        if (!b.TerritoryActive) return true;
+        var map = World.System<MapSystem>();
+        map.ChangeTerritorySource(b.Cell, old, range, b.Owner, notify: true);
+        if (World.Wants<BuildingTerritoryChanged>())
+        {
+            if (old > 0) World.Emit(new BuildingTerritoryChanged(b.Id, b.Owner, b.Cell, old, false));
+            if (range > 0) World.Emit(new BuildingTerritoryChanged(b.Id, b.Owner, b.Cell, range, true));
+        }
+        RefreshTerritory(b, map);
+        return true;
+    }
+
+    /// <summary>
+    /// The land of a building whose type changed (<c>Building::SetType</c> S 0055c110), <paramref name="old"/> its range before:
+    /// the new type's range taken and its source put there (<see cref="ActivateTerritory(Building, MapSystem)"/>). [original-bug]
+    /// S 0055c110: the original only adds the new source, so land outside a smaller range would stay the building's; here it is
+    /// given back. No type of its data is upgraded to one with a smaller range (9, 10, 11), a mod's may be.
+    /// [decision: closed — a step of ChangeType, which a mod calls]
+    /// </summary>
+    internal void ChangeTerritoryType(Building b, int old, MapSystem map)
+    {
+        TakeTerritoryRange(b);
+        if (!b.TerritoryActive) return;
+        if (b.TerritoryRange < old)
+        {
+            map.ChangeTerritorySource(b.Cell, old, b.TerritoryRange, b.Owner, notify: true);
+            if (World.Wants<BuildingTerritoryChanged>()) World.Emit(new BuildingTerritoryChanged(b.Id, b.Owner, b.Cell, old, false));
+        }
+        b.TerritoryActive = false;
+        ActivateTerritory(b, map);
+    }
+
     // notify false: the land taken quietly (PlaceOptions.QuietTerritory; the map's own buildings are there from the start:
     // none of them takes land from anybody)
     void ActivateTerritory(Building b, MapSystem map, bool notify)
     {
         var d = b.Definition;
-        if (d.Military.TerritoryRange > 0)
+        if (b.TerritoryRange > 0)
         {
             map.AddTerritorySource(b.Cell, b.TerritoryRange, b.Owner, notify);
             if (World.Wants<BuildingTerritoryChanged>()) World.Emit(new BuildingTerritoryChanged(b.Id, b.Owner, b.Cell, b.TerritoryRange, true));
@@ -376,7 +447,7 @@ public sealed partial class VillageSystem
     }
 
     /// <summary>
-    /// <c>TerritoryUpdater::DetectBorderContacts</c> S 005651e0 (read 2026-10-16): for a type with a territory range above 0,
+    /// <c>TerritoryUpdater::DetectBorderContacts</c> S 005651e0 (read 2026-10-16): for a building with a territory range above 0,
     /// <see cref="MapSystem.DetectTerritoryContacts"/> around the anchor for the owner, first with the territory range
     /// (<see cref="Building.TerritoryRange"/>, the ring at range + 1), then with half of it (the ring at range / 2 + 1).
     /// [decision: closed — a step of the territory's activation and refresh (RefreshTerritory, open)]
@@ -384,7 +455,7 @@ public sealed partial class VillageSystem
     void DetectBorderContacts(Building b, MapSystem map)
     {
         int range = b.TerritoryRange;
-        if (b.Definition.Military.TerritoryRange <= 0) return;
+        if (range <= 0) return;
         map.DetectTerritoryContacts(b.Cell, range, b.Owner);
         map.DetectTerritoryContacts(b.Cell, range / 2, b.Owner);
     }
@@ -405,7 +476,7 @@ public sealed partial class VillageSystem
 
     /// <summary>
     /// <c>TerritoryUpdater::dtor</c> S 00565270 (read 2026-10-16), from <c>Building::dtor</c> S 0055ce70 after the workers, the
-    /// production and the settler spawn: an active updater of a type with a territory range above 0 gives its territory back
+    /// production and the settler spawn: an active updater of a building with a territory range above 0 gives its territory back
     /// (<see cref="MapSystem.RemoveTerritorySource"/> at the anchor with <see cref="Building.TerritoryRange"/>: the owner grid
     /// recomputed from the remaining sources without notification, then the border bits, the construction flags, the foreign
     /// streets and the buildings now outside their owner's territory marked, which the village's next update removes); then
@@ -414,7 +485,7 @@ public sealed partial class VillageSystem
     /// </summary>
     void RemoveTerritory(Building b, MapSystem map)
     {
-        if (!b.TerritoryActive || b.Definition.Military.TerritoryRange <= 0) return;
+        if (!b.TerritoryActive || b.TerritoryRange <= 0) return;
         map.RemoveTerritorySource(b.Cell, b.TerritoryRange);
         if (World.Wants<BuildingTerritoryChanged>()) World.Emit(new BuildingTerritoryChanged(b.Id, b.Owner, b.Cell, b.TerritoryRange, false));
     }

@@ -182,9 +182,10 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
         {
             if (system is not IRenderInputSource source) continue;
             sources++;
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++) source.AnnounceRenderInputs();
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            long bytes = Allocation.Of(() =>
+            {
+                for (int i = 0; i < 10; i++) source.AnnounceRenderInputs();
+            });
             int events = world.TakeEvents().Length;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 100; i++) source.AnnounceRenderInputs();
@@ -199,14 +200,14 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
         var motion = new List<MotionSample>(4096);
         world.CollectMotion(motion);
         int moving = motion.Count;
-        motion.Clear();
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++)
+        long collected = Allocation.Of(() =>
         {
-            motion.Clear();
-            world.CollectMotion(motion);
-        }
-        long collected = GC.GetAllocatedBytesForCurrentThread() - start;
+            for (int i = 0; i < 10; i++)
+            {
+                motion.Clear();
+                world.CollectMotion(motion);
+            }
+        });
         int announced = world.TakeEvents().Length;
         var all = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 100; i++)
@@ -585,7 +586,8 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
                 Check.True(ships.TryGetValue(id.Value, out var inputs) && inputs is not null, $"{where}: ship {id} has no render inputs from the records");
                 Check.True(stream.TryGet(id, out var streamed) && streamed == inputs, $"{where}: ship {id}: the stream's store {streamed}, the records {inputs}");
                 Assert.True(world.TryGet<IShipView>(id, out var view));
-                var live = new ShipRenderInputs(view.State, view.RemainingMain, view.RemainingFrame);
+                var navy = ((World)world).System<NavySystem>();
+                var live = new ShipRenderInputs(view.State, view.RemainingMain, view.RemainingFrame) { Buffs = navy.BuffsOf(navy.ShipById(id)!) };
                 Check.True(live == inputs, $"{where}: ship {id}: render inputs\n  live    {live}\n  records {inputs}");
                 Assert.Equal(view.Finished, inputs!.Value.Finished);
                 Compared++;

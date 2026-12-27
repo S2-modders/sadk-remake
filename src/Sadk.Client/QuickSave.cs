@@ -77,8 +77,10 @@ public sealed partial class QuickSave : Node
     // the save handler wrote a save: the quick save's message
     void Written(string name)
     {
-        if (name == SaveName) messages.Post(new MessagePosted(local, SavedKey, MessageType, MapPos.None));
+        if (name == SaveName) Post(SavedKey);
     }
+
+    void Post(string key) => messages.Post(new MessagePosted(local, key, MessageType, MapPos.None));
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -89,14 +91,16 @@ public sealed partial class QuickSave : Node
         if (host is null || !match.TakesKey(save ? CurrentMatch.SaveAction : CurrentMatch.QuickLoadAction)) return;
         if (save)
         {
+#pragma warning disable SADK1007 // an intent for each press of the quick save's key
             intents.Emit(CurrentMatch.SaveAction, ("name", SaveName));
+#pragma warning restore SADK1007
             return;
         }
         // the quick load only offline: a running network match loads no save (docs/remake/multiplayer.md §9)
         if (!host.Local) return;
         if (SavePath is not { } path)
         {
-            messages.Post(new MessagePosted(local, NoneKey, MessageType, MapPos.None));
+            Post(NoneKey);
             return;
         }
         intents.Emit(Hud.LoadSavePanel.LoadIntent(path, back));

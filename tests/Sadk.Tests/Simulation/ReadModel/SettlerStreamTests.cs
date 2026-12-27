@@ -1,5 +1,6 @@
 using Core.Game;
 using Core.Game.Map;
+using Core.Game.Map.Kernels;
 using Core.Game.Military;
 using Core.Game.Navy;
 using Core.Game.Net;
@@ -70,13 +71,11 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
         var motion = new List<MotionSample>(4096);
         world.CollectMotion(motion);
         world.TakeEvents();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++)
+        long bytes = Allocation.PerCall(10, () =>
         {
             motion.Clear();
             world.CollectMotion(motion);
-        }
-        long bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 10;
+        });
         var system = world.System<SettlerSystem>();
         int settlers = system.All.Count();
         int events = world.TakeEvents().Length;
@@ -112,14 +111,51 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
     public void TheSettlersFollowLongMatchesRecordByRecord(string map, int maxTicks)
     {
         if (!MatchKit.Available) return;
-        // Ship Ahoi goes on until a path change was also sent again after its tick (a carrier's walk changed once more in the
-        // tick, near tick 12,934)
-        var run = LongMatch(map, maxTicks, output, done: map == "MP_6P_ship_ahoi" ? r => r.Coverage.Complete && r.Coverage.Resent > 0 && r.World.Tick >= 5000 : null);
+        var run = LongMatch(map, maxTicks, output);
         run.Report(map);
         var c = run.Coverage;
         Check.True(c.Work > 0 && c.Carried > 0 && c.Routes > 0 && c.FreeRoutes > 0, $"{map}: {c}");
         Check.True(c.Fights > 0 && c.Strikes > 0 && c.Deaths > 0, $"{map}: {c}");
-        if (map == "MP_6P_ship_ahoi") Check.True(c.Resent > 0, $"{map}: no path change sent again: {c}");
+    }
+
+    /// <summary>
+    /// A path change is sent again after its tick when the walk changed once more in the tick without a notice: a carrier sets
+    /// out for its street (the first notice carries no cells, its sample names the street), and the street goes later in the
+    /// same tick. Then the second one of the tick carries the cells it walks.
+    /// </summary>
+    [Fact]
+    public void ACarriersPathIsSentAgainWhenItsStreetGoesInTheTickItSetsOut()
+    {
+        if (!MatchKit.Available) return;
+        var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
+        var net = world.System<StreetNetSystem>();
+        var settlers = world.System<SettlerSystem>();
+        var motion = new List<MotionSample>();
+        var walks = new Dictionary<EntityId, List<GridCell>>();
+        var again = new List<SettlerPathChanged>();
+        while (world.Tick < 3000 && again.Count < 2)
+        {
+            world.BeginTick();
+            world.UpdateSystems();
+            Settler? set = null;
+            foreach (var s in settlers.All)
+            {
+                var path = s.Movement.Rough.Path;
+                if (path.Mode != PathMode.Street || path.Street.CurrentStreet < 0 || s.Movement.Fine.Moving) continue;
+                var cells = path.Street.Cells.ToList();
+                if (cells.Count > 1 && walks.TryGetValue(s.Id, out var before) && !before.SequenceEqual(cells)) set ??= s;
+                walks[s.Id] = cells;
+            }
+            if (set is not null) Assert.True(net.RemoveStreet(new EntityId(set.Movement.Rough.Path.Street.CurrentStreet)));
+            motion.Clear();
+            world.CollectMotion(motion);
+            var changes = world.TakeEvents().OfType<SettlerPathChanged>().Where(e => e.Id == set?.Id).ToList();
+            if (changes.Count > 1) again = changes;
+        }
+        output.WriteLine($"tick {world.Tick}: {string.Join("; ", again.Select(e => $"{e.Id} with {e.Cells?.Count ?? 0} cells"))}");
+        Assert.True(again.Count > 1);
+        Assert.Null(again[0].Cells);
+        Assert.Equal(settlers.ById(again[^1].Id)!.Movement.Rough.Path.Street.Cells.Select(MapGrid.Of), again[^1].Cells);
     }
 
     /// <summary>
@@ -255,6 +291,10 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
     {
         public World World { get; }
         public SimHost Host { get; }
+        /// <summary>
+        /// Takes any player's commands (<see cref="SimHost.Submit"/> only the local player's).
+        /// </summary>
+        public OfflineTransport Transport { get; }
         public SettlerMirror Mirror { get; } = new();
         public Coverage Coverage { get; } = new();
         readonly ITestOutputHelper output;
@@ -271,7 +311,8 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
             this.compareSettlers = compareSettlers;
             // every collection also compares what it did not walk: a source written without its mark throws
             world.CheckRenderInputMarks = true;
-            Host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(world.System<VillageSystem>().GameConfig.GameSpeed));
+            Transport = new OfflineTransport(world.Catalog.Commands);
+            Host = new SimHost(world, Transport, SimKit.Options(world.System<VillageSystem>().GameConfig.GameSpeed));
         }
 
         public void Step()
@@ -362,7 +403,11 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
                          && world.TryGet<IBuildingView>(v.Workplace, out var b) && b.Type?.Definition is BuildingDef type
                          && traits.TraitsOf(type).WorksAtDeposit;
         return new SettlerRenderInputs(v.LookAt, work.ShipRideTarget(id), opponent, work.SiteTarget(id), work.WorkTarget(id),
-            work.WorkDeposit(id), atDeposit, work.WorkAnimSpeed(id), work.CarrierStreet(id), work.SpeedRaised(id), present);
+            work.WorkDeposit(id), atDeposit, work.WorkAnimSpeed(id), work.CarrierStreet(id), work.SpeedRaised(id), present)
+        {
+            // new with the inputs: no view answered them before
+            Buffs = ((SettlerSystem)work).BuffsOf(((SettlerSystem)work).ById(id)!),
+        };
     }
 
     /// <summary>

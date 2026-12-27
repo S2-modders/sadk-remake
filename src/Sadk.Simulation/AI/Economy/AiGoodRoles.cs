@@ -189,7 +189,7 @@ public static class EconomyTribe
     /// </summary>
     public static int FindMine(AiData data, TribeDef tribe, Func<int, bool> isResource)
     {
-        var mines = AiData.BuildingsOf(tribe).Where(b => data.HasRole(b, AiRoleNames.Mine) && b.Production.WorkingMode == BuildingWorkingMode.Producing).ToList();
+        var mines = AiData.BuildingsOf(tribe).Where(b => data.HasRole(b, AiRoleNames.Mine) && data.TraitsOf(b).Producing).ToList();
         foreach (var b in mines)
             if (isResource(MiningGood(data, AiData.Product(b, 0).Good))) return AiData.IdOf(b);
         foreach (var b in mines)

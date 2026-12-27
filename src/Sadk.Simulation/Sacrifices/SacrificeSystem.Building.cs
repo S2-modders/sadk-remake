@@ -317,12 +317,7 @@ public sealed partial class SacrificeSystem
     /// <c>PlayerMessages_SendToAllExcept(4, except, key, arg, (−1, −1))</c> S 005c0120: every active player but one.
     /// [decision: closed — the messages of Order and StartOrdered; a mod posts its own MessagePosted]
     /// </summary>
-    void SendToAllExcept(int except, string key, string arg)
-    {
-        var table = Players;
-        for (int i = 0; i < PlayerTable.SlotCount; i++)
-            if (i != except && table[i].Active) Send(i, key, arg);
-    }
+    void SendToAllExcept(int except, string key, string arg) => Players.TellOthers(except, key, arg, MessageType, MapPos.None);
 
     internal Building? BuildingOf(EntityId id) => id.IsValid ? Village?.ById(id) : null;
 }

@@ -85,7 +85,7 @@ public partial class ModelViewer
             return ((_, _) => settlerMaterial, false);
         }
 
-        building = settings.Buildings.Values.FirstOrDefault(b => SamePath(b.Mesh, rel) || SamePath(Lod0(b.Mesh), rel));
+        building = Subjects.Buildings.Types.FirstOrDefault(b => SamePath(b.Mesh, rel) || SamePath(Lod0(b.Mesh), rel));
         if (building is null) return (null, false);
         return (Subjects.BuildingMaterials(file, settings, install, log, buildingMaterials), true);
     }
@@ -170,7 +170,7 @@ public partial class ModelViewer
         extras.AddChild(cRow);
         var vRow = new HBoxContainer();
         vRow.AddChild(new Label { Text = "Variation", CustomMinimumSize = new Vector2(110, 0) });
-        var variation = new SpinBox { MinValue = 0, MaxValue = Math.Max(settings.BuildingVariations - 1, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var variation = new SpinBox { MinValue = 0, MaxValue = Math.Max(Subjects.Buildings.Variations - 1, 0), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         variation.Value = args.TryGetValue("variation", out var vs) && int.TryParse(vs, out int vn) ? vn : 0;
         variation.ValueChanged += v => SetVariation((int)v);
         vRow.AddChild(variation);
@@ -207,7 +207,7 @@ public partial class ModelViewer
     void SetVariation(int v)
     {
         if (settings is null) return;
-        foreach (var m in buildingMaterials) m.SetShaderParameter("color_map_offset", Subjects.ColorMapOffset(settings, v));
+        foreach (var m in buildingMaterials) m.SetShaderParameter("color_map_offset", Subjects.ColorMapOffset(v));
     }
 
     /// <summary>

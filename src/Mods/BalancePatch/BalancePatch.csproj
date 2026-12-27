@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- balance-patch: new values for buildings, soldiers and sacrifices (data/data-updates.lua, defs/) and a wider search for the
-       scholars' digging (defs/gatherers.xml); its assembly holds only the entry point. Simulation only, without Godot. -->
+       scholars' digging (defs/gatherers.xml: GameConfigDef.Gatherers.DigSearchRadius, 5 in the original). A mod of data alone:
+       the build copies its folders and ships no assembly. -->
   <PropertyGroup>
     <ModId>balance-patch</ModId>
-    <RootNamespace>BalancePatch</RootNamespace>
+    <ModHasCode>false</ModHasCode>
     <ModUsesGodot>false</ModUsesGodot>
   </PropertyGroup>
   <Import Project="../../Sdk/Mod.props" />

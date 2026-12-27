@@ -320,8 +320,10 @@ public sealed partial class GodotSoundOutput : Node, ISoundOutput
         // a channel whose sound ended is free, as FMOD's is (nobody stops an ended interface sound, S 0056f550)
         channels.FreeEnded();
         // FMOD's 3D roll-off, every frame, from the listener's last position
-        foreach (var (_, c) in channels.All)
-            if (c.Positional && c.Started) Apply(c);
+        channels.ForEach(static (_, c, output) =>
+        {
+            if (c.Positional && c.Started) output.Apply(c);
+        }, this);
     }
 
     void Apply(Channel c)

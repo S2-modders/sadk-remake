@@ -14,7 +14,7 @@ namespace Sadk.Session.Net;
 public enum LinkPath : byte
 {
     Unknown = 0,
-    /// <summary>The host's address as typed or found on the LAN, inside the host's own networks.</summary>
+    /// <summary>The host's address inside its own networks: typed, found on the LAN, or told by the lobby to a player behind the same router.</summary>
     Lan = 1,
     /// <summary>The host's outside address (a port it mapped with UPnP, or one forwarded by hand).</summary>
     Direct = 2,
@@ -250,6 +250,11 @@ public sealed class UdpLink : IRejoinLink, IHostLink, IListeningLink, INodeOwner
         return client;
     }
 
+    /// <summary>
+    /// A test's slow caller: runs when the library has sent a connection's request and before the link knows the connection.
+    /// </summary>
+    public Action? ConnectReturned { get; set; }
+
     // a host's probes by their peer: the address tried and the match the try named
     readonly Dictionary<NetPeer, (IPEndPoint To, Guid Match)> probes = new();
 
@@ -262,9 +267,14 @@ public sealed class UdpLink : IRejoinLink, IHostLink, IListeningLink, INodeOwner
             if (probes.Values.Any(p => p.To.Equals(host))) return;
             bound = match;
         }
-        var peer = node.Manager.Connect(host, ConnectData(path, rejoin: true));
-        if (peer is null) return;
-        lock (sync) probes[peer] = (host, bound);
+        var data = ConnectData(path, rejoin: true);
+        lock (node.Layer.Arriving)
+        {
+            var peer = node.Manager.Connect(host, data);
+            ConnectReturned?.Invoke();
+            if (peer is null) return;
+            lock (sync) probes[peer] = (host, bound);
+        }
         node.Manager.TriggerUpdate();
     }
 
@@ -308,8 +318,13 @@ public sealed class UdpLink : IRejoinLink, IHostLink, IListeningLink, INodeOwner
         }
         if (old is not null) node.Manager.DisconnectPeerForce(old);
         localId = NetIds.None;
-        var peer = node.Manager.Connect(host, ConnectData(path ?? hello.Path, rejoin));
-        lock (sync) server = peer;
+        var data = ConnectData(path ?? hello.Path, rejoin);
+        lock (node.Layer.Arriving)
+        {
+            var peer = node.Manager.Connect(host, data);
+            ConnectReturned?.Invoke();
+            lock (sync) server = peer;
+        }
     }
 
     // ---- sending ----
@@ -518,6 +533,14 @@ public sealed class UdpLink : IRejoinLink, IHostLink, IListeningLink, INodeOwner
             DisconnectReason.DisconnectPeerCalled => "disconnected",
             _ => $"connection ended ({info.Reason})",
         };
+        string? key = info.Reason switch
+        {
+            DisconnectReason.Timeout => LinkEndKeys.Lost,
+            DisconnectReason.ConnectionFailed => LinkEndKeys.Unreachable,
+            DisconnectReason.ConnectionRejected => LinkEndKeys.Refused,
+            DisconnectReason.RemoteConnectionClose => LinkEndKeys.Closed,
+            _ => null,
+        };
         if (IsHost)
         {
             Client? gone = null;
@@ -541,7 +564,7 @@ public sealed class UdpLink : IRejoinLink, IHostLink, IListeningLink, INodeOwner
             server = null;
         }
         localId = NetIds.None;
-        if (!disposed) inbox.Enqueue(new NetLinkEvent(NetLinkEventKind.Disconnected, NetIds.Host, Reason: reason));
+        if (!disposed) inbox.Enqueue(new NetLinkEvent(NetLinkEventKind.Disconnected, NetIds.Host, Reason: reason) { Key = key });
     }
 
     void INodeOwner.OnReceive(NetPeer peer, NetPacketReader reader, byte lane)

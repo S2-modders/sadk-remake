@@ -34,6 +34,11 @@ static partial class ShaderSources
         Layers.Select(l => Path.Combine(l, logical)).FirstOrDefault(File.Exists);
 
     /// <summary>
+    /// A shader file's own text (a logical path), its includes not expanded.
+    /// </summary>
+    public static string Text(string logical) => File.ReadAllText(Find(logical) ?? throw new FileNotFoundException(logical));
+
+    /// <summary>
     /// A shader's text with its includes expanded, each file once (as Godot's preprocessor includes it).
     /// </summary>
     public static string Expand(string logical) => Expand(logical, new HashSet<string>());

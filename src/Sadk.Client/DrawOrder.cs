@@ -67,4 +67,15 @@ public static class DrawOrder
     /// The particles: the original's last 3D pass (pass 0x100).
     /// </summary>
     public const int Particles = 127;
+
+    /// <summary>
+    /// The items of the display pass (<see cref="DisplayPass"/>), an order of its own after the whole 3D scene, as
+    /// <c>Scene::RenderPostFxAndOverlay</c> S 00680a00 has them: the additive map objects first, drawn after the water in the
+    /// original (<c>MapObjLayer::RenderClippedEntries</c> S 0068d610) and so over everything drawn on the ground, the selection's
+    /// markers included (decals of the map pass 0x80, S 0067eb20); then the build overlay's icons
+    /// (<see cref="BuildMode.BuildOverlayLayer"/>), then the particles, one item per draw from here on
+    /// (<see cref="Particles.ParticleField"/>). The map editor's marks, the remake's own, lie between the sheets and the icons: its
+    /// overlays from <see cref="DisplayOverlays"/> on, one after the other in the order of their list, and the modes' marks over them.
+    /// </summary>
+    public const int DisplaySheets = 0, DisplayOverlays = 100, DisplayMarks = 400, DisplayMarksOnTop = 410, DisplayBuildIcons = 500, DisplayParticles = 1000;
 }

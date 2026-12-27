@@ -292,6 +292,7 @@ public abstract class NamedSettler : Settler
     /// <summary>
     /// The record: the tag <c>Settlers Named</c> v0, a block with the saved members and <see cref="Settler.SaveOwn"/>, then the base
     /// record (<c>Settler::Store</c> S 00656a20).
+    /// [decision: closed — format: the record of a mod's class, whose state is its [Saved] members and SaveOwn]
     /// </summary>
     internal sealed override void SaveRecord(SaveWriter w)
     {

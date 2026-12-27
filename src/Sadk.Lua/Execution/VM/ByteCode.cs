@@ -222,6 +222,12 @@ namespace MoonSharp.Interpreter.Execution.VM
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.ExpTuple, NumVal = stackOffset });
 		}
 
+		// Sadk.Lua fork: one step of a generic for (OpCode.IterStep)
+		public Instruction Emit_IterStep(string debugName)
+		{
+			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.IterStep, Name = debugName });
+		}
+
 		public Instruction Emit_IterUpd()
 		{
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.IterUpd });

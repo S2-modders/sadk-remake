@@ -390,7 +390,7 @@ public sealed class AiResourceSystem
     /// </summary>
     public float ScoreLowResCandidate(GridPos lowResPos, int good)
     {
-        var origin = new MapPos(lowResPos.X << 4, lowResPos.Y << 4);
+        var origin = lowResPos.CellCorner;
         AiCell? nearest = null;
         int bestDistance = 1000000;
         foreach (var c in player.Cells.All)
@@ -423,7 +423,7 @@ public sealed class AiResourceSystem
     /// </summary>
     internal void ClearTarget(bool succeeded)
     {
-        var p = new GridPos(Target.Pos.X / 16, Target.Pos.Y / 16);
+        var p = GridPos.CellOf(Target.Pos);
         var adds = player.LowResResourceAdds;
         uint v = adds.Failures(p);
         adds.SetFailures(p, succeeded ? v >> 1 : v + 1);

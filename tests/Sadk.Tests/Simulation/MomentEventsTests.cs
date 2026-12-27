@@ -356,16 +356,16 @@ public sealed class MomentEventsTests(ITestOutputHelper output)
             var (world, village, castle, hermit) = Hermits();
             if (order) village.CreateBuildingOrder(castle, hermit);
             Tick(world, 20);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 200; i++)
+            return Allocation.Of(() =>
             {
-                world.BeginTick();
-                world.UpdateSystems();
-                world.TakeEvents();
-            }
-            return GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 200; i++)
+                {
+                    world.BeginTick();
+                    world.UpdateSystems();
+                    world.TakeEvents();
+                }
+            });
         }
-        PerTicks(true);
         long without = PerTicks(false), with = PerTicks(true);
         output.WriteLine($"200 ticks: {without} bytes without the order, {with} with it");
         Assert.Equal(without, with);

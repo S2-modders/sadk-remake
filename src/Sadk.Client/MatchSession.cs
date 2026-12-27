@@ -247,14 +247,20 @@ public sealed partial class MatchSession : Node
         AddChild(driver);
     }
 
+    // the game screen's keys and the intent each emits
+    static readonly (string Action, string Intent)[] Keys =
+    {
+        (CurrentMatch.PauseAction, "core.game.pause"), (CurrentMatch.SpeedAction, "core.game.cyclespeed"),
+        (CurrentMatch.HudAction, CurrentMatch.HudAction), (CurrentMatch.NetInfoAction, CurrentMatch.NetInfoAction),
+    };
+
     /// <summary>
     /// The game screen's keys: the pause key always; the others are swallowed while the session hangs
     /// (<see cref="CurrentMatch.TakesKey"/>). The camera's keys are not the game screen's and stay.
     /// </summary>
     public override void _UnhandledInput(InputEvent e)
     {
-        foreach (var (action, intent) in new[] { (CurrentMatch.PauseAction, "core.game.pause"), (CurrentMatch.SpeedAction, "core.game.cyclespeed"),
-                     (CurrentMatch.HudAction, CurrentMatch.HudAction), (CurrentMatch.NetInfoAction, CurrentMatch.NetInfoAction) })
+        foreach (var (action, intent) in Keys)
         {
             if (!e.IsActionPressed(InputActions.Name(action))) continue;
             GetViewport().SetInputAsHandled();

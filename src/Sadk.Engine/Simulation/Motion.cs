@@ -43,7 +43,8 @@ public readonly record struct MotionSample(EntityId Id, FinePos From, FinePos To
     /// <summary>
     /// The walker's logic cell (a settler's <c>SettlerMovement +0x128</c>, which the original's render movement reads for
     /// the fog of war, <c>CharacterMovement::Update</c> S 006c57b0, and for the entrance test, <c>UpdateInsideBuildingFlag</c>
-    /// S 006c7590); <see cref="MapPos.None"/> where the source gives none.
+    /// S 006c7590; a ship's likewise, <c>Ship::UpdateEnabledFlag</c> S 006a4e60); <see cref="MapPos.None"/> where the source
+    /// gives none.
     /// </summary>
     public MapPos Cell { get; init; } = MapPos.None;
 

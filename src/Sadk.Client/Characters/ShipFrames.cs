@@ -47,7 +47,7 @@ public sealed class ShipFrames : IShipFrameTarget
     /// </summary>
     public static float Lift(float phase) => (MathF.Sin(phase) + 1) * 0.06f;
 
-    sealed class Look
+    internal sealed class Look
     {
         public required ArrayMesh Mesh;
         public required int Stages;
@@ -75,10 +75,7 @@ public sealed class ShipFrames : IShipFrameTarget
 
     readonly CharacterLibrary library;
     readonly Node3D parent;
-    readonly Dictionary<string, Look?> looks = new(StringComparer.Ordinal);
     readonly Dictionary<long, MeshInstance3D> frames = new();
-    Shader? shader;
-    bool shaderTried;
 
     /// <summary>
     /// Frames drawn from <paramref name="library"/>'s <c>ships.xml</c>, as children of <paramref name="parent"/>.
@@ -97,7 +94,7 @@ public sealed class ShipFrames : IShipFrameTarget
     public int Add(long id, string type, CharacterPose pose, float phase)
     {
         Remove(id);
-        if (LookOf(type) is not { } look) return 0;
+        if (LookOf(library, type) is not { } look) return 0;
         float s = look.Scale;
         var node = new MeshInstance3D
         {
@@ -134,30 +131,28 @@ public sealed class ShipFrames : IShipFrameTarget
         foreach (var id in frames.Keys.ToList()) Remove(id);
     }
 
-    Look? LookOf(string tribe)
+    /// <summary>
+    /// The frame of a tribe's ship, made the first time and kept by the library; null (reported once) when it has none.
+    /// </summary>
+    internal static Look? LookOf(CharacterLibrary library, string tribe)
     {
-        if (looks.TryGetValue(tribe, out var known)) return known;
+        if (library.ShipFrameLooks.TryGetValue(tribe, out var known)) return known;
         Look? look = null;
         if (library.Settings.Ships.Find(s => s.Tribe == tribe) is not { } gfx) library.Report($"ship {tribe}: no <Ship tribe> in ships.xml: no frame");
         else if (gfx.Frame is null) library.Report($"ship {tribe}: no frame in ships.xml: none drawn");
-        else if (library.LoadModel(gfx.Frame) is { } model && Build(tribe, gfx.Frame, model.Data, gfx.Scale) is { } built) look = built;
-        looks[tribe] = look;
+        else if (library.LoadModel(gfx.Frame) is { } model && Build(library, tribe, gfx.Frame, model.Data, gfx.Scale) is { } built) look = built;
+        library.ShipFrameLooks[tribe] = look;
         return look;
     }
 
-    Look? Build(string tribe, string file, SadkModel model, float scale)
+    static Look? Build(CharacterLibrary library, string tribe, string file, SadkModel model, float scale)
     {
         var meshes = model.Meshes;
         if (meshes.Count == 0) { library.Report($"ship {tribe}: frame {file} has no mesh"); return null; }
         // frameTexture: the first texture entry of subset 0, which carries the file's mesh 0's material (S 00698cb0)
         var path = meshes[0].Primitives.FirstOrDefault(p => p.Material is not null)?.Material?.Textures.FirstOrDefault()?.Path;
         if (path is null || library.Context.Texture(path) is not { } tex) { library.Report($"ship {tribe}: frame {file}: texture of subset 0 missing: no frame"); return null; }
-        if (shader is null && !shaderTried)
-        {
-            shaderTried = true;
-            shader = library.LoadShaderFile("shaders/characters/ship_frame.gdshader");
-        }
-        if (shader is null) return null;
+        if (library.LoadShaderFile("shaders/characters/ship_frame.gdshader") is not { } shader) return null;
 
         var order = ShipConstruction.SubsetOrder(meshes.Select(m => m.Name).ToList());
         var pos = new List<Vector3>();

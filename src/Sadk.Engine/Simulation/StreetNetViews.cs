@@ -43,12 +43,18 @@ public sealed record StreetAdded(EntityId Id, int Owner, MapPos Cell, FinePos Fi
     : EntityAdded(Id, EntityKind.Street, null, Owner, Cell, FinePos, Reason);
 
 /// <summary>
-/// A land street became an upgraded street (type 1) at the end of a measuring period (<c>NNet::Street::Update</c>
-/// S 00668e10, callback slot +0x44): the original's scene draws it with texture set 1 from then on and promotes the crossings
-/// at both ends (world-objects-rendering.md §3.6).
+/// A street changed type at the end of a measuring period (<c>NNet::Street::Update</c> S 00668e10, callback slot +0x44).
+/// The original upgrades a land street to type 1 and promotes the crossings at both ends (world-objects-rendering.md §3.6).
 /// </summary>
 [ModApi]
-public sealed record StreetUpgraded(EntityId Street, int Owner) : SimEvent;
+public sealed record StreetUpgraded(EntityId Street, int Owner) : SimEvent
+{
+    /// <summary>
+    /// The street's type after the upgrade. Defaults to the original's upgraded land street.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public StreetType StreetType { get; init; } = StreetType.Upgraded;
+}
 
 /// <summary>
 /// A player's street planner changed (presentation only, new in the remake; streets-transport.md §3.2, game-commands.md §2.6):

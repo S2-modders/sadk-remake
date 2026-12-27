@@ -283,7 +283,9 @@ public sealed partial class MatchView
                 {
                     quitAt = double.PositiveInfinity;
                     GD.Print("alloc-bench: the game ends");
+#pragma warning disable SADK1007, SADK1008 // once, at the end of the run
                     c.Intents.Emit(EngineIds.Quit, ("code", 0));
+#pragma warning restore SADK1007, SADK1008
                 }
                 return;
             }

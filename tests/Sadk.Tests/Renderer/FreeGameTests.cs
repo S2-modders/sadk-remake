@@ -1,4 +1,5 @@
 using Core.Game.Rendering.FreeGame;
+using Core.Game.Victory;
 using Sadk.Engine.Content;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Simulation;
@@ -148,6 +149,69 @@ public sealed class FreeGameTests
         Assert.False(setup.CanStart);
         setup.CycleTeam(1);
         Assert.True(setup.CanStart);
+    }
+
+    [Fact]
+    public void AVictoryConditionSaysHowManySidesItsMatchNeeds()
+    {
+        if (!MatchKit.Available) return;
+        var catalog = MatchKit.Catalog(new SimulationSource("sidesmod", Array.Empty<System.Reflection.Assembly>(),
+            new[] { typeof(AloneVictory), typeof(ThreeSidesVictory), typeof(OldVictory), typeof(StricterEndless) }));
+        int Of(int win, string? chosen = null) => VictoryConditionNames.MinimumSides(catalog, new VictoryConditionQuery(win, chosen));
+        // the original's: every condition but the endless one wants more than one side (S 005e77c0)
+        var original = MatchKit.Catalog();
+        for (int win = 0; win < 4; win++)
+            Assert.Equal(FreeGameSetup.OriginalMinimumSides(win, null), VictoryConditionNames.MinimumSides(original, new VictoryConditionQuery(win)));
+        // a mod's own answer, the original's for a condition that gives none, and a layer over a base condition
+        Assert.Equal((1, 3, 2, 2, 2), (Of(0, "sides.alone"), Of(0, "sides.three"), Of(0, "sides.old"), Of(1), Of(0)));
+
+        // the start button asks it: two rows on one team, then on two
+        var map = MatchKit.Map("MP_2P_steinfjord");
+        var setup = new FreeGameSetup(MatchKit.Registry) { MinimumSides = Of };
+        setup.SetMap(map.Ref.Path, map.Map);
+        setup.SetType(1, 1);
+        while (setup.Slot(1).Team != setup.Slot(0).Team) setup.CycleTeam(1);
+        foreach (var (name, one) in new[] { ("sides.alone", true), ("sides.three", false), ("sides.old", false) })
+        {
+            setup.Victory = name;
+            Assert.Equal(one, setup.CanStart);
+        }
+        setup.CycleTeam(1);
+        setup.Victory = "sides.old";
+        Assert.True(setup.CanStart);
+        setup.Victory = "sides.three";
+        Assert.False(setup.CanStart);
+    }
+
+    [SlotImplementation("sides.alone")]
+    public sealed class AloneVictory : VictoryCondition
+    {
+        public override int MinimumSides => 1;
+    }
+
+    [SlotImplementation("sides.three")]
+    public sealed class ThreeSidesVictory : VictoryCondition
+    {
+        public override int MinimumSides => 3;
+    }
+
+    // a condition written on the interface before it had the member
+    [SlotImplementation("sides.old")]
+    public sealed class OldVictory : IVictoryCondition
+    {
+        public void Begin(in VictoryContext c) { }
+        public bool IsEliminated(in VictoryContext c, int player) => false;
+        public void UpdateProgress(in VictoryContext c, int player) { }
+        public bool IsReached(in VictoryContext c, int player) => false;
+        public (int Current, int Goal) Progress(in VictoryContext c, int player) => (0, 0);
+        public bool ShowsProgress(in VictoryContext c) => false;
+        public void UpdateLocalQuest(in VictoryContext c, int local) { }
+    }
+
+    [SlotImplementation(VictoryConditionNames.Endless)]
+    public sealed class StricterEndless(IVictoryCondition below) : VictoryCondition(below)
+    {
+        public override int MinimumSides => base.MinimumSides + 2;
     }
 
     [Fact]

@@ -39,6 +39,39 @@ public static class WaterMesher
     public const float BorderReach = 200;
 
     /// <summary>
+    /// Into how many parts the drawn mesh splits a block's quad along each side: the flat surface needs none, but the water's shader
+    /// works the ground below out at the vertices (<c>shaders/water/below.gdshaderinc</c>); eight make them half a cell apart.
+    /// </summary>
+    public const int Split = 8;
+
+    /// <summary>
+    /// The vertices and triangle indices of the drawn water: every rectangle in <see cref="Split"/> × <see cref="Split"/> parts at the
+    /// height <paramref name="y"/>. Two rectangles that share a side split it alike, so no gap opens between them.
+    /// </summary>
+    public static (Vector3[] Vertices, int[] Indices) Surface(IReadOnlyList<WaterRect> rects, float y)
+    {
+        const int side = Split + 1;
+        var vertices = new Vector3[rects.Count * side * side];
+        var indices = new int[rects.Count * Split * Split * 6];
+        int v = 0, k = 0;
+        foreach (var r in rects)
+        {
+            int first = v;
+            for (int j = 0; j < side; j++)
+                for (int i = 0; i < side; i++)
+                    vertices[v++] = new(i == Split ? r.X1 : r.X0 + (r.X1 - r.X0) * i / Split, y, j == Split ? r.Z0 : r.Z1 + (r.Z0 - r.Z1) * j / Split);
+            for (int j = 0; j < Split; j++)
+                for (int i = 0; i < Split; i++)
+                {
+                    int a = first + j * side + i;
+                    indices[k++] = a; indices[k++] = a + 1; indices[k++] = a + side + 1;
+                    indices[k++] = a; indices[k++] = a + side + 1; indices[k++] = a + side;
+                }
+        }
+        return (vertices, indices);
+    }
+
+    /// <summary>
     /// The water quads by region (region = by / regionBlocks * regionsX + bx / regionBlocks over the 4 × 4 cell blocks).
     /// Quads meet edge to edge, so no water is blended twice.
     /// </summary>

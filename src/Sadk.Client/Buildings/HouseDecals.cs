@@ -9,8 +9,8 @@ namespace Core.Game.Rendering.Buildings;
 
 /// <summary>
 /// The scene side of the ground decals the original's <c>HouseDecalRenderer</c> draws (sadk-resurrected
-/// docs/sim/rendering.md §3.9 "Ground decal"): reading a decal mesh from its model file, splitting it into triangles small
-/// enough to lie on the terrain (<see cref="Subdivide"/>), the box it is culled by (<see cref="Bounds"/>), and the ground it
+/// docs/sim/rendering.md §3.9 "Ground decal"): reading a decal mesh from its model file, splitting it along the terrain's
+/// triangles so that it lies on them (<see cref="Split"/>), the box it is culled by (<see cref="Bounds"/>), and the ground it
 /// claims. Shared by the buildings' decals and the decal sets of other owners (<see cref="HouseDecalSet{TKey}"/>).
 /// </summary>
 public static class DecalMeshes
@@ -59,75 +59,104 @@ public static class DecalMeshes
     }
 
     /// <summary>
-    /// A decal mesh split until no triangle edge is longer than <paramref name="maxEdge"/> in model-space x, z (the mesh is
-    /// laid on the ground, its own heights do not count): every vertex is then put on the drawn terrain by the vertex shader
-    /// (<c>shaders/buildings/decal.gdshader</c>), and between its vertices a triangle leaves the terrain's only by what the
-    /// ground bends over <paramref name="maxEdge"/>. An edge is split at its middle whenever it is too long, whichever
-    /// triangle it belongs to, so two triangles sharing an edge split it alike and the mesh stays closed; texture
-    /// coordinates and normals are the ends' means. Three entries per triangle in and out.
+    /// A decal mesh split along the terrain's triangles (the mesh is laid on the ground, its own heights do not count): every
+    /// triangle is cut wherever it crosses a line of the lattice the terrain's finest drawn level lies on, so no
+    /// piece reaches over an edge of the ground. The vertex shader then puts the vertices on the drawn terrain
+    /// (<c>shaders/buildings/decal.gdshader</c>), and between them a piece lies in the terrain's own triangle, however sharp
+    /// the ground bends at its edges. Two triangles sharing an edge cut it at the same points, so the mesh stays closed;
+    /// texture coordinates and normals are taken along the edges. Three entries per triangle in and out, in model space.
     /// </summary>
-    public static (Vector3[] Positions, Vector2[] Uvs, Vector3[] Normals) Subdivide(IReadOnlyList<Vector3> positions,
-        IReadOnlyList<Vector2> uvs, IReadOnlyList<Vector3> normals, float maxEdge)
+    /// <param name="positions">the corners in model space, three per triangle</param>
+    /// <param name="uvs">their texture coordinates</param>
+    /// <param name="normals">their normals</param>
+    /// <param name="lattice">how the mesh lies on the lattice</param>
+    public static (Vector3[] Positions, Vector2[] Uvs, Vector3[] Normals) Split(IReadOnlyList<Vector3> positions,
+        IReadOnlyList<Vector2> uvs, IReadOnlyList<Vector3> normals, DecalLattice lattice)
     {
-        if (!(maxEdge > 0)) throw new ArgumentOutOfRangeException(nameof(maxEdge), "the longest edge must be above 0");
-        var pos = new List<Vector3>(positions.Count * 4);
-        var uv = new List<Vector2>(positions.Count * 4);
-        var nrm = new List<Vector3>(positions.Count * 4);
-        var work = new Stack<(Corner A, Corner B, Corner C)>();
-        for (int i = positions.Count - 3; i >= 0; i -= 3)
-            work.Push((new Corner(positions[i], uvs[i], normals[i]), new Corner(positions[i + 1], uvs[i + 1], normals[i + 1]),
-                new Corner(positions[i + 2], uvs[i + 2], normals[i + 2])));
-        float limit = maxEdge * maxEdge;
-        while (work.Count > 0)
+        var pos = new List<Vector3>(positions.Count * 16);
+        var uv = new List<Vector2>(positions.Count * 16);
+        var nrm = new List<Vector3>(positions.Count * 16);
+        // the pieces of one triangle, cut by one direction of the lattice's lines after the other
+        List<List<Corner>> pieces = new(), next = new();
+        for (int i = 0; i + 2 < positions.Count; i += 3)
         {
-            var (a, b, c) = work.Pop();
-            bool ab = Long(a, b, limit), bc = Long(b, c, limit), ca = Long(c, a, limit);
-            int marked = (ab ? 1 : 0) + (bc ? 1 : 0) + (ca ? 1 : 0);
-            if (marked == 0)
+            pieces.Clear();
+            pieces.Add(new List<Corner> { CornerOf(i), CornerOf(i + 1), CornerOf(i + 2) });
+            for (int direction = 0; direction < 3; direction++)
             {
-                pos.Add(a.Position); pos.Add(b.Position); pos.Add(c.Position);
-                uv.Add(a.Uv); uv.Add(b.Uv); uv.Add(c.Uv);
-                nrm.Add(a.Normal); nrm.Add(b.Normal); nrm.Add(c.Normal);
-                continue;
+                next.Clear();
+                foreach (var piece in pieces) Cut(piece, direction, next);
+                (pieces, next) = (next, pieces);
             }
-            // turned so that the edges split are A-B alone, A-B and B-C, or all three
-            if (marked == 1 && !ab) (a, b, c) = bc ? (b, c, a) : (c, a, b);
-            else if (marked == 2 && !bc) (a, b, c) = (c, a, b);
-            else if (marked == 2 && !ab) (a, b, c) = (b, c, a);
-            var mab = Corner.Middle(a, b);
-            if (marked == 1)
-            {
-                work.Push((a, mab, c));
-                work.Push((mab, b, c));
-                continue;
-            }
-            var mbc = Corner.Middle(b, c);
-            work.Push((mab, b, mbc));
-            if (marked == 2)
-            {
-                work.Push((a, mab, mbc));
-                work.Push((a, mbc, c));
-                continue;
-            }
-            var mca = Corner.Middle(c, a);
-            work.Push((a, mab, mca));
-            work.Push((mca, mbc, c));
-            work.Push((mab, mbc, mca));
+            foreach (var piece in pieces)
+                for (int k = 2; k < piece.Count; k++)
+                {
+                    Add(piece[0]);
+                    Add(piece[k - 1]);
+                    Add(piece[k]);
+                }
         }
         return (pos.ToArray(), uv.ToArray(), nrm.ToArray());
+
+        Corner CornerOf(int i)
+        {
+            var (u, v) = lattice.At(positions[i]);
+            return new Corner(positions[i], uvs[i], normals[i], u, v);
+        }
+
+        void Add(Corner c)
+        {
+            pos.Add(c.Position);
+            uv.Add(c.Uv);
+            nrm.Add(c.Normal);
+        }
     }
 
-    readonly record struct Corner(Vector3 Position, Vector2 Uv, Vector3 Normal)
+    // a convex piece cut by every line of one direction it crosses, from the lowest up: what lies below a line is done, what
+    // lies above goes on to the next
+    static void Cut(List<Corner> piece, int direction, List<List<Corner>> into)
     {
-        // the same point from either end, so both triangles of an edge get one vertex
-        public static Corner Middle(Corner p, Corner q) =>
-            new((p.Position + q.Position) * 0.5f, (p.Uv + q.Uv) * 0.5f, (p.Normal + q.Normal) * 0.5f);
+        double low = double.MaxValue, high = double.MinValue;
+        foreach (var c in piece)
+        {
+            low = Math.Min(low, c.Along(direction));
+            high = Math.Max(high, c.Along(direction));
+        }
+        for (double line = Math.Floor(low + OnLine) + 1; line < high - OnLine; line++)
+        {
+            List<Corner> below = new(piece.Count + 1), above = new(piece.Count + 1);
+            for (int i = 0; i < piece.Count; i++)
+            {
+                var p = piece[i];
+                var q = piece[(i + 1) % piece.Count];
+                double dp = p.Along(direction) - line, dq = q.Along(direction) - line;
+                if (dp <= OnLine) below.Add(p);
+                if (dp >= -OnLine) above.Add(p);
+                if ((dp < -OnLine && dq > OnLine) || (dp > OnLine && dq < -OnLine))
+                {
+                    // worked out from the end below the line, so both triangles of an edge get one vertex
+                    var m = dp < 0 ? Corner.Between(p, q, -dp / (dq - dp)) : Corner.Between(q, p, -dq / (dp - dq));
+                    below.Add(m);
+                    above.Add(m);
+                }
+            }
+            if (below.Count >= 3) into.Add(below);
+            piece = above;
+        }
+        if (piece.Count >= 3) into.Add(piece);
     }
 
-    static bool Long(Corner p, Corner q, float limit)
+    // how near a line a corner counts as on it, in lattice spacings: no slivers where a mesh edge runs past a lattice point
+    const double OnLine = 1e-3;
+
+    // U and V: the corner on the lattice in spacings (DecalLattice.At); the lattice's lines are where U, V or U + V is whole
+    readonly record struct Corner(Vector3 Position, Vector2 Uv, Vector3 Normal, double U, double V)
     {
-        float dx = p.Position.X - q.Position.X, dz = p.Position.Z - q.Position.Z;
-        return dx * dx + dz * dz > limit;
+        public double Along(int direction) => direction switch { 0 => U, 1 => V, _ => U + V };
+
+        public static Corner Between(Corner p, Corner q, double t) =>
+            new(p.Position.Lerp(q.Position, (float)t), p.Uv.Lerp(q.Uv, (float)t), p.Normal.Lerp(q.Normal, (float)t),
+                p.U + (q.U - p.U) * t, p.V + (q.V - p.V) * t);
     }
 
     /// <summary>
@@ -170,13 +199,6 @@ public static class DecalMeshes
     public const float BoxMargin = 1.5f;
 
     /// <summary>
-    /// The longest edge of a laid decal's triangles in fine vertex steps (<see cref="MapGeometry.StepX"/>): half a step, so
-    /// every fine triangle of the terrain holds some of the decal's vertices and the decal bends where the ground does
-    /// (the remake's own; a building's plot of 9 by 9 units comes to about a thousand triangles).
-    /// </summary>
-    public const float EdgeSteps = 0.5f;
-
-    /// <summary>
     /// Claims the ground under a decal as ground the refined terrain keeps (<see cref="KeptGround"/>): the box of its mesh
     /// placed by the owner's world matrix.
     /// </summary>
@@ -216,6 +238,55 @@ public static class DecalMeshes
 }
 
 /// <summary>
+/// How a decal mesh lies on the lattice of the terrain's finest drawn level (renderer.md §13.1 "Ground decal"): its
+/// model-space x, z in the lattice's skewed coordinates, whole at the level's vertices, without the whole steps from the map's
+/// corner. The levels nest, so the edges of every coarser level lie on the lattice's lines too. Two owners whose decals lie
+/// alike have equal values (turn and scale to 1/10,000, place to 1/1,000 of a grid step) and share one split mesh: every
+/// building of a type, since a cell's middle is a grid vertex.
+/// </summary>
+public readonly record struct DecalLattice
+{
+    const float TurnParts = 10000, PlaceParts = 1000;
+
+    // the level's resolution (how often it splits a cell triangle's edge of four grid steps); u and v of model x and z in
+    // 1/TurnParts grid steps, and of the model's origin in 1/PlaceParts
+    readonly int resolution, xu, xv, zu, zv, u, v;
+
+    /// <summary>
+    /// The lattice under a decal placed by <paramref name="toWorld"/> (a turn about the vertical and scales), of the finest
+    /// level the terrain draws (<see cref="MapGeometry.Lod"/>; the fine grid while no terrain is shown).
+    /// </summary>
+    public DecalLattice(MapGeometry g, Transform3D toWorld)
+    {
+        resolution = g.Lod?.Resolutions[0] ?? TerrainLayer.FineResolution;
+        // the grid's row grows against Godot's z; an odd row lies half a step along x (TerrainSurface.GridPoint)
+        (float U, float V) Skewed(float x, float z)
+        {
+            float row = -z / g.StepZ;
+            return (x / g.StepX - 0.5f * row, row);
+        }
+        var x = Skewed(toWorld.Basis.X.X, toWorld.Basis.X.Z);
+        var z = Skewed(toWorld.Basis.Z.X, toWorld.Basis.Z.Z);
+        var o = Skewed(toWorld.Origin.X - g.OriginX, toWorld.Origin.Z + g.OriginZ);
+        (xu, xv, zu, zv) = (Parts(x.U), Parts(x.V), Parts(z.U), Parts(z.V));
+        (u, v) = (Place(o.U), Place(o.V));
+
+        static int Parts(float f) => (int)MathF.Round(f * TurnParts);
+        static int Place(float f) => (int)(MathF.Round((f - MathF.Floor(f)) * PlaceParts) % PlaceParts);
+    }
+
+    /// <summary>
+    /// A model-space point on the lattice, in the level's own steps: its lines run where U, V or U + V is whole.
+    /// </summary>
+    public (double U, double V) At(Vector3 p)
+    {
+        double steps = resolution / 4.0;
+        return (steps * ((double)u / PlaceParts + ((double)xu * p.X + (double)zu * p.Z) / TurnParts),
+            steps * ((double)v / PlaceParts + ((double)xv * p.X + (double)zv * p.Z) / TurnParts));
+    }
+}
+
+/// <summary>
 /// A ground decal's mesh: the <c>GROUND</c> triangles of a model file in model space (positions, texture coordinates and
 /// normals, three per triangle) and its texture, whose alpha also says how much of the ground the plot covers
 /// (<see cref="PlotCover"/>).
@@ -233,8 +304,9 @@ public sealed record HouseDecalMesh(Vector3[] Positions, Vector2[] Uvs, Vector3[
 /// places' (<see cref="Objects.ObjectLayer"/>; <c>Harborplace</c> S 006db7a0).
 /// <para>
 /// The remake draws a decal as its own mesh (renderer.md §13.1 "Ground decal"; the maintainer's go 2026-12-19): the
-/// <c>GROUND</c> triangles with their texture, split once per mesh into triangles of at most
-/// <see cref="DecalMeshes.EdgeSteps"/> fine vertex steps (<see cref="DecalMeshes.Subdivide"/>), one mesh instance per owner;
+/// <c>GROUND</c> triangles with their texture, split along the terrain's triangles
+/// (<see cref="DecalMeshes.Split"/>) once for all owners that lie on the grid alike (<see cref="DecalLattice"/>), one mesh
+/// instance per owner;
 /// the decal shader (<c>visuals/buildings.xml &lt;Shaders decal&gt;</c>) puts every vertex on the level of detail the terrain
 /// draws under it, read from the terrain's heights on the graphics processor, so the plot lies on the drawn ground in every
 /// view and the water mirror and follows a height change with nothing laid again (<see cref="Relay"/> moves only the box it is
@@ -265,11 +337,13 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
     readonly Node3D root;
     readonly Action<string> report;
     readonly Dictionary<string, HouseDecalMesh?> meshes = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<HouseDecalMesh, Laid?> laid = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<(HouseDecalMesh Mesh, DecalLattice Lattice), Laid?> laid = new();
     // GROUND meshes share their texture (on MP_6P_ship_ahoi the Bavarian buildings' and the harbour place's are one
     // 1024 x 1024 texture), so they share one material and Godot draws the owners of one mesh in one call
     readonly Dictionary<Texture2D, ShaderMaterial> materials = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<TKey, Entry> entries = new();
+    // the terrain's levels the meshes were split for
+    TerrainLodChain? lod;
     Shader? shader;
     bool shaderLoaded;
     int triangles;
@@ -284,6 +358,7 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
         this.map = map;
         this.root = root;
         this.report = report;
+        lod = map.Geometry.Lod;
     }
 
     /// <summary>
@@ -376,6 +451,19 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
     }
 
     /// <summary>
+    /// The decals follow the terrain's levels: with another terrain detail (<see cref="MapGeometry.Lod"/>) every mesh is split
+    /// again along the triangles drawn now. The owner of the set calls it once a frame.
+    /// </summary>
+    public void Follow()
+    {
+        if (map.Geometry.Lod == lod) return;
+        lod = map.Geometry.Lod;
+        laid.Clear();
+        triangles = 0;
+        foreach (var (key, e) in entries) Place(key, e);
+    }
+
+    /// <summary>
     /// <c>RemoveDecal</c> S 006b3e00 (<c>Harborplace::dtor</c> S 006db700): the owner's decal goes.
     /// </summary>
     public bool Remove(TKey key)
@@ -407,7 +495,7 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
     {
         DecalMeshes.Claim(map, (this, key), e.Mesh.Positions, e.ToWorld);
         ClaimStreets(key, e);
-        if (LaidOf(e.Mesh, e.Name) is not { } mesh)
+        if (LaidOf(e.Mesh, e.Name, e.ToWorld) is not { } mesh)
         {
             Free(e);
             return;
@@ -418,30 +506,43 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
             if (!GodotObject.IsInstanceValid(parent)) return;
             node = new MeshInstance3D
             {
-                Name = "Decal", TopLevel = true, Layers = DecalMeshes.Layers, Mesh = mesh.Mesh,
+                Name = "Decal", TopLevel = true, Layers = DecalMeshes.Layers,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
             parent.AddChild(node);
             e.Node = node;
         }
+        if (node.Mesh != mesh.Mesh) node.Mesh = mesh.Mesh;
         node.CustomAabb = DecalMeshes.Bounds(map.Geometry, mesh.Box, e.ToWorld);
         node.GlobalTransform = e.ToWorld;
     }
 
     /// <summary>
     /// Splits a decal mesh for drawing before an owner places it (the match's load, <see cref="BuildingLayer.Prepare"/>), so
-    /// the first building of a type mid-match does not make it then. <paramref name="name"/> names the mesh in reports.
+    /// the first building of a type mid-match does not make it then. <paramref name="name"/> names the mesh in reports;
+    /// <paramref name="toWorld"/> is the matrix of an owner anywhere on the map that lies on the grid as the later ones will.
     /// </summary>
-    public void Prepare(HouseDecalMesh mesh, string name) => LaidOf(mesh, name);
+    public void Prepare(HouseDecalMesh mesh, string name, Transform3D toWorld) => LaidOf(mesh, name, toWorld);
 
-    // a decal mesh split and with its material, made the first time; null when it cannot be drawn
-    Laid? LaidOf(HouseDecalMesh mesh, string name)
+    /// <summary>
+    /// The decals split so far handed to the renderer's warm-up (their one shader is drawn once ahead of the first plot).
+    /// </summary>
+    public void Warm(PipelineWarmup warmup)
     {
-        if (laid.TryGetValue(mesh, out var l)) return l;
-        return laid[mesh] = Lay(mesh, name);
+        foreach (var l in laid.Values)
+            if (l is not null) warmup.Add(l.Mesh, DecalMeshes.Layers, batched: false);
     }
 
-    Laid? Lay(HouseDecalMesh mesh, string name)
+    // a decal mesh split as it lies on the ground's lattice and with its material, made the first time; null when it cannot
+    // be drawn
+    Laid? LaidOf(HouseDecalMesh mesh, string name, Transform3D toWorld)
+    {
+        var key = (mesh, new DecalLattice(map.Geometry, toWorld));
+        if (laid.TryGetValue(key, out var l)) return l;
+        return laid[key] = Lay(mesh, name, key.Item2);
+    }
+
+    Laid? Lay(HouseDecalMesh mesh, string name, DecalLattice lattice)
     {
         if (mesh.Positions.Length < 3) return null;
         if (MaterialOf(mesh.Texture) is not { } material)
@@ -449,8 +550,7 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
             Report($"{name}: no ground decal shader (visuals/buildings.xml <Shaders decal>): no ground decal");
             return null;
         }
-        var (positions, uvs, normals) = DecalMeshes.Subdivide(mesh.Positions, mesh.Uvs, mesh.Normals,
-            DecalMeshes.EdgeSteps * map.Geometry.StepX);
+        var (positions, uvs, normals) = DecalMeshes.Split(mesh.Positions, mesh.Uvs, mesh.Normals, lattice);
         // drawn indexed: the corners the split triangles share are one vertex, so the vertex shader places each once
         var index = new Dictionary<(Vector3, Vector2, Vector3), int>(positions.Length / 4);
         var vertices = new List<Vector3>(positions.Length / 4);

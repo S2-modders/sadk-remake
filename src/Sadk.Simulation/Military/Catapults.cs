@@ -145,13 +145,14 @@ public sealed class Catapults : MilitaryPart
     }
 
     /// <summary>
-    /// <c>Catapult::CommitPendingDirection</c> (<c>RotateCatapult::Update</c> S 0077e950, the rotation run out): the pending
-    /// direction becomes the direction.
+    /// <c>Catapult::CommitPendingDirection</c> S 005675d0 (<c>RotateCatapult::Update</c> S 0077e950, the rotation run out): the
+    /// pending direction becomes the direction, and none is pending (<see cref="CatapultState.NoDirection"/>).
     /// </summary>
     public void CommitCatapultDirection(Building catapult)
     {
         var c = catapult.Military.Catapult;
         c.Direction = c.PendingDirection;
+        c.PendingDirection = CatapultState.NoDirection;
         CatapultChanged(catapult);
     }
 
@@ -231,6 +232,16 @@ public sealed class Catapults : MilitaryPart
     {
         var catapult = BuildingById(p.Source.Building);
         Military.Catapult.OnHit(new CatapultContext(Military, catapult, p.Source.Player), b, p);
+    }
+
+    /// <summary>
+    /// Announces every catapult's directions and aim after a load, as the presentation reads them from the logic catapult when it
+    /// makes the building (<c>CatapultBuilding::ctor</c> S 006d65c0).
+    /// </summary>
+    public void AnnounceAll()
+    {
+        foreach (var b in Village.Buildings)
+            if (b.Definition.Military.Catapult) CatapultChanged(b);
     }
 
     void CatapultChanged(Building catapult)

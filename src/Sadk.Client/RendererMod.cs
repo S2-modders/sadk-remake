@@ -68,6 +68,10 @@ public sealed class RendererMod : IClientMod
         Camera.CameraModes.Register(to);
         // the map scripts' requests to the interface by function (menu.*)
         ScriptUiHandlers.Register(to);
+        // the kinds of objects a click selects, in the order of Cursor::SelectAtCursor S 00788370
+        Selection.SelectableKinds.Register(to);
+        // the info overlays' kinds, the original's three
+        InfoMaps.InfoOverlayKinds.Register(to);
         // the world hover tooltip's sources in the original's order (UpdateWorldHoverTooltip S 005ef740)
         Selection.HoverTips.Register(to);
         // the presentation of the placement classes: tabs, icons, lifts, dust (the original's tests of the size mask's bits)
@@ -131,6 +135,8 @@ public sealed class RendererMod : IClientMod
         to.Register(MapLayers.Registry, MapLayers.Characters, () => new Characters.CharacterLayer(), 600);
         // the goods after the characters: carried goods read this frame's bones (renderer.md §14)
         to.Register(MapLayers.Registry, MapLayers.Items, () => new Goods.ItemLayer(), 650, after: MapLayers.Characters);
+        // the projectiles after the buildings and characters: they leave from this frame's bones (renderer.md §16.3)
+        to.Register(MapLayers.Registry, MapLayers.Projectiles, () => new Projectiles.ProjectileLayer(), 660, after: MapLayers.Characters);
         to.Register(MapLayers.Registry, MapLayers.BuildOverlay, () => new BuildMode.BuildOverlayLayer(), 700);
     }
 

@@ -409,7 +409,7 @@ public sealed class BuildingVisuals
         var work = ruin ? null : Clips(name, skeleton, d.Clips.Values.Where(c => !c.Door));
         // the two slots play at once; where both move a bone, the later player's pose wins (the original averages them)
         var shared = MovedBones(door).Intersect(MovedBones(work)).ToList();
-        if (shared.Count > 0) Report($"{name}: the door and work clips both move {string.Join(", ", shared)}");
+        if (shared.Count > 0) Note($"{name}: the door and work clips both move {string.Join(", ", shared)}");
         return new BuildingVisual
         {
             Descriptor = d, Skeleton = skeleton, Parts = parts, Frame = frame, StageCount = stages,
@@ -780,6 +780,14 @@ public sealed class BuildingVisuals
 
     void Report(string line)
     {
-        if (reported.Add(line)) Log.Add(line);
+        if (Note(line)) rc.LogProblems(line);
+    }
+
+    // for the debug panel alone: a fact of the shipped data, which nobody can mend; false: known already
+    bool Note(string line)
+    {
+        if (!reported.Add(line)) return false;
+        Log.Add(line);
+        return true;
     }
 }

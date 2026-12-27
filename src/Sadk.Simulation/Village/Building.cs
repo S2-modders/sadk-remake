@@ -233,9 +233,18 @@ public sealed partial class Building : MapEntity, IBuildingView
 
     /// <summary>
     /// <c>NVillage::Military::GetTerritoryRange</c> S 0055fca0: 0 when the type's range is not above 0, else the range plus the
-    /// owner's sacrifice modifier 14 (<c>Effect_ExpandTerritory</c>).
+    /// owner's sacrifice modifier 14 (<c>Effect_ExpandTerritory</c>); with another answer of a mod's
+    /// <c>village.territoryRange</c> (<see cref="ITerritoryRangeRule"/>) the one it gave last.
     /// </summary>
-    public int TerritoryRange => Definition.Military.TerritoryRange <= 0 ? 0 : Definition.Military.TerritoryRange + TerritoryBonus;
+    public int TerritoryRange => RuledTerritoryRange
+        ?? (Definition.Military.TerritoryRange <= 0 ? 0 : Definition.Military.TerritoryRange + TerritoryBonus);
+
+    /// <summary>
+    /// The range in force when a mod's <c>village.territoryRange</c> answered another one than the base game's
+    /// (<see cref="VillageSystem.TakeTerritoryRange"/>), saved with the building; null for the base game's, which follows from the
+    /// type and the bonus.
+    /// </summary>
+    internal int? RuledTerritoryRange { get; set; }
 
     /// <summary>
     /// The owner's sacrifice modifier 14 (<see cref="IVillageSacrifices.TerritoryBonus"/>), set at placement and by the sacrifices

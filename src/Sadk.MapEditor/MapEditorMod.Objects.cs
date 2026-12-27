@@ -41,7 +41,7 @@ public sealed partial class MapEditorMod
         to.Register(MapEditorParts.Modes, new EditorModeType(FillMode.Id, "!core.mapeditor.mode.fill", 700, c => new FillMode(c))
         {
             Key = Key.F, Icon = "mapeditor/icons/fill.svg",
-            Keep = c => c.Memory.Keep("fill.checktexture", () => FillMode.CheckTexture, v => FillMode.CheckTexture = v),
+            Keep = c => c.Memory.Keep("fill.checktexture", () => c.Choices.FillTexture, v => c.Choices.FillTexture = v),
         });
         to.Register(MapEditorParts.Modes, new EditorModeType(SelectMode.Id, "!core.mapeditor.mode.select", 800, c => new SelectMode(c))
         {

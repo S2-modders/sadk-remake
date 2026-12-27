@@ -146,6 +146,11 @@ public sealed class CharacterLibrary
     readonly Dictionary<string, CharacterSkeleton?> skeletons = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, CharacterLook?> looks = new(StringComparer.Ordinal);
     readonly Dictionary<string, Shader?> shaders = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The frames of the ships on the slipway by their tribe (<see cref="ShipFrames.LookOf"/>).
+    /// </summary>
+    internal Dictionary<string, ShipFrames.Look?> ShipFrameLooks { get; } = new(StringComparer.Ordinal);
     readonly HashSet<string> reported = new(StringComparer.Ordinal);
     readonly ShaderMap shaderMap;
     SettlerColours? colours;
@@ -287,7 +292,10 @@ public sealed class CharacterLibrary
                 foreach (var file in clipFiles)
                 {
                     if (LoadModel(file) is not { } anim) continue;
+                    int lines = baked.Log.Count;
                     baked.Add(file, anim.Data.Animations);
+                    if (Context.Find(file, AssetKinds.Model)?.Layer.Name != "install") continue;
+                    foreach (var l in baked.Log.Skip(lines)) Note($"{reference}: {l}");
                 }
                 foreach (var l in baked.Log) Report($"{reference}: {l}");
                 var data = baked.TextureData();
@@ -387,6 +395,28 @@ public sealed class CharacterLibrary
         }
         looks[key] = look;
         return look;
+    }
+
+    /// <summary>
+    /// A copy of a look's first level with materials of its own, so a tint or another value of theirs (<see cref="ModelTint"/>) touches
+    /// no character on the map: for a preview. The skeleton and its animations are shared.
+    /// </summary>
+    public static CharacterLook Copy(CharacterLook look)
+    {
+        var mesh = (ArrayMesh)look.Meshes[0].Duplicate();
+        var copy = new CharacterLook
+        {
+            Key = look.Key, Kind = look.Kind, Skeleton = look.Skeleton, Scale = look.Scale, Levels = [look.Levels[0]], Meshes = [mesh],
+            Bounds = look.Bounds, Palettes = look.Palettes,
+        };
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        {
+            if (mesh.SurfaceGetMaterial(s) is not { } shared) continue;
+            var own = (Material)shared.Duplicate();
+            mesh.SurfaceSetMaterial(s, own);
+            copy.Materials.Add(own);
+        }
+        return copy;
     }
 
     /// <summary>
@@ -528,11 +558,21 @@ public sealed class CharacterLibrary
     }
 
     /// <summary>
-    /// Adds a line to the log, once.
+    /// Adds a line to the log, once, and to the game's.
     /// </summary>
     public void Report(string line)
     {
-        if (reported.Add(line)) Log.Add(line);
+        if (Note(line)) Context.LogProblems(line);
+    }
+
+    /// <summary>
+    /// Adds a line to the debug panel's log alone, once: a fact of the shipped data, which nobody can mend. False: it is known already.
+    /// </summary>
+    internal bool Note(string line)
+    {
+        if (!reported.Add(line)) return false;
+        Log.Add(line);
+        return true;
     }
 
     // ── the original's families ───────────────────────────────────────────────────────────────────────────────────────
@@ -559,7 +599,10 @@ public sealed class CharacterLibrary
         if (def is null && Settings.Settlers.Count > 0)
         {
             def = Settings.Settlers[0];
-            Report($"settler {type}: no <Character> of that name in settler_config.xml: drawn as definition 0 ({def.Name}), as the original");
+            string line = $"settler {type}: no <Character> of that name in settler_config.xml: drawn as definition 0 ({def.Name}), as the original";
+            string profession = type[Math.Max(0, type.IndexOf('_'))..];
+            if (Settings.Settlers.Any(s => s.Name.EndsWith(profession, StringComparison.Ordinal))) Note(line);
+            else Report(line);
         }
         if (def is null) { Report($"settler {type}: no <Character> in settler_config.xml: not drawn"); return null; }
         if (def.Model < 0 || def.Model >= Settings.Models.Count) { Report($"settler {type}: model {def.Model} is not in <Models>: not drawn"); return null; }

@@ -60,7 +60,7 @@ public class ProductionCycle : StackedPiece<ProductionCycle, IProductionCycle>, 
         // test refuses (a count of one type walks the animals)
         int inBlock = work.LimitsAnimalsInBlock ? v.AnimalsInBlock(b) : 0;
         int bred = inBlock > animals.BreedingBlockLimit ? v.BredInBlock(b) : 0;
-        return ProductionRules.CanStart(d, work, b.Production, b.WorkerCount, b.InputStock, v.MineOwnerOf(b), !b.FieldConnection.IsNone,
+        return ProductionRules.CanStart(d, work, v.PlotOf(d), b.Production, b.WorkerCount, b.InputStock, v.MineOwnerOf(b), !b.FieldConnection.IsNone,
             inBlock, animals.BreedingBlockLimit, c.Recipe, bred, animals.BreedingFallbackLimit);
     }
 
@@ -79,7 +79,8 @@ public class ProductionCycle : StackedPiece<ProductionCycle, IProductionCycle>, 
         }
         var (v, b) = (c.Village, c.Building);
         var d = b.Definition;
-        if (v.OwnerTribeDef(b) is { } tribe) ProductionRules.Start(d, v.WorkOf(d), b.Production, b.InputStock, b.Requests, tribe, v.MineOwnerOf(b), c.Recipe);
+        if (v.OwnerTribeDef(b) is { } tribe)
+            ProductionRules.Start(d, v.WorkOf(d), v.PlotOf(d), b.Production, b.InputStock, b.Requests, tribe, v.MineOwnerOf(b), c.Recipe);
         else b.Production.CycleRunning = true;
     }
 
@@ -107,7 +108,7 @@ public class ProductionCycle : StackedPiece<ProductionCycle, IProductionCycle>, 
         var (v, b) = (c.Village, c.Building);
         var d = b.Definition;
         bool deliver = true;
-        if (v.WorkOf(d).IsMine(d) && !v.ConsumeFieldResource(b))
+        if (v.IsMine(d) && !v.ConsumeFieldResource(b))
         {
             b.FieldConnection = MapPos.None;
             deliver = false;
@@ -132,8 +133,9 @@ public class ProductionCycle : StackedPiece<ProductionCycle, IProductionCycle>, 
         var (v, b) = (c.Village, c.Building);
         var delivered = new List<(RegistryEntry, int)>(2);
         int doubling = v.Sacrifices?.CornDoublingFlag(b.Owner) ?? 0;
+        var work = v.TraitsOf(b.Definition);
         for (int slot = 0; slot < 2; slot++)
-            if (ProductionRules.ProductOutput(b.Definition, slot, b.Owner, doubling, v.ProductAmount) is { } p) delivered.Add(p);
+            if (ProductionRules.ProductOutput(b.Definition, slot, b.Owner, doubling, v.ProductAmount, work) is { } p) delivered.Add(p);
         return delivered;
     }
 
@@ -152,7 +154,7 @@ public class ProductionCycle : StackedPiece<ProductionCycle, IProductionCycle>, 
         var (v, b) = (c.Village, c.Building);
         var d = b.Definition;
         if (v.OwnerTribeDef(b) is not { } tribe) return;
-        ProductionRules.RequestAllInputs(d, v.WorkOf(d), b.InputStock, b.Requests, tribe, v.MineOwnerOf(b), b.Hitpoints, c.Recipe);
+        ProductionRules.RequestAllInputs(d, v.WorkOf(d), v.PlotOf(d), b.InputStock, b.Requests, tribe, v.MineOwnerOf(b), b.Hitpoints, c.Recipe);
     }
 
     /// <summary>

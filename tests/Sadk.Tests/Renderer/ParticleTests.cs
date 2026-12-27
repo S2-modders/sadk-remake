@@ -179,25 +179,24 @@ public sealed class ParticleTests
         }
     }
 
-    // ── the caps ─────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── the bound of a detail level ──────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// What is in view counts, nearest first: an emitter shows while the sum up to it fits, the nearest always; without a bound
+    /// (Faithful, as the original) every one does.
+    /// </summary>
     [Fact]
-    public void TheBudgetRefusesBeyondTheCapsAndTakesBackWhatGoes()
+    public void ABoundLeavesOutTheFarthestAndNoBoundNone()
     {
-        var b = new EmitterBudget { EmittersPerEffect = 2, Particles = 100 };
-        Assert.True(b.TryTake("BuildingFire", 40));
-        Assert.True(b.TryTake("buildingfire", 40));            // names without regard to case, as the effect table
-        Assert.False(b.TryTake("BuildingFire", 1));            // the effect is full
-        Assert.False(b.TryTake("DemolitionDust", 50));         // the total is full
-        Assert.True(b.TryTake("DemolitionDust", 20));
-        Assert.Equal((3, 100, 2), (b.Emitters, b.ParticlesInUse, b.Refused));
-        b.Release("BuildingFire", 40);
-        Assert.Equal(1, b.Of("BuildingFire"));
-        Assert.True(b.TryTake("BuildingFire", 40));
-        b.Release("Nothing", 10);                              // an effect that has no emitter changes nothing
-        Assert.Equal(100, b.ParticlesInUse);
-        Assert.False(b.TryTake("BuildingFire", 1, counted: false));   // a parked emitter waiting for room is not counted
-        Assert.Equal(2, b.Refused);
+        var b = new EmitterBudget { Particles = 100 };
+        Assert.True(b.Bounded);
+        Assert.True(b.Shows(40, 40));
+        Assert.True(b.Shows(100, 60));
+        Assert.False(b.Shows(101, 1));
+        Assert.True(b.Shows(500, 500));                        // the nearest shows whatever it costs
+        var none = new EmitterBudget();
+        Assert.False(none.Bounded);
+        Assert.True(none.Shows(1_000_000, 72));
     }
 
     // ── the emitters' life (particles.md §3.8) ───────────────────────────────────────────────────────────────────
@@ -232,12 +231,14 @@ public sealed class ParticleTests
             var shader = l.PassShader(pass);
             Assert.NotNull(shader);
             Assert.True(File.Exists(Path.Combine(Repo(), "src", "Base", "core.game", "assets", shader!)), shader);
+            // and one for the display pass (renderer.md §16.2)
+            var display = l.DisplayShader(pass);
+            Assert.NotNull(display);
+            Assert.StartsWith("shader_type canvas_item;", File.ReadAllText(Path.Combine(Repo(), "src", "Base", "core.game", "assets", display!)));
         }
         Assert.True(File.Exists(Path.Combine(Repo(), "src", "Base", "core.game", "assets", l.ProcessShader)));
-        var (share, perEffect, particles) = l.Budget(ParticleDetail.Faithful);
-        Assert.Equal(1f, share);
-        Assert.True(perEffect > 0 && particles > 0);
-        Assert.Equal(0.5f, l.Budget(ParticleDetail.Low).Share);
+        Assert.Equal((1f, int.MaxValue), l.Budget(ParticleDetail.Faithful));   // whole effects and no bound, as the original
+        Assert.Equal((0.5f, 8000), l.Budget(ParticleDetail.Low));
         Assert.Equal(0f, l.Budget(ParticleDetail.Off).Share);   // off is no budget: nothing starts
         Assert.NotEmpty(ParticleLooks.Parse(null).Problems);
     }

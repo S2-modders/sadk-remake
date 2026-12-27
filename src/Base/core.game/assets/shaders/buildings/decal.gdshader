@@ -6,11 +6,11 @@ shader_type spatial;
 //     rgb = (ambient + saturate(N . -L) * lightColor * shadow) * tex.rgb,   a = tex.a
 // The texture is the mesh's own, sampled at the mesh's texture coordinates.
 // The original cuts the mesh against the terrain triangles under it and lays every piece 0.01 above the fine terrain
-// (GroundDecalMesh::Build S 006da2a0, no depth bias: house_decal.fx). The remake draws the mesh itself, split into small
-// triangles (DecalMeshes.Subdivide), and its vertex shader puts every vertex on the level of detail the terrain draws under
-// it (terrain/drawn.gdshaderinc), read from the heights' texture: nothing is cut or laid again when the ground changes.
-// Between its vertices the mesh leaves the terrain's triangles by a little where it crosses their edges; depth_bias pulls it
-// that far toward the eye, as the streets are pulled (streets/street.gdshader).
+// (GroundDecalMesh::Build S 006da2a0, no depth bias: house_decal.fx). The remake draws the mesh itself, split along the lines
+// of the terrain's finest drawn level (DecalMeshes.Split), and its vertex shader puts every vertex on the level of detail the
+// terrain draws under it (terrain/drawn.gdshaderinc), read from the heights' texture: nothing is laid again when the ground
+// changes, and between its vertices the mesh lies in the terrain's own triangles. depth_bias pulls it toward the eye, as the
+// streets are pulled (streets/street.gdshader), over rounding and the blend between two levels.
 render_mode depth_draw_never, cull_disabled;
 #include "vfs://shaders/sadk/ground_layer.gdshaderinc"
 #include "vfs://shaders/sadk/gamma_blend.gdshaderinc"
@@ -31,7 +31,7 @@ varying vec3 v_world;
 varying vec3 v_tex;
 varying float v_alpha;
 varying vec4 v_fog;
-// the selection markers' light at the pixel (overlay/markers.gdshaderinc)
+// the selection markers' light at the pixel, in display values (overlay/markers.gdshaderinc)
 varying vec3 v_marker;
 
 void vertex() {
@@ -57,10 +57,10 @@ void fragment() {
 	v_tex = sadk_lin(t.rgb) * sadk_ground_occlusion_factor(v_world);
 	v_alpha = t.a;
 	v_fog = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, v_world);
-	v_marker = sadk_markers(v_world, CAMERA_VISIBLE_LAYERS);
+	v_marker = sadk_markers_shown(v_world, CAMERA_VISIBLE_LAYERS);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// blended by the decal's alpha over the ground's own marker light: the whole marker shows
-	EMISSION = v_marker;
+	EMISSION = sadk_lin(v_marker);
 #endif
 	v_blend_dst = sadk_blend_dst(SCREEN_UV);
 	ALBEDO = sadk_blend_albedo(v_tex);
@@ -76,13 +76,8 @@ render_mode ambient_light_disabled;
 #endif
 void light() {
 	float sh = receive_shadow ? sadk_shadow_factor(ATTENUATION) : sadk_no_shadow();
-	vec4 o = sadk_blend_light(sadk_lin(SADK_AMBIENT + original_pixel_direct(SADK_LIGHT_COLOR) * sh), v_tex, v_alpha, v_fog, v_blend_dst);
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// the marker lies on the decal as on the ground around it, whose copy already has it: the whole marker shows
+	vec4 o = sadk_blend_light(sadk_lin(SADK_AMBIENT + original_pixel_direct(SADK_LIGHT_COLOR) * sh), v_tex, v_alpha, v_fog, v_blend_dst, v_marker);
 	DIFFUSE_LIGHT = o.rgb;
-#else
-	// premultiplied (sadk/gamma_blend.gdshaderinc): the marker's light over the decal's cover, so that with the ground's marker
-	// light below (weighted 1 - A) the whole marker shows
-	DIFFUSE_LIGHT = o.rgb + o.a * v_marker;
-#endif
 	ALPHA = o.a;
 }

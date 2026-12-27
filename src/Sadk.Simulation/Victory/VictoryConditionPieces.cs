@@ -59,6 +59,40 @@ public static class VictoryConditionNames
             .Where(e => !Base.Contains(e.Name))
             .Select(e => (e.Name, VictoryConditionTitleAttribute.Of(e.Value.Type) ?? e.Name))
             .ToList() ?? new List<(string, string)>();
+
+    /// <summary>
+    /// The condition the rule names for a query, and its name: the uppermost piece registered under it; core.game's endless
+    /// condition when nothing registers the name.
+    /// </summary>
+    /// <param name="rules">the match's rules (a set without the rule: core.game's own)</param>
+    /// <param name="named">the match's named pieces</param>
+    /// <param name="query">the win condition number and the set-up's chosen condition</param>
+    public static (string Name, IVictoryCondition Condition) Resolve(RuleSet rules, NamedImplementations named, in VictoryConditionQuery query)
+    {
+        IVictoryConditionRule rule = rules.TryGet<IVictoryConditionRule>(out var r) ? r : OriginalVictoryCondition.Instance;
+        string name = rule.Condition(query);
+        return (name, named.TryGet<IVictoryCondition>(Registry, name, out var piece) ? piece : BaseConditions.GetValueOrDefault(name) ?? BaseConditions[Endless]);
+    }
+
+    /// <summary>
+    /// How many sides a match set up like this needs before it may start (<see cref="IVictoryCondition.MinimumSides"/>): the
+    /// condition the mod set's rule names with the settings a new match takes, asked before there is a match.
+    /// </summary>
+    public static int MinimumSides(SimulationCatalog catalog, in VictoryConditionQuery query)
+    {
+        var settings = catalog.MatchSettings();
+        return Resolve(catalog.Rules.ForMatch(settings), catalog.Named.ForMatch(settings), query).Condition.MinimumSides;
+    }
+
+    // the base game's conditions, for a set that registers none (tests)
+    static readonly Dictionary<string, IVictoryCondition> BaseConditions = new(StringComparer.Ordinal)
+    {
+        [Endless] = new EndlessVictory(),
+        [DestroyAllEnemies] = new DestroyAllEnemiesVictory(),
+        [Conquer] = new ConquerVictory(),
+        [Coin] = new CoinVictory(),
+        [Scenario] = new ScenarioVictory(),
+    };
 }
 
 /// <summary>
@@ -172,7 +206,7 @@ public interface IVictoryCondition
     void Begin(in VictoryContext c);
 
     /// <summary>
-    /// Whether a slot still playing, active or not, is out of the match from this tick on
+    /// Whether a player still playing is out of the match from this tick on
     /// (<c>VictoryConditions::CheckPlayerEliminated</c> S 00535b90: it owns no headquarters).
     /// </summary>
     bool IsEliminated(in VictoryContext c, int player);
@@ -203,6 +237,13 @@ public interface IVictoryCondition
     /// test).
     /// </summary>
     void UpdateLocalQuest(in VictoryContext c, int local);
+
+    /// <summary>
+    /// The sides a match of the condition needs before the free game's start button lets it begin (a player without a team is a
+    /// side, and so is each team): two, the original's "more than one side" (S 005e77c0), unless the condition says otherwise.
+    /// 0 asks for none, as the endless condition does; 1 lets a player play it alone, or one team together.
+    /// </summary>
+    int MinimumSides => 2;
 }
 
 /// <summary>
@@ -335,6 +376,11 @@ public abstract class VictoryCondition : StackedPiece<VictoryCondition, IVictory
     public virtual bool ShowsProgress(in VictoryContext c) => Below?.ShowsProgress(c) ?? false;
 
     /// <summary>
+    /// Two sides (S 005e77c0), or what the condition below needs.
+    /// </summary>
+    public virtual int MinimumSides => Below?.MinimumSides ?? 2;
+
+    /// <summary>
     /// What <see cref="UpdateLocalQuest"/> writes for the local player only (<see cref="LocalOutcomeWrites"/>): quest 0, or what
     /// the condition below writes. A condition that overrides <see cref="UpdateLocalQuest"/> with writes of its own says so
     /// here, so the state hash leaves them out.
@@ -388,6 +434,11 @@ public class EndlessVictory : VictoryCondition
     /// A condition over the one registered before it under the name.
     /// </summary>
     protected EndlessVictory(IVictoryCondition below) : base(below) { }
+
+    /// <summary>
+    /// None: S 005e77c0 lets an endless match start with one side.
+    /// </summary>
+    public override int MinimumSides => Below?.MinimumSides ?? 0;
 }
 
 /// <summary>

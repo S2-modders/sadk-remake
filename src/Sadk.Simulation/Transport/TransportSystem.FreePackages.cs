@@ -48,6 +48,7 @@ public sealed partial class TransportSystem
     /// <c>EraseTarget</c> S 00650430: a return building unlinked (<see cref="UnlinkReturningPackage"/>, the package's target
     /// with it) and cleared, the entry erased from its good's vector and the registration vector (both stable), and for a
     /// package lying on a flag with a carrier reference that carrier's claim, or his exchange reservation, dropped.
+    /// [decision: closed — one side of AssignToNeed, DeliverPackage and DiscardPackage, which a mod calls]
     /// </summary>
     internal void UnregisterFree(Package p)
     {
@@ -66,6 +67,7 @@ public sealed partial class TransportSystem
     /// <c>TransportLink_LinkReturningPackage(package, building)</c> S 0053c920: the package's target set to the building
     /// (<c>TransportTarget::Set</c> S 0064edb0), the package appended to the building's returning packages
     /// (<c>ReturningGoodSystem::AddPackage</c> S 0055f8a0, <see cref="Building.ReturningPackages"/>).
+    /// [decision: closed — one side of a link: the free package's entry and its return building's list change together in their callers]
     /// </summary>
     void LinkReturningPackage(Package p, Building b)
     {
@@ -77,6 +79,7 @@ public sealed partial class TransportSystem
     /// <c>TransportLink_UnlinkReturningPackage(package, building)</c> S 0053c950: the package's target cleared
     /// (<c>TransportTarget::Clear</c> S 0064eee0), the first entry of the package erased from the building's returning packages
     /// (<c>ReturningGoodSystem::RemovePackage</c> S 0055f3e0).
+    /// [decision: closed — one side of a link: the free package's entry and its return building's list change together in their callers]
     /// </summary>
     void UnlinkReturningPackage(Package p, Building b)
     {
@@ -89,6 +92,7 @@ public sealed partial class TransportSystem
     /// entry's return building set, the next hop from <paramref name="from"/> (<c>RecomputeNextHop</c> S 0064f470); then a
     /// carrier reference of the package that is a street carrier with an exchange reservation drops that reservation, whichever
     /// package it holds (<c>TransportLink_UnlinkReservedPackage</c>).
+    /// [decision: closed — the free packages' bookkeeping around transport.returnDepot's choice]
     /// </summary>
     void AssignReturnBuilding(FreePackage e, Building b, MapPos from)
     {
@@ -145,6 +149,7 @@ public sealed partial class TransportSystem
     /// building is assigned from that flag, else the hop from the street's other end (the start flag <c>+0x38</c> when the heading flag is the end flag
     /// <c>+0x58</c>, else the end flag) is tried and, when on the street, assigned from that end.</item>
     /// </list>
+    /// [decision: closed — the free packages' bookkeeping around transport.returnDepot's choice]
     /// </summary>
     void UpdateFreePackages()
     {
@@ -181,6 +186,7 @@ public sealed partial class TransportSystem
 
     // the in-hand branch of S 006506a0 (see UpdateFreePackages); [deviation: crash] S 006506a0: the original dereferences the
     // movement's street without a test, the remake skips a settler whose movement has none
+    // [decision: closed — the free packages' bookkeeping around transport.returnDepot's choice]
     void AssignInHand(FreePackage e, Settler s)
     {
         var next = s.Movement.NextFlag;

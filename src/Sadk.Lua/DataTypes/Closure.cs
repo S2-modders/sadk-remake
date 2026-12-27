@@ -58,8 +58,8 @@ namespace MoonSharp.Interpreter
 		/// <param name="script">The script.</param>
 		/// <param name="idx">The index.</param>
 		/// <param name="symbols">The symbols.</param>
-		/// <param name="resolvedLocals">The resolved locals.</param>
-		internal Closure(Script script, int idx, SymbolRef[] symbols, IEnumerable<DynValue> resolvedLocals)
+		/// <param name="resolvedLocals">The cells of the captured locals.</param>
+		internal Closure(Script script, int idx, SymbolRef[] symbols, UpvalueCell[] resolvedLocals)
 		{
 			OwnerScript = script;
 
@@ -143,13 +143,23 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Gets the value of an upvalue. To set the value, use GetUpvalue(idx).Assign(...);
+		/// Gets the value of an upvalue. To set the value, use SetUpvalue (Sadk.Lua fork: values never change).
 		/// </summary>
 		/// <param name="idx">The index of the upvalue.</param>
 		/// <returns>The value of an upvalue </returns>
 		public DynValue GetUpvalue(int idx)
 		{
-			return ClosureContext[idx];
+			return ClosureContext.Cells[idx].Value;
+		}
+
+		/// <summary>
+		/// Sadk.Lua fork: assigns an upvalue, for this closure and every other one that captured the same variable.
+		/// </summary>
+		/// <param name="idx">The index of the upvalue.</param>
+		/// <param name="value">The value it gets.</param>
+		public void SetUpvalue(int idx, DynValue value)
+		{
+			ClosureContext.Cells[idx].Value = value;
 		}
 
 		/// <summary>
@@ -162,7 +172,7 @@ namespace MoonSharp.Interpreter
 		{
 			if (ReferenceEquals(ClosureContext, emptyClosure))
 				throw new ArgumentOutOfRangeException("idx");
-			ClosureContext[idx] = value.CloneAsWritable();
+			ClosureContext.Cells[idx] = new UpvalueCell(value);
 		}
 
 		/// <summary>

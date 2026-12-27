@@ -11,7 +11,7 @@ public sealed partial class NeedsArrangement
     /// distance (100000 cut-offs as for plain needs). The first cell with a resource cell is taken whatever its cost (the best stays
     /// 100000 when its cost is not below), a later one only with a strictly lower cost. The winner: the need's old claim
     /// released, the new cell claimed, the need taken off the resource system's queue, then filed in the cell (placed). None: the
-    /// need queued with the resource system (<c>placementPending</c>), not placed.
+    /// need queued with the resource system (<c>placementPending</c>) unless it is already, not placed.
     /// </summary>
     public bool PlaceResourceNeed(AiNeed n)
     {
@@ -51,7 +51,7 @@ public sealed partial class NeedsArrangement
         }
         if (bestCell is null)
         {
-            player.ResourceAi.AddPending(n);
+            if (!n.PlacementPending) player.ResourceAi.AddPending(n);
             return false;
         }
         if (n.ResourcePos.X >= 0) player.ReleaseResourceClaim(n);

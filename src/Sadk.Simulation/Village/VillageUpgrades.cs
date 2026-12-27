@@ -158,26 +158,23 @@ public sealed class VillageUpgrades(VillageSystem village, TransportSystem? tran
     /// call (<see cref="BuildingRemoved"/>, reason <see cref="RemoveReason.TypeChanged"/>; the receivers read the building's
     /// property, already the new type), then "building added" (<see cref="AddReason.TypeChanged"/>), in that order in the same
     /// tick (sim-boundary.md §5.2); then an active territory updater is activated again for the new type
-    /// (<see cref="VillageSystem.ActivateTerritory"/>: the new range's source, the sight). The building keeps its id, its
-    /// category lists, its own construction (still typed with the old type) and its stocks. Last, the remake's components follow
-    /// the new type (<see cref="VillageSystem.SyncComponents"/>, mods.md §14.2: kept by name, the new type's made, the ones it
-    /// lacks dropped).
+    /// (<see cref="VillageSystem.ActivateTerritory(Building, MapSystem)"/>: the new range's source, the sight; land outside a
+    /// smaller range given back). The building keeps its id, its category lists, its own construction (still typed with the old
+    /// type) and its stocks. Last, the remake's components follow the new type (<see cref="VillageSystem.SyncComponents"/>,
+    /// mods.md §14.2: kept by name, with the new type's parameters, the new type's made, the ones it lacks dropped).
     /// [decision: closed — a step of ChangeType, which a mod calls]
     /// </summary>
     void SetType(Building b, RegistryEntry type)
     {
         b.MaxHitpoints = b.MaxHitpoints;   // Hitpoints+0x0c keeps the old type's value until the rescale
+        int range = b.TerritoryRange;
         b.Type = type;
         b.TypeId = type.Id;
         b.Destroyed = true;
         World.Emit(new BuildingRemoved(b.Id, b.Type, b.Owner, b.Cell, b.FinePos, RemoveReason.TypeChanged, false, true, b.Tribe));
         b.Destroyed = false;
         World.Emit(b.Added(AddReason.TypeChanged));
-        if (b.TerritoryActive)
-        {
-            b.TerritoryActive = false;
-            village.ActivateTerritory(b, World.System<MapSystem>());
-        }
+        village.ChangeTerritoryType(b, range, World.System<MapSystem>());
         village.SyncComponents(b);
     }
 

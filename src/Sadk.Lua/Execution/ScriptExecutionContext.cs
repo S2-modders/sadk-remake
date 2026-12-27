@@ -22,6 +22,16 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
+		/// Sadk.Lua fork: the context for another call of the same processor. A CLR function's context is valid during its
+		/// call only (FORK.md 8).
+		/// </summary>
+		internal void Reuse(CallbackFunction callBackFunction, SourceRef sourceRef)
+		{
+			m_Callback = callBackFunction;
+			CallingLocation = sourceRef;
+		}
+
+		/// <summary>
 		/// Gets a value indicating whether this instance is running a dynamic execution.
 		/// Under a dynamic execution, most methods of ScriptExecutionContext are not reliable as the
 		/// processing engine of the script is not "really" running or is not available.

@@ -3,6 +3,7 @@ using Core.Game.Map.Kernels;
 using Core.Game.Navy;
 using Core.Game.Net;
 using Core.Game.Settlers;
+using Core.Game.Settlers.Kernels;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -38,7 +39,11 @@ public sealed class FlagQueueTests
     static Run? Open()
     {
         if (!MatchKit.Available) return null;
-        var world = MatchKit.Build(MatchKit.Map(Map));
+        return Open(MatchKit.Build(MatchKit.Map(Map)));
+    }
+
+    static Run Open(World world)
+    {
         world.TakeEvents();
         return new Run(world, world.System<NavySystem>(), world.System<StreetNetSystem>(), world.System<SettlerSystem>());
     }
@@ -84,7 +89,7 @@ public sealed class FlagQueueTests
         Assert.All(new[] { a, b }, s =>
         {
             Assert.True(s.Movement.IsQueued);
-            Assert.Equal(2, s.Movement.FlagWaitState);
+            Assert.Equal(FlagWaitState.Queued, s.Movement.FlagWaitState);
             Assert.Equal(1, s.Movement.StreetMode);
             Assert.Equal(MapGrid.Of(far.Cell), s.Movement.NextFlag);
         });
@@ -94,7 +99,7 @@ public sealed class FlagQueueTests
         for (int t = 0; t < 400 && !(a.Movement.IsAboard && b.Movement.IsAboard); t++)
         {
             run.Step();
-            if (parked < 0 && a.Movement.FlagWaitState == 3) parked = t;
+            if (parked < 0 && a.Movement.FlagWaitState == FlagWaitState.Parked) parked = t;
         }
         Assert.True(parked >= 0, "nobody parked");
         // the ship boarded both: the cargo links them, the flag's list and parking are empty, the hold is not empty
@@ -109,9 +114,55 @@ public sealed class FlagQueueTests
         Assert.Equal(far.Cell, a.Cell);
         Assert.Equal(far.Cell, b.Cell);
         Assert.Empty(ship.Settlers);
-        Assert.Equal(0, a.Movement.FlagWaitState);
+        Assert.Equal(FlagWaitState.None, a.Movement.FlagWaitState);
         Assert.False(a.Movement.IsQueued);
         Assert.Empty(farFlag.WaitingSettlers);
+    }
+
+    /// <summary>
+    /// The wait state is a number of the original's (<c>SettlerMovement +0x1cc</c>, the switch of S 00658140): a save and the
+    /// state hash hold it.
+    /// </summary>
+    [Fact]
+    public void TheWaitStatesKeepTheOriginalsNumbers() =>
+        Assert.Equal(new[] { 0, 2, 3, 4, 5, 6, 7 }, new[] { FlagWaitState.None, FlagWaitState.Queued, FlagWaitState.Parked, FlagWaitState.Aboard,
+            FlagWaitState.LeavingSpot, FlagWaitState.ReturningToFlag, FlagWaitState.Done }.Select(s => (int)s));
+
+    /// <summary>
+    /// The queue's and the ship's ticks as data (<c>GameConfigDef.Settlers.QueueParkTicks</c>, the executable's 10 at S 006581de;
+    /// <c>ShipConfigDef.Limits.CargoLookTicks</c>, its 100 at S 005bb732): a settler parks after more than the configured ticks
+    /// on the flag, and the ship lies still until its own are over.
+    /// </summary>
+    [Fact]
+    public void TheQueueParksAndTheShipLooksAtTheConfiguredTicks()
+    {
+        const int Park = 40, Look = 400;
+        if (MatchKit.RegistryWith(r =>
+            {
+                r.Get(BaseKinds.Config, BaseKinds.GameConfigKey).As<GameConfigDef>().Settlers.QueueParkTicks = Park;
+                r.Get(BaseKinds.Config, BaseKinds.ShipConfigKey).As<ShipConfigDef>().Limits.CargoLookTicks = Look;
+            }) is not { } registry) return;
+        var map = MatchMaps.Load(MatchKit.Vfs, registry, Map);
+        var run = Open(new World(MatchKit.Catalog(), MatchKit.WithoutComputers(map), new WorldInputs(registry, map.Map)));
+        var (home, far, ship) = Ferry(run);
+        var a = NewNpc(run, home.Cell);
+        var b = NewNpc(run, home.Cell);
+        run.Step(2);
+        Assert.True(a.Movement.StartStreetMoveTo(MapGrid.Of(far.Cell)));
+        Assert.True(b.Movement.StartStreetMoveTo(MapGrid.Of(far.Cell)));
+        // each tick on the flag counts one; the tick that raises the count above the setting starts the walk to the spot
+        run.Step(Park);
+        Assert.Equal((Park, FlagWaitState.Queued), (a.Movement.FlagWaitTicks, a.Movement.FlagWaitState));
+        run.Step();
+        Assert.Equal((Park + 1, FlagWaitState.Parked), (a.Movement.FlagWaitTicks, a.Movement.FlagWaitState));
+        // the still ship counts to its setting, one tick more, and then looks
+        while (ship.StateCountdown <= Look)
+        {
+            Assert.Equal(ShipStates.WaitForPassengers, ship.State);
+            run.Step();
+        }
+        run.Step();
+        Assert.Equal((ShipStates.Loading, 0), (ship.State, ship.StateCountdown));
     }
 
     /// <summary>

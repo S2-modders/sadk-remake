@@ -168,7 +168,18 @@ public sealed class OverlayMesh(MapGeometry g)
             MeshSurfaces.Add(mesh, Mesh.PrimitiveType.Lines, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
-        return new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = RenderLayers.Overlays };
+        var parts = new List<DisplayMeshInstance.Part>();
+        if (pos.Count > 0) Part(idx.Select(i => pos[i]).ToList(), idx.Select(i => col[i]).ToList(), 3);
+        if (linePos.Count > 0) Part(linePos, lineCol, 2);
+        var node = new DisplayMeshInstance { Mesh = mesh, Parts = parts, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = RenderLayers.Overlays };
+        node.AddToGroup(OverlayLook.Group);
+        return node;
+
+        void Part(List<Vector3> positions, List<Color> colours, int each)
+        {
+            if (OverlayLook.DisplayMaterial(each == 2) is { } display)
+                parts.Add(new(DisplayMesh.Coloured(positions, colours.ConvertAll(DisplayMesh.AsInTheScene), each), each, display, DrawOrder.DisplayOverlays));
+        }
     }
 
     /// <summary>
@@ -195,7 +206,7 @@ public sealed class OverlayMesh(MapGeometry g)
             AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
         };
         label.AddToGroup(OverlayLabels.Group);
-        return label;
+        return MarkLabels.Mark(label);
     }
 
     /// <summary>
@@ -217,7 +228,19 @@ public sealed class OverlayMesh(MapGeometry g)
 public static class OverlayLook
 {
     static Material? material;
+    static ShaderMaterial? surfaces, lines;
     static bool onTop;
+
+    /// <summary>
+    /// The group of the overlays' nodes, whose materials in the display pass are each their own.
+    /// </summary>
+    internal const string Group = "core.mapeditor.overlay_mesh";
+
+    /// <summary>
+    /// The material of the overlays' surfaces or lines in the display pass, for a <see cref="DisplayMeshInstance"/> to copy.
+    /// </summary>
+    internal static ShaderMaterial? DisplayMaterial(bool line) =>
+        line ? lines ??= GroundMarks.DisplayMaterial(true, onTop) : surfaces ??= GroundMarks.DisplayMaterial(false, onTop);
 
     /// <summary>
     /// The overlays' material: the marks' (<see cref="GroundMarks.Make"/>: unshaded, the vertices' colours, transparent, drawn
@@ -258,6 +281,10 @@ public static class OverlayLook
         {
             onTop = value;
             Apply(Material, value);
+            foreach (var m in new[] { surfaces, lines }) m?.SetShaderParameter("on_top", value);
+            if (Godot.Engine.GetMainLoop() is not SceneTree tree) return;
+            foreach (var n in tree.GetNodesInGroup(Group))
+                if (n is DisplayMeshInstance mesh) mesh.SetDisplayParameter("on_top", value);
         }
     }
 }

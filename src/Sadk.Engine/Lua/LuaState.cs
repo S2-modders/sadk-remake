@@ -155,7 +155,7 @@ public sealed partial class LuaState : IDisposable
         {
             return Fail(chunkName, e.DecoratedMessage ?? e.Message);
         }
-        return Protected(chunkName, () => Script.Call(function));
+        return Protected(chunkName, "", function, Array.Empty<DynValue>());
     }
 
     /// <summary>
@@ -169,18 +169,18 @@ public sealed partial class LuaState : IDisposable
         var function = Script.Globals.Get(name);
         if (function.Type != DataType.Function && function.Type != DataType.ClrFunction)
             return Fail(name + "()", $"attempt to call a {function.Type.ToLuaTypeString()} value (global '{name}')");
-        DynValue[] dyn;
+        var dyn = args.Length == 0 ? Array.Empty<DynValue>() : new DynValue[args.Length];
         try
         {
-            dyn = args.Select(a => LuaValues.ToDyn(a, Script)).ToArray();
+            for (int i = 0; i < dyn.Length; i++) dyn[i] = LuaValues.ToDyn(args[i], Script);
         }
         catch (ArgumentException e)
         {
             return Fail(name + "()", e.Message);
         }
         if (function.Type == DataType.ClrFunction)
-            return Protected(name + "()", () => Script.Call(Trampoline, dyn.Prepend(function).ToArray()));
-        return Protected(name + "()", () => Script.Call(function, dyn));
+            return Protected(name, "()", Trampoline, dyn.Prepend(function).ToArray());
+        return Protected(name, "()", function, dyn);
     }
 
     /// <summary>
@@ -222,22 +222,25 @@ public sealed partial class LuaState : IDisposable
     /// </summary>
     internal DynValue Trampoline { get; set; } = DynValue.Nil;
 
-    LuaCallResult Protected(string what, Func<DynValue> run)
+    /// <summary>
+    /// The call; <c>name</c> and <c>suffix</c> together name it in an error.
+    /// </summary>
+    LuaCallResult Protected(string name, string suffix, DynValue function, DynValue[] args)
     {
         try
         {
-            return LuaCallResult.Success(LuaValues.ToPlainArray(run(), this));
+            return LuaCallResult.Success(LuaValues.ToPlainArray(Script.Call(function, args), this));
         }
         catch (InterpreterException e)
         {
-            return Fail(what, e.DecoratedMessage ?? e.Message);
+            return Fail(name + suffix, e.DecoratedMessage ?? e.Message);
         }
         catch (Exception e)
         {
             // not a Lua error: a fault of the host or of the interpreter; logged with its stack
-            log($"Lua internal error in {what}: {e}");
+            log($"Lua internal error in {name}{suffix}: {e}");
             ErrorCount++;
-            return LuaCallResult.Failure($"{what}: internal error: {e.Message}");
+            return LuaCallResult.Failure($"{name}{suffix}: internal error: {e.Message}");
         }
     }
 

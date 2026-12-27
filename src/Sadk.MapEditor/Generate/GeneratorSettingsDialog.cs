@@ -18,10 +18,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
     /// </summary>
     public const string DialogId = "core.mapeditor.generate.settings";
 
-    /// <summary>
-    /// The side of the preview in pixels.
-    /// </summary>
-    public static int PreviewSide { get; set; } = 160;
+    int PreviewSide => Context.GeneratePreviewSide;
 
     MapGeneratorType? type;
     MapGenerator? generator;
@@ -81,7 +78,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
         };
         side.AddChild(previewNote);
         FillChoice();
-        Show(GeneratorMemory.ChosenType());
+        Show(Context.Generators.ChosenType());
         MapGenerators.Registry.Current.Changed += RegistryChanged;
         return box;
     }
@@ -97,7 +94,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
     void RegistryChanged()
     {
         FillChoice();
-        Show(GeneratorMemory.ChosenType());
+        Show(Context.Generators.ChosenType());
         PresetKindChanged();
     }
 
@@ -107,7 +104,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
     public bool Choose(string id)
     {
         if (MapGenerators.Registry.Get(id) is not { } t) return false;
-        GeneratorMemory.Chosen = t.Id;
+        Context.Generators.Chosen = t.Id;
         Show(t);
         PresetKindChanged();
         return true;
@@ -118,7 +115,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
     /// </summary>
     public void Reload()
     {
-        Show(GeneratorMemory.ChosenType());
+        Show(Context.Generators.ChosenType());
         PresetKindChanged();
     }
 
@@ -127,7 +124,7 @@ public sealed class GeneratorSettingsDialog(EditorContext context) : EditDialog(
         if (values is not null) values.Changed -= Refresh;
         type = t;
         generator = t?.Create();
-        values = t is not null && generator is not null ? GeneratorMemory.ValuesOf(t.Id, generator) : null;
+        values = t is not null && generator is not null ? Context.Generators.ValuesOf(t.Id, generator) : null;
         if (choice is not null) choice.Select(t is null ? -1 : types.ToList().FindIndex(x => x.Id == t.Id));
         if (description is not null) description.Text = t is { Description.Length: > 0 } ? Locale.Fetch(t.Description) : "";
         Rebuild();

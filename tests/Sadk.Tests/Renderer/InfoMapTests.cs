@@ -38,6 +38,7 @@ public sealed class InfoMapTests
     [Fact]
     public void PlacementCentresOnTheAnchorAndLiftsBySize()
     {
+        BaseSelection.Ensure();
         // S 0063e770: the first of bit 0, 1, 2 of the size mask; none for a mine or harbour mask
         Assert.Equal(0.02f, InfoMapRules.Lift(7, 0.02f, 0.045f, 0.1f));
         Assert.Equal(0.045f, InfoMapRules.Lift(6, 0.02f, 0.045f, 0.1f));
@@ -60,16 +61,14 @@ public sealed class InfoMapTests
     {
         var site = new BuildingOverlayInput { Name = "Woodcutter", RemainingA = 0.5f, RemainingB = 0.2f };
         var tower = new BuildingOverlayInput { Name = "Tower", TerritoryBuilding = true, HitpointRatio = 0.75f, Swordsmen = 2 };
-        InfoMapRules.Building(site);
-        InfoMapRules.Building(tower);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100; i++)
+        Assert.Equal(0, Allocation.Of(() =>
         {
-            InfoMapRules.Building(site);
-            InfoMapRules.Building(tower);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+            for (int i = 0; i < 100; i++)
+            {
+                InfoMapRules.Building(site);
+                InfoMapRules.Building(tower);
+            }
+        }));
         Assert.Equal(InfoMapRules.Building(tower), InfoMapRules.Building(tower));
         Assert.NotEqual(InfoMapRules.Building(tower), InfoMapRules.Building(tower with { HitpointRatio = 0.5f }));
     }

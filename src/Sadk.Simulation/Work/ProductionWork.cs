@@ -1,3 +1,4 @@
+using Core.Game.Map;
 using Sadk.Engine;
 using Sadk.Engine.Simulation;
 using Core.Game.Settlers;
@@ -62,7 +63,7 @@ public abstract class ProductionWork : WorkBehaviour
 
 /// <summary>
 /// Working mode 6 (<c>BuildingWorkingMode_Producing</c>): the product brought out after each cycle; the production time
-/// scaled by the production-speed factor; a mine when the type's size is 8.
+/// scaled by the production-speed factor; a mine when the type's placement class is one (the original's: size 8).
 /// </summary>
 [ModApi(Since = "0.4")]
 [SlotImplementation(WorkBehaviourNames.Producing)]
@@ -78,12 +79,29 @@ public class ProducingWork : ProductionWork
     }
 
     /// <inheritdoc/>
+    public override bool IsProducing => true;
+
+    /// <inheritdoc/>
     public override bool ScalesWithProductionSpeed => true;
 
     /// <summary>
-    /// <c>size == 8</c> (<see cref="MineRules.MineSize"/>) with working mode 6.
+    /// <c>size == 8</c> (<see cref="MineRules.MineSize"/>) with working mode 6: the base game's class of the size mask is a mine
+    /// (<see cref="IPlacementClass.Mine"/>).
     /// </summary>
-    public override bool IsMine(BuildingDef type) => type.Size == MineRules.MineSize;
+    public override bool IsMine(BuildingDef type) => OriginalMine(type);
+
+    /// <summary>
+    /// The class is a mine (<see cref="IPlacementClass.Mine"/>); a class derived from this one that answers
+    /// <see cref="IsMine(BuildingDef)"/> in a way of its own is taken at its word.
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public override bool IsMine(BuildingDef type, PlacementClass plot)
+    {
+        bool own = IsMine(type);
+        return own != OriginalMine(type) ? own : plot.Mine;
+    }
+
+    static bool OriginalMine(BuildingDef type) => PlacementClassSet.Base.ClassOf(type).Mine;
 
     /// <summary>
     /// The work target follows the workplace's links only (<see cref="IWorkBehaviour.WorkTargetMoves"/>).

@@ -74,8 +74,9 @@ public sealed partial class DepositSection
     {
         var edit = paste.Edit;
         if (paste.CellOf(o) is not { } cell || CopyKeys.Entry(paste.Registry, Kind, o.Key) is not { } deposit || !paste.Options.Takes(deposit)) return false;
-        if (edit.World.System<ResourceSystem>().DepositAt(cell) is not null || !edit.CanPlaceDeposit(cell, deposit)) return false;
-        edit.Turn(edit.AddDeposit(deposit, cell), paste.Turn.Of(o.Direction));
+        var (turned, direction) = paste.Turned(deposit, o.Direction);
+        if (edit.World.System<ResourceSystem>().DepositAt(cell) is not null || !edit.CanPlaceDeposit(cell, turned)) return false;
+        edit.Turn(edit.AddDeposit(turned, cell), direction);
         return true;
     }
 
@@ -247,8 +248,9 @@ public sealed partial class SpawnSection
     {
         var edit = paste.Edit;
         if (paste.CellOf(o) is not { } cell || CopyKeys.Entry(paste.Registry, Kind, o.Key) is not { } cave || !paste.Options.Takes(cave)) return false;
-        if (!edit.CanPlaceSpawn(cell) || edit.AddSpawn(cave, cell) is not { IsValid: true } made) return false;
-        edit.Turn(made, paste.Turn.Of(o.Direction));
+        var (turned, direction) = paste.Turned(cave, o.Direction);
+        if (!edit.CanPlaceSpawn(cell) || edit.AddSpawn(turned, cell) is not { IsValid: true } made) return false;
+        edit.Turn(made, direction);
         return true;
     }
 
@@ -297,7 +299,8 @@ public sealed partial class DoodadSection
         bool isBlocking = doodad.Definition is DoodadDef { Blocking: true };
         if (!paste.Options.Uses(isBlocking ? BlockingId : SectionId) || !paste.Options.Takes(doodad)) return false;
         if (paste.VertexOf(o) is not { } t || edit.World.System<DoodadSystem>().FindAt(t) is not null) return false;
-        edit.Turn(edit.AddDoodad(doodad, t), paste.Turn.Of(o.Direction));
+        var (turned, direction) = paste.Turned(doodad, o.Direction);
+        edit.Turn(edit.AddDoodad(turned, t), direction);
         return true;
     }
 

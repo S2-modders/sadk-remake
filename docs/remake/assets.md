@@ -654,7 +654,11 @@ label.
   translator's notes. The credit is the language's `!engine.language.credit` (empty in `de`): the tip of core.game's
   language box while English is chosen, and a line under English on the engine's own options screen.
   The installation's layer lies above the engine's, so an installation with its own `en` folder keeps its texts.
-  `lobby_items.txt` is not translated and falls back to the base language.
+  `lobby_items.txt` (one text) is not translated and falls back to the base language, and so do the voices.
+- **A partial language** says so in the language lists (core.game's options, the engine's options screen; `LanguageList`):
+  `TextService.Coverage` counts the base language's game-scope keys the language lacks and looks for voices of its own; a
+  language that lacks either is listed as `English (en), partial` (`!engine.language.partial`, in the chosen language), and its
+  tip says what is missing. A map package's own texts are not counted: their languages are the map's.
 
 ## 9. Open points
 

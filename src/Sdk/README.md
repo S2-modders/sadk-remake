@@ -295,7 +295,8 @@ milliseconds) until a file, the game or a dependency changes. The build is deter
 sources run the same code; in a match your sources count as the mod's content, like a built mod's dll.
 
 A compile error stops the mod's load with each error as `[vikings] src/Raid.cs(12,9): error CS0103: …`, on the mods
-screen, in the log and in `validate-mods`; warnings go to the log. A simulation part is compiled without Godot, so
+screen, in the log and in `validate-mods`; the compiler's warnings go to the log and stand under your mod on the mods
+screen (since 0.4.1, for a mod in a folder: nobody writes in a zip). A simulation part is compiled without Godot, so
 `using Godot;` there is an error. Node types of your own in a client part need Godot's source generators: the game
 runs the ones in this folder's `analyzers\` (as `Mod.props` does); a game without them refuses such a part. Stack traces
 name your files and lines (the symbols carry the sources). Source mods are code mods: they run with the same full trust
@@ -626,7 +627,7 @@ change, and `base.Member(q)` is the answer below. A system that calls a rule fet
 public sealed class RichFisheries(IProductAmountRule below) : ProductAmountLayer(below)
 {
     public override int Amount(in ProductAmountQuery q) =>
-        q.Type.Production.WorkingMode == BuildingWorkingMode.Fishing ? base.Amount(q) * 2 : base.Amount(q);
+        q.Work is { Fishing: true } ? base.Amount(q) * 2 : base.Amount(q);
 }
 ```
 
@@ -660,7 +661,7 @@ public sealed class RichFisheries(IProductAmountRule below) : ProductAmountLayer
     [StartupSetting("fishFactor")] public int Factor { get; set; } = 2;   // s.Int("fishFactor", 2, 1, 5, SettingScope.Startup)
 
     public override int Amount(in ProductAmountQuery q) =>
-        q.Type.Production.WorkingMode == BuildingWorkingMode.Fishing ? base.Amount(q) * Factor : base.Amount(q);
+        q.Work is { Fishing: true } ? base.Amount(q) * Factor : base.Amount(q);
 }
 ```
 
@@ -710,9 +711,16 @@ for its areas (the interfaces in its namespaces, `Core.Game.AI`, `Core.Game.Enti
   for its sender at all, before the site check; the query carries the sender's tribe and whether the map script locked the
   type; core.game allows only what the build menu offers (the original allows every type, S 00781980);
 - `village.levelPlot` (`ILevelPlotRule`, base `CoreGameLevelPlot`): whether levelling a building's plot at its placement
-  or upgrade also levels the anchor's six neighbour cells to the anchor's height; core.game levels them for every large
-  type (the original for the size mask 4 alone, not the fortresses' 0x44, S 00567f70); a layer that answers yes for a mine
+  or upgrade also levels the anchor's six neighbour cells to the anchor's height; core.game levels them for every type whose
+  placement class says so (`query.Plot.LevelsNeighbours`: the four-cell plots, and a class of a mod; the original for the size mask
+  4 alone, not the fortresses' 0x44, S 00567f70); a layer that answers yes for a mine
   levels the ground its house stands on, the neighbour cells' with it;
+- `village.territoryRange` (`ITerritoryRangeRule`, base `CoreGameTerritoryRange`, layer `TerritoryRangeLayer`; since 0.5): how
+  many cells around it a building holds for its owner, asked for a type with a range of its own; core.game answers the type's
+  range plus the blessing's (`TerritoryRangeQuery.Range`, `.Bonus`). The answer stays in force, and in a save, until the rule is
+  asked again: at the placement, a conquest, a change of the type or of the owner's blessings. A range that follows anything
+  else (the garrison, the stock) is put in force by your mod with `village.RefreshTerritoryRange(b)` when that changes; the land
+  follows in one step, and a building always gives back the land it took. 0 holds no land;
 - `village.upgradeTarget` (`IUpgradeTargetRule`, base `CoreGameUpgradeTarget`, since 0.4): the building type a building is
   upgraded to, null for none; core.game answers its type's `upgrade` (`UpgradeTargetQuery.Upgrade`). The block reason (1:
   none), the upgrade's start and the read model's `UpgradeTargetOf` ask it, so a layer upgrades one building of a type and
@@ -792,7 +800,9 @@ for its areas (the interfaces in its namespaces, `Core.Game.AI`, `Core.Game.Enti
   The query names the street (`IStreetView`) and the step's two flags in its direction, so a layer can make a street
   one-way, a toll street dearer or a busy street dearer still; `Busy` is the original's carrier penalty (the goods net,
   every carrier with a package in hand: three times the length), `Preferred` the walker's own street (cost 1). A cost is
-  never negative and must not change while nothing it reads changes (the route is walked back by asking again). While no mod
+  never negative and must not change while nothing it reads changes (the route is walked back by asking again). The net's
+  continents (`Flag.NetContinent`: whether two flags are connected at all) follow `Usable`, asked when a street or a carrier
+  comes or goes; when your answer for a street changes in play, call `StreetNetSystem.RefreshLink(street)`. While no mod
   layers it, the searches ask the original's answers directly (`NetLinkCosts`, `StreetNetSystem.LinkCosts`);
 - `victory.condition` (`IVictoryConditionRule`): which victory condition a match runs (below, "Victory conditions");
 - `ai.goodPriority`, `ai.producer`, `ai.attack`, `ai.strength`, `ai.siteScore`, `ai.streetKind`, `ai.buildingRole`,
@@ -924,8 +934,9 @@ the score the place search ranks its candidates by and the demolition tests; the
 street a computer player lays, the plan's land or water street in the base game; a mod's `net.streetKind` laid by the
 computer players) and `ai.buildingRole` (`Core.Game.AI.Economy.IAiBuildingRoleRule`, since 0.4: whether a building type
 has a role of the computer players' economy by name, `AiRoleNames`: `mine`, `shipyard`, `plainDepot`, `hunter`,
-`gatherer`, `fisher`, `planter`, `sacrifice`; the base game answers the original's tests, so a mod's building of its own
-placement class is the computer players' mine where its layer says so) and `ai.profile` (`Core.Game.AI.IAiProfileRule`, since
+`gatherer`, `fisher`, `planter`, `sacrifice`; the base game answers the original's tests, with the work the type runs and its
+placement class in the match (`AiBuildingRoleQuery.Work`, `.Plot`), so a mod's building on a plot of its own is the computer
+players' mine or shipyard when its class is a mine or a ship site) and `ai.profile` (`Core.Game.AI.IAiProfileRule`, since
 0.4: which AI profile a computer slot of a new match plays, by its key; the query carries the slot, its level, the tribe, the
 map type, the level's profile and the set-up's choice for the slot (`Chosen`: core.game's slot setting `core.game.aiProfile`,
 which a computer row's difficulty list sets); the base game plays the choice, else the level's profile; a per-slot choice of
@@ -1186,7 +1197,11 @@ operations, or in a system or component of your mod with `[Saved]` members, as `
 ### Work behaviours
 
 What a building's worker does is its **work behaviour**, named by the definition (`Production.Behaviour`); a building
-that names none runs the base behaviour of its working mode (`work.producing`, `work.fishing`, ...). A job that runs the
+that names none runs the base behaviour of its working mode (`work.producing`, `work.fishing`, ...). What a building is to
+the rules, the blessings and the computer players comes from its behaviour, not from the working mode beside it: a farm's
+behaviour says `IsFarming`, a fisher's `IsFishing`, a hunter's `HuntsAnimal`, a forester's `IsForesting`, one that works in the
+production cycle `IsProducing` (`WorkBehaviourTraits` lists them, `ProductAmountQuery.Work` hands them to a rule). A
+behaviour that derives from the base game's has them already; one of your own says what it is. A job that runs the
 same steps every time needs no code: the base game's **step list** `work.steps` takes the steps as the behaviour's
 children. The shipped `salzfeld` mod's whole worker, in its `defs\salzfeld.xml`:
 
@@ -1684,11 +1699,15 @@ public sealed class Terrace : PlacementClassKind
 
 A class says its footprint (a walk of directions from the anchor), the ground bits its cells and its entrance flag cell need
 or must not carry, its slope tests (the neighbours', a ring's, a levelled spiral's, each with its radius, and the limit), a
-clearance radius kept free of other cleared classes' anchors, the shore test, and whether its sites build ships. The
+clearance radius kept free of other cleared classes' anchors, the shore test, and whether its sites build ships. Two more follow
+from these unless the class says otherwise (since 0.4.1): `Mine`, a producing building of the class is a mine (it links a
+resource cell and eats; true for a class that anchors on mining ground, `MiningAnchor`), and `LevelsNeighbours`, the ground around
+the anchor is levelled with it (true for a footprint beyond the anchor). The
 construction flags of a cell carry its plot (its own bit) wherever it fits, the computer players and the build menu test a
 type against them (`PlacementClassSet.FitsFlags`), and the footprints come from the class (`map.PlacementClasses.Footprint(
-anchor, size)`). What a type needs beyond its class's ground is a placement rule. The build menu shows a class of your own on
-none of its five tabs yet.
+anchor, size)`). What a type needs beyond its class's ground is a placement rule. How the interface shows the class (its tab in
+the build menu, its icon, whether a click beside the anchor picks the building) is its `PlotLook`, registered from your client
+part (`ctx.Register(PlotLooks.Registry, "terraces.class.terrace", new PlotLook { Tab = 1, Icon = 1 })`); without one it is on no tab.
 
 ### Street kinds (since 0.4)
 
@@ -1717,7 +1736,8 @@ your own over `StreetSearch`'s parameters). Build one with `net.BuildStreet(play
 a street of your kind by its look in `visuals/streets.xml` under the kind's name (a patch:
 `<Add xpath="/StreetLooks"><Look kind="causeways.streetKind.causeway" paved="true" texture="causeways/causeway.dds"/></Add>`;
 the flags are `drawn`, `strip`, `paved`, `texture`, `normal`, `buoys`, `atSeaLevel` and `boat`), without one by the
-document's `<Default>`, a land street.
+document's `<Default>`, a land street. `StreetUpgraded.StreetType` gives the street's type after the upgrade. The street
+source passes it to `IStreetSink.Upgrade(id, type)` and includes it in `StreetSpawn.Type` for a sink that connects later.
 
 ### Sacrifice effects
 
@@ -2237,7 +2257,9 @@ A condition the base game does not have is **offered in the free game's lobby** 
 title its attribute gives (`[SlotImplementation("hill.hold"), VictoryConditionTitle("!HOLD_THE_HILL")]`, a text key or a text; the name
 when none). Choosing it names it in the set-up (`MatchSetup.Victory`, the intent `core.game.match?victory=hill.hold`,
 headless `world --victory=hill.hold`), and core.game's rule runs the named condition (`VictoryConditionQuery.Chosen`)
-unless a map script makes the match a scenario; no rule of your own is needed. A rule like `HillMatches` above is for a
+unless a map script makes the match a scenario; no rule of your own is needed. The lobby's start button asks the condition how
+many sides it needs (`MinimumSides`, since 0.4.1; a player without a team is a side, and so is each team): two unless it says
+otherwise, 1 for a condition a player can win alone. A rule like `HillMatches` above is for a
 condition that should run whatever the lobby chose.
 
 ### Projectile ends
@@ -2260,6 +2282,26 @@ public sealed class Burn : ProjectileEndKind
     public override bool Land(MilitarySystem military, Projectile p) => Fires.Start(military.World, p.Target.Cell);
 }
 ```
+
+How a projectile **looks and flies** goes by its type, which is a number: the base game's four are `ProjectileType.Arrow` 0,
+`CatapultStone` 1, `Bolt` 2 and `SlingStone` 3, a mod's own any other (`(ProjectileType)100` in a `ShootAt`, a soldier good's
+`<Soldier ProjectileType="100"/>`). Its look is an entry of `visuals/projectiles.xml`, whose head explains every
+attribute; no code is needed for it:
+
+```xml
+<Patch file="visuals/projectiles.xml">
+  <Add xpath="/ProjectileLooks">
+    <!-- a spear that points along its flight -->
+    <Type number="100" mesh="mymod/spear.glb" gravity="1.4715"/>
+    <!-- a pot of fire: it tumbles by up to 6 radians a second about x, smokes on its way and bursts with a sound -->
+    <Type number="101" mesh="mymod/firepot.glb" gravity="2.4" rotation="6 0 0" flightPFX="MySmoke" impactPFX="MyBurst" impactSound="my burst"/>
+  </Add>
+</Patch>
+```
+
+The model's +z axis is its tip. A type nobody describes is drawn as the document's `<Default>` (the arrow) and reported once. It
+leaves the shooter's hand, or the middle of a building's box; a catapult's arm (`<Catapult>` in `visuals/buildings.xml`: the
+bones, the angle and the speeds) holds it from the turn to the aim on until the arm is up.
 
 ### Chest contents
 
@@ -2532,6 +2574,11 @@ the operation it names (the original's code path, cited in its description) and 
 | a settler | `s.SendHome()`, `s.Remove()` | `Settler.StopAndSetState3` (S 00656740: the job lost, home to the nearest depot), `SettlerSystem.RemoveSettler` (S 00654c20: erased at once) |
 | a map figure | `npc.MoveTo(cell)` | `Npc.SetMoveTargetCell` (`se_moveNPCTo` S 0065df90) |
 | the world | `World.SpawnAnimal(type, cell, walking)`, `animal.Kill(World)` | `ResourceSystem.SpawnAnimal` (S 00540f40), `SpawnAnimalWalking`, `Kill` (S 00541b00: dead as by a hunter's shot) |
+| the village | `village.PlaceFinished(player, type, cell)`, `PlaceManned(player, type, cell, soldier)` (since 0.4.1) | what the map scripts' `menu.createBuilding` (S 005d9a30) and `createBuildingWithSettler` (S 005d9ac0) do: a finished building without a placement test, with its worker or three soldiers |
+| the village | `village.TakeFromDepots(player, good, n)` (since 0.4.1) | `logic.pl_removeResource` S 005b05d0: out of the player's stores in their order; the units taken |
+| the streets | `net.BuildStreetTo(player, from, to)` (since 0.4.1) | `menu.createStreet` S 005dada0: a land street from a flag, the way searched |
+| the map's objects | `doodads.Place(type, cell)`, `RemoveAround(typeId, cell, radius)`; `resources.KillDepositsIn(corner, opposite)` (since 0.4.1) | `logic.map_createDoodad` S 005ad880 (a blocking one parts the continents and takes a street away), `map_removeDoodads` S 005af910, `map_killDeposits` S 005afc80 |
+| the players | `players.TellOthers(player, key, argument, category, cell)` (since 0.4.1) | `PlayerMessages_SendToAllExcept` S 005c0120: a message to every other active player |
 | the players | `players.ChangeTeam(player, team)`, `players.Rename(player, name)`, `players.SetRelation(a, b, relation)` (since 0.4) | `NLogic::System::SetPlayerTeam` (S 00527b30: the team, the shared view, the spotted allies, `PlayerTeamChanged`), `Player::SetName` announced; the relation is the remake's (`PlayerRelationChanged`) |
 
 The world reaches a type's test as an argument (`World` in a system, `c.World` in a component, `site.World` in a placement
@@ -2725,7 +2772,9 @@ public sealed class YeastState(int limit) : SavedComponentState, IInspectable
 
 The base game makes a building's states when it is finished (`OnConstructionSite => true` makes them on the site
 already), ticks them after the village's update building by building, keeps them on an upgrade (by name) and when the
-building changes hands, and removes them with the building. A state is simulation state like a system's: integers and the
+building changes hands, and removes them with the building. Where the new type gives the component other parameters
+(`limit="12"`), it takes them (since 0.4.1): your type makes a new state with them and what the old one saves is read into it, as
+a save and its load do; answer `ParametersChanged(state, c, before)` on the type to go on with the state you have. A state is simulation state like a system's: integers and the
 world's random generator, its `[Saved]` members (or your own `Save`, `Load` and `WriteChecksum` on a plain
 `ComponentState`); the base game saves it in its own block of the save, so a load without your mod skips it with a warning. A work behaviour reaches its building's components with
 `job.Building.Component<YeastState>("brewery.yeast")`. A state's setting properties (`[StartupSetting]`, `[MatchSetting]`,
@@ -2952,7 +3001,9 @@ reach the live map.
 `world/sections/<id>.xml`; a player without your mod can open and save the map, and your section stays in it unchanged.
 Implement `MoveSection` when it names cells, so Resize map moves them. In the editor your client part registers an `ObjectSection`
 (`ObjectParts.Sections`): its entries stand in the object list, and Add, Fill, Brushes, Remove and Undo work them through its
-`Place`, `Take` and `At`. Say `RemakeOnly => true`, for the Original format has no place for a mod's layer; what is no object of
+`Place`, `Take` and `At`. `Fits` says without a change whether `Place` would put an entry down there, and `Ghost` gives the model Add shows at the
+cursor, light where it fits and red where not (a `ModelPreview` of `Core.Game.Rendering.Previews`: `MapObjectPreview` for a landscape
+element, `CharacterPreview`, `BuildingPreview`, or a class of your own); without them there is no ghost. Say `RemakeOnly => true`, for the Original format has no place for a mod's layer; what is no object of
 the list says so with a `MapSectionPart` (`MapSectionParts.Registry`). A whole mod that does all of it, beacons a map's author places
 and a match lights: [tests/TestMods/BeaconMod](https://github.com/S2-modders/sadk-remake/tree/master/tests/TestMods/BeaconMod);
 [docs/remake/assets.md](https://github.com/S2-modders/sadk-remake/blob/master/docs/remake/assets.md) §7.2 has the rules.
@@ -2965,6 +3016,16 @@ load on and never change in a match, so a mod made for a map names its places in
 gives it a direction of its own (degrees, clockwise seen from above, 0 towards the map's far side) and null takes it away; the
 renderer shows it and no rule reads it; the state hash holds it (the part `core.game.directions`). A map's author gives
 directions in the map editor.
+
+**A thing that faces several ways by its type** (a set of signposts) is mirrored and turned by its type in a map of the Original
+format, which keeps no directions, when `mapeditor/objects.xml` of your mod names the types as a family:
+
+```xml
+<Family kind="doodad"><Type key="mymod_sign_n"/><Type key="mymod_sign_e"/><Type key="mymod_sign_s"/><Type key="mymod_sign_w"/></Family>
+```
+
+Which way each faces is read off its model; for one whose mesh does not tell it, `<Front kind="doodad" key="mymod_mill" degrees="90"/>`
+says it (clockwise seen from above, 0 towards the map's far side).
 
 ## Settings
 
@@ -3503,12 +3564,59 @@ clips and their events.
 
 How a kind of thing looks is a presentation document, keyed by the kind's name, which a mod patches (`patches/*.xml`)
 or merges its own into: `visuals/streets.xml` (a street kind's look, above), `visuals/borders.xml` (the land and water
-border posts: model, shader, `atSeaLevel`), `visuals/map-objects.xml` (a landscape element type's render kind),
-`visuals/buildings.xml` (the building passes' shaders, the military flags) and `shaders/terrain/types.xml` (the ground
+border posts: model, shader, `atSeaLevel`; since 0.5 a post kind of the mod's own, which its layer of the rule
+`borders.postKind` answers, and `<Default>` for a kind without a `<Post>`), `visuals/map-objects.xml` (a landscape element type's render kind),
+`visuals/buildings.xml` (the building passes' shaders, the military flags, the catapult's arm), `visuals/projectiles.xml` (a
+projectile type's model, motion and effects, "Projectile ends" above), `visuals/buffs.xml` (the effect on a settler, a
+ship or a building while a buff holds, "Buffs" below), `visuals/scene-effects.xml` (since 0.5: what plays at a strike, at a
+sacrifice's order, research, run and effects, by the callback's name) and `shaders/terrain/types.xml` (the ground
 looks, "Ground looks" below). A kind without a look of its own is drawn with the document's `<Default>` and reported once,
 never left out: a building type of yours without a `<Building>` in `buildings.xml` as the same tribe's
-`<Default building>` (the depot), a texture whose look is missing as `<Default type>` (plain). The debug panel's report
-names each one.
+`<Default building>` (the depot), a texture whose look is missing as `<Default type>` (plain).
+
+What a look gets wrong is in the game's log (`logs/godot.log` of the user folder) once a match, and in the debug panel's
+report. In the documents of the effects (`projectiles.xml`, `buffs.xml`, `map-objects.xml` and `resource-hints.xml`, the good that
+sparkles in the ground) every name is checked when the match loads: an effect, a model, a texture, a sound, a good or a buff
+nobody declares, and a value that is none, is reported with your mod, the file and the line, and left out, while the rest of the
+entry counts:
+
+```
+[mymod] patches/looks.xml:4: visuals/projectiles.xml: type 101: the flightPFX "MySmoek" is no particle effect of this mod set: left out
+```
+
+### Buffs (since 0.4)
+
+An effect that shows on a settler or a ship while something holds takes two parts: a test in the simulation and a look. The
+test is a piece of `settlers.settlerBuff` (or `navy.shipBuff`, with `IShipBuff`) under a name of yours, a pure function of the
+settler and his owner's sacrifice modifiers:
+
+```csharp
+[SlotImplementation("mymod.frozen")]
+public sealed class Frozen : ISettlerBuff
+{
+    public int Id => 100;           // 0 to 3 are the base game's; unique in the mod set
+    public bool Holds(Settler settler, in OwnerModifiers modifiers) =>
+        modifiers.Effective(modifiers.Kinds.Named("mymod.frost")!) > 1f;
+}
+```
+
+It is asked again when the settler or a modifier of his owner changes; where it reads a state of yours, call
+`SettlerSystem.MarkRenderInputs(settler)` when you write that state. The look is an entry of `visuals/buffs.xml` under the same
+name:
+
+```xml
+<Patch file="visuals/buffs.xml">
+  <Add xpath="/BuffLooks">
+    <Look buff="mymod.frozen" effect="MyFrost" bone="Bip01 Head" whileMoving="false"/>
+  </Add>
+</Patch>
+```
+
+`effect` is a particle effect, `bone` the bone it stands on and turns with (without one, or on a skeleton without it, it
+stands at the figure's place), `whileMoving="true"` lets it emit only while the settler walks or the ship is under way. The
+base game's own looks are entries of the same document: patch one to change the soldiers' or the ships' effects, or
+`<Wake effect>` for the wake. A `<Look>` under a building buff's name (`village.buff.armor`) replaces the effect its kind names.
+A buff without a look shows nothing and is reported once, as is a look whose bone a figure does not have.
 
 ### Shader globals, the layers' order and the map's environment (since 0.4)
 
@@ -3518,10 +3626,10 @@ names each one.
   `RenderGlobals.Set` whenever it changes. A second declaration of a name with another type is left out and reported with
   both mods' names, the first one standing; declare the base game's globals (`sadk_fow_on`, …) only to read them.
 - A **map layer** of yours names the layer it comes after or before (`MapLayers.Terrain`, `MapLayers.Objects`, … are the
-  base game's fifteen, in their order); without an order of its own it stands right beside it. The base game's own
+  base game's sixteen, in their order); without an order of its own it stands right beside it. The base game's own
   constraints are the reasons its layers stand where they do: the fog of war before the map objects (the first that reads
   the exploration), the weather after the environment, the ground's occlusion between the terrain and the map objects, the
-  plots' cover before the streets, the particles before the buildings, the goods after the characters.
+  plots' cover before the streets, the particles before the buildings, the goods and the projectiles after the characters.
 - The map's **environment** is the map's service `IMapEnvironment`: the light and the additions blended at the focus
   (`Current`, `Extras`), the hour, the clock the day runs on, the weather's seed, and what the map editor steers (`ShowAll`,
   `Probe`, `NoFog`, `Preview`, `HourShown`, `Refresh()`). Wrap it in `MapServices.Registry` to change what the layers and the
@@ -3641,6 +3749,66 @@ null to leave it to the next:
 ctx.Register<HoverTipSource>(HoverTips.Registry, "mymod.hover.well", (in HoverTipQuery q) =>
     IsWell(q.World, q.Cell) ? new HoverTip(q.Text("!mymod.well"), false, EntityId.None) : null, before: HoverTips.Flag);
 ```
+
+What a click on the world can select is a list of kinds, `SelectableKinds.Registry`, asked in their order (the base game's
+five, `SelectableKinds.Flag` .. `SelectableKinds.Street`, orders 100 to 500, each the original's test). A kind of a mod says
+which of its objects the mouse ray meets, whether one still exists, its owner and cell, its info box, its hover tip and its
+markers on the ground; the defaults serve an entity of the world with a map object. Such an object is a `SelectionTarget` of
+the kind `GameSelection.Other` whose `KindName` is the entry's name:
+
+```csharp
+public sealed class Animals : SelectableKind
+{
+    // on the main thread, every frame while the mouse is over the world: the drawn figure nearest to the camera the ray meets
+    public override EntityId Ray(in SelectableRay ray) => Nearest(ray.View.Services.Get<ICharacterPlaces>(), ray.Origin, ray.Direction);
+
+    [ReadsWorld] public override string? Box(in SelectionBoxQuery q) => "mymod.animalBox";
+    [ReadsWorld] public override HoverTip? Tip(in HoverTipQuery q, EntityId id) => new HoverTip(q.Text("!mymod.animal"), true, EntityId.None);
+
+    // the marker follows the figure
+    public override SelectableRingMode RingMode => SelectableRingMode.Following;
+}
+
+ctx.Register(SelectableKinds.Registry, "mymod.animal", new Animals(), after: SelectableKinds.Street);
+```
+
+`Pick` gives a kind the clicked cell instead of a ray hit; `ctx.Wrap` with a `SelectableKindLayer` changes one of the base
+game's kinds (`ctx.Wrap(SelectableKinds.Registry, SelectableKinds.Building, below => new MyBuildings(below))`).
+
+The info overlays over the world (a building's bars, a soldier's health, a fight's clock) are kinds too,
+`InfoOverlayKinds.Registry`, one object per match. A kind of a mod makes a Godot control per entity from the world's events,
+says where it stands, answers its part of the overlays' question for those on the screen and fills their controls; the panel
+places, fades and layers them (`InfoOverlay.Category`: with `btInfoMap2`, with `btInfoMap3`, or always):
+
+```csharp
+public sealed class Stock : InfoOverlayKind
+{
+    public override void Apply(SimEvent e, IInfoOverlays overlays)
+    {
+        if (e is BuildingAdded { Type.Definition: BuildingDef { Depot: true } } b) overlays.Add(new OverlayStart { Id = b.Id, Cell = b.Cell });
+    }
+
+    public override Control Make(InfoOverlay overlay, in OverlayStart start) => new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    [ReadsWorld]
+    public override void Answer(in OverlayAsk ask)
+    {
+        var stock = ask.Content.Of<int>("mymod.stock");
+        foreach (var id in ask.Ids)
+            if (ask.World.TryGet<IBuildingView>(id, out var b)) stock[id] = b.OutputStock.Sum(g => g.Value);
+    }
+
+    public override void Fill(InfoOverlay overlay, OverlayContent content)
+    {
+        if (content.Of<int>("mymod.stock").TryGetValue(overlay.Id, out int goods)) ((Label)overlay.View).Text = $"{goods}";
+    }
+}
+
+ctx.Register<Func<InfoOverlayKind>>(InfoOverlayKinds.Registry, "mymod.stock", () => new Stock(), after: InfoOverlayKinds.Soldier);
+```
+
+`Seed` names the overlays a match starts with (the buildings of the map and of a loaded save), and an `InfoOverlayKindLayer`
+changes one of the base game's kinds. `tests/TestMods/SelectionMod` has both kinds and a layer of each whole.
 
 A placement class's presentation (the build menu's tab, the construction overlay's icon, the menu's help text, the info
 overlay's lift, the demolition's dust, whether a click next to the anchor picks the building) is a `PlotLook` under the
@@ -3815,6 +3983,7 @@ dispose to give back what you took:
 | `c.View.TakeCamera(this)` | the renderer's camera (`c.Renderer.Camera`) is yours: the match camera steps aside, the camera setting and the HUD's jumps wait; disposing restores its projection and puts the match camera on the point you left the view at (`c.Renderer.Focus`, which you set with `c.Renderer.SetView(feet, eyeDistance)`) |
 | `c.View.HideHud("mymod")` | the HUD hidden (its panels, the selection ring and the placement marker, the pause panel's picture, the mouse pointer); the keys that open panels and the clicks on the world do nothing; `HudRevealed` tells you when the end of the game or the settings panel showed it again |
 | `CursorMode.Request("mymod", CursorState.Captured)` | the mouse pointer hidden or captured (`Sadk.Presentation.Ui`); the strongest standing request wins, so nobody undoes another's; never set `Input.MouseMode` yourself |
+| `UiFader.Of(panel).In(0.2f)`, `.Out(0.2f, done)` | a panel fades in or out as the game's own do, in real time also while the game is paused; one fade per widget, a new one goes on from the opacity the last one left (`Sadk.Presentation.Ui`, since 0.4.1) |
 | `UiCursors.Select(3)` | the mouse pointer's picture: an index of `ui/layout/cursors.xml` (`Sadk.Presentation.Ui`; the original's 0 main, 1 busy, 2 over an own object, 3 the house, which its code never selects); bring your own pictures by patching that file in your mod's layer; `UiCursors.BusyWhile()` shows the clock around slow work |
 | `InputActions.Declare("mymod.key", events)` | your key on the keys tab under your mod's title (its text `!mymod.key` in your `assets/game/language/<lang>/`) |
 | `e.IsActionPressed(InputActions.Name("mymod.key"))` | the action tested in an input handler by the name the registry keeps (a string there makes a Godot `StringName` per event, `SADK1004`) |
@@ -3923,7 +4092,7 @@ its rough path's `PathCount`, `PathIndex`, `PathStart` and `PathTarget`; `Settle
 walk that follows no street; `SettlerRenderInputsChanged` comes after the tick for every settler whose
 `SettlerRenderInputs` changed (the look-at cell, the ship it waits for, a soldier's opponent and presence in its building,
 a builder's site, a worker's work target, deposit, behaviour trait and animation speed, a carrier's street, the speed
-effect), and in a loaded settler's announcement. These come with the record, not to the simulation's `On<T>`: they state
+effect, its buffs), and in a loaded settler's announcement. These come with the record, not to the simulation's `On<T>`: they state
 what the tick left.
 
 The rest of the world is drawn the same way, and each of these comes after the tick, in the build's record of a new or
@@ -3934,7 +4103,7 @@ loaded game, and after a command between two ticks, only where the value changed
 - `BuildingRenderInputsChanged(building, inputs)`: a building's `BuildingRenderInputs` (the cell of its entrance flag,
   occupied, the territory active, the flag's soldiers, the wanted soldier kind, the zone, a catapult's running shot, under
   construction, its buff tests).
-- `ShipRenderInputsChanged(ship, inputs)`: a ship's state and, on the slipway, its two remaining-work values.
+- `ShipRenderInputsChanged(ship, inputs)`: a ship's state, its buffs and, on the slipway, its two remaining-work values.
 - `ShipRouteServedChanged(route, served)`: whether a sea route has a living ship (its buoys' fire).
 - `DepositGrowthChanged(deposit, growth, growthPerTick, depletedTicks, depletedPerTick)`: a deposit's growth and removal
   counter as a course. Step your copy once per tick record (`growth = growthPerTick + growth` as a `float`,
@@ -4099,6 +4268,80 @@ chosen it reads slightly differently at mid distance. Additive effects (glows, s
 are not fogged in the original: give them `render_mode fog_disabled;`. The shared includes under `shaders/sadk/`
 (light, shadow, gamma, reflection) are the engine's and may be replaced by a mod like any other file.
 
+A `blend_add` or `blend_mix` shader in the 3D scene blends linear light, which is darker and more coloured than the original's
+glows and smoke; use the display pass for those.
+
+### A layer on the finished picture (since 0.5)
+
+The original adds and mixes its fire, smoke and fog on the picture's display values. `WorldRenderer.Display` (`DisplayPass`;
+docs/remake/renderer.md §16.2) does the same: what you give it is drawn after the 3D scene, hidden by what stands in front of it, under the interface.
+It is null with the Compatibility renderer, whose 3D scene blends display values itself: draw your layer there then.
+
+An item is a mesh drawn once per instance with a `canvas_item` shader. An instance is sixteen floats that mean what your shader
+says (`MODEL_MATRIX[0].xy`, `[1].xy`, `[2].xy`, `[3].xy` in the order x of 0, x of 1, x of 2, x of 3, then the four y; `COLOR`; `INSTANCE_CUSTOM`),
+and one of zeros alone has to draw nothing (it warms the pipeline up). With `stride: DisplayItem.PlainStride` it is the first eight, for thousands
+of instances that move every frame; compute those on other threads and hand them over in `DisplayPass.Finishing`:
+
+```csharp
+// in your map layer's Show
+if (renderer.Display is { } display)
+{
+    glow = display.Add(mesh, material.GetRid(), order: 600, RenderLayers.Objects);   // sheets 0, building icons 500, particles from 1000
+    display.Warm(mesh, material.GetRid(), RenderLayers.Objects);
+}
+// whenever your places change: the floats (their length is the room, `count` how many are drawn), and where they are
+glow.Set(floats, count);
+glow.Cover(boxes);
+// in Clear
+glow.Free();
+```
+
+```glsl
+shader_type canvas_item;
+render_mode unshaded, blend_premul_alpha, skip_vertex_transform;
+#include "vfs://shaders/sadk/display.gdshaderinc"
+varying float v_depth;
+varying flat int v_view;
+
+void vertex() {
+	// VERTEX: a corner of the quad, -0.5 .. 0.5; the first three floats the place, the fourth the size
+	int view = display_index(CANVAS_MATRIX);
+	vec4 at = display_view(view) * vec4(MODEL_MATRIX[0].x, MODEL_MATRIX[1].x, MODEL_MATRIX[2].x, 1.0);
+	at.xy += VERTEX * MODEL_MATRIX[3].x;
+	vec4 clip = display_proj(view) * at;
+	v_view = view;
+	v_depth = display_depth(clip);
+	VERTEX = -at.z > display_near(display_proj(view)) ? display_vertex(clip, SCREEN_MATRIX * CANVAS_MATRIX) : vec2(0.0);
+}
+
+void fragment() {
+	float cover = display_cover(SCREEN_UV, v_depth, v_view);
+	if (cover == 0.0) discard;
+	COLOR = display_added(vec3(0.25, 0.18, 0.06) * COLOR.rgb, cover);      // or display_mixed(rgb, alpha, cover)
+}
+```
+
+A viewport of your own that shows the match's world through its own camera gets the particles and the fog with
+`display.Attach(viewport, camera).Draw()`.
+
+### Particles
+
+An effect is a file of the original's format in `game/scripts/effects` (`.pfx`); a mod adds or replaces one. `visuals/particles.xml` names the
+atlas, the shaders and the caps. The particles' motion (births, curves, velocities) runs in C#, as the original's does, not in a
+shader. To draw a pass differently, give it a display shader of your own that includes `vfs://shaders/particles/display.gdshaderinc` and
+writes `fragment()` (start from `shaders/particles/display.gdshader`):
+
+```xml
+<Patch file="visuals/particles.xml">
+  <SetAttribute xpath="/ParticleLooks/Shaders/Pass[@index='3']" name="display" value="shaders/particles/mymod/fire.gdshader"/>
+</Patch>
+```
+
+If you change only the 3D scene's shaders (`pass_*.gdshader`, `pfx_process.gdshader`, `doodad_add.gdshader`, or the attributes
+`shader`, `process` and `add`), they are used: those particles or map objects are then drawn in the 3D scene, blended by Godot, and
+the log names them. Bring a display shader too to keep the original's blending. `<Textures sphereNormal>` names the normal map that lights
+smoke and dust as round bodies; the original draws without one, and so does the base game.
+
 ### Ground looks
 
 A ground look is how a texture is drawn: an entry of `shaders/terrain/types.xml` with the shader of its opaque pass and of
@@ -4157,7 +4400,7 @@ vec2 terrain_uv(vec2 uv, vec3 p) { return uv; }
 // the lit colour (returned) and what replaces it after the light (emission); rgb, alpha = the picture's sample,
 // nm = the normal map's sample, color = the vertex colour (the under-water tint), cam = the eye
 vec3 terrain_surface(TerrainLayer layer, SadkView view, vec3 rgb, float alpha, vec3 p, vec3 cam, vec2 uv, vec4 nm, vec4 color, out vec3 emission) {
-	float wave = 0.5 + 0.5 * sin(sadk_time * 1.5 + (p.x + p.z) * 0.35);
+	float wave = 0.5 + 0.5 * sin(sadk_sway_time * 1.5 + (p.x + p.z) * 0.35);
 	emission = sadk_lin(vec3(0.15, 0.75, 0.55) * (0.25 + 0.35 * wave));
 	return sadk_lin(rgb * vec3(0.55, 0.95, 0.85));
 }
@@ -4168,7 +4411,19 @@ vec3 terrain_surface(TerrainLayer layer, SadkView view, vec3 rgb, float alpha, v
   `terrain_layer_normal_tex(layer, uv)`. The material's own `diffuse_tex`, `normal_tex` and `tex_scale` are there only when a
   single texture is drawn on its own (the map editor's test patch), so a look that reads them looks right there and wrong on
   the map.
-- Colours are computed in gamma space and handed over through `sadk_lin`, as the original's shader computed them.
+- **Display values.** The example hands over linear values (`sadk_lin`), and its emission is added to the light in linear
+  light. With `#define TERRAIN_SURFACE_DISPLAY` before the include your part returns display values instead (0 to 1 as the
+  screen shows them, no `sadk_lin`), and the pixel shows light × returned colour + emission, the sum the original's shader
+  makes; the base game's looks do this. The layers of a transition are mixed on display values either way.
+- **What another look is blended over.** Where a texture of another look runs out over yours, the game works out your ground's
+  colour from its picture. Say in the table what yours shows unlit: `glow="r g b"` (0 to 1 on the screen), the mean colour of what
+  replaces the picture where its alpha is set, or `tinted="true"` for ground that fades into the under-water tint. Without
+  them such a seam comes out a little too light or too dark.
+- `terrain_uv` is asked for the picture and for the normal map (each with its own scale), so a sway moves both. Work a sway of
+  the original's kind out at the ground's vertices: `#define TERRAIN_SWAY` and a function `vec4 terrain_sway(vec3 v)` before the
+  include (up to four values at the vertex `v`; include `vfs://shaders/sadk/globals.gdshaderinc` first for `sadk_sway_time`, the clock for a sine), read
+  between the vertices as `terrain_swayed`. It costs nothing per pixel, and a wave as short as the triangles does not ripple.
+  `types/underwater.gdshaderinc` is an example.
 - A mirroring look calls `sadk_reflect(view, sadk_from_d3d(p), vec3(0.0, 1.0, 0.0), offset)` and draws its own colour where the
   result's `a` is 0 (no mirror drawn); its wrappers include `vfs://shaders/sadk/reflection_planar.gdshaderinc` (and
   `reflection_ssr` in the screen-space pair) before the type part.

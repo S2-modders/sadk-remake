@@ -33,8 +33,9 @@ namespace Sadk.Tests.Registry
         /// <c>UpkeepPeriod</c> 20, <c>UnconnectedPeriod</c> 600, <c>FlagSoldierCap</c> 10, the replacement's <c>max / 2</c>,
         /// <c>EnemyDistances.Period</c> 10, <c>GarrisonAllocation.Period</c> 20, <c>PathLengthCache.Lifetime</c> 111,
         /// <c>FightAssigner.ScoreHealth</c> 100, <c>ScoreDistance</c> 50, <c>ScoreInBuilding</c> 100, <c>AttackDispatch.SeaReach</c> 24,
-        /// <c>SoldierJobs.StrikePauseRandom</c> 10; the gatherers' 5, 80, 10, 7, 5, 11, 4; the strays' 0x1a and 1; the buildings' 100,
-        /// 10, 30; the animals' 2, 0x13, 4 and per type 4, 2, 2, 2, 4, 10, 1, 2, 100.
+        /// <c>SoldierJobs.StrikePauseRandom</c> 10, a walking soldier's exploring 2 (S 0065954c), a sword's reach 1 (S 0065a0c4); the
+        /// gatherers' 5, 80, 10, 7, 5, 11, 4; the strays' 0x1a and 1, the skeleton's tick 14 (S 007f83f8) and the home's reach 1
+        /// (S 00657009); the buildings' 100, 10, 30; the animals' 2, 0x13, 4 and per type 4, 2, 2, 2, 4, 10, 1, 2, 100.
         /// </summary>
         [Fact]
         public void TheSectionsHoldTheExecutablesValues()
@@ -48,8 +49,15 @@ namespace Sadk.Tests.Registry
             var g = game.Gatherers;
             Assert.Equal((5, 80.0f, 10, 7, 5, 11, 4), (g.DigSearchRadius, g.DigDuration, g.DigsPerStart, g.FoundResourceMessageDistance,
                 g.FellingTtlMargin, g.PlantingCandidates, g.PlantingOverreach));
+            Assert.Equal((2, 1, 10), (m.SoldierExploreRadius, m.MeleeReach, m.TargetLostDelayDivisor));
             Assert.Equal((26, 1), (game.Settlers.StrayRetries, game.Settlers.StrayDamage));
+            Assert.Equal((14, 1), (game.Settlers.SkeletonTick, game.Settlers.HomeReach));
             Assert.Equal((20, 10, 200), (game.Settlers.CarrierLookPeriod, game.Settlers.CarrierRetryPeriod, game.Settlers.CarrierSwapPeriod));
+            Assert.Equal((10, 23), (game.Settlers.QueueParkTicks, game.Settlers.QueueReplanPeriod));
+            var s = new ShipConfigDef().Limits;
+            Assert.Equal((3, 1, 3, 5, 11), (s.ExploreRadius, s.HarbourExploreRadius, s.CargoPeriod, s.DisembarkPeriod, s.BoardingPeriod));
+            Assert.Equal((100, 100, 30, 111, 30, 100), (s.IdleReturnTicks, s.CargoLookTicks, s.ScheduledSinkingTicks, s.AnchorageTestPeriod,
+                s.AnchorageSearchRadius, s.AnchorageSearchPause));
             Assert.Equal(20, g.DepletedRemovalTicks);
             Assert.Equal((100, 10, 30), (game.Buildings.WorkerTickerPeriod, game.Buildings.SpawnCooldown, game.Buildings.StockKeepingPeriod));
             Assert.Equal((2, 19, 4), (game.Animals.RoamSearchesPerTick, game.Animals.BreedingBlockLimit, game.Animals.SpawnBlockLimit));
@@ -79,6 +87,23 @@ namespace Sadk.Tests.Registry
             var animal = new AnimalDef();
             animal.Limits.StreetStepCost = 0;
             Assert.NotEqual(Checksum(new AnimalDef()), Checksum(animal));
+            var ship = new ShipConfigDef();
+            ship.Limits.CargoPeriod = 2;
+            Assert.NotEqual(Checksum(new ShipConfigDef()), Checksum(ship));
+        }
+
+        [Fact]
+        public void AShipPeriodOfZeroIsALoadError()
+        {
+            var bad = new ShipTypeDef();
+            bad.Limits.CargoPeriod = 0;
+            bad.Limits.ExploreRadius = -1;
+            var r = new Registry();
+            BaseKinds.Register(r, "engine");
+            r.Define(BaseKinds.Config, "fleet.cog", bad, "fleet");
+            var errors = Assert.Throws<RegistryException>(r.Freeze).Errors;
+            Assert.Contains(errors, d => d.Message.Contains("Limits.CargoPeriod is 0"));
+            Assert.Contains(errors, d => d.Message.Contains("Limits.ExploreRadius is -1"));
         }
 
         [Fact]

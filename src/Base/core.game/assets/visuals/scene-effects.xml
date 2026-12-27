@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which effect core.game's scene plays when the world tells it something (docs/remake/renderer.md §16.1), a presentation
+     document: a mod patches a look or adds one (SceneEffectLooks.cs).
+     <Look callback>: what plays at a callback of the scene:
+       effect    an effect movie of particles.xml <EffectMovies> (M) or a particle effect (P); empty: nothing plays.
+     The callbacks:
+       sacrifice.started           M on the building while a sacrifice runs there
+       sacrifice.researched        M on the building while a sacrifice is researched (S 006acf70)
+       sacrifice.ordered           M on the building while an ordered sacrifice waits for its goods (S 006ad050)
+       sacrifice.shipSunk          M on the ship a sacrifice sinks (S 0067f3b0)
+       sacrifice.soldierHealed     M on the soldier a sacrifice heals (S 006819a0)
+       sacrifice.buildingRevealed  M on the building a sacrifice reveals (S 00681960)
+       sacrifice.harbourRevealed   P at the harbour's cell a sacrifice reveals (S 00681fd0)
+       fight.strike                P at the soldier hit, turned to where the blow came from (S 00683530)
+     Without a <Look> the sacrifices' callbacks play what the sacrifice's definition names: gfxName while it runs,
+     buffGfxName at what it does; a <Look> plays its effect for every sacrifice. -->
+<SceneEffectLooks>
+  <Look callback="sacrifice.researched" effect="sacrificeResearchGfx"/>
+  <Look callback="sacrifice.ordered" effect="sacrificeWaitForGoodsGfx"/>
+  <Look callback="fight.strike" effect="HitDamage"/>
+</SceneEffectLooks>

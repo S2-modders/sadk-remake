@@ -33,7 +33,8 @@ public sealed partial class NetSession
 
     /// <summary>
     /// The host's 0x3000a (S 0040e560): the leaver's index (by its sender slot, else its GUID); in a running match the
-    /// leave goes into the lockstep as 0x3000b (sent by the host); before it the slot opens again and the leaver is told.
+    /// leave goes into the lockstep as 0x3000b (sent by the host), while the host holds the match it is answered at once
+    /// (<see cref="AnswerHeldLeavers"/>); before the match the slot opens again and the leaver is told.
     /// </summary>
     void HandleLeave(UserLeaveEvent leave)
     {
@@ -44,7 +45,7 @@ public sealed partial class NetSession
         {
             // its connection ends soon: a leave, not a drop the match waits for
             leaving.Add(leave.Guid);
-            AddOutgoing(new UserLeftEvent(index, leave.SenderId, leave.Guid));
+            if (!MatchHeld) AddOutgoing(new UserLeftEvent(index, leave.SenderId, leave.Guid));
             return;
         }
         if (index < 0 || slot < 0) return;
@@ -56,15 +57,62 @@ public sealed partial class NetSession
     }
 
     /// <summary>
-    /// 0x3000b (S 0040e560), from a package or the immediate queue: a client removes the leaver
+    /// The host holds the running match: for a resync or a load, until every player of it loaded the world, for a dropped player's
+    /// return, or as a new host for the others. No net tick closes (or few do, until the packages of who is loading are missing).
+    /// </summary>
+    bool MatchHeld => resyncHold || resyncing.Count > 0 || droppedSince.Count > 0 || reconnectState != ReconnectState.None;
+
+    /// <summary>
+    /// The players who said they leave, while the host holds the match (<see cref="MatchHeld"/>), are answered at once by the
+    /// immediate 0x3000b, as when their connection ended (<see cref="HandlePlayerLeft"/>): a package with the answer would go out
+    /// only after the hold, and a player that is itself held for the host's world runs none. It also takes a leave whose answer waits
+    /// in a package the hold caught. The original holds a match for nothing but a missing package; there a leaver waits its 3 s.
+    /// </summary>
+    void AnswerHeldLeavers()
+    {
+        if (leaving.Count == 0 || !MatchHeld) return;
+        foreach (var s in description.Slots)
+        {
+            if (s.Kind != SlotKindNet.Human || s.PlayerId is NetIds.None or NetIds.Host || !leaving.Contains(s.Owner)) continue;
+            uint id = s.PlayerId;
+            EndResyncOf(id);
+            HandlePlayerLeft(s.Owner, id, -1);
+        }
+    }
+
+    /// <summary>
+    /// Host: the net ids of the players removed while their connections stand (until those end). What such a player still sends, its
+    /// package of the net tick its leave ran in among it, is dropped without a notice.
+    /// </summary>
+    readonly HashSet<uint> goneIds = new();
+
+    /// <summary>
+    /// A player of a resync is gone: the hold ends with the last of them, but for a load, which goes on for the host alone.
+    /// </summary>
+    void EndResyncOf(uint user)
+    {
+        resyncing.Remove(user);
+        if (resyncHold && resyncing.Count == 0 && matchLoad is null) resyncHold = false;
+    }
+
+    /// <summary>
+    /// 0x3000b (S 0040e560), from a package (<paramref name="lockstep"/>) or the immediate queue: a client removes the leaver
     /// (<see cref="HandlePlayerLeft"/>); the leaver's own leave is complete; the host queues <c>GE_PlayerLeftGame</c>
     /// (0x2002B) with the leaver's index into its outgoing package, so every peer removes the leaver at the same tick.
+    /// <para>
+    /// The host that runs it from its package removes the leaver there too (the remake's): the leaver runs it at the same net tick
+    /// and sends no package after it. The original's host keeps the slot until the connection ends, so the others stand while
+    /// the leaver tells the referee it gave up and waits for the answer (docs/remake/multiplayer.md §10).
+    /// </para>
     /// </summary>
-    void HandleLeft(UserLeftEvent left)
+    void HandleLeft(UserLeftEvent left, bool lockstep)
     {
         if (!IsHost) HandlePlayerLeft(left.Guid, left.NetId, left.PlayerIndex);
         if (left.Guid == options.Guid && leaveRequested) leaveCompleted = true;
-        if (IsHost && state >= NetSessionState.SessionStarted) QueuePlayerLeft(left.PlayerIndex);
+        if (!IsHost || state < NetSessionState.SessionStarted) return;
+        QueuePlayerLeft(left.PlayerIndex);
+        // the slot is the leaver's until here; a leaver answered before, or whose connection ended, holds none any more
+        if (lockstep && description.FindSlotByGuid(left.Guid) is >= 0 and var slot) HandlePlayerLeft(left.Guid, description.Slots[slot].PlayerId, left.PlayerIndex);
     }
 
     /// <summary>
@@ -94,11 +142,7 @@ public sealed partial class NetSession
         if (!guid.IsValid) return;
         int slot = description.FindSlotByGuid(guid, connectedOnly: IsHost);
         if (slot < 0) return;
-        if (joined && state > NetSessionState.GameStarting)
-        {
-            if (leftPlayers.Add(guid)) connectedHumans--;
-            checksums.RemoveByGuid(guid);
-        }
+        if (joined && state > NetSessionState.GameStarting) GoneForGood(guid);
         var s = description.Slots[slot];
         if (!s.LeftNoticeShown)
         {
@@ -108,6 +152,7 @@ public sealed partial class NetSession
         if (!IsHost || description.FindSlotByGuid(guid) < 0) return;
         if (playerIndex == -1) playerIndex = description.SlotPlayerIndex(slot);
         BroadcastEvent(new UserLeftEvent(playerIndex, netId, guid) { SenderId = netId, SenderSlot = slot });
+        if (link.Users.Contains(netId)) goneIds.Add(netId);
         RemovePlayerById(netId);
         BroadcastGameInfo();
     }
@@ -139,19 +184,18 @@ public sealed partial class NetSession
     /// vanished client leaves as by 0x3000b, in a running match after the wait for its return (the remake's); on a client in a
     /// running match the reconnect begins (<c>BeginReconnect</c> S 00408f60, network-session.md §3.9), else the session ends.
     /// </summary>
-    void ConnectionEnded(uint user, string reason)
+    void ConnectionEnded(uint user, string reason, string? key)
     {
         if (IsHost)
         {
             int slot = description.FindSlotByNetId(user);
             if (slot >= 0)
             {
-                resyncing.Remove(user);
-                // a resync with nobody left ends; a load goes on for the host alone (DropForNow)
-                if (resyncHold && resyncing.Count == 0 && matchLoad is null) resyncHold = false;
+                EndResyncOf(user);
                 // the remake's: in a running match the slot waits for the player (docs/remake/multiplayer.md §5)
                 if (!DropForNow(slot)) HandlePlayerLeft(description.Slots[slot].Owner, user, -1);
             }
+            goneIds.Remove(user);
             return;
         }
         if (leaveRequested) { leaveCompleted = true; return; }
@@ -162,7 +206,7 @@ public sealed partial class NetSession
             return;
         }
         if (BeginReconnect(reason)) return;
-        Notice(SessionNoticeKind.ConnectionLost, $"the connection to the host ended: {reason}");
+        Notice(SessionNoticeKind.ConnectionLost, $"the connection to the host ended: {reason}", key: key);
         hangReason ??= $"the connection to the host ended: {reason}";
         state = NetSessionState.None;
         errorLatch = true;

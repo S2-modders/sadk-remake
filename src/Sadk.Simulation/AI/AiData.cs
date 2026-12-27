@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using Core.Game.Village;
+using Core.Game.Work;
 using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
@@ -32,6 +34,37 @@ public sealed class AiData
     }
 
     /// <summary>
+    /// The lookups of a match: the building types' work is what <paramref name="village"/> answers (<see cref="TraitsOf"/>); without
+    /// a village the original's working mode.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public AiData(Registry? registry, Economy.IAiBuildingRoleRule? buildingRoles, VillageSystem? village) : this(registry, buildingRoles) =>
+        this.village = village;
+
+    readonly VillageSystem? village;
+
+    // per type, made at the first question: neither a definition nor what its behaviour says of it changes in a match
+    readonly Dictionary<BuildingDef, WorkBehaviourTraits> traits = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The properties of the work a building type runs (<see cref="VillageSystem.TraitsOf"/>): whether it is a farm, a fisher, a
+    /// hunter.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public WorkBehaviourTraits TraitsOf(BuildingDef type)
+    {
+        if (traits.TryGetValue(type, out var known)) return known;
+        return traits[type] = village?.TraitsOf(type) ?? WorkTraits.OfMode(type);
+    }
+
+    /// <summary>
+    /// The placement class of a building type (<see cref="VillageSystem.PlotOf"/>); without a village the base game's class of its
+    /// size mask.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Map.PlacementClass PlotOf(BuildingDef type) => village?.PlotOf(type) ?? Map.PlacementClassSet.Base.ClassOf(type);
+
+    /// <summary>
     /// The match's <c>ai.buildingRole</c> (<see cref="Economy.IAiBuildingRoleRule"/>; the original's without one).
     /// </summary>
     public Economy.IAiBuildingRoleRule BuildingRoles => buildingRoles;
@@ -40,7 +73,8 @@ public sealed class AiData
     /// The building type has the role (<see cref="Economy.AiRoleNames"/>) by the match's <c>ai.buildingRole</c>
     /// (<see cref="Economy.IAiBuildingRoleRule"/>).
     /// </summary>
-    public bool HasRole(BuildingDef type, string role) => buildingRoles.Has(new Economy.AiBuildingRoleQuery(type, role));
+    public bool HasRole(BuildingDef type, string role) =>
+        buildingRoles.Has(new Economy.AiBuildingRoleQuery(type, role) { Work = TraitsOf(type), Plot = PlotOf(type) });
 
     /// <summary>
     /// The original id of a reference (<c>-1</c> for none).
@@ -185,9 +219,22 @@ public readonly record struct GridPos(int X, int Y)
     public bool IsValid => X >= 0 && Y >= 0;
 
     /// <summary>
+    /// The side of an AI cell's block of map cells: 16 (<c>CellPosition::ctor_FromWorldPos</c> S 00597bb0, a shift by 4).
+    /// [decision: closed — format: the players' cells, orders and maps in a save are numbered by it]
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public const int CellSize = 16;
+
+    /// <summary>
+    /// The first map cell of the block when this is an AI cell (<c>CellSize · position</c>).
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public MapPos CellCorner => new(X * CellSize, Y * CellSize);
+
+    /// <summary>
     /// <c>CellPosition::ctor_FromWorldPos</c> S 00597bb0: the AI cell of a map position.
     /// </summary>
-    public static GridPos CellOf(MapPos p) => new(p.X / 16, p.Y / 16);
+    public static GridPos CellOf(MapPos p) => new(p.X / CellSize, p.Y / CellSize);
 
     /// <summary>
     /// <c>LowResPosition::ctor</c>: the 8 x 8 low-res cell of a map position.

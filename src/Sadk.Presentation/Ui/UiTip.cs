@@ -430,12 +430,12 @@ public sealed partial class UiTipHost : CanvasLayer
         if (owner is not null && (!IsInstanceValid(owner) || !owner.IsVisibleInTree()))
         {
             // Tip::HidePopup S 004b5910: the owner detached; the popup hidden at once, the hover time kept
-            state.Detach(HideNow);
+            state.Detach(hideNow ??= HideNow);
             owner = null;
         }
         if (hovered != owner)
         {
-            if (owner is not null) state.Cancel(Close);
+            if (owner is not null) state.Cancel(close ??= Close);
             owner = hovered;
         }
         if (owner is null) return;
@@ -445,7 +445,7 @@ public sealed partial class UiTipHost : CanvasLayer
     }
 
     Func<bool>? open;
-    Action? placeAtMouse, close;
+    Action? placeAtMouse, close, hideNow;
 
     void PlaceAtMouse() => Place(lastMouse);
 

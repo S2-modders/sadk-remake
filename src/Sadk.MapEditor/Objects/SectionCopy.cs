@@ -165,6 +165,25 @@ public sealed class CopyPaste
     public DirectionTurn Turn { get; }
 
     /// <summary>
+    /// What an object of a type goes down as, and with which direction, so that it faces the way it faced turned or mirrored with the
+    /// ground (docs/remake/map-editor.md §3.4), by the types' models (<see cref="PasteOptions.Fronts"/>):
+    /// <list type="bullet">
+    /// <item>in a map that keeps directions, the type itself: its direction, or the one its type always stands in when the map gives
+    /// none (<see cref="ModelFronts.StandingOf"/>), turned about its model's front; none for a type turned at random without one;</item>
+    /// <item>in a map that keeps none (<see cref="MapEditing.CanTurn"/>, the Original format), the type of its family that faces most
+    /// nearly that way (<see cref="ModelFronts.Facing"/>).</item>
+    /// </list>
+    /// A copy put down as it was taken keeps both.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public (RegistryEntry Type, int? Direction) Turned(RegistryEntry type, int? direction)
+    {
+        if (Options.Fronts is not { } fronts || Turn == DirectionTurn.None) return (type, Turn.Of(direction));
+        if (!Edit.CanTurn) return (fronts.Facing(type, Turn), null);
+        return (type, (direction ?? fronts.StandingOf(type)) is { } d ? Turn.Of(d, fronts.FrontOf(type)) : null);
+    }
+
+    /// <summary>
     /// The vertex an offset of the copy lands on (it may lie outside the map).
     /// </summary>
     public FinePos Target(int x, int y) => target(x, y);

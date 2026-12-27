@@ -73,15 +73,65 @@ public class RoutingTests
         {
             var finder = new FlagPathFinder<Flag, Street, NetLinkCosts>(net.SearchStamps.Reset, answers);
             for (int i = 0; i < 3; i++) Assert.Same(other, finder.GetNextHopFlag(start, other, 1, true));
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100; i++)
+            Assert.Equal(0, Allocation.Of(() =>
             {
-                finder.Search(start, other, 1, false, unchecked((ulong)street.Id.Value));
-                finder.PathCost();
-                finder.GetNextHopFlag(other, start, 1, true);
-            }
-            Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+                for (int i = 0; i < 100; i++)
+                {
+                    finder.Search(start, other, 1, false, unchecked((ulong)street.Id.Value));
+                    finder.PathCost();
+                    finder.GetNextHopFlag(other, start, 1, true);
+                }
+            }));
         }
+    }
+
+    /// <summary>
+    /// The net continents follow a layer's usable answers: a street it closes leaves its flags apart on both nets, one it opens
+    /// to goods joins them without a carrier, and a layer that changes its mind says so
+    /// (<see cref="StreetNetSystem.RefreshLink"/>).
+    /// </summary>
+    [Fact]
+    public void TheNetContinentsFollowTheUsableAnswers()
+    {
+        var world = PlacementTests.Build(catalog: With(typeof(SimTestTypes.ShortStreetsOnly)));
+        var net = world.System<StreetNetSystem>();
+        var start = net.FlagsOf(0)[0];
+        var closed = BuildStreet(world, start.Cell, HexGrid.Step(start.Cell, 0, 4));
+        var opened = BuildStreet(world, start.Cell, HexGrid.Step(start.Cell, 2, 3));
+        Assert.Equal((8, 6), (closed.Length, opened.Length));
+        (int, int) Joined(Street s) => (s.Start!.NetContinent(0) == s.End!.NetContinent(0) ? 1 : 0, s.Start!.NetContinent(1) == s.End!.NetContinent(1) ? 1 : 0);
+        Assert.Equal(((0, 0), (1, 1)), (Joined(closed), Joined(opened)));
+        try
+        {
+            SimTestTypes.ShortStreetsOnly.AllOpen = true;
+            net.RefreshLink(closed);
+            Assert.Equal(((1, 1), (1, 1)), (Joined(closed), Joined(opened)));
+        }
+        finally
+        {
+            SimTestTypes.ShortStreetsOnly.AllOpen = false;
+        }
+        net.RefreshLink(closed);
+        Assert.Equal(((0, 0), (1, 1)), (Joined(closed), Joined(opened)));
+        // the street removed parts its flags again, on the goods net too
+        var (a, b) = (opened.Start!, opened.End!);
+        net.RemoveStreet(opened.Id);
+        Assert.NotEqual(a.NetContinent(0), b.NetContinent(0));
+        Assert.NotEqual(a.NetContinent(1), b.NetContinent(1));
+
+        // core.game alone: the walking net joins every street, the goods net none without a carrier
+        var plain = PlacementTests.Build();
+        var from = plain.System<StreetNetSystem>().FlagsOf(0)[0].Cell;
+        Assert.Equal((0, 1), Joined(BuildStreet(plain, from, HexGrid.Step(from, 0, 4))));
+    }
+
+    static Street BuildStreet(World world, MapPos start, MapPos end)
+    {
+        var planners = world.System<StreetPlannerSystem>();
+        planners[0].BuildStreet(start, StreetType.Land);
+        planners[0].ExtendTo(end);
+        world.System<StreetNetSystem>().LogicPlaceFlag(0, end);
+        return planners.BuildPlannedStreet(0)!;
     }
 
     static SimulationCatalog With(Type layer) => MatchKit.Catalog(SimulationSource.Of("test", layer));

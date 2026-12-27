@@ -5,8 +5,9 @@ namespace Core.Game.Rendering.Particles;
 
 /// <summary>
 /// The four curves of an effect (sadk-resurrected docs/sim/particles.md §2.5, §3.6): each multiplies its channel by
-/// <c>f(t)</c> over the particle's normalised life. The process shader (<c>shaders/particles/pfx_process.gdshader</c>)
-/// evaluates the same formulas on the GPU; this copy serves the emitter's bounds and the tests.
+/// <c>f(t)</c> over the particle's normalised life. <see cref="Reader"/> evaluates them for every particle of the display pass
+/// (<see cref="ParticleBodies"/>), the functions here for an emitter's bounds; the 3D scene's process shader
+/// (<c>shaders/particles/pfx_process.gdshader</c>) has the same formulas on the GPU.
 /// </summary>
 public static class ParticleCurves
 {
@@ -19,11 +20,9 @@ public static class ParticleCurves
     /// <c>Math_FastCosLut</c> S 006e8a50: <c>sinTable[(round(x · 40.743664) + 64) &amp; 255]</c> with the table
     /// <c>sin(2π i / 256)</c> S 007fcd10, so a cosine quantised to 256 steps per turn.
     /// </summary>
-    public static float CosLut(float x)
-    {
-        int i = ((int)MathF.Round(x * 40.743664f) + 64) & 255;
-        return (float)Math.Sin(2 * Math.PI * i / 256);
-    }
+    public static float CosLut(float x) => SinTable[((int)MathF.Round(x * 40.743664f) + 64) & 255];
+
+    static readonly float[] SinTable = [.. Enumerable.Range(0, 256).Select(i => (float)Math.Sin(2 * Math.PI * i / 256))];
 
     /// <summary>
     /// <c>f(t)</c> of one curve: constant (S 004f1db0), linear (S 004f1e70), cosine (S 004f1f40), the four-point cubic
@@ -66,6 +65,50 @@ public static class ParticleCurves
     }
 
     /// <summary>
+    /// A curve made ready to be read for every particle of every frame: the polynomials (constant, linear, both cubics)
+    /// multiplied out once. <see cref="Eval"/> is the original's form of the same functions.
+    /// </summary>
+    public readonly struct Reader
+    {
+        readonly float c0, c1, c2, c3;
+        readonly PfxCurve? other;          // the cosine and the noise curves
+
+        public Reader(PfxCurve c)
+        {
+            var v = c.Values;
+            float V(int i) => i < v.Length ? v[i] : 0;
+            c0 = V(0);
+            switch (c.Type)
+            {
+                case 1:
+                    c1 = V(1) - V(0);
+                    break;
+                case 2:
+                case 5:
+                case 6:
+                    other = c;
+                    break;
+                case 3:
+                    c3 = V(3) - V(2) - V(1) + V(0);
+                    c2 = V(1) - V(0) - c3;
+                    c1 = V(2) - V(1);
+                    break;
+                case 4:
+                    float k = (1 - V(4)) / 2, b = V(5);
+                    float m0 = k * (1 + b) * (V(0) - V(1)) + k * (1 - b) * (V(3) - V(0));
+                    float m1 = k * (1 + b) * (V(3) - V(0)) + k * (1 - b) * (V(2) - V(3));
+                    c1 = m0;
+                    c2 = 3 * (V(2) - V(0)) - 2 * m0 - m1;
+                    c3 = 2 * (V(0) - V(2)) + m0 + m1;
+                    break;
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public float At(float t) => other is null ? c0 + t * (c1 + t * (c2 + t * c3)) : Eval(other, t);
+    }
+
+    /// <summary>
     /// The noise lattice (32-bit wrapping arithmetic, the mask <c>0x7ffffff</c> at S 004f267e): values in (0.875, 1].
     /// </summary>
     public static float Lattice(int j)
@@ -97,7 +140,7 @@ public static class ParticleCurves
 /// <summary>
 /// The draws of <c>ai::math::RandomGenerator</c> (particles.md §2.9; <c>unit()</c> S 006ec410 on the Park–Miller
 /// generator with the bit balancing of <c>SetSeed</c> S 006ec2a0). The presentation's own fixed-seed streams use it
-/// (the fallback fire points, rendering.md §3.9); none of it touches the simulation.
+/// (the fallback fire points, rendering.md §3.9; the resource hints, S 0088d47c); none of it touches the simulation.
 /// </summary>
 public sealed class ParticleRandom
 {
@@ -109,4 +152,10 @@ public sealed class ParticleRandom
     /// <c>(state mod 1000001) / 1000000</c>, 0 .. 1.000001.
     /// </summary>
     public float Unit() => (float)((g.Next() % 1000001) / 1000000.0);
+
+    /// <summary>
+    /// <c>RandomGenerator::NextInRange</c>: a whole number from <paramref name="low"/> to <paramref name="high"/>, both inclusive:
+    /// <c>low + state mod (high − low + 1)</c>.
+    /// </summary>
+    public int Range(int low, int high) => unchecked(low + (int)(g.Next() % (uint)(high - low + 1)));
 }

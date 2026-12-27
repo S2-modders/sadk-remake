@@ -109,7 +109,7 @@ public sealed class MapObjectPlacer
     public static float YawOf(int degrees) => degrees * 0.017453292f;
 
     // Math_Random_NextUnitFloat S 006ec410: (next % 1000001) / 1000000, rounded to float
-    float NextUnit() => (float)((rng.Next() % 1000001) / 1000000.0);
+    static float NextUnit(ParkMiller rng) => (float)((rng.Next() % 1000001) / 1000000.0);
 
     /// <summary>
     /// The object of a request, or null when its element is not found (no draws are taken then).
@@ -133,6 +133,18 @@ public sealed class MapObjectPlacer
             Missing[k] = Missing.GetValueOrDefault(k) + 1;
             return null;
         }
+        return Put(r, e, shift, rng);
+    }
+
+    /// <summary>
+    /// How the next object placed would stand if it were an element at a vertex: its yaw and scales from the draws it would take, which
+    /// stay untaken (the map editor's ghost object). Null for an element that is not known.
+    /// </summary>
+    public PlacedObject? Peek(string element, int vx, int vy) => elements.TryGetValue(element, out var e)
+        ? Put(new PlacementRequest(default, MapObjectList.Doodad, 0, 0, vx, vy, "preview"), e, shift: false, rng.Copy()) : null;
+
+    PlacedObject Put(PlacementRequest r, LandscapeElement e, bool shift, ParkMiller rng)
+    {
         int vx = Math.Clamp(r.Vx, 0, grid.VertexWidth - 1), vy = Math.Clamp(r.Vy, 0, grid.VertexHeight - 1);
         float x = grid.D3DX(vx, vy), z = grid.D3DZ(vy);                  // the original's axes
         if (shift && streetWidth is { } street)
@@ -150,10 +162,10 @@ public sealed class MapObjectPlacer
         x += e.Offset[0];
         z += e.Offset[1];
         float rot0 = (int)e.Rot[0] * 0.017453292f, rot1 = (int)e.Rot[1] * 0.017453292f;   // read as integer degrees
-        float yaw = NextUnit() * (rot1 - rot0) + rot0;
-        float sx = NextUnit() * (e.ScaleX[1] - e.ScaleX[0]) + e.ScaleX[0];
-        float sy = NextUnit() * (e.ScaleY[1] - e.ScaleY[0]) + e.ScaleY[0];
-        float sz = NextUnit() * (e.ScaleZ[1] - e.ScaleZ[0]) + e.ScaleZ[0];
+        float yaw = NextUnit(rng) * (rot1 - rot0) + rot0;
+        float sx = NextUnit(rng) * (e.ScaleX[1] - e.ScaleX[0]) + e.ScaleX[0];
+        float sy = NextUnit(rng) * (e.ScaleY[1] - e.ScaleY[0]) + e.ScaleY[0];
+        float sz = NextUnit(rng) * (e.ScaleZ[1] - e.ScaleZ[0]) + e.ScaleZ[0];
         float y = grid.HeightAt(x, -z);
         if (e.AlignOnWater && y <= grid.WaterY) y = grid.WaterY;
         return new PlacedObject(r.Id, e.Name, r.List, r.Index, x, y, -z, r.Direction is { } d ? YawOf(d) : yaw, sx, sy, sz, e.MeshNone)

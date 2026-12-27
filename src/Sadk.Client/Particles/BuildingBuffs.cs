@@ -14,12 +14,14 @@ namespace Core.Game.Rendering.Particles;
 public static class BuildingBuffs
 {
     /// <summary>
-    /// The effect names of the buffs, by their places (what <see cref="BuildingBuffState"/>'s bits are).
+    /// The effect names of the buffs, by their places (what <see cref="BuildingBuffState"/>'s bits are): of the buff's
+    /// <c>&lt;Look&gt;</c> in <paramref name="looks"/> when it has one, else its own.
     /// </summary>
-    public static string[] EffectsOf(BuildingBuffSet buffs)
+    public static string[] EffectsOf(BuildingBuffSet buffs, BuffLooks? looks = null)
     {
         var effects = new string[buffs.Count];
-        for (int i = 0; i < effects.Length; i++) effects[i] = buffs[i].Effect;
+        for (int i = 0; i < effects.Length; i++)
+            effects[i] = looks?.ByBuff.GetValueOrDefault(buffs.NameAt(i))?.Effect ?? buffs[i].Effect;
         return effects;
     }
 }

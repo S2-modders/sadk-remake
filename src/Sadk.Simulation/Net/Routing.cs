@@ -38,9 +38,11 @@ public readonly record struct LinkCostQuery(IStreetView Street, EntityId From, E
 /// <para>
 /// A step is asked in its direction (<see cref="LinkUsableQuery.From"/>, <see cref="LinkUsableQuery.To"/>), so a layer can
 /// make a street one-way or dearer one way. A cost is never negative, and the answers stay the same while nothing they read
-/// changes: the route is walked back by asking the costs again (<c>GetPathCost</c> S 0066be20). The net continents, which
-/// a search asks before it begins, keep the original's usable flags: a street a layer closes still joins its flags'
-/// continents, so a search between them runs and finds no route.
+/// changes: the route is walked back by asking the costs again (<c>GetPathCost</c> S 0066be20). The net continents
+/// (<see cref="Flag.NetContinent"/>), which a search and the dispatcher's supplier test ask first, follow the usable answers: a
+/// street joins its flags' continents when it may be used in one direction at least. They are asked when a street or a
+/// carrier of it comes or goes; a layer whose answer for a street changes by itself says so
+/// (<see cref="StreetNetSystem.RefreshLink"/>).
 /// </para>
 /// <para>
 /// While no mod layers it, the searches ask the original's answers directly (<see cref="NetLinkCosts"/>): the rule costs

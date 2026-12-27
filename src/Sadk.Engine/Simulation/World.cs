@@ -33,6 +33,12 @@ public interface IWorldView
     MatchSettings MatchSettings { get; }
 
     /// <summary>
+    /// The match's pieces (<see cref="NamedImplementations"/>, docs/remake/mods.md §14.1), fixed for the match: what a view
+    /// resolves as the simulation does (the placement classes of a building's type). Empty for a view that is no match's.
+    /// </summary>
+    NamedImplementations Named => NamedImplementations.Empty;
+
+    /// <summary>
     /// The map's grids; null for a world without a map system.
     /// </summary>
     IMapView? Map { get; }

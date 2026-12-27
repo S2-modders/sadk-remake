@@ -41,6 +41,7 @@ public sealed class TextService
 
     const string GamePrefix = "game/language/";
     const string MapPrefix = "locale/";
+    const string VoicesFolder = "voices/";
 
     /// <summary>
     /// The language of a table file by its place: <c>de</c> for <c>game/language/de/ui.txt</c> (game scope) or
@@ -242,6 +243,18 @@ public sealed class TextService
     /// </summary>
     public IReadOnlyDictionary<string, string> MapTable(string language) => map?.Of(Code(language)) ?? Tables.None;
 
+    /// <summary>
+    /// How much of the base language a language covers: what it lacks shows or sounds in the base language.
+    /// </summary>
+    public LanguageCoverage Coverage(string language)
+    {
+        var g = game;
+        var own = g.Of(Code(language));
+        var reference = g.Of(BaseLanguage);
+        int missing = reference.Keys.Count(k => !own.ContainsKey(k));
+        return new LanguageCoverage(reference.Count, missing, g.Voices.Contains(Code(language)) || !g.Voices.Contains(BaseLanguage));
+    }
+
     static string Code(string language) => language.Trim().ToLowerInvariant();
 
     /// <summary>
@@ -250,15 +263,18 @@ public sealed class TextService
     static Tables Read(IEnumerable<VfsLayer> layers, string prefix, string first, string baseLanguage)
     {
         var byLanguage = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        var voices = new HashSet<string>(StringComparer.Ordinal);
         foreach (var layer in layers)
         {
             var files = new List<(string Language, string Name, VfsEntry Entry)>();
             foreach (var e in layer.Entries)
             {
                 var key = e.Key;
-                if (!key.StartsWith(prefix, StringComparison.Ordinal) || !key.EndsWith(".txt", StringComparison.Ordinal)) continue;
+                if (!key.StartsWith(prefix, StringComparison.Ordinal)) continue;
                 var rest = key[prefix.Length..];
                 int slash = rest.IndexOf('/');
+                if (slash > 0 && rest.AsSpan(slash + 1).StartsWith(VoicesFolder, StringComparison.Ordinal)) voices.Add(rest[..slash]);
+                if (!key.EndsWith(".txt", StringComparison.Ordinal)) continue;
                 if (slash <= 0 || rest.IndexOf('/', slash + 1) >= 0) continue;          // only files right in the language folder
                 files.Add((rest[..slash], rest[(slash + 1)..], e));
             }
@@ -270,7 +286,7 @@ public sealed class TextService
                 foreach (var (k, v) in TextTable.Entries(text)) table[k] = v;
             }
         }
-        return new Tables(byLanguage, baseLanguage);
+        return new Tables(byLanguage, voices, baseLanguage);
     }
 
     /// <summary>
@@ -290,15 +306,21 @@ public sealed class TextService
     sealed class Tables
     {
         public static readonly IReadOnlyDictionary<string, string> None = new Dictionary<string, string>();
-        public static readonly Tables Empty = new(new Dictionary<string, Dictionary<string, string>>(), "");
+        public static readonly Tables Empty = new(new Dictionary<string, Dictionary<string, string>>(), new HashSet<string>(), "");
 
         readonly Dictionary<string, Dictionary<string, string>> byLanguage;
 
         public IReadOnlyList<string> Languages { get; }
 
-        public Tables(Dictionary<string, Dictionary<string, string>> byLanguage, string baseLanguage)
+        /// <summary>
+        /// The languages with a voice file of their own.
+        /// </summary>
+        public IReadOnlySet<string> Voices { get; }
+
+        public Tables(Dictionary<string, Dictionary<string, string>> byLanguage, IReadOnlySet<string> voices, string baseLanguage)
         {
             this.byLanguage = byLanguage;
+            Voices = voices;
             Languages = byLanguage.Keys.OrderBy(l => l == baseLanguage ? 0 : 1).ThenBy(l => l, StringComparer.Ordinal).ToList();
         }
 
@@ -310,4 +332,18 @@ public sealed class TextService
 
         public IReadOnlyDictionary<string, string> Of(string language) => byLanguage.TryGetValue(language, out var t) ? t : None;
     }
+}
+
+/// <summary>
+/// What a language has of the base language's game-scope texts and voices (<see cref="TextService.Coverage"/>).
+/// </summary>
+/// <param name="Texts">the base language's texts</param>
+/// <param name="Missing">those of them the language lacks</param>
+/// <param name="Voices">the language has voices of its own, or the base language has none either</param>
+public readonly record struct LanguageCoverage(int Texts, int Missing, bool Voices)
+{
+    /// <summary>
+    /// Something of the base language shows or sounds with this language chosen.
+    /// </summary>
+    public bool Partial => Missing > 0 || !Voices;
 }

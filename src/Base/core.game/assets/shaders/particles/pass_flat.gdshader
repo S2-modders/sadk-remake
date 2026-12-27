@@ -14,6 +14,6 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(atlas, UV);
-	ALBEDO = sadk_lin(COLOR.rgb) * t.rgb;
+	ALBEDO = pfx_albedo(COLOR.rgb * t.rgb);
 	ALPHA = COLOR.a * t.a;
 }

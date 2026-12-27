@@ -29,7 +29,8 @@ public static class SiteScore
         if (bp is null) return 0f;
         var map = ai.Map;
         float score = 1.0f;
-        bool hunting = bp.Production.WorkingMode == BuildingWorkingMode.Hunting;
+        var work = data.TraitsOf(bp);
+        bool hunting = work.Hunting;
         bool notMine = !data.HasRole(bp, AiRoleNames.Mine);
         if (!AiData.HasProduct(bp, 0) || hunting)
         {
@@ -50,7 +51,7 @@ public static class SiteScore
             }
             else if (g is not null) score = SumMapResourceInRange(ai, pos, g, bp.Production.WorkingRadius);
         }
-        bool planter = bp.Production.WorkingMode == BuildingWorkingMode.Farming;
+        bool planter = work.Farming;
         bool territory = bp.Military.TerritoryBuilding;
         if (hunting) score = HuntingGrounds(ai, player, pos, bp);
         if (planter) score = PlantableRing(ai, pos, bp) + score;

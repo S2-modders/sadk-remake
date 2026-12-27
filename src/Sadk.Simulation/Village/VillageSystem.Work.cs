@@ -1,4 +1,5 @@
 using Sadk.Engine;
+using Core.Game.Map;
 using Core.Game.Work;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
@@ -36,6 +37,21 @@ public sealed partial class VillageSystem : IWorkBehaviourView
     }
 
     /// <summary>
+    /// The placement class of a building type in the match (<see cref="MapSystem.PlacementClasses"/>).
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public PlacementClass PlotOf(BuildingDef type) => (placementClasses ??= World.System<MapSystem>().PlacementClasses).ClassOf(type);
+
+    PlacementClassSet? placementClasses;
+
+    /// <summary>
+    /// Whether a building of the type is a mine in the match: what its work behaviour says of its placement class
+    /// (<see cref="IWorkBehaviour.IsMine(BuildingDef, PlacementClass)"/>).
+    /// </summary>
+    [ModApi(Since = "0.4")]
+    public bool IsMine(BuildingDef type) => WorkOf(type).IsMine(type, PlotOf(type));
+
+    /// <summary>
     /// At the world's start: every building type of the world's registry resolved, its work behaviour and its production cycle
     /// (<see cref="CycleOf(BuildingDef)"/>); a type whose behaviour or cycle no mod registers, or whose behaviour refuses its
     /// use, the load error of a world built outside a mod set (<see cref="SlotUses.Check"/>).
@@ -71,9 +87,5 @@ public sealed partial class VillageSystem : IWorkBehaviourView
     public JobStepKindSet StepKinds => stepKinds ??= JobStepKindSet.Resolve(World.Named);
 
     /// <inheritdoc/>
-    public WorkBehaviourTraits TraitsOf(BuildingDef type)
-    {
-        var work = WorkOf(type);
-        return new WorkBehaviourTraits(WorkBehaviourNames.Of(type), work.IsSacrifice, work.IsMine(type), work.IsScholar, work.WorksAtDeposit);
-    }
+    public WorkBehaviourTraits TraitsOf(BuildingDef type) => WorkTraits.Of(type, WorkOf(type), IsMine(type));
 }

@@ -88,6 +88,9 @@ public sealed partial class BuildController : Node
     /// </summary>
     public const string MilitaryAction = "core.game.infomap.military";
 
+    // the keys of the info maps 2 and 3, and the button each clicks
+    static readonly (string Action, string Button)[] InfoMapButtons = { (ProductivityAction, "btInfoMap2"), (MilitaryAction, "btInfoMap3") };
+
     /// <summary>
     /// The info-map fade's length (S 005efea0: 0.2).
     /// </summary>
@@ -399,7 +402,7 @@ public sealed partial class BuildController : Node
         {
             uint f = flags(c);
             GD.Print($"core.game.select: click at ({c.X}, {c.Y}), ray building {hits.Building.Value}: "
-                + (selected ? $"{selection.GameTarget.Kind} {selection.GameTarget.Id.Value}, kind {selection.Kind}" : $"nothing, flags 0x{f:x2}"));
+                + (selected ? $"{(selection.GameTarget.Kind == GameSelection.Other ? selection.GameTarget.KindName : selection.GameTarget.Kind)} {selection.GameTarget.Id.Value}, kind {selection.Kind}" : $"nothing, flags 0x{f:x2}"));
             if (!selected)
             {
                 if ((f & 0x1f) != 0) Placement.Begin(c, f);
@@ -447,7 +450,7 @@ public sealed partial class BuildController : Node
             if (match.TakesKey(MenuAction)) intents.Emit(MenuAction);
             return;
         }
-        foreach (var (action, button) in new[] { (ProductivityAction, "btInfoMap2"), (MilitaryAction, "btInfoMap3") })
+        foreach (var (action, button) in InfoMapButtons)
             if (e.IsActionPressed(InputActions.Name(action)))
             {
                 GetViewport().SetInputAsHandled();
@@ -463,7 +466,9 @@ public sealed partial class BuildController : Node
                 if (!match.TakesKey(ActionKey(b))) return;
                 // btAction1..4 click while the panel shows them enabled (ActionButton::OnClick S 006243c0 → Button::OnClicked)
                 if (SelectionUi.HotkeyClicks(b - 1)) Sadk.Presentation.Audio.UiSounds.Play(Sadk.Presentation.Audio.UiSounds.Click);
+#pragma warning disable SADK1007, SADK1008 // an intent for each press of an action key
                 intents.Emit("core.game.action", ("button", b));
+#pragma warning restore SADK1007, SADK1008
                 return;
             }
         if (e.IsActionPressed(InputActions.Name("ui_cancel")) && selection.Mode == 2)

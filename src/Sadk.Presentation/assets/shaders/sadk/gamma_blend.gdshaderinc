@@ -16,6 +16,7 @@
 //     ALPHA = the layer's alpha; FOG as usual (ignored in the Forward+ mode)
 //   - light(): vec4 o = sadk_blend_light(light (linear), texture colour (linear), alpha, fog, v_blend_dst);
 //     DIFFUSE_LIGHT = o.rgb; ALPHA = o.a
+//     (a sixth argument: light on top of the source pixel in display values, SrcAlpha / One over a layer that has it already)
 // and hands the texture colour, alpha and fog from fragment() to light() through varyings.
 // (gamma_add.gdshaderinc is the same for the additive state.)
 #include "vfs://shaders/sadk/srgb.gdshaderinc"
@@ -26,18 +27,18 @@ render_mode blend_mix;
 
 vec3 sadk_blend_dst(vec2 screen_uv) { return vec3(0.0); }
 vec3 sadk_blend_albedo(vec3 tex_lin) { return tex_lin; }
-vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 dst) { return vec4(light_lin, alpha); }
+vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 dst, vec3 added) { return vec4(light_lin, alpha); }
 #else
 render_mode blend_premul_alpha, fog_disabled;
 uniform sampler2D sadk_blend_screen : hint_screen_texture, filter_nearest, repeat_disable;
 
 vec3 sadk_blend_dst(vec2 screen_uv) { return max(texture(sadk_blend_screen, screen_uv).rgb, vec3(0.0)); }
 vec3 sadk_blend_albedo(vec3 tex_lin) { return vec3(1.0); }
-vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 dst) {
+vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 dst, vec3 added) {
 	// the source pixel as Godot would draw it: albedo x light, then the fog mixed in
 	vec3 src = mix(tex_lin * light_lin, fog.rgb, fog.a);
 	vec3 b = sadk_srgb_encode(dst);
-	vec3 g = alpha * sadk_srgb_encode(src) + (1.0 - alpha) * b;
+	vec3 g = alpha * (sadk_srgb_encode(src) + added) + (1.0 - alpha) * b;
 	vec3 t = sadk_srgb_decode(g);
 	// 1 - A: the weight of what lies below, its rate of change dT / dDst = (1 - a) (g / b)^1.2 (2.2 power law), the
 	// smallest over the channels; never so large that S = T - (1 - A) dst turns negative
@@ -49,3 +50,6 @@ vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 
 	return vec4(max(t - k * dst, vec3(0.0)), 1.0 - k);
 }
 #endif
+vec4 sadk_blend_light(vec3 light_lin, vec3 tex_lin, float alpha, vec4 fog, vec3 dst) {
+	return sadk_blend_light(light_lin, tex_lin, alpha, fog, dst, vec3(0.0));
+}

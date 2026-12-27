@@ -27,6 +27,11 @@ public sealed class ItemVisual
     /// </summary>
     public required Aabb Bounds { get; init; }
 
+    /// <summary>
+    /// The mesh's surfaces, as the graphics driver tells them apart (<see cref="PipelineWarmup"/>).
+    /// </summary>
+    public IReadOnlyList<LookSurface> Surfaces { get; init; } = [];
+
     internal void Free()
     {
         RenderingServer.FreeRid(Mesh);
@@ -38,7 +43,9 @@ public sealed class ItemVisual
 /// Resolves item types to <see cref="ItemVisual"/>s once each (world-objects-rendering.md §3.1 step 2): the mesh through the
 /// asset cache; the texture is the <c>DiffuseColor</c> of the mesh's first subset, bound for the whole mesh as the original
 /// binds the type's one texture (<c>ItemRenderer</c>, S 0069dbe0, S 006cf210); the shader is the shader map's entry of
-/// <c>item_shader.fx</c>, its cutout state (<c>ATEST127</c>). A miss is reported once and nothing is drawn for it.
+/// <c>item_shader.fx</c>, its cutout state (<c>ATEST127</c>). A miss is reported once and nothing is drawn for it. The
+/// projectiles resolve their models the same way with <c>mesh_shader.fx</c>
+/// (<see cref="Projectiles.ProjectileLayer"/>).
 /// </summary>
 public sealed class ItemVisuals
 {
@@ -49,6 +56,8 @@ public sealed class ItemVisuals
 
     readonly RenderContext rc;
     readonly ShaderMap shaders;
+    readonly string fxName, noun;
+    readonly ObjectPass pass;
     readonly Dictionary<int, ItemVisual?> byType = new();
     readonly HashSet<string> reported = new(StringComparer.Ordinal);
 
@@ -59,10 +68,18 @@ public sealed class ItemVisuals
 
     public IEnumerable<ItemVisual> Resolved => byType.Values.OfType<ItemVisual>();
 
-    public ItemVisuals(RenderContext rc, ShaderMap shaders)
+    /// <param name="rc">where the models, textures and shaders come from</param>
+    /// <param name="shaders">the shader map</param>
+    /// <param name="fx">the original's effect the models are drawn with</param>
+    /// <param name="pass">the effect's render state</param>
+    /// <param name="noun">what a model is called in reports</param>
+    public ItemVisuals(RenderContext rc, ShaderMap shaders, string fx = Fx, ObjectPass pass = ObjectPass.Cutout, string noun = "item")
     {
         this.rc = rc;
         this.shaders = shaders;
+        this.pass = pass;
+        this.noun = noun;
+        fxName = fx;
     }
 
     /// <summary>
@@ -96,9 +113,9 @@ public sealed class ItemVisuals
 
     ItemVisual? Build(ItemType type, string? textureOverride)
     {
-        string what = $"item {type.Name}";
-        if (shaders.Find(Fx, null) is not { } fx) { Report($"{what}: {Fx} is not in shaders/fx-map.xml"); return null; }
-        if (fx.ShaderFor(ObjectPass.Cutout) is not { } shaderPath) { Report($"{what}: the shader map's {Fx} has no shader"); return null; }
+        string what = $"{noun} {type.Name}";
+        if (shaders.Find(fxName, null) is not { } fx) { Report($"{what}: {fxName} is not in shaders/fx-map.xml"); return null; }
+        if (fx.ShaderFor(pass) is not { } shaderPath) { Report($"{what}: the shader map's {fxName} has no shader"); return null; }
         Shader shader;
         try { shader = rc.Assets.Load<Shader>(shaderPath, AssetKinds.Shader); }
         catch (AssetLoadException x) { Report($"{what}: {shaderPath}: {x.Message}"); return null; }
@@ -123,6 +140,7 @@ public sealed class ItemVisuals
         Rid mesh = default;
         var bounds = new Aabb();
         int surfaces = 0;
+        var looks = new List<LookSurface>();
         foreach (var m in model.Data.Meshes)
         {
             if (!model.Meshes.TryGetValue(m.Name, out var arrayMesh)) continue;
@@ -134,22 +152,25 @@ public sealed class ItemVisuals
                 if (!mesh.IsValid) mesh = RenderingServer.MeshCreate();
                 model.AddSurfaceTo(mesh, m.Name, s);
                 RenderingServer.MeshSurfaceSetMaterial(mesh, surfaces, mat.GetRid());
+                looks.Add(new LookSurface(mat, (long)arrayMesh.SurfaceGetFormat(s)));
                 bounds = surfaces == 0 ? arrayMesh.GetAabb() : bounds.Merge(arrayMesh.GetAabb());
                 surfaces++;
             }
         }
         if (!mesh.IsValid) { Report($"{what}: nothing of {type.Mesh} can be drawn"); return null; }
-        var v = new ItemVisual { Type = type, Mesh = mesh, Bounds = bounds };
+        var v = new ItemVisual { Type = type, Mesh = mesh, Bounds = bounds, Surfaces = looks };
         v.Materials.Add(mat);
         return v;
     }
 
     /// <summary>
-    /// Adds a line to the log, once.
+    /// Adds a line to the log, once, and to the game's.
     /// </summary>
     public void Report(string line)
     {
-        if (reported.Add(line)) Log.Add(line);
+        if (!reported.Add(line)) return;
+        Log.Add(line);
+        rc.LogProblems(line);
     }
 
     /// <summary>

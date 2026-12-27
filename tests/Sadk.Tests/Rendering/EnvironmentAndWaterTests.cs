@@ -226,6 +226,26 @@ public sealed class EnvironmentAndWaterTests
     }
 
     [Fact]
+    public void TheDrawnWaterCoversItsQuadsOnceAndNeighboursShareTheirVertices()
+    {
+        var rects = new[] { new WaterRect(0, 0, 24, 20), new WaterRect(24, 0, 48, 20) };
+        var (vertices, indices) = WaterMesher.Surface(rects, -100);
+        Assert.Equal(2 * WaterMesher.Split * WaterMesher.Split * 6, indices.Length);
+        double area = 0;
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            Vector3 a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
+            float up = (b - a).Cross(c - a).Y;   // every triangle turned the same way
+            Assert.True(up > 0);
+            area += up / 2;
+        }
+        Assert.Equal(48 * 20, area, 2);
+        Assert.All(vertices, v => Assert.Equal(-100, v.Y));
+        int side = WaterMesher.Split + 1;
+        Assert.Equal(vertices.Take(side * side).Where(v => v.X == 24), vertices.Skip(side * side).Where(v => v.X == 24));
+    }
+
+    [Fact]
     public void TheSkirtStandsAtTheLowestEdgeCellAndReachesTwoHundredUnitsOut()
     {
         // an edge cell's sample vertex lower than the rest: (3, 7) has its vertex at (14, 28); an inner vertex lower still

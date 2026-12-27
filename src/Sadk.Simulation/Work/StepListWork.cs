@@ -148,6 +148,9 @@ public sealed class StepListWork : StepBehaviour, INamedSlotUseCheck
     }
 
     /// <inheritdoc/>
+    public override bool IsProducing => true;
+
+    /// <inheritdoc/>
     public override bool ScalesWithProductionSpeed => true;
 
     /// <summary>

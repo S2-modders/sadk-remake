@@ -1,5 +1,6 @@
 using Godot;
 using Core.Game.Rendering.Panels;
+using Core.Game.Victory;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -42,10 +43,16 @@ public sealed class FreeGameOverlay : Overlay<FreeGameParams>
         var ui = new UiBuilder(rc.Document(UiLayout.TemplatesFile), rc.Texture) { Intents = Intents };
         var maps = FreeGameMaps.List(rc.Vfs, Locale.Language, Locale.Current?.BaseLanguage ?? "", Locale.Fetch);
         var emblems = TeamEmblems.Of(rc);
-        var setup = new FreeGameSetup(rc.Registry) { Colours = PlayerPalette.Of(rc).Count, SlotSetting = ctx.Settings is { } declared ? declared.Find : null };
+        var setup = new FreeGameSetup(rc.Registry)
+        {
+            Colours = PlayerPalette.Of(rc).Count, SlotSetting = ctx.Settings is { } declared ? declared.Find : null,
+            // the victory condition's own answer, a mod's too
+            MinimumSides = ctx.Simulation is { } set ? (win, chosen) => VictoryConditionNames.MinimumSides(set, new VictoryConditionQuery(win, chosen))
+                : FreeGameSetup.OriginalMinimumSides,
+        };
         panel = new FreeGamePanel(ui, rc.Document(FreeGamePanel.LayoutFile), rc.Document(SelectMapDialog.LayoutFile), setup, maps,
             MatchView.PlayerPalette(rc), path => Load(rc, maps, path), BodyFontSize(rc),
-            ctx.Simulation is { } simulation ? Core.Game.Victory.VictoryConditionNames.Added(simulation) : null, path => ctx.Maps?.Look(path),
+            ctx.Simulation is { } simulation ? VictoryConditionNames.Added(simulation) : null, path => ctx.Maps?.Look(path),
             SlotColumnOf(ctx.Settings, rc.Registry), emblems);
         panel.StartRequested += () =>
         {
@@ -185,7 +192,7 @@ public sealed class FreeGameHandlers
     void Start()
     {
         if (screen.Panel is not { } panel) return;
-        if (!panel.Setup.CanStart) GD.PrintErr("core.game.freegame.start: the start rule does not hold (two rows on one position or colour, or one side only)");
+        if (!panel.Setup.CanStart) GD.PrintErr("core.game.freegame.start: the start rule does not hold (two rows on one position or colour, or fewer sides than the victory condition needs)");
         else if (!panel.CanStart) GD.PrintErr("core.game.freegame.start: a mod the map needs is missing");
         panel.Start();
     }

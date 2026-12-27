@@ -19,23 +19,11 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
     /// </summary>
     public const string DialogId = "core.mapeditor.heightmap";
 
-    /// <summary>
-    /// The heights of black and white when the dialog opens for the first time: the remake's design values, about the 5th and 95th
-    /// percentile of the shipped maps' vertex heights (steinfjord, ship_ahoi, icicles, oases, C01: from −7500 … −5000 to 4800 …
-    /// 10200, the water level at −100), so that middle gray is low land.
-    /// </summary>
-    public static (int Black, int White) StartHeights { get; set; } = (-5000, 10000);
+    int PreviewSide => Context.GeneratePreviewSide;
 
-    /// <summary>
-    /// The side of the preview in pixels.
-    /// </summary>
-    public static int PreviewSide { get; set; } = 160;
-
-    static string lastFile = "";
-    static (int Black, int White)? lastHeights;
-
-    string file = lastFile;
-    int black = (lastHeights ?? StartHeights).Black, white = (lastHeights ?? StartHeights).White;
+    string file = context.Generators.HeightmapFile;
+    int black = (context.Generators.HeightmapHeights ?? context.HeightmapStartHeights).Black,
+        white = (context.Generators.HeightmapHeights ?? context.HeightmapStartHeights).White;
     RasterImage? image;
     SpinBox? blackBox, whiteBox;
     HBoxContainer? fileRow;
@@ -52,7 +40,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         set
         {
             file = value.Trim();
-            lastFile = file;
+            Context.Generators.HeightmapFile = file;
             if (fileRow?.GetChild(0) is LineEdit edit && edit.Text != file) edit.Text = file;
             Load();
         }
@@ -67,7 +55,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         set
         {
             (black, white) = value;
-            lastHeights = value;
+            Context.Generators.HeightmapHeights = value;
             if (blackBox is not null) blackBox.SetValueNoSignal(black);
             if (whiteBox is not null) whiteBox.SetValueNoSignal(white);
             Refresh();

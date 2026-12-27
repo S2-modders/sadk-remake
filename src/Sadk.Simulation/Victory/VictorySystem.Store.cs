@@ -11,8 +11,8 @@ namespace Core.Game.Victory;
 /// and declares a decided match's winner a second time (a second <c>FinishGame</c> in a lobby match), live 2026-10-12.
 /// <para>
 /// None of this reaches the original's lockstep checksum, so keeping it changes no compatibility, but it reaches the remake's
-/// state hash and its events: without it a loaded game would differ from the uninterrupted one from the first tick on (the
-/// unused slots eliminated at tick 0 would get the load's tick). So the remake keeps the conditions here, and a loaded game
+/// state hash and its events: without it a loaded game would differ from the uninterrupted one from the first tick on (a
+/// player eliminated before the save would get the load's tick). So the remake keeps the conditions here, and a loaded game
 /// continues as the uninterrupted one, without the second declaration. A faithful variant (the original's forgetting) would be
 /// a switch that skips this section's load.
 /// </para>

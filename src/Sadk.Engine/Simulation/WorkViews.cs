@@ -99,7 +99,9 @@ public interface IWorkBehaviourView
 }
 
 /// <summary>
-/// The properties of a building type's work behaviour that the presentation reads.
+/// The properties of a building type's work behaviour that others read of it: the presentation, the rules and the computer
+/// players. They come from the behaviour the type runs, not from its working mode (the original's data value, which only picks
+/// the base behaviour), so a mod's behaviour is what it says it is.
 /// </summary>
 /// <param name="Name">the behaviour's registered name (core.game's <c>WorkBehaviourNames.Of</c>)</param>
 /// <param name="Sacrifice">a sacrifice building (working mode 9): the sacrifice info box, the minimap's sacrifice mark</param>
@@ -108,4 +110,38 @@ public interface IWorkBehaviourView
 /// <param name="WorksAtDeposit">the worker works at the drawn object of the linked deposit (working mode 1,
 /// <c>CharacterWorker::Update</c> S 006c8ab0 job kind 1)</param>
 [ModApi]
-public readonly record struct WorkBehaviourTraits(string Name, bool Sacrifice, bool Mine, bool Scholar, bool WorksAtDeposit);
+public readonly record struct WorkBehaviourTraits(string Name, bool Sacrifice, bool Mine, bool Scholar, bool WorksAtDeposit)
+{
+    /// <summary>
+    /// A farm: the worker sows and reaps fields (working mode 2): the blessing of the fields doubles its product and shows at it,
+    /// and the computer players place it by its fields.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Farming { get; init; }
+
+    /// <summary>
+    /// A fisher (working mode 3): the computer players keep its good in the map of the special producers and may take the
+    /// building down when it catches nothing.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Fishing { get; init; }
+
+    /// <summary>
+    /// A hunter (working mode 7): the worker hunts a linked animal.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Hunting { get; init; }
+
+    /// <summary>
+    /// A forester (working mode 0): the worker plants what others gather.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Foresting { get; init; }
+
+    /// <summary>
+    /// The worker makes the product at the workplace in the building's production cycle (working mode 6); with a mine's placement
+    /// it is a mine that works.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Producing { get; init; }
+}

@@ -208,8 +208,8 @@ public sealed partial class OptionsScreen : Control
     }
 
     /// <summary>
-    /// The languages the text service has tables for, each by its own name (<c>!engine.language.name</c> in its own
-    /// table) and code.
+    /// The languages the text service has tables for, each by its own name and code, a partial one named as such
+    /// (<see cref="LanguageList"/>), with what it lacks and its translator below.
     /// </summary>
     void RefreshLanguages(VBoxContainer languages, ButtonGroup group)
     {
@@ -218,10 +218,9 @@ public sealed partial class OptionsScreen : Control
         if (service is null) return;
         foreach (var code in service.Languages)
         {
-            var name = service.GameTable(code).TryGetValue("!engine.language.name", out var n) ? n : code;
             var b = new CheckBox
             {
-                Text = $"{name} ({code})", ButtonGroup = group, ButtonPressed = code == service.Language,
+                Text = LanguageList.Entry(service, code), ButtonGroup = group, ButtonPressed = code == service.Language,
                 AutoTranslateMode = AutoTranslateModeEnum.Disabled, Name = code,
             };
             b.Toggled += on =>
@@ -229,11 +228,10 @@ public sealed partial class OptionsScreen : Control
                 if (on && code != Locale.Current?.Language) intents.Emit(EngineIds.Language, ("code", code));
             };
             languages.AddChild(b);
-            // who translated the original's texts into the language (its own table's credit)
-            if (service.GameTable(code).TryGetValue("!engine.language.credit", out var credit) && credit.Length > 0)
+            if (LanguageList.Tip(service, code) is { Length: > 0 } tip)
                 languages.AddChild(new Label
                 {
-                    Text = credit, ThemeTypeVariation = ThemeVariations.Note, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+                    Text = tip, ThemeTypeVariation = ThemeVariations.Note, AutoTranslateMode = AutoTranslateModeEnum.Disabled,
                     AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 });
         }

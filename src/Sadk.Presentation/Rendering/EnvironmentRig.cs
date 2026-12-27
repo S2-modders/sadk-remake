@@ -171,6 +171,18 @@ public sealed partial class EnvironmentRig : Node3D
         Sun.Transform = Transform3D.Identity.LookingAt(dir, MathF.Abs(dir.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
         MirrorSun.Transform = Sun.Transform;
         RenderGlobals.Set("sadk_light_dir", travelD3D);
+        lightTravels = travelD3D;
+        SetGroundLight();
+    }
+
+    Vector3 lightTravels = new(0, -1, 0);
+
+    // the light of a level ground, for the shaders that mix lit and unlit colours on display values
+    void SetGroundLight()
+    {
+        var model = renderer?.Settings.LightModel ?? default;
+        RenderGlobals.Set("sadk_ground_light", GroundLight.Of(Light, lightTravels, model).Columns);
+        RenderGlobals.Set("sadk_map_ground_light", GroundLight.Of(WorldsOwn, lightTravels, model).Columns);
     }
 
     /// <summary>
@@ -187,7 +199,7 @@ public sealed partial class EnvironmentRig : Node3D
 
     /// <summary>
     /// The frame's light and fog (globals <c>sadk_light_color</c>, <c>sadk_ambient</c>, <c>sadk_shadow</c>,
-    /// <c>sadk_sky_background</c>, and the world's own unscaled fog <c>sadk_fog_start</c>, <c>sadk_fog_end</c>).
+    /// <c>sadk_ground_light</c>, <c>sadk_sky_background</c>, and the world's own unscaled fog <c>sadk_fog_start</c>, <c>sadk_fog_end</c>).
     /// </summary>
     /// <param name="light">the light of the frame, at the place the camera looks at</param>
     /// <param name="worldsOwn">the world's light without its local zones, which the pictures of the whole world show
@@ -215,6 +227,7 @@ public sealed partial class EnvironmentRig : Node3D
     /// </summary>
     void ApplyLightModel()
     {
+        SetGroundLight();
         bool godot = renderer?.Settings.LightModel == LightModel.Godot;
         foreach (var (env, sun, l) in new[] { (Environment, Sun, Light), (MirrorEnvironment, MirrorSun, WorldsOwn) })
         {

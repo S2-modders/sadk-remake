@@ -17,6 +17,7 @@
 #include "vfs://shaders/sadk/gamma.gdshaderinc"
 #include "vfs://shaders/sadk/mirror.gdshaderinc"
 #include "vfs://shaders/sadk/fog.gdshaderinc"
+#include "vfs://shaders/sadk/tint.gdshaderinc"
 #include "vfs://shaders/fow/fow.gdshaderinc"
 #include "vfs://shaders/sadk/light_original_model.gdshaderinc"
 #include "vfs://shaders/sadk/ground_cover.gdshaderinc"
@@ -64,7 +65,7 @@ void fragment() {
 	vec4 c = texture(diffuse_tex, UV + 0.5 / vec2(textureSize(diffuse_tex, 0)));
 	vec3 cm = has_color_map ? texture(color_map, v_color_uv).rgb : vec3(1.0);
 	v_light_map = has_light_map ? texture(light_tex, UV2 + 0.5 / vec2(textureSize(light_tex, 0))).rgb : vec3(1.0);
-	ALBEDO = sadk_lin(c.rgb * cm);
+	ALBEDO = sadk_lin(sadk_tint(c.rgb * cm));
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = SADK_HOUSE_ALPHA_REF;
 	ALPHA_ANTIALIASING_EDGE = 0.3;                 // the remake's own: alpha to coverage, as the map objects' cutouts

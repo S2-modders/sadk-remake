@@ -46,6 +46,7 @@ public sealed partial class MirrorView : SubViewport
     {
         schedule.Rest();
         BoxesInView = 0;
+        Draws = Keeps = false;
         if (RenderTargetUpdateMode != UpdateMode.Disabled) RenderTargetUpdateMode = UpdateMode.Disabled;
     }
 
@@ -70,6 +71,43 @@ public sealed partial class MirrorView : SubViewport
     /// effect at the next <see cref="Apply"/>.
     /// </summary>
     public uint Hidden { get; set; }
+
+    /// <summary>
+    /// Whether the last <see cref="Frame"/> had the mirror drawn.
+    /// </summary>
+    public bool Draws { get; private set; }
+
+    /// <summary>
+    /// Whether the last <see cref="Frame"/> kept the picture drawn before (<see cref="RenderSettings.ReflectionRate"/>).
+    /// </summary>
+    public bool Keeps { get; private set; }
+
+    /// <summary>
+    /// The height it mirrors about, of the last <see cref="Frame"/>.
+    /// </summary>
+    public float PlaneY { get; private set; }
+
+    /// <summary>
+    /// The layers the mirror draws.
+    /// </summary>
+    public uint Layers => camera.CullMask;
+
+    /// <summary>
+    /// The world as the mirror camera sees it (its view matrix) and its projection, of the last drawn picture.
+    /// </summary>
+    public Projection View { get; private set; } = Projection.Identity;
+
+    /// <inheritdoc cref="View"/>
+    public Projection Projection { get; private set; } = Projection.Identity;
+
+    /// <summary>
+    /// The mirror camera's compositor effects (the display pass's copy of the depth).
+    /// </summary>
+    internal Compositor? Compositor
+    {
+        get => camera.Compositor;
+        set => camera.Compositor = value;
+    }
 
     /// <summary>
     /// For Godot, which makes a node type's objects itself in some cases.
@@ -133,10 +171,14 @@ public sealed partial class MirrorView : SubViewport
     public void Frame(WorldRenderer renderer, float planeY, float far, RenderSettings s)
     {
         var main = renderer.Camera;
+        PlaneY = planeY;
         Frames++;
         bool wanted = s.Reflections == ReflectionMode.Planar && renderer.Mirror.Any;
         BoxesInView = wanted ? renderer.Mirror.CountInView(frustum.Read(main), CountAll ? int.MaxValue : 1) : 0;
-        switch (schedule.Next(wanted, BoxesInView > 0, s.ReflectionRate))
+        var next = schedule.Next(wanted, BoxesInView > 0, s.ReflectionRate);
+        Keeps = next == MirrorDraw.Keep;
+        Draws = next != MirrorDraw.Off && !Keeps;
+        switch (next)
         {
             case MirrorDraw.Off:
                 RenderTargetUpdateMode = UpdateMode.Disabled;
@@ -174,7 +216,9 @@ public sealed partial class MirrorView : SubViewport
         camera.Near = main.Near;
         camera.Far = MathF.Min(far, s.ReflectionRange);
         camera.LookAtFromPosition(pos, pos + fwd, up);
-        var vp = camera.GetCameraProjection() * new Projection(camera.GlobalTransform.AffineInverse());
+        View = new Projection(camera.GlobalTransform.AffineInverse());
+        Projection = camera.GetCameraProjection();
+        var vp = Projection * View;
         RenderGlobals.Set("sadk_mirror_vp", vp);
         RenderGlobals.Set("sadk_mirror_offset_scale", new Vector2(1, 1 / (1 + 2 * GuardBand)));
     }

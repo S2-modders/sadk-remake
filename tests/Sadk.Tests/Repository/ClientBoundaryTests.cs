@@ -240,6 +240,8 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
         ("PlayerTable", "SlotCount"),
         // the ticks a depleted deposit stays (the original's constant)
         ("ResourceSystem", "RemovalTicks"),
+        // the content id of a network match's chest (the original's constant)
+        ("Chest", "RefereeContent"),
     ];
 
     /// <summary>

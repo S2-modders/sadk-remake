@@ -60,16 +60,23 @@ public sealed partial class MatchLoadingView : Node3D
         }
         catch (Exception e)
         {
+#pragma warning disable SADK1009 // once, when the load fails
             GD.PrintErr($"core.game.match: the load failed: {e}");
+#pragma warning restore SADK1009
             failed?.Invoke(e);
             return;
         }
+        Enter(View);
+    }
+
+    // the load is done: the match enters the tree under the panel, which fades once the match has its first picture
+    void Enter(MatchView view)
+    {
         entered = true;
-        AddChild(View);
-        GD.Print($"core.game.match: loaded in {load.ElapsedMs} ms, {frames - 1} frames");
+        AddChild(view);
+        GD.Print($"core.game.match: loaded in {view.Loading.ElapsedMs} ms, {frames - 1} frames");
         if (!IsInstanceValid(screen)) return;
         screen!.SetProgress(LoadingPanel.CompletedKey, 1f);
-        var view = View;
         screen.Finish(() => IsInstanceValid(view) && view.Preparing);
     }
 

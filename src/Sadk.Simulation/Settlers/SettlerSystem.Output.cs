@@ -1,6 +1,7 @@
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Settlers.Kernels;
+using Sadk.Engine;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Simulation.ReadModel;
 
@@ -129,9 +130,10 @@ public sealed partial class SettlerSystem : IEntityProvider, IMotionSource, IStr
 
     /// <summary>
     /// Marks a settler and its render inputs for the next collection (<see cref="CollectMotion"/>): a source its inputs read was
-    /// written (<see cref="Settler.DrawnStateChanged"/>). Only bookkeeping.
+    /// written (<see cref="Settler.DrawnStateChanged"/>; what a mod's buff tests, <see cref="ISettlerBuff"/>). Only bookkeeping.
     /// </summary>
-    internal void MarkRenderInputs(Settler s)
+    [ModApi(Since = "0.4")]
+    public void MarkRenderInputs(Settler s)
     {
         s.InputsMarked = true;
         MarkMotion(s);
@@ -175,7 +177,8 @@ public sealed partial class SettlerSystem : IEntityProvider, IMotionSource, IStr
     public void CollectMotion(List<MotionSample> into)
     {
         int n = ++collections;
-        // a sacrifice table changed: the speed effect of every settler, and the production time a worker's animation follows
+        // a sacrifice table changed: the speed effect and the buffs of every settler, and the production time a worker's
+        // animation follows
         if (SacrificeSys?.ModifiersVersion is { } version && version != sacrificeVersion)
         {
             sacrificeVersion = version;

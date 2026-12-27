@@ -144,11 +144,13 @@ public sealed partial class MilitarySystem : ISaveSection
     /// nothing; the attack's (S 00575800) empties the transient path cache and stamps it with the tick; every projectile with
     /// flight ticks is announced again (<c>ProjectileList::ResolveReferences</c>, the callback slot +0x98), then every fight
     /// (<c>Fight::ResolveReferences</c> S 00570920 → <c>NotifyFightAdded</c>), in list order, with <see cref="AddReason.Loaded"/>;
-    /// each fight's state follows as <see cref="FightChanged"/>.
+    /// each fight's state follows as <see cref="FightChanged"/>. Before them the catapults' directions and aims
+    /// (<see cref="CatapultChanged"/>), which the original's renderer reads from the logic when it makes the buildings.
     /// </summary>
     public void PostLoad(SaveLoad load)
     {
         AttackDispatch.TransientCache.Flush(World.Tick);
+        Catapults.AnnounceAll();
         foreach (var p in ProjectileList.List)
         {
             if (p.FlightTicks == 0) continue;

@@ -133,3 +133,34 @@ the process had done.
 `Closure.DetachUpvalue(idx, value)` gives one closure its own cell for an upvalue. The `original` profile's
 `setfenv(f, t)` uses it on `_ENV`: in Lua 5.0 the environment belongs to the function, while MoonSharp's functions of
 one chunk share one `_ENV` cell.
+
+### 8. Shared values, reused call frames
+
+Upstream's `DynValue` is at once a value and a variable: a local, an upvalue and a loop counter are changed in place, so
+every read of a local, an upvalue or a table field made a copy, and every call made a frame, an array of locals, an
+argument list and a context. A map script's `onLogicTick` runs every tick, and in the campaign that was 90 to 200 KB of
+garbage a tick, nearly all of what the simulation allocated.
+
+- **A `DynValue` never changes after its creation.** `Assign`, `AssignNumber`, `Clone`, `AsReadOnly`, `ReadOnly` and
+  `ReferenceID` are gone, so nothing can change a value that somebody else holds. Reads of locals, upvalues and table
+  fields give the value itself. `NewBoolean` and `NewNil` give the shared `True`, `False` and `Nil`, `NewNumber` a shared
+  value for the integers from −128 to 1023 (not for −0, which prints and divides differently). The numeric `for` puts a
+  new number on the stack instead of counting in the old one (`ExecIncr`).
+- **A variable is a slot of its call frame**, and a cell (`UpvalueCell`) once a closure captures it: the frame and every
+  closure that captured it hold the same cell. The end of a block clears slots and cells (`Clean`), so each run of a
+  loop's body has variables of its own, as before. A variable captured before its first assignment is linked too
+  (upstream left the closure an empty upvalue). `Closure.SetUpvalue` replaces `GetUpvalue(i).Assign(v)`.
+- `==` on two references to the same value is true without a comparison, except for a NaN, which now meets itself there.
+- **Call frames are kept per depth** (`CallStack`): with the array of locals, and for a CLR function with the
+  `ScriptExecutionContext`, the `CallbackArguments` and the slice of the stack behind them. The depth limit is upstream's;
+  frames deeper than 1,024 are not kept. A CLR function's context and argument list are therefore **valid during its call
+  only**: a function that keeps its arguments takes `CallbackArguments.GetArray()` (the remake's bindings get such an
+  array of their own, `LuaBinder`). `ExecRet` reads the popped frame before a tail call uses it again.
+- `ExecArgs` moves the arguments from the stack into the locals without a list of them.
+- `pairs` and `ipairs` return the script's one iterator function each, as Lua does, instead of a new one per call. The new
+  instruction `IterStep` is the generic `for`'s call: it steps through these two itself, with one tuple for every step
+  (the loop's next instructions take its values and drop it), and calls any other iterator as before.
+
+`SharedValueTests` keeps the language's side (it gave the same results on the interpreter before the change, but for a NaN
+read twice from a table) and an upper bound for a tick's bytes. The eleven campaign maps end 20,000 ticks with the state
+hashes they had.

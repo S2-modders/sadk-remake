@@ -1,3 +1,4 @@
+using Core.Game.Net;
 using Core.Game.Statistics;
 using Core.Game.Transport;
 using Core.Game.Victory;
@@ -69,7 +70,7 @@ public abstract partial class MapScript
     /// Whether the player holds land on the continent the cell lies on: a manned building that claims it.
     /// </summary>
     public bool IsMilitaryOnContinent(int player, MapPos cell) =>
-        PlayerOf(player) is not null && MapOperations.MilitaryBuildingOn(World, player, Continent(cell));
+        PlayerOf(player) is not null && System<VillageSystem>()?.HoldsTerritoryOn(player, Continent(cell)) == true;
 
     /// <summary>
     /// Sets a finished building on the map without asking whether there is room: nobody works in it, and no soldiers claim its land
@@ -78,7 +79,7 @@ public abstract partial class MapScript
     public Building? Build(int player, string type, MapPos at)
     {
         var entry = BuildingEntry(type);
-        return PlayerOf(player) is { } owner ? MapOperations.CreateBuilding(World, owner, entry, OnMap(at)) : null;
+        return PlayerOf(player) is { } owner ? System<VillageSystem>()?.PlaceFinished(owner, entry, OnMap(at)) : null;
     }
 
     /// <summary>
@@ -94,7 +95,7 @@ public abstract partial class MapScript
         if (entry.Definition is BuildingDef { Military.TerritoryBuilding: true } && soldier is null)
             throw new ArgumentException($"\"{type}\" claims land: name the soldiers that hold it, BuildManned(player, \"{type}\", cell, soldier)");
         var good = soldier is null ? null : GoodEntry(soldier);
-        return PlayerOf(player) is { } owner ? MapOperations.CreateMannedBuilding(World, owner, entry, OnMap(at), () => good!) : null;
+        return PlayerOf(player) is { } owner ? System<VillageSystem>()?.PlaceManned(owner, entry, OnMap(at), () => good!) : null;
     }
 
     /// <summary>
@@ -111,7 +112,7 @@ public abstract partial class MapScript
     public void DestroyBuildings(int player, MapPos corner, MapPos opposite)
     {
         if (PlayerOf(player) is null || Village is not { } village) return;
-        foreach (var c in MapOperations.Rectangle(OnMap(corner), OnMap(opposite)))
+        foreach (var c in HexGrid.Rectangle(OnMap(corner), OnMap(opposite)))
             if (village.BuildingAt(c) is { } b && b.Owner == player) village.RemoveBuilding(b, true);
     }
 
@@ -137,7 +138,7 @@ public abstract partial class MapScript
     /// A land street between two flags of the player; the game finds its way. False when there is none.
     /// </summary>
     public bool BuildStreet(int player, MapPos from, MapPos to) =>
-        PlayerOf(player) is not null && MapOperations.CreateStreet(World, player, OnMap(from), OnMap(to)) is not null;
+        PlayerOf(player) is not null && System<StreetNetSystem>()?.BuildStreetTo(player, OnMap(from), OnMap(to)) is not null;
 
     /// <summary>
     /// How many pieces of street the player has, from flag to flag.
@@ -245,7 +246,7 @@ public abstract partial class MapScript
     public int TakeGoods(int player, string good, int amount)
     {
         var entry = GoodEntry(good);
-        return PlayerOf(player) is null ? 0 : MapOperations.RemoveGoods(World, player, entry, amount);
+        return PlayerOf(player) is null ? 0 : System<VillageSystem>()?.TakeFromDepots(player, entry, amount) ?? 0;
     }
 
     /// <summary>

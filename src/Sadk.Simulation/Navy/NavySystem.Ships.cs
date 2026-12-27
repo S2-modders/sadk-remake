@@ -224,11 +224,11 @@ public sealed partial class NavySystem
     }
 
     /// <summary>
-    /// <c>Ship::ScheduleSinking</c> S 005bb210 (the sacrifice "destroy ships"): state 8, countdown 30, the stop request when not lying
-    /// still.
+    /// <c>Ship::ScheduleSinking</c> S 005bb210 (the sacrifice "destroy ships"): state 8, the countdown of
+    /// <see cref="Sadk.Engine.Content.ShipLimitsSection.ScheduledSinkingTicks"/> (30), the stop request when not lying still.
     /// </summary>
     [ModApi]
-    public void ScheduleSinking(Ship s) => ScheduleSinking(s, 30);
+    public void ScheduleSinking(Ship s) => ScheduleSinking(s, s.Type.Values.Limits.ScheduledSinkingTicks);
 
     /// <summary>
     /// <c>Ship::ScheduleSinkingNoDelay</c> S 005bb250 (<c>na_sinkShipOnRoute</c>): the same with countdown 0.

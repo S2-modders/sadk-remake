@@ -92,7 +92,34 @@ public enum NetLinkEventKind : byte
 /// (<see cref="From"/> is the user, <see cref="Reason"/> says why it ended).
 /// </summary>
 [Sadk.Engine.ModApi(Since = "0.4")]
-public readonly record struct NetLinkEvent(NetLinkEventKind Kind, uint From, NetChannel Channel = default, byte[]? Data = null, string? Reason = null);
+public readonly record struct NetLinkEvent(NetLinkEventKind Kind, uint From, NetChannel Channel = default, byte[]? Data = null, string? Reason = null)
+{
+    /// <summary>
+    /// The text key of what the player is told of an ended connection (<c>!core.game.net.end.refused</c>); null: <see cref="Reason"/>,
+    /// the log's text, is all there is.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public string? Key { get; init; }
+}
+
+/// <summary>
+/// The text keys of a connection's end, for the player (<see cref="NetLinkEvent.Key"/>).
+/// </summary>
+[Sadk.Engine.ModApi(Since = "0.5")]
+public static class LinkEndKeys
+{
+    /// <summary>The connection was lost: nothing came for the timeout.</summary>
+    public const string Lost = "!core.game.net.end.lost";
+
+    /// <summary>No answer came from the host.</summary>
+    public const string Unreachable = "!core.game.net.end.unreachable";
+
+    /// <summary>The host answered and did not let the player in: its match has begun, or it does not take connections from that address.</summary>
+    public const string Refused = "!core.game.net.end.refused";
+
+    /// <summary>The host closed the connection.</summary>
+    public const string Closed = "!core.game.net.end.closed";
+}
 
 /// <summary>
 /// The network under the session (the original's <c>INetworkHandler</c>, network-session.md §3.1): a star, the host in the

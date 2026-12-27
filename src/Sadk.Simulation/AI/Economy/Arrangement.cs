@@ -79,7 +79,7 @@ public sealed class FoodArrangement
         for (int i = 0; i < group.Entries.Count; i++)
         {
             var type = data.Building(group.Entries[i].BuildingType);
-            if (type is null || !data.HasRole(type, AiRoleNames.Mine) || type.Production.WorkingMode != BuildingWorkingMode.Producing || AiData.IdOf(type) == StoneMine) continue;
+            if (type is null || !data.HasRole(type, AiRoleNames.Mine) || !data.TraitsOf(type).Producing || AiData.IdOf(type) == StoneMine) continue;
             UpdateProducerPriority(AiData.Product0(type));
         }
     }

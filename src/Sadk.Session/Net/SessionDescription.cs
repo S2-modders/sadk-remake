@@ -113,6 +113,18 @@ public sealed class SessionSlot
         Name = "";
         ReadyState = 0;
         LeftNoticeShown = false;
+        ClearAvatar();
+    }
+
+    /// <summary>
+    /// No lobby avatar in the slot, as <c>ResetToOpen</c> S 004153d0, <c>SetupAi</c> S 00415300, <c>SetupClosed</c> S 00415370 and
+    /// <c>Clear</c> S 004152a0 leave it: the look unset, the avatar's id 0.
+    /// </summary>
+    void ClearAvatar()
+    {
+        AvatarTribeGenderLevel = 0xffff;
+        AvatarColors = 0xffffffff;
+        AvatarId = 0;
     }
 
     /// <summary>
@@ -148,6 +160,7 @@ public sealed class SessionSlot
         PlayerIndex = playerIndex;
         ReadyState = 2;
         LeftNoticeShown = false;
+        ClearAvatar();
     }
 
     /// <summary>
@@ -167,6 +180,7 @@ public sealed class SessionSlot
         PlayerIndex = 0xff;
         ReadyState = 2;
         LeftNoticeShown = false;
+        ClearAvatar();
         Values = Array.Empty<(string, string)>();
     }
 
@@ -187,6 +201,7 @@ public sealed class SessionSlot
         PlayerIndex = 0xff;
         ReadyState = 0;
         LeftNoticeShown = false;
+        ClearAvatar();
         Values = Array.Empty<(string, string)>();
     }
 
@@ -349,6 +364,26 @@ public sealed class SessionDescription
         var index = Slots[slot].PlayerIndex;
         return index == 0xff ? -1 : index;
     }
+
+    /// <summary>
+    /// <c>FindSlotByPlayerIndex</c> S 00413380: the slot that plays as <paramref name="player"/>, else -1. Only a human's or a computer
+    /// player's slot plays: an open or closed slot may hold a position that another slot took as well
+    /// (<see cref="AssignRandomPlayerIndicesAndTeams"/>), and the original, which takes the first slot of any kind, then names a slot
+    /// without an avatar as the winner [original-bug] S 00413380.
+    /// </summary>
+    public int FindSlotByPlayerIndex(int player)
+    {
+        if (player is < 0 or 0xff) return -1;
+        for (int i = 0; i < Slots.Length; i++)
+            if (Slots[i].Kind is SlotKindNet.Human or SlotKindNet.Ai && Slots[i].PlayerIndex == player) return i;
+        return -1;
+    }
+
+    /// <summary>
+    /// <c>GetSettingsDigitString</c> S 004145f0: the win condition, the start resources and the fog of war as three digits, what the
+    /// referee is told of the match's settings when it is registered and when it ends.
+    /// </summary>
+    public string SettingsDigits() => $"{(char)('0' + WinCondition)}{(char)('0' + StartResources)}{(char)('0' + FogOfWar)}";
 
     /// <summary>
     /// <c>FindSlotByGuid(guid, true)</c> S 00413300: the slot owned by the GUID among those with a net id, else -1.

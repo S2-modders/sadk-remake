@@ -433,7 +433,7 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 						throw new DynamicExpressionException("Attempt to compare non-numbers, non-strings.");
 					}
 				case Operator.Equal:
-					if (object.ReferenceEquals(r, l))
+					if (object.ReferenceEquals(r, l) && !(r.Type == DataType.Number && double.IsNaN(r.Number)))	// Sadk.Lua fork: values are shared
 					{
 						return true;
 					}

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
+using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Formats.Settings;
 using Sadk.Formats.Text;
@@ -74,10 +75,10 @@ sealed class MapJob : ConversionJob
     /// </summary>
     public static string? DataFolder(int mapType) => mapType switch
     {
-        0 or 100 => @"[data]\maps\freeGameMaps\",
-        1 or 0x65 => @"[data]\maps\campaignMaps\",
-        2 or 0x66 => @"[data]\maps\tutorialMaps\",
-        3 or 0x67 or 10 or 0x6e => null,
+        MapTypes.FreeGame or MapTypes.FreeGameAlias => @"[data]\maps\freeGameMaps\",
+        MapTypes.Campaign or MapTypes.CampaignA2m => @"[data]\maps\campaignMaps\",
+        MapTypes.Tutorial or MapTypes.TutorialAlias => @"[data]\maps\tutorialMaps\",
+        MapTypes.UserMap or MapTypes.UserMapAlias or 10 or MapTypes.Save => null,
         _ => "",
     };
 
@@ -97,7 +98,7 @@ sealed class MapJob : ConversionJob
         if (!name.Equals(stem, StringComparison.OrdinalIgnoreCase))
             ctx.Report.Add("map: internal name differs from the file name", $"{map}: {name}");
         var lang = ctx.Install.Identity.Language;
-        bool campaign = info.MapType == 1;
+        bool campaign = info.MapType == MapTypes.Campaign;
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
         {
             [$"world/{name}.s2m"] = s2m,

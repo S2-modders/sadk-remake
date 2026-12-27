@@ -78,7 +78,8 @@ static partial class Program
     /// finished. A world loaded while a cinematic played (its pause is saved) has it finished before the first tick, as the game's
     /// match does.
     /// </summary>
-    static int RunScriptTicks(Sadk.Engine.Mods.ModSet set, Sadk.Session.SimHost host, Sadk.Engine.Simulation.World world, int ticks)
+    static int RunScriptTicks(Sadk.Engine.Mods.ModSet set, Sadk.Session.SimHost host, Sadk.Engine.Simulation.World world, int ticks,
+        List<StepTime> times)
     {
         set.Simulation!.Commands.TryGet("core.game.cinematicfinished", out var finished);
         int cinematics = 0;
@@ -88,7 +89,10 @@ static partial class Program
             cinematics++;
         }
         for (int i = 0; i < ticks; i++)
-            foreach (var r in host.Step(1).Records)
+        {
+            var (records, time) = MeasuredStep(host, world);
+            times.Add(time);
+            foreach (var r in records)
             {
                 var events = r.Events.ToArray();
                 PrintScriptEvents(r.Tick, events);
@@ -98,6 +102,7 @@ static partial class Program
                     cinematics++;
                 }
             }
+        }
         return cinematics;
     }
 
@@ -150,7 +155,7 @@ static partial class Program
                         break;
                     // the streets' upgrades (a busy street of a tribe with a second carrier)
                     case Sadk.Engine.Simulation.StreetUpgraded su:
-                        Console.WriteLine($"  tick {r.Tick}: street {su.Street} of player {su.Owner} upgraded");
+                        Console.WriteLine($"  tick {r.Tick}: street {su.Street} of player {su.Owner} upgraded to {su.StreetType}");
                         break;
                     case Sadk.Engine.Simulation.MessagePosted m:
                         // whether the message list adds it or refreshes a listed one (MessageTally)

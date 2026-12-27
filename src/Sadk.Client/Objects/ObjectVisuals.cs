@@ -39,6 +39,18 @@ public sealed class ObjectVisual
     public Rid ShadowMesh { get; init; }
 
     /// <summary>
+    /// The surfaces of <see cref="Mesh"/> and <see cref="ShadowMesh"/>, as the graphics driver tells them apart.
+    /// </summary>
+    public IReadOnlyList<LookSurface> Surfaces { get; init; } = [];
+
+    /// <summary>
+    /// What the batches draw in the display pass in place of <see cref="Mesh"/> (renderer.md §16.2), one per surface: the
+    /// additive elements that take no shadow and are not in the minimap's overview (as none of the shipped ones is), by their
+    /// entry's shader (<see cref="FxEntry.Display"/>). Empty: the element is drawn in the 3D scene.
+    /// </summary>
+    public IReadOnlyList<(DisplayMesh Mesh, ShaderMaterial Material)> Display { get; init; } = [];
+
+    /// <summary>
     /// The mesh's bounds in model space.
     /// </summary>
     [ModApi]
@@ -86,6 +98,7 @@ public sealed class ObjectVisual
     {
         RenderingServer.FreeRid(Mesh);
         if (ShadowMesh.IsValid) RenderingServer.FreeRid(ShadowMesh);
+        foreach (var (mesh, _) in Display) mesh.Free();
         Materials.Clear();
     }
 }
@@ -99,10 +112,12 @@ public sealed class ObjectVisual
 public sealed class ObjectVisuals
 {
     readonly RenderContext rc;
+    // while BuildUnused builds what the map does not show
+    bool unshown;
     readonly GameSettings settings;
     readonly ShaderMap shaders;
     readonly MapObjectVisuals objectVisuals;
-    readonly bool blendedFoliage;
+    readonly bool blendedFoliage, displayPass;
     ReflectionMode reflections;
     // the materials of entries that reflect or have variants, so a change of the reflection mode swaps their shaders
     readonly List<(ShaderMaterial Material, FxEntry Fx, ObjectPass Pass)> reflective = new();
@@ -126,9 +141,11 @@ public sealed class ObjectVisuals
     /// <param name="objectVisuals">core.game's <c>visuals/map-objects.xml</c> (render kinds by element type)</param>
     /// <param name="blendedFoliage">draw what the original blends blended (renderer.md §12) instead of as cutouts</param>
     /// <param name="reflections">the reflection mode, which picks a reflecting entry's shaders</param>
+    /// <param name="displayPass">make the additive elements ready for the display pass (<see cref="ObjectVisual.Display"/>)</param>
     public ObjectVisuals(RenderContext rc, GameSettings settings, ShaderMap shaders, MapObjectVisuals objectVisuals, bool blendedFoliage,
-        ReflectionMode reflections = ReflectionMode.Planar)
+        ReflectionMode reflections = ReflectionMode.Planar, bool displayPass = false)
     {
+        this.displayPass = displayPass;
         this.rc = rc;
         this.settings = settings;
         this.shaders = shaders;
@@ -137,6 +154,24 @@ public sealed class ObjectVisuals
         this.reflections = reflections;
         foreach (var p in shaders.Problems) Report(p);
     }
+
+    /// <summary>
+    /// A tint over the texture of every visual, those made and those to come (<see cref="ModelTint"/>): for visuals made for a preview
+    /// alone. The object layer's own have none.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public Color Tint
+    {
+        get => tint;
+        set
+        {
+            if (tint == value) return;
+            tint = value;
+            foreach (var v in Resolved) ModelTint.Set(v.Materials, value);
+        }
+    }
+
+    Color tint = ModelTint.None;
 
     /// <summary>
     /// Swaps the shaders of the reflecting entries' materials for a reflection mode; nothing is rebuilt.
@@ -215,8 +250,10 @@ public sealed class ObjectVisuals
             if (wanted.Count == 0) continue;
             foreach (var path in wanted) tries[path] = tries.GetValueOrDefault(path) + 1;
             int before = usedShaders.Count, reports = Log.Count;
-            var v = Get(name);
             // what the map does not show is not its problem
+            unshown = true;
+            var v = Get(name);
+            unshown = false;
             if (Log.Count > reports) Log.RemoveRange(reports, Log.Count - reports);
             if (v is not null && usedShaders.Count > before) built.Add(v);
         }
@@ -260,19 +297,23 @@ public sealed class ObjectVisuals
         // transpose, so they are 1 / s long; a converted KEX model keeps its unit scale (light_original.gdshaderinc).
         float normalScale = model.Data.Source?.UnitScale ?? 1f;
 
-        var visual = BuildMesh(name, e, fx, model, normalScale, alpha => PassFor(alpha), out var materials, out var bounds, out var mainPass);
+        var looks = new List<LookSurface>();
+        var visual = BuildMesh(name, e, fx, model, normalScale, alpha => PassFor(alpha), looks, out var materials, out var bounds, out var mainPass);
         if (visual is not { } mesh) return null;
         Rid shadowMesh = default;
         var shadowMaterials = new List<Material>();
         if (casts && mainPass == ObjectPass.Blend)
-            shadowMesh = BuildMesh(name, e, fx, model, normalScale, _ => ObjectPass.Cutout, out shadowMaterials, out _, out _) ?? default;
+            shadowMesh = BuildMesh(name, e, fx, model, normalScale, _ => ObjectPass.Cutout, looks, out shadowMaterials, out _, out _) ?? default;
         var v = new ObjectVisual
         {
-            Element = e, Kind = kind, Fx = fx, Pass = mainPass, Mesh = mesh, ShadowMesh = shadowMesh, Bounds = bounds,
+            Element = e, Kind = kind, Fx = fx, Pass = mainPass, Mesh = mesh, ShadowMesh = shadowMesh, Bounds = bounds, Surfaces = looks,
             CastsShadow = casts && mainPass != ObjectPass.Blend,
+            Display = displayPass && mainPass == ObjectPass.Add && !e.ShadowReceive && !ObjectVisual.DrawnInOverview(e) && fx.Display is { } display && LoadShader(display) is { } shader
+                ? BuildDisplay(name, e, model, normalScale, shader) : [],
         };
         v.Materials.AddRange(materials);
         v.Materials.AddRange(shadowMaterials);
+        if (tint != ModelTint.None) ModelTint.Set(v.Materials, tint);
         return v;
     }
 
@@ -281,7 +322,7 @@ public sealed class ObjectVisuals
     /// object's model whole), each with its material for the element. Null when no surface can be drawn.
     /// </summary>
     Rid? BuildMesh(string name, LandscapeElement e, FxEntry fx, ModelAsset model, float normalScale, Func<bool, ObjectPass> passFor,
-        out List<Material> materials, out Aabb bounds, out ObjectPass mainPass)
+        List<LookSurface> looks, out List<Material> materials, out Aabb bounds, out ObjectPass mainPass)
     {
         materials = new List<Material>();
         bounds = new Aabb();
@@ -313,6 +354,7 @@ public sealed class ObjectVisuals
             if (clusterArrays.TryGetValue(arrayMesh, out var cluster)) MeshSurfaces.Add(mesh, RenderingServer.PrimitiveType.Triangles, cluster);
             else model.AddSurfaceTo(mesh, m.Name, s);
             RenderingServer.MeshSurfaceSetMaterial(mesh, surfaces++, mat.GetRid());
+            looks.Add(new LookSurface(mat, (long)arrayMesh.SurfaceGetFormat(s)));
             // the stronger state wins for the batch's flags: a blended surface makes the batch blended
             if (pass > mainPass) mainPass = pass;
             var box = arrayMesh.GetAabb();
@@ -321,6 +363,27 @@ public sealed class ObjectVisuals
         }
         if (!mesh.IsValid) { Report($"{name}: nothing of {e.Mesh} can be drawn"); return null; }
         return mesh;
+    }
+
+    // the surfaces BuildMesh draws, each for the display pass
+    List<(DisplayMesh, ShaderMaterial)> BuildDisplay(string name, LandscapeElement e, ModelAsset model, float normalScale, Shader shader)
+    {
+        var surfaces = new List<(DisplayMesh, ShaderMaterial)>();
+        foreach (var (m, arrayMesh, s, p) in Surfaces(name, e, model))
+        {
+            if (p.Material!.Texture(SadkTextureUsage.DiffuseColor)?.Path is not { } path || rc.Texture(path) is not { } tex) continue;
+            bool isCluster = clusterArrays.TryGetValue(arrayMesh, out var cluster);
+            var arrays = isCluster ? cluster! : model.SurfaceArrays(m.Name, s);
+            var mesh = new DisplayMesh(arrays);
+            if (!isCluster) arrays.Dispose();
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("display_mesh", mesh.Data);
+            mat.SetShaderParameter("albedo_tex", tex);
+            mat.SetShaderParameter("normal_scale", normalScale);
+            mat.SetShaderParameter("clip_water", e.Transparent);
+            surfaces.Add((mesh, mat));
+        }
+        return surfaces;
     }
 
     // the drawn surfaces of a model: every primitive with triangles and a material (helper meshes without one the original
@@ -401,7 +464,9 @@ public sealed class ObjectVisuals
 
     void Report(string line)
     {
-        if (reported.Add(line)) Log.Add(line);
+        if (!reported.Add(line)) return;
+        Log.Add(line);
+        if (!unshown) rc.LogProblems(line);
     }
 
     /// <summary>

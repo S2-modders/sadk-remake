@@ -102,8 +102,12 @@ internal static class LobbyDialogHelper
     /// <summary>
     /// A session notice as the status line shows it: every key written into the text as <c>&lt;!key&gt;</c> (<c>name &lt;!Player
     /// joined game&gt;</c>, the join and leave notices) replaced by its translation, and a key that ends the text, alone or after
-    /// <c>- </c> or <c>: </c> (the kick's reason, <c>&lt;!You were kicked!&gt; - !PASSWORD_MISMATCH</c>), translated.
+    /// <c>- </c> or <c>: </c> (the kick's reason, <c>&lt;!You were kicked!&gt; - !PASSWORD_MISMATCH</c>), translated. A notice whose text
+    /// is the log's alone names the player's text by its key (<see cref="Sadk.Session.Net.SessionNotice.Key"/>).
     /// </summary>
+    public static string NoticeText(in Sadk.Session.Net.SessionNotice notice) => notice.Key is { } key ? Sadk.Engine.Text.Locale.Localize(key) : NoticeText(notice.Text);
+
+    /// <inheritdoc cref="NoticeText(in Sadk.Session.Net.SessionNotice)"/>
     public static string NoticeText(string text)
     {
         var s = System.Text.RegularExpressions.Regex.Replace(text, "<(![^<>]+)>", m => Sadk.Engine.Text.Locale.Localize(m.Groups[1].Value));
@@ -115,6 +119,19 @@ internal static class LobbyDialogHelper
         if (button is null) return;
         button.Disabled = !enabled;
         button.Modulate = enabled ? Colors.White : new Color(0.5f, 0.5f, 0.5f, 1f);
+    }
+
+    /// <summary>
+    /// The text of a game list's cell. The cell stays in its column (its rectangle is the column's, from the layout): a long text is
+    /// cut at its edge, where the original's runs into the next column.
+    /// </summary>
+    public static void SetRowLabel(Control row, string childName, string value, bool localize)
+    {
+        if (row.FindChild(childName, true, false) is not Control cell) return;
+        if ((cell as Label ?? cell.FindChild("Text", false, false) as Label) is not { } label) return;
+        label.AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled;
+        label.Text = localize ? Sadk.Engine.Text.Locale.Localize(value) : value;
+        if (cell != label) cell.ClipContents = true;
     }
 
     static void ApplyBodyFontSize(Node node, int size)

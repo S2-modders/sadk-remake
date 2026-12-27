@@ -13,6 +13,7 @@ public partial class Specialist
     /// <summary>
     /// <c>Specialist::Store</c> S 0065eb20: the tag <c>SettlersSpecialist</c> v0, <c>MoveToWorkingPlace</c> and
     /// <c>ReturnToWorkingPosition</c> (nothing), the target flag reference, <c>GoDigging</c>, then the base.
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {

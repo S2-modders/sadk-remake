@@ -71,6 +71,16 @@ public sealed class NoHomeTakesTheEntered(ISettlerHomeRule below) : SettlerHomeL
 }
 
 /// <summary>
+/// <c>settlers.home</c>: a home only for the settler whose way home ended (it finds none on the way, and strays).
+/// </summary>
+[SlotImplementation]
+public sealed class HomeOnlyOnArrival(ISettlerHomeRule below) : SettlerHomeLayer(below)
+{
+    public override HomeBuilding Find(in SettlerHomeQuery q) =>
+        q.Site is HomeSearchSite.Arrived or HomeSearchSite.Entered ? base.Find(q) : HomeBuilding.None;
+}
+
+/// <summary>
 /// <c>settlers.home</c>: a building the homes do not know, refused.
 /// </summary>
 [SlotImplementation]

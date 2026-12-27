@@ -2,13 +2,13 @@ namespace Sadk.Engine.Simulation;
 
 /// <summary>
 /// A player was eliminated: the victory tick found no headquarters-type building (depot, casern and territory building: the
-/// castle) of the slot (<c>VictoryConditions::CheckPlayerEliminated</c> S 00535b90; players-victory.md §3.6.1). The original
-/// also eliminates the unused slots on the first tick; the event is raised for them too. What the local player is told
-/// (the <c>!DEFEAT</c> letter) comes as <see cref="MessagePosted"/>.
+/// castle) of the slot (<c>VictoryConditions::CheckPlayerEliminated</c> S 00535b90; players-victory.md §3.6.1). The unused
+/// slots, which the original eliminates on the first tick, are left out. What the local player is told (the <c>!DEFEAT</c>
+/// letter) comes as <see cref="MessagePosted"/>.
 /// </summary>
 /// <param name="Index">The player slot 0..7.</param>
 /// <param name="Tick">The logic tick of the elimination (the slot's <c>stateTime</c>).</param>
-/// <param name="WasActive">The slot holds a player (false for the unused slots of the first tick).</param>
+/// <param name="WasActive">The slot holds a player: always so in the base game's rule.</param>
 [ModApi]
 public sealed record PlayerDefeated(int Index, int Tick, bool WasActive) : SimEvent;
 

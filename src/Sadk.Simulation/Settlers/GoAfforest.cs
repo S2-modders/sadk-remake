@@ -105,6 +105,7 @@ public sealed partial class GoAfforest : MoviePackage
     }
 
     // GoAfforest::StartMoveToDeposit S 0077bc50
+    // [decision: closed — a step of the movie; a mod's forester starts it or another from its work behaviour]
     bool StartMoveToDeposit()
     {
         if (StartStep(MoveToDeposit, MovieSteps.MoveToTarget)) return true;

@@ -211,13 +211,10 @@ What the viewer had to get right beyond the formulas of the `sim/` documents:
 
 ## 6. Open
 
-- Buildings and settlers on maps: placement, ground decals and settler LODs worked in the retired map viewer (git history); in the game they are core.game's; open are military
-  flags, the door and work animations, the settlers' animation choice and carried goods, the skinning approach for
-  many settlers (§4.2), and what happens to the objects under a new building (the simulation's part).
-- What only the simulation brings: goods piles, ships and their wake, projectiles, moving animals, streets and sea
-  routes, territory borders, selection markers and build placement, fog of war, building fires and buffs,
-  demolition and ruins, effect movies and animation events.
-- Reverse engineering that still affects the picture: selection marker styles and the build icon atlas
-  (`rendering.md` §10 Q13), the border bobbing (Q12), the ship manager's player-colour values, the loader of a
+- What the simulation brings is built in core.game, and [`remake/renderer.md`](remake/renderer.md) has it by section with what each
+  still lacks: settlers, soldiers, animals and ships (§9), buildings with their fires, demolition and ruins (§13), goods (§14),
+  streets, sea routes, borders, the build overlay, selection markers and the fog of war (§15), the particle effects with the ships'
+  wake, the buffs, the effect movies and the clips' events (§16.1), projectiles (§16.3).
+- Reverse engineering that still affects the picture: the ship manager's player-colour values, the loader of a
   building's own particle elements (`particles.md` §10 Q3), the texture particle passes 1 and 2 see (Q1).
 - The shadow defaults (§2.3).

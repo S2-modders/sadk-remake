@@ -184,7 +184,7 @@ public abstract partial class MapScript
     /// <summary>
     /// The building of the player that is attacked now, the first when there are several; null without one.
     /// </summary>
-    public Building? BuildingUnderAttack(int player) => PlayerOf(player) is null ? null : MapOperations.UnderAttack(World, player);
+    public Building? BuildingUnderAttack(int player) => PlayerOf(player) is null ? null : System<MilitarySystem>()?.BuildingUnderAttack(player);
 
     /// <summary>
     /// The player's military strength, as the statistics last counted it.
@@ -229,7 +229,7 @@ public abstract partial class MapScript
     {
         int id = SacrificeId(sacrifice);
         if (PlayerOf(player) is null) return false;
-        return onContinentOf is { } cell ? MapOperations.SacrificeRunsOn(World, player, id, Continent(cell)) : System<SacrificeSystem>()?.SacrificeStarted(player, id) == true;
+        return onContinentOf is { } cell ? System<SacrificeSystem>()?.SacrificeStartedOnContinent(player, id, Continent(cell)) == true : System<SacrificeSystem>()?.SacrificeStarted(player, id) == true;
     }
 
     /// <summary>
@@ -245,7 +245,7 @@ public abstract partial class MapScript
     /// The player has a finished place of sacrifice on the continent the cell lies on.
     /// </summary>
     public bool HasSacrificeBuilding(int player, MapPos onContinentOf) =>
-        PlayerOf(player) is not null && MapOperations.SacrificeBuildingOn(World, player, Continent(onContinentOf));
+        PlayerOf(player) is not null && System<VillageSystem>()?.HasSacrificeBuildingOn(player, Continent(onContinentOf)) == true;
 
     /// <summary>
     /// Orders a sacrifice at a place of sacrifice, as its player can; false when the game does not allow it there now.
@@ -276,7 +276,8 @@ public abstract partial class MapScript
     {
         var def = (SacrificeDef)Entry(BaseKinds.Sacrifice, "sacrifice", sacrifice).Definition;
         if (PlayerOf(player) is not { } p) return;
-        MapOperations.SendToAllExcept(World, player, "!Player orders sacrifice", p.Name);
-        MapOperations.SendToAllExcept(World, player, "!Sacrifice ordered", def.Name);
+        var players = World.System<PlayerTable>();
+        players.TellOthers(player, "!Player orders sacrifice", p.Name, LogicLibrary.SacrificeMessageType, MapPos.None);
+        players.TellOthers(player, "!Sacrifice ordered", def.Name, LogicLibrary.SacrificeMessageType, MapPos.None);
     }
 }

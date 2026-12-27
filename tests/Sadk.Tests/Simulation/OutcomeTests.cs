@@ -28,7 +28,7 @@ public sealed class OutcomeTests
 {
     const int W = 24, H = 24;
 
-    static PropertiesHarness Types()
+    static PropertiesHarness Types(int casernSize = 6, BuildingWorkingMode mode = BuildingWorkingMode.SettlerBreeding)
     {
         var h = new PropertiesHarness();
         foreach (var (key, id) in new[] { ("halberd", "00000601"), ("weissbeer", "00000602"), ("crossbow", "00000603"), ("coinBav", "00000604") })
@@ -79,7 +79,7 @@ public sealed class OutcomeTests
         h.Call("bp_setWorkerLimit", G("castle"), 0);
         h.Call("bp_setConstructionTime", G("castle"), -1);
         h.Create("casernNow", "bp_create", "00000202");
-        h.Call("bp_setSize", G("casernNow"), 6);
+        h.Call("bp_setSize", G("casernNow"), casernSize);
         h.Call("bp_setConstructionTime", G("casernNow"), -1);
         h.Call("bp_setCasern", G("casernNow"), true);
         h.Call("bp_setGoods", G("casernNow"), G("casernGood"), 1);
@@ -87,7 +87,7 @@ public sealed class OutcomeTests
         h.Call("bp_setStockLimit", G("casernNow"), 6);
         h.Call("bp_setProductionTime", G("casernNow"), 333.0);
         h.Call("bp_setRestTime", G("casernNow"), 55);
-        h.Call("bp_setWorkingMode", G("casernNow"), 4);
+        h.Call("bp_setWorkingMode", G("casernNow"), (int)mode);
         h.Call("bp_setWorker", G("casernNow"), G("good_trainer"));
         h.Call("bp_setRemains", G("casernNow"), G("remainsSmall"));
         foreach (var b in new[] { "castle", "casernNow" }) h.Call("tp_addBuilding", G("bavarians"), G(b));
@@ -95,7 +95,7 @@ public sealed class OutcomeTests
         return h;
     }
 
-    static readonly Lazy<PropertiesHarness> Shared = new(Types);
+    static readonly Lazy<PropertiesHarness> Shared = new(() => Types());
 
     static readonly MapPos[] Starts = { new(5, 5), new(18, 5), new(5, 18), new(18, 18) };
 
@@ -155,15 +155,15 @@ public sealed class OutcomeTests
     }
 
     static Run Make(int players = 1, int[]? teams = null, int win = 0, uint landCells = 0, SlotKind kind = SlotKind.LocalHuman,
-        bool network = false, int local = 0)
+        bool network = false, int local = 0, PropertiesHarness? types = null, params Type[] layers)
     {
-        var world = new World(MatchKit.Catalog(), new MatchSetup
+        var world = new World(layers.Length == 0 ? MatchKit.Catalog() : MatchKit.Catalog(SimulationSource.Of("test", layers)), new MatchSetup
         {
             Map = new MapRef("maps/fixture.sadkmap", ""), WinCondition = win, Network = network,
             Slots = Enumerable.Range(0, 8).Select(i => i < players
                 ? new MatchSlot(i == local ? SlotKind.LocalHuman : kind, 0x101, Colour: i, Team: teams?[i] ?? -1, Name: "p" + i)
                 : new MatchSlot(Colour: i)).ToArray(),
-        }, new WorldInputs(Shared.Value.Registry, Fixture(players, landCells)));
+        }, new WorldInputs((types ?? Shared.Value).Registry, Fixture(players, landCells)));
         world.TakeEvents();
         return new Run(world);
     }
@@ -184,6 +184,21 @@ public sealed class OutcomeTests
     static void Deliver(Run run, Building b, params string[] goods)
     {
         foreach (var g in goods) run.Village.CollectGoods(b, run.Good(g));
+    }
+
+    /// <summary>
+    /// The mine test before a barracks' requests (S 00565a70) asks the placement class of its type: a barracks of the producing work on
+    /// a mod's mine plot asks for nothing while its owner's mines need no food; one on a plot of the base game asks as ever.
+    /// </summary>
+    [Fact]
+    public void ABarracksOnAModsMinePlotIsAMine()
+    {
+        Type[] layers = [typeof(SimTestTypes.WideMinePlot), typeof(SimTestTypes.Handicaps)];
+        Assert.Equal(30, Barracks(Make(layers: layers)).NeedGoods.Count());
+        var pit = Barracks(Make(types: Types(casernSize: 0x100, BuildingWorkingMode.Producing), layers: layers));
+        Assert.True(pit.Village.IsMine(pit.Definition));
+        Assert.Empty(pit.NeedGoods);
+        Assert.Equal(30, Barracks(Make(types: Types(casernSize: 0x100, BuildingWorkingMode.Producing), layers: typeof(SimTestTypes.WideMinePlot))).NeedGoods.Count());
     }
 
     [Fact]
@@ -438,10 +453,9 @@ public sealed class OutcomeTests
     {
         var run = Make(players: 2, win: 1);
         run.Tick();
-        // the unused slots are eliminated on the first tick
-        Assert.Equal(Enumerable.Range(2, 6), run.Events.Select(e => e.Event).OfType<PlayerDefeated>().Select(d => d.Index));
-        Assert.All(run.Events.Select(e => e.Event).OfType<PlayerDefeated>(), d => Assert.False(d.WasActive));
-        Assert.Equal(new[] { 0, 0, 1, 1, 1, 1, 1, 1 }, run.Victory.Conditions.State);
+        // the unused slots stay out of it (the original eliminates them here, S 00535b90)
+        Assert.Empty(run.Events.Select(e => e.Event).OfType<PlayerDefeated>());
+        Assert.Equal(new int[8], run.Victory.Conditions.State);
         // quest 0 is the win condition, and its text the local player's progress (quests-sacrifices-stats.md §3.1.4)
         Assert.Single(run.Events, e => e.Event is QuestChanged { Slot: 0, Id: "!VictoryCond_1", Kind: 0, Visible: true, Text: "" });
         var quest0 = run.World.System<MapScriptSystem>().Quests[0];
@@ -587,8 +601,8 @@ public sealed class OutcomeTests
         world.TakeEvents();
         var run = new Run(world);
         run.Tick();
-        // slot 0 the human, slot 1 the computer; the unused slots go on the first tick
-        Assert.Equal(new[] { 0, 0, 1, 1, 1, 1, 1, 1 }, run.Victory.Conditions.State);
+        // slot 0 the human, slot 1 the computer, the others unused
+        Assert.Equal(new int[8], run.Victory.Conditions.State);
         Assert.Equal((0, 1), run.Victory.ProgressOf(0));
         for (int p = 0; p < 2; p++)
         {

@@ -72,11 +72,12 @@ public sealed class MirrorRequests
     /// </summary>
     public static bool InFrustum(ReadOnlySpan<Plane> planes, Aabb b)
     {
+        Vector3 lo = b.Position, hi = b.End;
         foreach (var p in planes)
         {
-            bool allOut = true;
-            for (int k = 0; k < 8 && allOut; k++) allOut = p.DistanceTo(b.GetEndpoint(k)) > 0;
-            if (allOut) return false;
+            // the corner farthest behind the plane; before it, all of them are
+            var n = p.Normal;
+            if (n.X * (n.X > 0 ? lo.X : hi.X) + n.Y * (n.Y > 0 ? lo.Y : hi.Y) + n.Z * (n.Z > 0 ? lo.Z : hi.Z) > p.D) return false;
         }
         return true;
     }

@@ -28,6 +28,7 @@ public partial class Soldier
     /// The remake's own, in the settler's tail (<see cref="Settler.TailKind"/>) after the base's: the cell of the last tick,
     /// which the exploration step compares (<c>TakePreviousCell</c>).
     /// </para>
+    /// [decision: closed — format: the original's record, written and read in its layout]
     /// </summary>
     internal override void SaveRecord(SaveWriter w)
     {
@@ -112,6 +113,7 @@ public partial class Soldier
     /// The relink of <c>Soldier::PostLoad</c> S 00658ba0: the projectiles, the fight, the fight groups
     /// (<see cref="ProjectileList.ProjectileById"/>, <see cref="FightController.FightById"/>, <see cref="FightController.GroupById"/>)
     /// and the order (<see cref="VillageSystem.OrderById"/>) by id. A missing one is left out with a warning.
+    /// [decision: closed — a step of the settlers' load, in the order save-format.md §3.6 fixes; a mod's settler class keeps its state in [Saved] members]
     /// </summary>
     internal override void Relink(SaveLoad load)
     {
@@ -146,6 +148,7 @@ public partial class Soldier
     /// The base's announcement, then <c>Soldier::PostLoad</c> S 00658ba0's: a soldier in a fight raises "entered fight" again
     /// (<see cref="SoldierFightLinkChanged"/>), and the life points as the presentation shows them
     /// (<see cref="SoldierLifeChanged"/>).
+    /// [decision: closed — a step of the settlers' load, its events in the order save-format.md §3.6 fixes]
     /// </summary>
     internal override void AnnounceLoaded()
     {

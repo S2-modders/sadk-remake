@@ -11,7 +11,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 		ByteCode m_RootChunk;
 
 		FastStack<DynValue> m_ValueStack = new FastStack<DynValue>(131072);
-		FastStack<CallStackItem> m_ExecutionStack = new FastStack<CallStackItem>(131072);
+		CallStack m_ExecutionStack = new CallStack();	// Sadk.Lua fork: reused frames
 		List<Processor> m_CoroutinesStack;
 
 		Table m_GlobalTable;
@@ -96,15 +96,13 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 			m_ValueStack.Push(DynValue.NewNumber(args.Length));  // func args count
 
-			m_ExecutionStack.Push(new CallStackItem()
-			{
-				BasePointer = m_ValueStack.Count,
-				Debug_EntryPoint = function.Function.EntryPointByteCodeLocation,
-				ReturnAddress = -1,
-				ClosureScope = function.Function.ClosureContext,
-				CallingSourceRef = SourceRef.GetClrLocation(),
-				Flags = flags
-			});
+			CallStackItem frame = m_ExecutionStack.Push();
+			frame.BasePointer = m_ValueStack.Count;
+			frame.Debug_EntryPoint = function.Function.EntryPointByteCodeLocation;
+			frame.ReturnAddress = -1;
+			frame.ClosureScope = function.Function.ClosureContext;
+			frame.CallingSourceRef = SourceRef.GetClrLocation();
+			frame.Flags = flags;
 
 			return function.Function.EntryPointByteCodeLocation;
 		}

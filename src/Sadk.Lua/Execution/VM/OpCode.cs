@@ -73,6 +73,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 		// Meta
 		ForPrep,	// Sadk.Lua fork: Lua's FORPREP: replaces the start value on top of the v-stack by (start - step) + step under the number model; step is the value below it
+		IterStep,	// Sadk.Lua fork: calls the iterator (f, s, var) on top of the v-stack and pushes its result; the script's own pairs and ipairs functions run without a call
 		Invalid,	// Crashes the executor with an unrecoverable NotImplementedException. This MUST always be the last opcode in enum
 	}
 }

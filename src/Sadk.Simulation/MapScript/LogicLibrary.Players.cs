@@ -221,7 +221,7 @@ public sealed partial class LogicLibrary
     /// </summary>
     [LuaFunction("pl_getPositionUnderAttack", Class = BindingClass.Query)]
     public LuaResult GetPositionUnderAttack(LuaArgs a) =>
-        ActivePlayer(a) is { } p && MapOperations.UnderAttack(World, p.Index) is { } target ? Position(target.Cell) : LuaResult.None;
+        ActivePlayer(a) is { } p && Sys<MilitarySystem>()?.BuildingUnderAttack(p.Index) is { } target ? Position(target.Cell) : LuaResult.None;
 
     // ---- sacrifices (quests-sacrifices-stats.md §3.2.12)
 
@@ -253,7 +253,7 @@ public sealed partial class LogicLibrary
     public LuaResult SacrificeStartedOnContinent(LuaArgs a)
     {
         if (ActivePlayer(a) is not { } p || !ValidCell(a.Int(2), a.Int(3))) return LuaResult.None;
-        return Sys<MapSystem>() is { } map && MapOperations.SacrificeRunsOn(World, p.Index, a.Int(1), map.ContinentAt(Cell(a, 2)))
+        return Sys<MapSystem>() is { } map && Sys<SacrificeSystem>()?.SacrificeStartedOnContinent(p.Index, a.Int(1), map.ContinentAt(Cell(a, 2))) == true
             ? LuaResult.Of(true) : LuaResult.None;
     }
 
@@ -269,10 +269,10 @@ public sealed partial class LogicLibrary
     {
         int p = a.Int(0);
         if (!IsSlot(p) || Sys<PlayerTable>() is not { } table) return LuaResult.None;
-        MapOperations.SendToAllExcept(World, p, "!Player orders sacrifice", table[p].Name);
+        table.TellOthers(p, "!Player orders sacrifice", table[p].Name, SacrificeMessageType, MapPos.None);
         var def = Sys<SacrificeSystem>()?.Definition(a.Int(1))?.Definition as SacrificeDef
                   ?? throw new LuaBindingException($"no sacrifice definition {(uint)a.Int(1):x8}");
-        MapOperations.SendToAllExcept(World, p, "!Sacrifice ordered", def.Name);
+        table.TellOthers(p, "!Sacrifice ordered", def.Name, SacrificeMessageType, MapPos.None);
         return LuaResult.None;
     }
 
@@ -347,13 +347,12 @@ public sealed partial class LogicLibrary
     }
 
     /// <summary>
-    /// <c>logic.pl_removeResource(p, good, amount)</c> S 005b05d0: the depot list (+0x20) in order, finished buildings of the player
-    /// only: <c>min(remaining, count)</c> removed from each store stock until the remaining amount is below 1 or the list ends.
+    /// <c>logic.pl_removeResource(p, good, amount)</c> S 005b05d0 (<see cref="VillageSystem.TakeFromDepots"/>).
     /// </summary>
     [LuaFunction("pl_removeResource", Class = BindingClass.Sim)]
     public LuaResult RemoveResource(LuaArgs a)
     {
-        if (ActivePlayer(a) is { } p && Good(a.Int(1)) is { } good) MapOperations.RemoveGoods(World, p.Index, good, a.Int(2));
+        if (ActivePlayer(a) is { } p && Good(a.Int(1)) is { } good) Sys<VillageSystem>()?.TakeFromDepots(p.Index, good, a.Int(2));
         return LuaResult.None;
     }
 }

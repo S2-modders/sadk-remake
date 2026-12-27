@@ -57,11 +57,10 @@ public sealed class SlotCoreTests
         Assert.Same(rules.Get<IAnswerRule>(), slot.Top);
         Assert.Same(rules.Find("test.answer")!.Implementation, slot.Top);
         int sum = 0;
-        for (int i = 0; i < 1000; i++) sum += slot.Top.Answer(i);        // warm up the calls
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100_000; i++) sum += slot.Top.Answer(i);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0, allocated);
+        Assert.Equal(0, Allocation.Of(() =>
+        {
+            for (int i = 0; i < 100_000; i++) sum += slot.Top.Answer(i);
+        }));
         Assert.NotEqual(0, sum);
         Assert.Throws<KeyNotFoundException>(() => RuleSet.Empty.Slot<IAnswerRule>());
     }

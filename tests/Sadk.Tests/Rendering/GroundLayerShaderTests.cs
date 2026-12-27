@@ -24,7 +24,7 @@ public sealed class GroundLayerShaderTests
         "shaders/objects/doodad.gdshader", "shaders/objects/doodad_cutout.gdshader", "shaders/objects/tree_cutout.gdshader",
         "shaders/objects/wheat_cutout.gdshader", "shaders/objects/stone.gdshader", "shaders/items/item.gdshader",
         "shaders/characters/settler.gdshader", "shaders/characters/animal.gdshader", "shaders/characters/ship.gdshader",
-        "shaders/characters/ship_frame.gdshader",
+        "shaders/characters/ship_frame.gdshader", "shaders/projectiles/mesh.gdshader",
     };
 
     // StreetSet::Render (streets, door paths, crossings, buoys, sea routes) and HouseDecalRenderer::Render (the plots)

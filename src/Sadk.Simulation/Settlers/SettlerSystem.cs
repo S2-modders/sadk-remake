@@ -234,6 +234,7 @@ public sealed partial class SettlerSystem : SimSystem
     /// <summary>
     /// <c>NavyLink_UnlinkShipConstructor</c> S 0053c360 through the navy (<see cref="ISettlerShips"/>); without a navy only the
     /// builder's reference is cleared.
+    /// [decision: closed — the settlers' door to ISettlerShips.UnlinkShipConstructor, which is public]
     /// </summary>
     internal void UnlinkShipConstructor(Constructor builder)
     {
@@ -244,6 +245,7 @@ public sealed partial class SettlerSystem : SimSystem
     // the destructors (S 006568b0 and the class dtors): the class's own first (Settler.DestroyClass: Carrier::dtor S 0065afb0,
     // Soldier::dtor S 0065a4e0, Constructor::dtor S 0065e600), then the carried package discarded and the home reference
     // unlinked (Settler_UnlinkHomeBuilding S 0053bf80); the other links are released by their owners
+    // [decision: closed — the body of RemoveSettler, which a mod calls; the moment is EntityRemoved]
     void Destroy(Settler s, RemoveReason reason, EntityId into)
     {
         s.DestroyClass();
@@ -263,6 +265,7 @@ public sealed partial class SettlerSystem : SimSystem
 
     // UpdateSettlerVector S 00654a10, state 2: the owner's nearest home by distance without a limit (no distance test here;
     // settlers.home, HomeSearchSite.Entered)
+    // [decision: closed — a step of the settler lists' tick; the home is settlers.home's answer (HomeSearchSite.Entered)]
     void OnEntered(Settler s)
     {
         var home = FindHome(s, HomeSearchSite.Entered, s.Cell, -2, HomeSearch.ByDistance);
