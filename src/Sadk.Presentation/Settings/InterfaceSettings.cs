@@ -40,10 +40,11 @@ public sealed class InterfaceSettings : SettingsSection
 
     /// <summary>
     /// The interface's size in percent of the original's pixels, 0 for Auto (the default): the screen's own scale, 200 on a
-    /// Retina screen, Windows' display scaling there (<see cref="Ui.UiScale"/>). The remake's: the original draws its
+    /// Retina screen, Windows' display scaling there (<see cref="Ui.UiScale"/>). The options show it as a slider in these steps, as
+    /// far as the window has room (<see cref="Ui.UiScale.Sizes"/>); a list has the choices. The remake's: the original draws its
     /// layouts at their pixels.
     /// </summary>
-    [Setting("size", Min = 0, Max = 300, Choices = new[] { 0, 75, 100, 125, 150, 175, 200, 250, 300 })]
+    [Setting("size", Min = 0, Max = 300, Step = 5, Choices = new[] { 0, 75, 100, 125, 150, 175, 200, 250, 300 })]
     public int Size { get; set; }
 
     /// <summary>

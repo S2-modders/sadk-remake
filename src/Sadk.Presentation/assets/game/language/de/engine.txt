@@ -207,8 +207,8 @@
 !engine.window.VSync.Mailbox	Mailbox
 !engine.interface	Oberfläche
 !engine.interface.size	Oberflächengröße
-!engine.interface.size.tip	Wie groß die Menüs, die Oberfläche im Spiel und ihre Texte gezeichnet werden. Automatisch folgt dem Bildschirm: doppelte Größe des Originals auf einem Retina-Bildschirm, die Anzeigeskalierung von Windows unter Windows. Nie größer, als die Einstellungen noch ins Fenster passen. Die 3D-Ansicht behält die volle Auflösung des Fensters.
-!engine.interface.size.0	Automatisch
+!engine.interface.size.tip	Wie groß die Menüs, die Oberfläche im Spiel und ihre Texte gezeichnet werden. Auto folgt dem Bildschirm: doppelte Größe des Originals auf einem Retina-Bildschirm, die Anzeigeskalierung von Windows unter Windows. Nie größer, als die Einstellungen noch ins Fenster passen. Die 3D-Ansicht behält die volle Auflösung des Fensters.
+!engine.interface.size.0	Auto
 !engine.interface.size.75	75 %
 !engine.interface.size.100	100 %
 !engine.interface.size.125	125 %

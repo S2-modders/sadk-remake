@@ -84,10 +84,12 @@ draws every screen, layout and text through the game window's content scale (`Sa
 `Window.ContentScaleFactor`), while the 3D view keeps the window's full resolution. The setting Interface size
 (`<Interface size>`: 0 = Auto, the default, else percent) sets it; Auto takes the screen's backing scale where the system
 has one (`DisplayServer.ScreenGetScale`: 2 on a Retina screen) and on Windows its display scaling (DPI ÷ 96, to a quarter)
-[inferred: not yet seen on a Mac or a scaled Windows screen]. Either is held to the largest step at which the options'
-frame (1024 × 768) still fits the window (`UiScale.Limit`: 125 % at 1920 × 1080, 175 % at 2560 × 1440, 250 % at 3840 × 2160, never
+[inferred: not yet seen on a Mac or a scaled Windows screen]. Either is held to the largest step of 5 % at which the options'
+frame (1024 × 768) still fits the window (`UiScale.Limit`: 140 % at 1920 × 1080, 185 % at 2560 × 1440, 280 % at 3840 × 2160, never
 below 100 %), or a player could not reach the options to take a size back; the setting keeps the size chosen, which a larger window
-gets. The viewport's coordinates (the mouse, the visible rectangle,
+gets. The options show it as a slider made as the volumes' (`OptionsPanel.InterfaceSize.cs`): Auto at its left end, then 75 % to
+the window's limit in steps of 5 %. The size is applied when the throttle is let go, and half a second after the last step of an
+arrow or the wheel, since a new size moves the slider away from under the cursor. The viewport's coordinates (the mouse, the visible rectangle,
 the layouts) are in the scaled units; the match camera's edge scrolling counts in the cursor's steps (`UiScale.CursorStep`:
 a band of one pixel is never reached at the right edge where the cursor moves by two), and the hardware cursor's picture is
 drawn at `UiScale.CursorScale`. Seen at 200 % in a 2560 × 1600 window (Linux, compatibility renderer): the match's
