@@ -278,7 +278,8 @@ public static class BaseMatchParts
     /// The build mode (the build menu, the placement clicks, the info-map overlay, the selection's boxes;
     /// <see cref="BuildMode.BuildController"/>): fed the tick records by the record consumer
     /// <see cref="BaseRecordConsumers.Build"/>, bound as the target of the selection's, the build mode's and the sacrifice
-    /// boxes' intents, offered as the match's <see cref="BuildMode.BuildController"/>.
+    /// boxes' intents, offered as the match's <see cref="BuildMode.BuildController"/>, with its <see cref="IMatchControls"/> and
+    /// <see cref="BuildMode.IWorldPointer"/> for the mods' parts.
     /// </summary>
     public static IDisposable? InstallBuild(MatchContext c)
     {
@@ -289,8 +290,15 @@ public static class BaseMatchParts
         c.View.AddChild(made);
         var bound = c.Handlers.BindBuild(made);
         var offered = c.Services.Provide(made);
+        // the player's hands and the pointer as a mod's part takes them (IMatchControls, IWorldPointer)
+        var controls = new MatchControls(c.Match, made) { Keys = new MatchKeys() };
+        controls.Keys.Take = controls.Key;
+        made.MouseTaken = controls.Mouse;
+        c.View.AddChild(controls.Keys);
+        var hands = Undo.All(c.Services.Provide<IMatchControls>(controls), c.Services.Provide<BuildMode.IWorldPointer>(made.Pointer), controls);
         return new Undo(() =>
         {
+            hands.Dispose();
             offered.Dispose();
             consumer.Dispose();
             made.Close();
@@ -315,7 +323,8 @@ public static class BaseMatchParts
     /// The game screen's frame behind every panel (<see cref="MatchHud"/>: the selection picture's buttons, the minimap, the
     /// message list, …) over the build mode's selection, its widgets built from the layout, the map script's minimap symbols
     /// sent to its minimap, its record and frame consumers (<see cref="BaseRecordConsumers.Hud"/>); <c>cbMenu</c> takes the
-    /// view's back button's place. Offered as the match's <see cref="MatchHud"/>. Without the build mode there is no HUD.
+    /// view's back button's place. Offered as the match's <see cref="MatchHud"/> and as its <see cref="Rendering.Hud.IMatchHud"/>, which a
+    /// mod's part uses. Without the build mode there is no HUD.
     /// </summary>
     public static IDisposable? InstallHud(MatchContext c)
     {
@@ -334,8 +343,12 @@ public static class BaseMatchParts
         }, "core.game", BaseRecordConsumers.Order.Hud);
         var flush = c.Events.OnFrame(BaseRecordConsumers.Hud, _ => hud.Flush(), "core.game", BaseRecordConsumers.FrameOrder.Hud);
         var offered = c.Services.Provide(hud);
+        var screen = new Rendering.Hud.MatchHudService(c, hud.Frame);
+        var forMods = c.Services.Provide<Rendering.Hud.IMatchHud>(screen);
         return new Undo(() =>
         {
+            forMods.Dispose();
+            screen.Close();
             offered.Dispose();
             flush.Dispose();
             notes.Dispose();
@@ -418,4 +431,33 @@ public interface IMatchCamera
     /// another owner has the camera.
     /// </summary>
     void ToStandardMode() { }
+
+    /// <summary>
+    /// The camera to a cell, the view a little before it, as a message's jump puts it (<c>FocusOnCell</c> S 00785fe0); nothing while
+    /// another owner has the camera.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    void FocusOn(Sadk.Engine.Simulation.MapPos cell) { }
+
+    /// <summary>
+    /// Keeps the camera on a settler: it glides there, or jumps when he is far, and he stands still in the picture while he walks. The
+    /// player's zoom, turns and look-around go on; the screen's borders do not scroll. It ends with <see cref="StopFollowing"/> and by
+    /// itself when anything else moves the view (a scroll, a click on the minimap, a jump to a message): <see cref="Following"/> says so. For a
+    /// settler that is gone the camera waits where it is, and in free flight and a cinematic it leaves the view alone. False, and nothing done, while the free camera shows the match or another
+    /// owner has the camera.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    bool Follow(Sadk.Engine.Simulation.EntityId settler) => false;
+
+    /// <summary>
+    /// The settler the camera is kept on, or none.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    Sadk.Engine.Simulation.EntityId Following => Sadk.Engine.Simulation.EntityId.None;
+
+    /// <summary>
+    /// The camera stays where it is.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    void StopFollowing() { }
 }

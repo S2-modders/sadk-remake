@@ -1,0 +1,118 @@
+<Patches>
+  <!-- the announcer's lines (Client/Announcer.cs), recorded by the maintainer: interface sounds of the remake's own sound
+       document, one record per line under the name the announcer says -->
+  <Patch file="audio/sounds.xml">
+    <Add xpath="/Sounds">
+      <Sound key="league.announcer.welcome" name="league.announcer.welcome" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/welcome.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.thirtySeconds" name="league.announcer.thirtySeconds" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/thirtySeconds.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.soldiersSpawned" name="league.announcer.soldiersSpawned" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/soldiersSpawned.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.firstBlood" name="league.announcer.firstBlood" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/firstBlood.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.youSlew" name="league.announcer.youSlew" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/youSlew.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.enemySlain" name="league.announcer.enemySlain" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/enemySlain.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.allySlain" name="league.announcer.allySlain" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/allySlain.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.youSlain" name="league.announcer.youSlain" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/youSlain.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.yourTowerDestroyed" name="league.announcer.yourTowerDestroyed" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/yourTowerDestroyed.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.towerDestroyed" name="league.announcer.towerDestroyed" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/towerDestroyed.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.victory" name="league.announcer.victory" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/victory.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.defeat" name="league.announcer.defeat" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/defeat.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.doubleKill" name="league.announcer.doubleKill" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/doubleKill.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.tripleKill" name="league.announcer.tripleKill" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/tripleKill.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.quadraKill" name="league.announcer.quadraKill" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/quadraKill.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.pentaKill" name="league.announcer.pentaKill" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/pentaKill.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.killingSpree" name="league.announcer.killingSpree" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/killingSpree.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.enemyKillingSpree" name="league.announcer.enemyKillingSpree" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/enemyKillingSpree.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.youShutDown" name="league.announcer.youShutDown" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/youShutDown.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.shutDownEnemy" name="league.announcer.shutDownEnemy" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/shutDownEnemy.ogg</File>
+      </Sound>
+      <Sound key="league.announcer.practiceMore" name="league.announcer.practiceMore" type="Gui" looping="false" is3D="false" distance2D="0" volume="255" priority="100">
+        <File>game/sound/league/announcer/practiceMore.ogg</File>
+      </Sound>
+      <!-- the local player's own things (assets/league/fx.xml, own.*): below the announcer's lines, which none of them holds up -->
+      <Sound key="league.fx.level" name="league.fx.level" type="Gui" looping="false" is3D="false" distance2D="0" volume="170" priority="40">
+        <File>game/sound/league/fx/level.ogg</File>
+      </Sound>
+      <Sound key="league.fx.coin" name="league.fx.coin" type="Gui" looping="false" is3D="false" distance2D="0" volume="70" priority="10">
+        <File>game/sound/league/fx/coin.ogg</File>
+      </Sound>
+      <Sound key="league.fx.buy" name="league.fx.buy" type="Gui" looping="false" is3D="false" distance2D="0" volume="150" priority="30">
+        <File>lobby/sound/minigame/Lob_Mini_07_poker_several_chips_a.wav</File>
+      </Sound>
+      <Sound key="league.fx.item" name="league.fx.item" type="Gui" looping="false" is3D="false" distance2D="0" volume="150" priority="35">
+        <File>game/sound/Human/Smith/Double_Hammer_Hit_01.wav</File>
+        <File>game/sound/Human/Smith/Double_Hammer_Hit_02.wav</File>
+      </Sound>
+      <Sound key="league.fx.meal" name="league.fx.meal" type="Gui" looping="false" is3D="false" distance2D="0" volume="150" priority="30">
+        <File>game/sound/Buildings/cheesery/Cheese_Milk_pour.ogg</File>
+      </Sound>
+      <!-- the lane's own that are heard where they happen (assets/league/fx.xml says when); sounds/make.py makes the files. minDistance: how
+           far they are at full volume, heard up to thirty times that -->
+      <Sound key="league.fx.recall" name="league.fx.recall" type="Sound" looping="false" is3D="true" minDistance="15" volume="190" priority="20">
+        <File>game/sound/league/fx/recall.ogg</File>
+      </Sound>
+      <Sound key="league.fx.home" name="league.fx.home" type="Sound" looping="false" is3D="true" minDistance="18" volume="230" priority="20">
+        <File>game/sound/league/fx/home.ogg</File>
+      </Sound>
+      <Sound key="league.fx.heal" name="league.fx.heal" type="Sound" looping="false" is3D="true" minDistance="15" volume="230" priority="20">
+        <File>game/sound/league/fx/heal.ogg</File>
+      </Sound>
+      <Sound key="league.fx.blessing" name="league.fx.blessing" type="Sound" looping="false" is3D="true" minDistance="16" volume="230" priority="20">
+        <File>game/sound/league/fx/blessing.ogg</File>
+      </Sound>
+      <Sound key="league.fx.dash" name="league.fx.dash" type="Sound" looping="false" is3D="true" minDistance="15" volume="255" priority="20">
+        <File>game/sound/league/fx/dash.ogg</File>
+      </Sound>
+      <Sound key="league.fx.fuse" name="league.fx.fuse" type="Sound" looping="false" is3D="true" minDistance="15" volume="255" priority="20">
+        <File>game/sound/league/fx/fuse.ogg</File>
+      </Sound>
+      <Sound key="league.fx.beam" name="league.fx.beam" type="Sound" looping="false" is3D="true" minDistance="18" volume="255" priority="20">
+        <File>game/sound/league/fx/beam.ogg</File>
+      </Sound>
+      <Sound key="league.fx.horn" name="league.fx.horn" type="Sound" looping="false" is3D="true" minDistance="18" volume="230" priority="20">
+        <File>game/sound/league/fx/horn.ogg</File>
+      </Sound>
+      <!-- chips of the lobby's card table -->
+      <Sound key="league.fx.deal" name="league.fx.deal" type="Sound" looping="false" is3D="true" minDistance="18" volume="255" priority="20">
+        <File>lobby/sound/minigame/Lob_Mini_03_win_chips_a.wav</File>
+      </Sound>
+    </Add>
+  </Patch>
+</Patches>

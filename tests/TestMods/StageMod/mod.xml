@@ -1,0 +1,11 @@
+<Mod id="stagemod" version="1.0.0">
+  <Title>Stage (figures, orders and a screen of its own)</Title>
+  <Description>A few figures of the campaign that walk where they are sent, drawn, steered, followed and marked by the surface a game of its own on a map uses. A test mod: in a match it checks itself and prints what it found.</Description>
+  <Dependencies>
+    <Requires id="core.game" version="^0.4"/>
+  </Dependencies>
+  <Assemblies>
+    <Simulation>bin/StageMod.dll</Simulation>
+    <Client>bin/StageMod.Client.dll</Client>
+  </Assemblies>
+</Mod>

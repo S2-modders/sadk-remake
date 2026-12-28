@@ -142,6 +142,55 @@ public sealed class ProjectileList : MilitaryPart
         return p;
     }
 
+    /// <summary>
+    /// A projectile from any settler at another (a remake addition for mods: in the original only a soldier in a fight shoots, its bow
+    /// movie calling <c>Bow::Shoot</c> S 0065f270): the flight as a bow's, the settler its source as the soldier is
+    /// (<see cref="ProjectileOwner.Kind"/> 0, its id, cell and owner, the kill credit); the target and what landing does as
+    /// <see cref="ShootAt(Building, Settler, int, Sadk.Engine.Content.ProjectileType)"/>, or with <paramref name="end"/> as the
+    /// overload with a mod's end. The shooter may be gone when it lands: its id and owner stay the projectile's.
+    /// </summary>
+    /// <exception cref="ArgumentException">no end of the match has the name, or it is one of the base game's</exception>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public Projectile ShootAt(Settler source, Settler target, int damage, Sadk.Engine.Content.ProjectileType type, string? end = null)
+    {
+        var p = FromSettler(source, target.Cell, damage, type, end is null ? 0 : ModEndKind(end));
+        p.Target.Settler = target.Id;
+        p.Target.Player = target.Owner;
+        if (target is Soldier soldier) soldier.IncomingProjectiles.Add(p);
+        return Launch(p, source, target.Id);
+    }
+
+    /// <summary>
+    /// A projectile from any settler at a cell that lands with a mod's end (<see cref="IProjectileEnd"/>), as
+    /// <see cref="ShootAt(Building, MapPos, int, Sadk.Engine.Content.ProjectileType, string)"/> from a building.
+    /// </summary>
+    /// <exception cref="ArgumentException">no end of the match has the name, or it is one of the base game's</exception>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public Projectile ShootAt(Settler source, MapPos cell, int damage, Sadk.Engine.Content.ProjectileType type, string end) =>
+        Launch(FromSettler(source, cell, damage, type, ModEndKind(end)), source, EntityId.None);
+
+    /// <summary>
+    /// A projectile from any settler at a building that lands with a mod's end (<see cref="IProjectileEnd"/>), as
+    /// <see cref="ShootAt(Building, Building, int, Sadk.Engine.Content.ProjectileType, string)"/> from a building.
+    /// </summary>
+    /// <exception cref="ArgumentException">no end of the match has the name, or it is one of the base game's</exception>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public Projectile ShootAt(Settler source, Building target, int damage, Sadk.Engine.Content.ProjectileType type, string end)
+    {
+        var p = FromSettler(source, target.Cell, damage, type, ModEndKind(end));
+        p.Target.Building = target.Id;
+        p.Target.Player = target.Owner;
+        target.IncomingProjectiles.Add(p.Id);
+        return Launch(p, source, target.Id);
+    }
+
+    Projectile Launch(Projectile p, Settler source, EntityId target)
+    {
+        List.Add(p);
+        Launched(p, source.Id, source.Owner, source.Cell, source.FinePos, target);
+        return p;
+    }
+
     // a mod's end by its name: the base game's ends have shots of their own (Shoot, ShootAt, the catapult's)
     int ModEndKind(string end)
     {
@@ -154,18 +203,33 @@ public sealed class ProjectileList : MilitaryPart
     // catapult's is (kind 1, its anchor and owner, the kill credit); no player at the target
     Projectile FromBuilding(Building source, MapPos cell, int damage, Sadk.Engine.Content.ProjectileType type, int kind)
     {
+        var p = At(cell, source.Cell, source.Owner, damage, type, kind);
+        p.Source.Kind = 1;
+        p.Source.Building = source.Id;
+        return p;
+    }
+
+    // the same from a settler, its source as a shooting soldier is (kind 0)
+    Projectile FromSettler(Settler source, MapPos cell, int damage, Sadk.Engine.Content.ProjectileType type, int kind)
+    {
+        var p = At(cell, source.Cell, source.Owner, damage, type, kind);
+        p.Source.Kind = 0;
+        p.Source.Settler = source.Id;
+        return p;
+    }
+
+    Projectile At(MapPos cell, MapPos from, int owner, int damage, Sadk.Engine.Content.ProjectileType type, int kind)
+    {
         var p = new Projectile(World.Ids.NewId())
         {
             Type = (int)type,
-            FlightTicks = BowFlightTicks(HexGrid.Distance(cell, source.Cell), GameConfig.BowFlightTimeFactor),
+            FlightTicks = BowFlightTicks(HexGrid.Distance(cell, from), GameConfig.BowFlightTimeFactor),
             Damage = damage,
         };
         p.Target.Kind = kind;
         p.Target.Cell = cell;
-        p.Source.Kind = 1;
-        p.Source.Building = source.Id;
-        p.Source.Cell = source.Cell;
-        p.Source.Player = source.Owner;
+        p.Source.Cell = from;
+        p.Source.Player = owner;
         return p;
     }
 

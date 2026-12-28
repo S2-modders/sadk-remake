@@ -186,10 +186,41 @@ public sealed record MatchSetup
     /// new offline match draws one (core.game's <c>MatchMode</c>), and its saves, replays and command logs keep it, so a loaded
     /// match and a replay see the same weather; 0 is none: a network match, whose lobby <see cref="GameSeed"/> already differs
     /// per match and is the same on every machine, and the tests' and headless runs' setups. The remake's own (the original has
-    /// none): the simulation never reads it, and no checksum holds it.
+    /// none): the base game's simulation never reads it, and no checksum holds it. A mod's simulation draws from it through
+    /// <see cref="StreamSeed"/>, never from this value, which a network match lacks.
     /// </summary>
     [ModApi(Since = "0.3")]
     public uint MatchSeed { get; init; }
+
+    /// <summary>
+    /// A seed for a named stream of draws that differs from match to match, for a mod's simulation: the logic's generator
+    /// (<see cref="World.Random"/>) starts every match alike, as the original's does, so a draw at a match's start would come out the
+    /// same in every one. The value is a hash of the match's own seed (the lobby's <see cref="GameSeed"/>, else <see cref="MatchSeed"/>)
+    /// and the stream's name, so it is the same on every machine of a network match, in a saved match and in a replay, and two mods'
+    /// streams do not follow each other. Name it <c>&lt;mod id&gt;.&lt;what is drawn&gt;</c>, with the player's number where each player
+    /// draws:
+    /// <code><![CDATA[
+    /// var dice = new SimRandom(World.Setup.StreamSeed($"heralds.opening.{player}"));
+    /// opening = Openings[dice.Next((uint)Openings.Count)];     // opening is [Saved]: the draw is made once
+    /// ]]></code>
+    /// The generator made from it is the caller's: what it drew is kept as saved state, or the generator is made anew and drawn anew. A
+    /// match without any seed (a test's, a headless run's without <c>--seed</c>) has the stream's name alone, the same in every run.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public uint StreamSeed(string stream)
+    {
+        // FNV-1a over the seed's bytes and the name's characters, then a finalizer that spreads every bit
+        // [decision: closed — format] a saved match draws the same again
+        uint h = 2166136261;
+        uint seed = GameSeed != 0 ? GameSeed : MatchSeed;
+        for (int i = 0; i < 4; i++) h = (h ^ (byte)(seed >> (8 * i))) * 16777619;
+        foreach (char c in stream) h = (h ^ c) * 16777619;
+        h ^= h >> 16;
+        h *= 0x85EBCA6B;
+        h ^= h >> 13;
+        h *= 0xC2B2AE35;
+        return h ^ (h >> 16);
+    }
 
     /// <summary>
     /// The session is a network match: the original's network mode (NComm manager <c>+0x3c8</c>, the argument of

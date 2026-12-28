@@ -1,0 +1,7 @@
+<Defs>
+  <!-- the actors' settler goods: what each is drawn as is visuals/settlers.xml's (patches/stage.xml) -->
+  <Good key="stagemod.miner" Name="stage miner" Type="Settler" SettlerType="Npc" SettlerClass="stagemod.actor" GfxGood="pickaxe"/>
+  <Good key="stagemod.queen" Name="stage queen" Type="Settler" SettlerType="Npc" SettlerClass="stagemod.actor"/>
+  <Good key="stagemod.deer" Name="stage deer" Type="Settler" SettlerType="Npc" SettlerClass="stagemod.actor"/>
+  <Good key="stagemod.guard" Name="stage guard" Type="Settler" SettlerType="Npc" SettlerClass="stagemod.actor"/>
+</Defs>

@@ -116,7 +116,7 @@ public sealed class FogOfWarLayer : IMapLayer, IMapChangeListener, IFogOfWar
     public bool ShowsBlock(int blockX, int blockY) => !Active || grid!.IsRevealed(blockX, blockY);
 
     /// <summary>
-    /// Raised after blocks of the viewing player were revealed and when the fog of war is switched on or off (the setting,
+    /// Raised after blocks of the viewing player were revealed or hidden again and when the fog of war is switched on or off (the setting,
     /// <see cref="Suspend"/>), so the layers that hide whole batches by it (renderer.md §4.5) test them again.
     /// </summary>
     public event Action? Changed;
@@ -181,31 +181,31 @@ public sealed class FogOfWarLayer : IMapLayer, IMapChangeListener, IFogOfWar
         if (grid is null || map is null || overlay is null || blocks is null) return;
         int player = map.ViewingPlayer;
         long start = Stopwatch.GetTimestamp();
-        bool revealed = false;
+        bool tested = false;
         Func<int, int, bool>? read = null;
         foreach (var c in list)
         {
             if (c.Layer != MapLayer.Exploration && c.Layer != MapLayer.Reinitialised) continue;
             if (c.Player != player && c.Player != -1) continue;
             var reader = read ??= Reader();
-            int before = grid.RevealedBlocks;
+            int before = grid.BlockChanges;
             var (y0, y1) = grid.Update(reader, c.Rect);
             // the changed rows' texels of the rectangle's cells: 2x and 2x + 1 shifted by one on odd rows, and a row's
             // left-over texel past its last cell
             var r = c.Rect.Clamp(grid.Width, grid.Height);
             if (y1 >= y0) overlay.Mark(2 * r.X0, y0, 2 * r.X1 + 2, y1);
-            if (grid.RevealedBlocks != before)
+            if (grid.BlockChanges != before)
             {
                 // the blocks tested again: one beyond the rectangle's (FogOfWarGrid.Update)
                 const int b = MapGeometry.BlockCells;
                 blocks.Mark(r.X0 / b - 1, r.Y0 / b - 1, r.X1 / b + 1, r.Y1 / b + 1);
-                revealed = true;
+                tested = true;
             }
             changes++;
         }
         uploads += overlay.Upload() + blocks.Upload();
         ticks += Stopwatch.GetTimestamp() - start;
-        if (revealed) Changed?.Invoke();
+        if (tested) Changed?.Invoke();
     }
 
     public void ApplySettings()

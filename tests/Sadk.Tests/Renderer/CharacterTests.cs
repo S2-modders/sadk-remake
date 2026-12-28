@@ -332,11 +332,11 @@ public sealed class CharacterTests
         var s = new CharacterSpec(CharacterFamily.Settler, "Bavarian_Pig Farmer", 2);
         Assert.Null(s.Profession);
         Assert.Null(s.FollowGround);
-        // the four registered under their family names, in the order core.game gives them
+        // the five registered under their family names, in the order core.game gives them
         using var scope = new Sadk.Engine.Mods.RegistrySet("test");
         using var used = Sadk.Engine.Mods.RegistrySet.Use(scope);
         CharacterLibrary.RegisterOriginalFamilies(scope.For("core.game"));
-        Assert.Equal(new[] { CharacterFamily.Settler, CharacterFamily.Ox, CharacterFamily.Animal, CharacterFamily.Ship },
+        Assert.Equal(new[] { CharacterFamily.Settler, CharacterFamily.Ox, CharacterFamily.Animal, CharacterFamily.Ship, CharacterFamily.Figure },
             CharacterFamilies.Registry.Current.Entries.Select(e => e.Name));
         Assert.IsType<CoreGameShipClass>(CharacterFamilies.ClassOf(CharacterFamily.Ship));
         Assert.Null(CharacterFamilies.ClassOf("mymod.dragon"));

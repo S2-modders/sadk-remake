@@ -68,8 +68,9 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
         public string? Item;
         // the profession (the settler's good) and whether its render logic is a CharacterWorker's (key C, the work triggers)
         public GoodDef? Profession;
-        // the profession the figure is drawn as (Settler.Look), null for its own
+        // the profession the figure is drawn as (Settler.Look), null for its own; the entries of the two in visuals/settlers.xml
         public GoodDef? Look;
+        public SettlerLook? Entry, LookEntry;
         public bool Worker, Constructor;
         // the good of its attached item (InitAttachedItem S 006c7850), null for none
         public string? Attached;
@@ -134,6 +135,11 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
     /// in the item type table); the goods layer's document answers it. Null: no item types, so no tool is a key.
     /// </summary>
     public Func<string, bool>? DrawsItem { get; set; }
+
+    /// <summary>
+    /// How the settlers of a good are drawn where it is not the original's way (<c>visuals/settlers.xml</c>); none by default.
+    /// </summary>
+    public SettlerLooks Looks { get; set; } = SettlerLooks.None;
 
     /// <summary>
     /// The characters' own items (the goods layer): the tool or weapon each settler but a carrier holds from its creation,
@@ -438,9 +444,18 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
             case EntityStateChanged st when figures.TryGetValue(st.Entity.Value, out var stated):
                 stated.State = st.State;
                 break;
-            // [TODO] S 0065f030: Animation::Reset (every walk start) clears the kind before it runs out, which the original's
-            //        scene sees in that tick; it is not published, so a timer cut short (a worker sent home while working)
-            //        keeps its type here until its end
+            // Animation::Reset S 0065f030 before the kind ran out, announced for a mod's settler classes (ActionTimerCut)
+            // [TODO] S 0065f030: every walk start of the base game's settlers clears the kind too, which the original's scene sees in
+            //        that tick; it is not published for them, so a timer cut short (a worker sent home while working) keeps its type
+            //        here until its end
+            case ActionTimerCut c when figures.TryGetValue(c.Entity.Value, out var broken):
+                broken.ActionKind = 0;
+                Animate(c.Entity.Value, broken, tick);
+                break;
+            // put down elsewhere at once: the position of the tick is not glided to
+            case SettlerPlaced p when figures.ContainsKey(p.Settler.Value):
+                Evasion.SnapPosition(p.Settler.Value);
+                break;
             case ActionTimerStarted t when figures.TryGetValue(t.Entity.Value, out var f):
                 f.ActionKind = t.Kind;
                 f.ActionStart = tick;
@@ -462,17 +477,18 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
     {
         var (colour, tribe) = players.GetValueOrDefault(a.Owner, (-1, null));
         var good = a.Type?.Definition as GoodDef;
+        var entry = Looks.Of(a.Type?.Key);
         var f = new Figure
         {
             Pose = new CharacterPose(Vertex(a.FinePos), 0f), Profession = good, Worker = good?.SettlerType == SettlerType.Worker,
             Constructor = good?.SettlerType == SettlerType.Constructor,
             Carrier = good?.SettlerType == SettlerType.Carrier,
-            Soldier = good?.SettlerType == SettlerType.Soldier,
+            Soldier = good?.SettlerType == SettlerType.Soldier || entry is { Fights: true }, Entry = entry,
             Attached = AttachedItemOf(good, DrawsItem),
             Last = new MotionSample(a.Id, a.FinePos, a.FinePos, -1f, EntityId.None, 0, MotionFlags.None) { Cell = a.Cell },
             Inputs = inputsNow.GetValueOrDefault(a.Id.Value, SettlerRenderInputs.None),
         };
-        if (!layer.Add(a.Id.Value, SpecOf(good, tribe, colour), tick, f.Pose)) return;
+        if (!layer.Add(a.Id.Value, FigureSpec(f, tribe, colour), tick, f.Pose)) return;
         f.Record = layer.Get(a.Id.Value);
         figures[a.Id.Value] = f;
         figureChanges++;
@@ -485,7 +501,9 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
     /// <see cref="SettlerLookChanged"/> (a remake addition, <c>Settler.Look</c>): the figure drawn as the settler of its look, or
     /// as itself again. The model and the colours are the look's (<see cref="SpecOf"/>); the clips stay those of its own
     /// profession (every settler model takes the one settler animation table, keyed by the spec's profession), so a builder in
-    /// a woodcutter's look still hammers; its tool, its motion and its keys go on as they were.
+    /// a woodcutter's look still hammers; its tool, its motion and its keys go on as they were. A profession whose entry says
+    /// <c>wholeLook</c> (<see cref="SettlerLook.WholeLook"/>) takes the look's tool and clips, and faces an opponent when the look's
+    /// settler does.
     /// </summary>
     void Relook(SettlerLookChanged l, int tick)
     {
@@ -494,10 +512,18 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
         var look = l.Look?.Definition as GoodDef;
         if (ReferenceEquals(f.Look, look)) return;
         f.Look = look;
+        f.LookEntry = Looks.Of(l.Look?.Key);
+        if (f.Entry is { WholeLook: true })
+        {
+            f.Attached = AttachedItemOf(look ?? f.Profession, DrawsItem);
+            f.Soldier = f.Profession?.SettlerType == SettlerType.Soldier || f.Entry.Fights
+                        || look?.SettlerType == SettlerType.Soldier || f.LookEntry is { Fights: true };
+        }
         var (colour, tribe) = players.GetValueOrDefault(l.Owner, (-1, null));
         Tools?.Detach(id);
         layer.Remove(id);
-        if (!layer.Add(id, SpecOf(f.Profession, tribe, colour, look), tick, f.Pose))
+        // as the movement drew it last: one at rest is not drawn again
+        if (!layer.Add(id, FigureSpec(f, tribe, colour), tick, Evasion.DrawnPose(id) ?? f.Pose))
         {
             figures.Remove(id);
             figureChanges++;
@@ -530,6 +556,16 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
         var spec = new CharacterSpec(CharacterFamily.Settler, $"{(tribe?.Definition as TribeDef)?.Name ?? ""}_{drawn?.Name ?? ""}", colour,
             tribe?.Id);
         return look is null || good is null ? spec : spec with { Profession = good.Name };
+    }
+
+    // what a figure is drawn as: the model of its look's, else of its own entry in visuals/settlers.xml, else the original's way
+    static CharacterSpec FigureSpec(Figure f, RegistryEntry? tribe, int colour)
+    {
+        // a whole look is drawn as that settler, with the clips of its profession
+        var (own, look) = f.Entry is { WholeLook: true } && f.Look is not null ? (f.Look, null) : (f.Profession, f.Look);
+        var spec = SpecOf(own, tribe, colour, look);
+        return (f.Look is null ? f.Entry : f.LookEntry) is { HasModel: true } entry
+            ? spec with { Family = CharacterFamily.Figure, Type = CoreGameFigureClass.TypeOf(entry.Good, f.Attached), Profession = own?.Name } : spec;
     }
 
     /// <summary>

@@ -293,18 +293,37 @@ public static class HoverPicks
     public static EntityId Character(ICharacterPlaces layer, Vector3 origin, Vector3 dir)
     {
         foreach (var r in layer.Records)
-        {
-            if (!r.Drawn || r.Visual is not { Class.Pick: CharacterPick.Sphere } visual) continue;
-            if (visual.Look.Levels.Length == 0) continue;
-            var s = spheres.GetValue(visual.Look, look =>
-            {
-                var (c, radius) = Sphere(look.Levels[0].Positions);
-                return new StrongBox(c, radius);
-            });
-            float radius = s.Radius * SphereShare * (float)visual.Class!.RadiusShare;
-            if (RayHitsSphere(origin, dir, r.Transform.Origin + s.Centre, radius)) return new EntityId(r.Id);
-        }
+            if (Sphere(r) is { } s && RayHitsSphere(origin, dir, s.Centre, s.Radius)) return new EntityId(r.Id);
         return EntityId.None;
+    }
+
+    /// <summary>
+    /// The drawn character whose sphere the ray hits nearest to its origin, by the same spheres (a mod's pick,
+    /// <see cref="BuildMode.IWorldPointer.HitAt"/>); none when it hits none.
+    /// </summary>
+    public static EntityId Nearest(ICharacterPlaces layer, Vector3 origin, Vector3 dir)
+    {
+        var best = EntityId.None;
+        float nearest = float.MaxValue;
+        foreach (var r in layer.Records)
+        {
+            if (Sphere(r) is not { } s || !RayHitsSphere(origin, dir, s.Centre, s.Radius)) continue;
+            float along = (s.Centre - origin).Dot(dir);
+            if (along < nearest) (best, nearest) = (new EntityId(r.Id), along);
+        }
+        return best;
+    }
+
+    // the sphere a drawn character is picked by, in the world; null for one that is not drawn or not picked by a sphere
+    static (Vector3 Centre, float Radius)? Sphere(CharacterRecord r)
+    {
+        if (!r.Drawn || r.Visual is not { Class.Pick: CharacterPick.Sphere } visual || visual.Look.Levels.Length == 0) return null;
+        var s = spheres.GetValue(visual.Look, look =>
+        {
+            var (c, radius) = Sphere(look.Levels[0].Positions);
+            return new StrongBox(c, radius);
+        });
+        return (r.Transform.Origin + s.Centre, s.Radius * SphereShare * (float)visual.Class!.RadiusShare);
     }
 }
 

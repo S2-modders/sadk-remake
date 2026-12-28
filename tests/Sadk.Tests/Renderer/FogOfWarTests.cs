@@ -45,6 +45,38 @@ public class FogOfWarTests
         Assert.Contains(grid.Overlay, b => b == FogOfWarGrid.Explored);
     }
 
+    /// <summary>
+    /// What an exploration source shows for a while only is dark again afterwards, its blocks too, and the grid is as one made anew.
+    /// </summary>
+    [Fact]
+    public void ABlockNobodySeesAnyMoreIsHiddenAgain()
+    {
+        const int w = 40, h = 32;
+        var stays = new bool[w, h];
+        Reveal(stays, new MapPos(8, 8), 3);
+        var now = (bool[,])stays.Clone();
+        Reveal(now, new MapPos(14, 10), 6);
+        var grid = new FogOfWarGrid(w, h);
+        grid.Rebuild((x, y) => stays[x, y]);
+        int revealed = grid.RevealedBlocks, changes = grid.BlockChanges;
+        grid.Update((x, y) => now[x, y], GridRect.Around(new MapPos(14, 10), 7));
+        Assert.True(grid.RevealedBlocks > revealed && grid.BlockChanges > changes && grid.IsBlockRevealed(18, 10));
+        changes = grid.BlockChanges;
+        grid.Update((x, y) => stays[x, y], GridRect.Around(new MapPos(14, 10), 7));
+        Assert.True(grid.BlockChanges > changes);
+        Assert.False(grid.IsBlockRevealed(18, 10));
+        Assert.True(grid.IsBlockRevealed(8, 8));
+        var rebuilt = new FogOfWarGrid(w, h);
+        rebuilt.Rebuild((x, y) => stays[x, y]);
+        Assert.Equal(rebuilt.Overlay, grid.Overlay);
+        Assert.Equal(rebuilt.Blocks, grid.Blocks);
+        Assert.Equal(revealed, grid.RevealedBlocks);
+        // nothing changed: no layer is asked to test its batches again
+        changes = grid.BlockChanges;
+        grid.Update((x, y) => stays[x, y], GridRect.All(w, h));
+        Assert.Equal(changes, grid.BlockChanges);
+    }
+
     [Fact]
     public void CellsOwnTwoTexelsShiftedOnOddRows()
     {
@@ -85,18 +117,6 @@ public class FogOfWarTests
         odd.Rebuild((x, y) => x == 9 && y == 4);
         Assert.True(odd.IsBlockRevealed(9, 4));
         Assert.False(odd.IsBlockRevealed(0, 0));
-    }
-
-    [Fact]
-    public void BlocksAreNeverHiddenAgain()
-    {
-        var grid = new FogOfWarGrid(8, 8);
-        grid.Update((x, y) => x == 1 && y == 1, GridRect.All(8, 8));
-        Assert.True(grid.IsBlockRevealed(1, 1));
-        // the cell reads unexplored again (not a case the simulation makes): the texels follow, the block stays revealed
-        grid.Update((_, _) => false, GridRect.All(8, 8));
-        Assert.False(grid.IsExplored(1, 1));
-        Assert.True(grid.IsBlockRevealed(1, 1));
     }
 
     [Theory]

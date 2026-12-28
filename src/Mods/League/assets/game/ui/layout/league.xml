@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- League of Settlers: the panels of a match on the lane, built by League.Client.Panels in the game screen's frame (the
+     measures are those of menuingame.xml: a screen 768 high). The code finds the elements by their names and makes one card,
+     button or slot of an element with a step for each champ, ware and place -->
+<league>
+
+  <!-- the hero at the lower edge -->
+  <heroPanel visible="false">
+    <deployment size="620 98" alignx="center" aligny="bottom" offset="0 -4"/>
+    <shape texture="ui_ingame" mapping="9 505 511 197" bordertop="34" borderleft="14" borderright="14" borderbottom="14" stretch="true"/>
+
+    <name controltype="label"><text content="" font="Subline_Garamond" pos="16 12"/></name>
+    <level controltype="label"><text content="" font="Subline_Garamond" align="right" color="1 0.86 0.45 1" pos="196 12"/></level>
+    <lifeBar controltype="progressbar" template="progressbarGreen"><deployment pos="14 34" size="129 15"/></lifeBar>
+    <life controltype="label"><text content="" font="Body_Arial" align="center" pos="78 41"/></life>
+    <!-- the way to the next level -->
+    <levelBar controltype="progressbar" template="progressbarBlue">
+      <deployment pos="14 51" size="129 9"/>
+      <bar><deployment pos="4 3" size="121 3"/></bar>
+      <tip><shape mapping="0 0 0 0"/></tip>
+    </levelBar>
+    <stats controltype="label"><text content="" font="Body_Arial" color="0.9 0.85 0.75 1" pos="16 68"/></stats>
+    <coinPicture controltype="picture"><deployment pos="14 75" size="18 18"/><shape texture="ui_ingame" mapping="488 712 40 40"/></coinPicture>
+    <coin controltype="label"><text content="" font="Body_Arial" color="1 0.86 0.45 1" pos="38 84"/></coin>
+
+    <ability controltype="button" type="12" mapping="0 0 0 0" mapping_cursorover="530 332 44 45" mapping_pressed="530 380 44 45">
+      <deployment pos="206 42" size="46 47"/>
+      <shape texture="ui_ingame"/>
+      <background texture="ui_ingame" mapping="624 480 44 45"/>
+    </ability>
+    <abilityShade controltype="picture"><deployment pos="206 42" size="46 47"/><focus canReceiveFocus="false"/><shape texture="ui_ingame" mapping="530 284 44 45"/></abilityShade>
+    <cooldown controltype="label"><text content="" font="Chapter_Garamond" align="center" pos="229 65"/></cooldown>
+
+    <bag template="EmptyInventorySlot" step="42"><deployment pos="266 44" size="40 40"/></bag>
+    <worn template="EmptyInventorySlot" step="42"><deployment pos="444 44" size="40 40"/></worn>
+    <bagTitle controltype="label"><text content="!league.bag" font="Subline_Garamond" pos="268 12"/></bagTitle>
+    <wornTitle controltype="label"><text content="!league.worn" font="Subline_Garamond" pos="446 12"/></wornTitle>
+
+    <shop controltype="button" template="roundingamebutton">
+      <deployment pos="566 -24" size="44 45"/>
+      <background mapping="864 288 44 45"/>
+      <tip description="!league.shop.open"/>
+    </shop>
+    <recall controltype="button" template="roundingamebutton">
+      <deployment pos="516 -24" size="44 45"/>
+      <background mapping="624 336 44 45"/>
+      <tip description="!league.recall"/>
+    </recall>
+    <!-- a recall under way: how far it is, and the seconds left -->
+    <recallBar controltype="progressbar" template="progressbarBlue" visible="false"><deployment pos="246 -26" size="129 15"/></recallBar>
+    <recallTime controltype="label"><text content="" font="Body_Arial" align="center" pos="310 -19"/></recallTime>
+
+    <refusal controltype="label"><text content="" font="Chapter_Garamond" align="center" color="1 0.55 0.35 1" pos="310 -40"/></refusal>
+  </heroPanel>
+
+  <!-- the choice of a champ at the start: a card a champ in rows of "columns", step from one to the next; a row that is not full
+       stands in the middle -->
+  <pickPanel visible="false">
+    <deployment size="992 676" alignx="center" aligny="center" offset="0 -8"/>
+    <shape texture="ui_ingame" mapping="9 505 511 197" bordertop="34" borderleft="14" borderright="14" borderbottom="14" stretch="true"/>
+    <title controltype="label"><text content="!league.pick" font="Chapter_Garamond" align="center" pos="496 16"/></title>
+    <time controltype="label"><text content="" font="Body_Arial" align="center" color="0.9 0.85 0.75 1" pos="496 662"/></time>
+
+    <card type="12" columns="6" step="162 308" mapping="528 528 112 154" mapping_cursorover="528 528 112 154" mapping_pressed="528 528 112 154">
+      <deployment pos="2 38" size="158 304"/>
+      <shape texture="ui_ingame"/>
+      <figure controltype="avatar" dist="19" heading="0" elevation="0" clipping="true"><deployment pos="14 5" size="130 134"/><focus canReceiveFocus="false"/></figure>
+      <name controltype="label"><text content="" font="Chapter_Garamond" align="center" pos="79 150"/></name>
+      <role controltype="label"><text content="" font="Body_Arial" align="center" color="0.95 0.8 0.5 1" pos="79 167"/></role>
+      <picture controltype="picture"><deployment pos="8 178" size="32 33"/><shape texture="ui_ingame" mapping="624 480 44 45"/></picture>
+      <ability controltype="label"><text content="" font="Subline_Garamond" pos="46 194"/></ability>
+      <abilityText controltype="label"><text content="" font="Body_Arial" wrapSize="142 80" pos="9 215"/></abilityText>
+    </card>
+  </pickPanel>
+
+  <!-- the shop: goods, consumables and items, a button each in columns, step apart; the items in a group for each body slot, its
+       first item at the group's pos -->
+  <shopPanel visible="false">
+    <deployment size="760 424" alignx="center" aligny="center" offset="0 -28"/>
+    <shape texture="ui_ingame" mapping="9 505 511 197" bordertop="34" borderleft="14" borderright="14" borderbottom="14" stretch="true"/>
+    <title controltype="label"><text content="!league.shop" font="Chapter_Garamond" pos="18 16"/></title>
+    <coinPicture controltype="picture"><deployment pos="640 6" size="22 22"/><shape texture="ui_ingame" mapping="488 712 40 40"/></coinPicture>
+    <coin controltype="label"><text content="" font="Body_Arial" color="1 0.86 0.45 1" pos="668 17"/></coin>
+    <close controltype="button" type="12" mapping="912 288 44 45" mapping_cursorover="912 288 44 45">
+      <deployment pos="722 3" size="28 28"/><shape texture="ui_ingame"/><tip description="!league.shop.close"/>
+    </close>
+
+    <goodsTitle controltype="label"><text content="!league.shop.goods" font="Subline_Garamond" pos="18 46"/></goodsTitle>
+    <good type="12" columns="4" step="58 66" mapping="0 0 0 0" mapping_cursorover="536 760 40 40" mapping_pressed="536 856 40 40">
+      <deployment pos="18 58" size="44 44"/>
+      <shape texture="ui_ingame"/>
+      <picture controltype="picture"><deployment pos="2 2" size="40 40"/><focus canReceiveFocus="false"/><shape texture="ui_ingame" mapping="592 856 40 40"/></picture>
+      <price controltype="label"><text content="" font="Body_Arial" align="center" color="1 0.86 0.45 1" pos="22 53"/></price>
+    </good>
+
+    <consumablesTitle controltype="label"><text content="!league.shop.consumables" font="Subline_Garamond" pos="18 204"/></consumablesTitle>
+    <consumable type="12" columns="4" step="58 66" mapping="0 0 0 0" mapping_cursorover="536 760 40 40" mapping_pressed="536 856 40 40">
+      <deployment pos="18 216" size="44 44"/>
+      <shape texture="ui_ingame"/>
+      <picture controltype="picture"><deployment pos="2 2" size="40 40"/><focus canReceiveFocus="false"/><shape texture="ui_ingame" mapping="592 856 40 40"/></picture>
+      <price controltype="label"><text content="" font="Body_Arial" align="center" color="1 0.86 0.45 1" pos="22 53"/></price>
+    </consumable>
+
+    <headTitle controltype="label"><text content="!league.shop.head" font="Subline_Garamond" pos="264 46"/></headTitle>
+    <faceTitle controltype="label"><text content="!league.shop.face" font="Subline_Garamond" pos="426 46"/></faceTitle>
+    <handTitle controltype="label"><text content="!league.shop.hand" font="Subline_Garamond" pos="588 46"/></handTitle>
+    <ringTitle controltype="label"><text content="!league.shop.ring" font="Subline_Garamond" pos="264 248"/></ringTitle>
+    <groups><Head pos="262 58"/><Face pos="424 58"/><Hand pos="586 58"/><Ring pos="262 260"/></groups>
+    <item type="12" columns="1" step="0 44" mapping="592 952 40 40" mapping_cursorover="536 760 40 40" mapping_pressed="536 856 40 40">
+      <deployment pos="0 0" size="158 42"/>
+      <shape texture="ui_ingame"/>
+      <picture controltype="picture"><deployment pos="2 1" size="40 40"/><focus canReceiveFocus="false"/><shape texture="ui_items" mapping="444 268 40 40"/></picture>
+      <name controltype="label"><text content="" font="Body_Arial" pos="50 13"/></name>
+      <first controltype="picture"><deployment pos="50 22" size="18 18"/><focus canReceiveFocus="false"/><shape texture="ui_ingame" mapping="592 856 40 40"/></first>
+      <second controltype="picture"><deployment pos="72 22" size="18 18"/><focus canReceiveFocus="false"/><shape texture="ui_ingame" mapping="592 856 40 40"/></second>
+      <price controltype="label"><text content="" font="Body_Arial" align="right" color="1 0.86 0.45 1" pos="150 31"/></price>
+    </item>
+  </shopPanel>
+
+  <!-- the items' pictures by the lobby's name of their mesh (LeagueItemDef.Mesh), as lobby/config/itemicons.txt has them -->
+  <itemPictures>
+    <default texture="ui_items" mapping="444 224 40 40"/>
+    <TopHat texture="ui_items" mapping="92 4 40 40"/>
+    <SorcererHat texture="ui_items" mapping="136 4 40 40"/>
+    <SunGlasses texture="ui_items" mapping="356 4 40 40"/>
+    <Headphones texture="ui_items" mapping="400 4 40 40"/>
+    <Sword texture="ui_items" mapping="4 92 40 40"/>
+    <Fist_Ice texture="ui_items" mapping="224 224 40 40"/>
+    <LeftHand_Ring texture="ui_items" mapping="444 92 40 40"/>
+    <Turban texture="ui_items" mapping="180 4 40 40"/>
+    <Crown texture="ui_items" mapping="4 4 40 40"/>
+    <Glasses texture="ui_items" mapping="268 4 40 40"/>
+    <Glasses_Hippie texture="ui_items" mapping="312 4 40 40"/>
+    <Hand_Skull texture="ui_items" mapping="4 224 40 40"/>
+    <Hand_Orb_specular texture="ui_items" mapping="268 224 40 40"/>
+    <Fist_Lamp texture="ui_items" mapping="180 224 40 40"/>
+    <Fist_Pokal texture="ui_items" mapping="312 224 40 40"/>
+    <Fist_Flower texture="ui_items" mapping="48 92 40 40"/>
+    <Fist_flower_red_medium texture="ui_items" mapping="92 224 40 40"/>
+  </itemPictures>
+
+  <!-- the abilities' pictures by their keys: action buttons of the game that look like them -->
+  <abilityPictures>
+    <default texture="ui_ingame" mapping="576 336 44 45"/>
+    <league.ability.rally texture="ui_ingame" mapping="624 480 44 45"/>
+    <league.ability.thunderbolt texture="ui_ingame" mapping="960 336 44 45"/>
+    <league.ability.run texture="ui_ingame" mapping="720 336 44 45"/>
+    <league.ability.battle texture="ui_buffs" mapping="400 180 40 40"/>
+    <league.ability.bandits texture="ui_ingame" mapping="768 384 44 45"/>
+    <league.ability.pounce texture="ui_buffs" mapping="444 180 40 40"/>
+    <league.ability.sunbeam texture="ui_buffs" mapping="48 136 40 40"/>
+    <league.ability.undermine texture="ui_buffs" mapping="268 224 40 40"/>
+    <league.ability.mend texture="ui_buffs" mapping="356 4 40 40"/>
+    <league.ability.blessing texture="ui_buffs" mapping="268 4 40 40"/>
+    <league.ability.deal texture="ui_ingame" mapping="624 384 44 45"/>
+  </abilityPictures>
+
+</league>

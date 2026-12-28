@@ -1961,7 +1961,8 @@ For each mod the map uses, the map's author chooses:
 [implemented: `MapBrings` (what a package brings), `MapModSet` (the set for it); PROVEN: `MapModTests`, and the whole way from the author's editor to
 a player without the mods, a save and a match without them: `WholeMapModTests`] `RequiredMods` has one `<Mod id="…" version="^1.2" contentHash="…"/>` per mod, the last two optional. A row
 for a mod the package carries names the installed versions that do instead of the copy; without one only the copy's own version
-does. A required mod that is installed but off is switched on for the map, with the mods it requires.
+does. Its `contentHash` asks for that one content as well (`MapMod.Takes`), and `contentHash="carried"` for the copy's own: an installed
+mod of the same version but another build (a developer's, an older release's) then gives way to the copy. A required mod that is installed but off is switched on for the map, with the mods it requires.
 
 **An installed mod with the id of an embedded one**: the installed mod is used when its version is in the range the map
 names; otherwise the embedded copy is loaded for this map alone, and the installed mod stays as it is.

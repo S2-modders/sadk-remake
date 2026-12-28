@@ -552,6 +552,10 @@ replaces, so a player meets a mod's setting type in the panel, whose control kin
   instead of a second mechanism of wrap-and-replace: one spelling for every decision, simulation or presentation, and no
   resolver that depends on the simulation's catalog.
 
+- **The match's screen, hands and pointer as services** [implemented, 0.5]: `IMatchHud`, `IMatchControls` and `IWorldPointer` in
+  `MatchContext.Services`, offered by the parts that build the HUD and the build mode: what a mod takes for one match (a widget hidden, a key, the
+  world's clicks) it takes by a handle, where a registry entry or a layout patch holds for every match (mod-surface.md §4.5 L12).
+
 **Rules.** No mutable static registry, list, singleton or tunable. A helper that registers several entries takes a
 `Registrar` (`ctx.Registrar`). `ctx.Own` remains only for a mod's own disposables and for what is no registry (an input
 action, a C# event subscription).
@@ -635,6 +639,10 @@ api-26) builds every layout of every screen:
   theme's variation and Garamond role, the original's six as the base) and `engine.buttonStyles` (`UiButtonStyles`: a
   button's `type` → its caption's font, colours, alignment and place, the original's twelve as the base, from
   `Button::LayoutCaption` S 004afa10 and `Button::Draw` S 004afd10).
+
+- A settler good's look as a document [implemented, 0.5]: `visuals/settlers.xml` (`SettlerLooks`), empty in the base game: a model of
+  its own (`npc`, `animal`: the character family `figure`, `CoreGameFigureClass`), whether its figure fights and whether a look
+  dresses it wholly; the settlers' feed reads it, so no code branches on a good (mod-surface.md §4.5 L10, renderer.md §9.2).
 
 **[TODO].**
 - The theme data as a document: fonts and button styles are registered in C#; a mod without code changes a style only
@@ -895,7 +903,7 @@ reaches the main thread (api-21), questions (api-22), and the consumers of the r
 
 **`MatchContext` stays marked by member** (reviewed 0.4.0): a mod reaches the match through its marked members (`Render`,
 `Intents`, `View`, `Host`, `Clock`, `Submit`, `Watch`, `Registries`, `Services`, `Events`, `World`, `Players`, `MapInfo`,
-`Questions`, `Ask`, `Grids`, `Renderer`, `Local`, `Geometry`), which the shipped mods use and no other. Its other public
+`Questions`, `Ask`, `Grids`, `Renderer`, `Local`, `Geometry`, since 0.5 `Registry`, `Colours`, `Setup`), which the shipped mods use and no other. Its other public
 members (`Params`, `Match`, `Handlers`, `Ui`, `Feeds`, `Network`, `PanelUi`, `Frame`, …) are core.game's wiring of its own
 parts and name concrete client types; a mark of the whole record would freeze them as stable, against this section's
 choice of keeping wiring off the surface. The record is a reviewed closure exception (`ModApiClosureExceptions.txt`);

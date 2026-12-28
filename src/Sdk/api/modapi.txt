@@ -1466,6 +1466,8 @@ System.Boolean Core.Game.Map.MapSystem.InVertexGrid(Sadk.Engine.Simulation.FineP
 System.Boolean Core.Game.Map.MapSystem.IsExplored(Sadk.Engine.Simulation.MapPos c, System.Int32 player)
 System.Boolean Core.Game.Map.MapSystem.IsForEditing { get; }
 System.Boolean Core.Game.Map.MapSystem.IsTerritoryBorderCell(Sadk.Engine.Simulation.MapPos cell)
+System.Boolean Core.Game.Map.MapSystem.IsWalkable(Sadk.Engine.Simulation.FinePos place)
+System.Boolean Core.Game.Map.MapSystem.IsWalkable(Sadk.Engine.Simulation.MapPos cell)
 System.Collections.Generic.IEnumerable<System.Int32> Core.Game.Map.MapSystem.ConstructionSlots { get; }
 System.Collections.Generic.IEnumerable<System.Int32> Core.Game.Map.MapSystem.ExplorationSlots { get; }
 System.Collections.Generic.IReadOnlyList<Sadk.Formats.Map.ContinentInfo> Core.Game.Map.MapSystem.Continents { get; }
@@ -2408,6 +2410,9 @@ const System.String Core.Game.Military.ProjectileEndNames.Building = "military.p
 const System.String Core.Game.Military.ProjectileEndNames.Position = "military.projectileEnd.position"
 const System.String Core.Game.Military.ProjectileEndNames.Registry = "military.projectileEnd"
 const System.String Core.Game.Military.ProjectileEndNames.Settler = "military.projectileEnd.settler"
+Core.Game.Military.Projectile Core.Game.Military.ProjectileList.ShootAt(Core.Game.Settlers.Settler source, Core.Game.Settlers.Settler target, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String? end = null)
+Core.Game.Military.Projectile Core.Game.Military.ProjectileList.ShootAt(Core.Game.Settlers.Settler source, Core.Game.Village.Building target, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String end)
+Core.Game.Military.Projectile Core.Game.Military.ProjectileList.ShootAt(Core.Game.Settlers.Settler source, Sadk.Engine.Simulation.MapPos cell, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String end)
 type sealed class Core.Game.Military.ProjectileOwner
 Core.Game.Military.ProjectileOwner.ctor()
 Sadk.Engine.Simulation.EntityId Core.Game.Military.ProjectileOwner.Building { get; }
@@ -4068,6 +4073,12 @@ System.Func<Sadk.Engine.Simulation.MapPos, System.UInt32>? Core.Game.Rendering.B
 System.Single Core.Game.Rendering.BuildMode.IBuildOverlay.Alpha { get; set; }
 System.Void Core.Game.Rendering.BuildMode.IBuildOverlay.Note(Sadk.Engine.Simulation.MapChanged e, System.Int32 player)
 default Core.Game.Rendering.BuildMode.PlotLookSet? Core.Game.Rendering.BuildMode.IBuildOverlay.Looks { get; set; }
+type interface Core.Game.Rendering.BuildMode.IWorldPointer
+Core.Game.Rendering.BuildMode.WorldHit Core.Game.Rendering.BuildMode.IWorldPointer.HitAt(Godot.Vector2 screen)
+Godot.Vector3? Core.Game.Rendering.BuildMode.IWorldPointer.GroundAt(Godot.Vector2 screen)
+Sadk.Engine.Simulation.EntityId Core.Game.Rendering.BuildMode.IWorldPointer.SettlerNear(Godot.Vector2 screen, System.Single pixels, System.Func<Sadk.Engine.Simulation.EntityId, System.Boolean>? which = null)
+Sadk.Engine.Simulation.MapPos Core.Game.Rendering.BuildMode.IWorldPointer.Hovered { get; }
+Sadk.Engine.Simulation.MapPos? Core.Game.Rendering.BuildMode.IWorldPointer.CellAt(Godot.Vector2 screen)
 type sealed class Core.Game.Rendering.BuildMode.LockedBuildings
 Core.Game.Rendering.BuildMode.LockedBuildings.ctor()
 readonly System.Collections.Generic.HashSet<System.Int32> Core.Game.Rendering.BuildMode.LockedBuildings.Ids
@@ -4104,6 +4115,18 @@ const System.String Core.Game.Rendering.BuildMode.PlotLooks.SmallDust = "SmallDe
 static Core.Game.Rendering.BuildMode.PlotLookSet Core.Game.Rendering.BuildMode.PlotLooks.For(Sadk.Engine.Simulation.NamedImplementations? named)
 static System.Void Core.Game.Rendering.BuildMode.PlotLooks.Register(Sadk.Engine.Mods.Registrar to)
 static readonly Sadk.Engine.Mods.RegistryKey<Core.Game.Rendering.BuildMode.PlotLook> Core.Game.Rendering.BuildMode.PlotLooks.Registry
+type record struct Core.Game.Rendering.BuildMode.WorldHit : System.IEquatable<Core.Game.Rendering.BuildMode.WorldHit>
+Core.Game.Rendering.BuildMode.WorldHit.ctor(Sadk.Engine.Simulation.MapPos? Cell, Sadk.Engine.Simulation.EntityId Settler, Sadk.Engine.Simulation.EntityId Building, Sadk.Engine.Simulation.EntityId Ship)
+Godot.Vector3? Core.Game.Rendering.BuildMode.WorldHit.Ground { get; init; }
+Sadk.Engine.Simulation.EntityId Core.Game.Rendering.BuildMode.WorldHit.Building { get; init; }
+Sadk.Engine.Simulation.EntityId Core.Game.Rendering.BuildMode.WorldHit.Settler { get; init; }
+Sadk.Engine.Simulation.EntityId Core.Game.Rendering.BuildMode.WorldHit.Ship { get; init; }
+Sadk.Engine.Simulation.MapPos? Core.Game.Rendering.BuildMode.WorldHit.Cell { get; init; }
+static Core.Game.Rendering.BuildMode.WorldHit Core.Game.Rendering.BuildMode.WorldHit.None { get; }
+Core.Game.Rendering.BuildMode.WorldHit Core.Game.Rendering.BuildMode.WorldPointer.HitAt(Godot.Vector2 screen)
+Godot.Vector3? Core.Game.Rendering.BuildMode.WorldPointer.GroundAt(Godot.Vector2 screen)
+Sadk.Engine.Simulation.EntityId Core.Game.Rendering.BuildMode.WorldPointer.SettlerNear(Godot.Vector2 screen, System.Single pixels, System.Func<Sadk.Engine.Simulation.EntityId, System.Boolean>? which = null)
+Sadk.Engine.Simulation.MapPos? Core.Game.Rendering.BuildMode.WorldPointer.CellAt(Godot.Vector2 screen)
 type sealed record Core.Game.Rendering.Buildings.BuildingClip : System.IEquatable<Core.Game.Rendering.Buildings.BuildingClip>
 Core.Game.Rendering.Buildings.BuildingClip.ctor(System.String Name, System.String File, System.Collections.Generic.IReadOnlyList<Sadk.Formats.Settings.AnimationEvent> Events)
 System.Boolean Core.Game.Rendering.Buildings.BuildingClip.Door { get; init; }
@@ -4135,6 +4158,7 @@ System.Boolean Core.Game.Rendering.Buildings.BuildingLayer.Remove(System.Int64 i
 System.Boolean Core.Game.Rendering.Buildings.BuildingLayer.TryShotPoint(System.Int64 id, out Godot.Transform3D world)
 System.Boolean Core.Game.Rendering.Buildings.BuildingLayer.Update(System.Int64 id, Core.Game.Rendering.Buildings.BuildingState state)
 System.Boolean Core.Game.Rendering.Buildings.BuildingLayer.Work(System.Int64 id, System.Single duration, System.Single offset = 0, System.Single speed = 1)
+System.Collections.Generic.IReadOnlyList<Godot.Vector3> Core.Game.Rendering.Buildings.BuildingLayer.FirePoints(System.Int64 id)
 System.IDisposable Core.Game.Rendering.Buildings.BuildingLayer.AddSource(Core.Game.Rendering.Buildings.IBuildingSource source)
 System.Single? Core.Game.Rendering.Buildings.BuildingLayer.HitDistance(System.Int64 id, Godot.Vector3 origin, Godot.Vector3 dir, System.Single max)
 System.String? Core.Game.Rendering.Buildings.BuildingLayer.DescriptorOf(System.String type, System.String tribe)
@@ -4188,6 +4212,7 @@ System.Single? Core.Game.Rendering.Buildings.IBuildingPlaces.HitDistance(System.
 System.ValueTuple<Godot.Transform3D, Godot.Aabb>? Core.Game.Rendering.Buildings.IBuildingPlaces.TurnedBounds(System.Int64 id)
 default System.Boolean Core.Game.Rendering.Buildings.IBuildingPlaces.PlayClip(System.Int64 id, System.String clip, System.Single duration, System.Single speed = 1)
 default System.Boolean Core.Game.Rendering.Buildings.IBuildingPlaces.TryShotPoint(System.Int64 id, out Godot.Transform3D world)
+default System.Collections.Generic.IReadOnlyList<Godot.Vector3> Core.Game.Rendering.Buildings.IBuildingPlaces.FirePoints(System.Int64 id)
 type interface Core.Game.Rendering.Buildings.IBuildingSink
 System.Boolean Core.Game.Rendering.Buildings.IBuildingSink.Add(Core.Game.Rendering.Buildings.BuildingSpawn spawn)
 System.Boolean Core.Game.Rendering.Buildings.IBuildingSink.AddRemains(Core.Game.Rendering.Buildings.RemainsSpawn spawn)
@@ -4345,6 +4370,7 @@ static System.Collections.Generic.IReadOnlyList<System.String> Core.Game.Renderi
 static readonly Sadk.Engine.Mods.RegistryKey<Core.Game.Rendering.Characters.CharacterClass> Core.Game.Rendering.Characters.CharacterFamilies.Registry
 type static class Core.Game.Rendering.Characters.CharacterFamily
 const System.String Core.Game.Rendering.Characters.CharacterFamily.Animal = "animal"
+const System.String Core.Game.Rendering.Characters.CharacterFamily.Figure = "figure"
 const System.String Core.Game.Rendering.Characters.CharacterFamily.Ox = "ox"
 const System.String Core.Game.Rendering.Characters.CharacterFamily.Settler = "settler"
 const System.String Core.Game.Rendering.Characters.CharacterFamily.Ship = "ship"
@@ -4353,13 +4379,19 @@ protected override System.Object? Core.Game.Rendering.Characters.CharacterGaller
 Core.Game.Rendering.Characters.CharacterRecord? Core.Game.Rendering.Characters.CharacterLayer.Get(System.Int64 id)
 Godot.Aabb? Core.Game.Rendering.Characters.CharacterLayer.WorldBounds(System.Int64 id)
 Godot.Vector3? Core.Game.Rendering.Characters.CharacterLayer.Position(System.Int64 id)
+System.Boolean Core.Game.Rendering.Characters.CharacterLayer.Flash(System.Int64 id, Godot.Color colour, System.Single seconds)
 System.Boolean Core.Game.Rendering.Characters.CharacterLayer.IsDrawn(System.Int64 id)
 System.Boolean Core.Game.Rendering.Characters.CharacterLayer.IsExplored(System.Int64 id)
+System.Boolean Core.Game.Rendering.Characters.CharacterLayer.Place(System.Int64 id, System.Int32 tick, Core.Game.Rendering.Characters.CharacterPose pose, Core.Game.Rendering.Characters.CharacterPose? from = null)
+System.Boolean Core.Game.Rendering.Characters.CharacterLayer.PlayClip(System.Int64 id, System.String clip, System.Double startTick, System.Boolean once = true, System.Single speed = 1)
 System.Boolean Core.Game.Rendering.Characters.CharacterLayer.TryAttachment(System.Int64 id, System.Int32 bone, out Godot.Transform3D world)
+System.Boolean Core.Game.Rendering.Characters.CharacterLayer.TryHead(System.Int64 id, out Godot.Vector3 head) [HotPath()]
 System.Boolean Core.Game.Rendering.Characters.CharacterLayer.TryLinkPoint(System.Int64 id, out Godot.Transform3D world)
+System.Boolean Core.Game.Rendering.Characters.CharacterLayer.TryPlace(System.Int64 id, out Godot.Vector3 place) [HotPath()]
 System.Boolean Core.Game.Rendering.Characters.CharacterLayer.TryTop(System.Int64 id, out Godot.Vector3 top)
 System.Int32 Core.Game.Rendering.Characters.CharacterLayer.BoneIndex(System.Int64 id, System.String bone)
 System.Int32? Core.Game.Rendering.Characters.CharacterLayer.LinkBone(System.Int64 id)
+System.Single Core.Game.Rendering.Characters.CharacterLayer.ScaleOf(System.Int64 id)
 System.Void Core.Game.Rendering.Characters.CharacterLayer.ApplySettings()
 System.Void Core.Game.Rendering.Characters.CharacterLayer.Clear()
 System.Void Core.Game.Rendering.Characters.CharacterLayer.Frame(System.Double delta)
@@ -4424,6 +4456,11 @@ type class Core.Game.Rendering.Characters.CoreGameAnimalClass : Core.Game.Render
 Core.Game.Rendering.Characters.CoreGameAnimalClass.ctor()
 override Core.Game.Rendering.Characters.CharacterVisual? Core.Game.Rendering.Characters.CoreGameAnimalClass.Resolve(Core.Game.Rendering.Characters.CharacterLibrary library, System.String type)
 override System.Collections.Generic.IEnumerable<System.String> Core.Game.Rendering.Characters.CoreGameAnimalClass.Prepared(Core.Game.Rendering.Characters.CharacterLibrary library, System.Collections.Generic.IEnumerable<Sadk.Engine.Registry.RegistryEntry> tribes, Sadk.Engine.Registry.Registry? registry)
+type class Core.Game.Rendering.Characters.CoreGameFigureClass : Core.Game.Rendering.Characters.CharacterClass
+Core.Game.Rendering.Characters.CoreGameFigureClass.ctor()
+override Core.Game.Rendering.Characters.CharacterPick Core.Game.Rendering.Characters.CoreGameFigureClass.Pick { get; }
+override Core.Game.Rendering.Characters.CharacterVisual? Core.Game.Rendering.Characters.CoreGameFigureClass.Resolve(Core.Game.Rendering.Characters.CharacterLibrary library, System.String type)
+static System.String Core.Game.Rendering.Characters.CoreGameFigureClass.TypeOf(System.String good, System.String? tool)
 type class Core.Game.Rendering.Characters.CoreGameOxClass : Core.Game.Rendering.Characters.CharacterClass
 Core.Game.Rendering.Characters.CoreGameOxClass.ctor()
 const System.Double Core.Game.Rendering.Characters.CoreGameOxClass.Share = 0.66
@@ -4454,8 +4491,34 @@ System.Collections.Generic.IEnumerable<Core.Game.Rendering.Characters.CharacterR
 System.Int32 Core.Game.Rendering.Characters.ICharacterPlaces.BoneIndex(System.Int64 id, System.String bone)
 System.Int32? Core.Game.Rendering.Characters.ICharacterPlaces.LinkBone(System.Int64 id)
 default Godot.Aabb? Core.Game.Rendering.Characters.ICharacterPlaces.WorldBounds(System.Int64 id)
+default System.Boolean Core.Game.Rendering.Characters.ICharacterPlaces.TryHead(System.Int64 id, out Godot.Vector3 head)
 default System.Boolean Core.Game.Rendering.Characters.ICharacterPlaces.TryLinkPoint(System.Int64 id, out Godot.Transform3D world)
+default System.Boolean Core.Game.Rendering.Characters.ICharacterPlaces.TryPlace(System.Int64 id, out Godot.Vector3 place)
+default System.Single Core.Game.Rendering.Characters.ICharacterPlaces.ScaleOf(System.Int64 id)
+type interface Core.Game.Rendering.Characters.ICharacterStage
+System.Boolean Core.Game.Rendering.Characters.ICharacterStage.Flash(System.Int64 id, Godot.Color colour, System.Single seconds)
+System.Boolean Core.Game.Rendering.Characters.ICharacterStage.Place(System.Int64 id, System.Int32 tick, Core.Game.Rendering.Characters.CharacterPose pose, Core.Game.Rendering.Characters.CharacterPose? from = null)
+System.Boolean Core.Game.Rendering.Characters.ICharacterStage.PlayClip(System.Int64 id, System.String clip, System.Double startTick, System.Boolean once = true, System.Single speed = 1)
 System.Boolean Core.Game.Rendering.Characters.SettlerFeed.TryGet(Sadk.Engine.Simulation.EntityId entity, out Sadk.Engine.Simulation.SettlerRenderInputs values)
+type sealed record Core.Game.Rendering.Characters.SettlerLook : System.IEquatable<Core.Game.Rendering.Characters.SettlerLook>
+Core.Game.Rendering.Characters.SettlerLook.ctor(System.String Good)
+System.Boolean Core.Game.Rendering.Characters.SettlerLook.Fights { get; init; }
+System.Boolean Core.Game.Rendering.Characters.SettlerLook.HasModel { get; }
+System.Boolean Core.Game.Rendering.Characters.SettlerLook.WholeLook { get; init; }
+System.Single Core.Game.Rendering.Characters.SettlerLook.Scale { get; init; }
+System.String Core.Game.Rendering.Characters.SettlerLook.Animal { get; init; }
+System.String Core.Game.Rendering.Characters.SettlerLook.Good { get; init; }
+System.String Core.Game.Rendering.Characters.SettlerLook.Npc { get; init; }
+System.String Core.Game.Rendering.Characters.SettlerLook.Strike { get; init; }
+type sealed class Core.Game.Rendering.Characters.SettlerLooks
+Core.Game.Rendering.Characters.SettlerLook? Core.Game.Rendering.Characters.SettlerLooks.Of(System.String? good)
+Core.Game.Rendering.Characters.SettlerLooks.ctor()
+System.Collections.Generic.IEnumerable<Core.Game.Rendering.Characters.SettlerLook> Core.Game.Rendering.Characters.SettlerLooks.All { get; }
+System.Collections.Generic.List<System.String> Core.Game.Rendering.Characters.SettlerLooks.Problems { get; }
+const System.String Core.Game.Rendering.Characters.SettlerLooks.Path = "visuals/settlers.xml"
+static Core.Game.Rendering.Characters.SettlerLooks Core.Game.Rendering.Characters.SettlerLooks.None { get; }
+static Core.Game.Rendering.Characters.SettlerLooks Core.Game.Rendering.Characters.SettlerLooks.Of(Sadk.Presentation.Rendering.RenderContext rc)
+static Core.Game.Rendering.Characters.SettlerLooks Core.Game.Rendering.Characters.SettlerLooks.Parse(System.Xml.Linq.XDocument? doc)
 System.Boolean Core.Game.Rendering.Characters.ShipFeed.TryGet(Sadk.Engine.Simulation.EntityId entity, out Sadk.Engine.Simulation.ShipRenderInputs values)
 type sealed class Core.Game.Rendering.Cinematics.Cinematic
 Core.Game.Rendering.Cinematics.Cinematic.ctor(Core.Game.Rendering.Cinematics.ICinematicView view, System.Func<System.String, System.String> localise)
@@ -4891,6 +4954,16 @@ default System.Boolean Core.Game.Rendering.Hud.IHudWidget.Key(Godot.InputEvent e
 default System.Void Core.Game.Rendering.Hud.IHudWidget.Flush()
 default System.Void Core.Game.Rendering.Hud.IHudWidget.Note(Sadk.Engine.Simulation.SimEvent e, System.Int32 tick)
 default System.Void Core.Game.Rendering.Hud.IHudWidget.Process(System.Double delta)
+type interface Core.Game.Rendering.Hud.IMatchHud
+Godot.Control Core.Game.Rendering.Hud.IMatchHud.Add(Sadk.Presentation.Ui.UiElement element, System.String kind = "picture")
+Godot.Texture2D? Core.Game.Rendering.Hud.IMatchHud.PictureOf(Sadk.Engine.Content.GoodDef good)
+Godot.Vector2 Core.Game.Rendering.Hud.IMatchHud.Reference { get; }
+Sadk.Presentation.Ui.UiBuilder Core.Game.Rendering.Hud.IMatchHud.Ui { get; }
+Sadk.Presentation.Ui.UiElement? Core.Game.Rendering.Hud.IMatchHud.Layout(System.String file)
+System.Boolean Core.Game.Rendering.Hud.IMatchHud.Shown { get; }
+System.IDisposable Core.Game.Rendering.Hud.IMatchHud.Hide(params System.String[] elements)
+System.Void Core.Game.Rendering.Hud.IMatchHud.AddOverWorld(Godot.Control control)
+T? Core.Game.Rendering.Hud.IMatchHud.Built<T>(System.String element)
 type interface Core.Game.Rendering.Hud.IMessageFilterHud
 Core.Game.Rendering.Hud.HudDropDown? Core.Game.Rendering.Hud.IMessageFilterHud.DropDown { get; }
 type interface Core.Game.Rendering.Hud.IMessagesHud
@@ -5125,9 +5198,17 @@ type interface Core.Game.Rendering.IMapLayer : Sadk.Presentation.Rendering.IWorl
 System.Void Core.Game.Rendering.IMapLayer.Show(Core.Game.Rendering.MapRenderer renderer, Core.Game.Rendering.MapData map)
 type interface Core.Game.Rendering.IMatchCamera
 System.Void Core.Game.Rendering.IMatchCamera.ToggleFreeFlight()
+default Sadk.Engine.Simulation.EntityId Core.Game.Rendering.IMatchCamera.Following { get; }
 default System.Boolean Core.Game.Rendering.IMatchCamera.EnterMode(System.String name)
+default System.Boolean Core.Game.Rendering.IMatchCamera.Follow(Sadk.Engine.Simulation.EntityId settler)
 default System.String? Core.Game.Rendering.IMatchCamera.ModeName { get; }
+default System.Void Core.Game.Rendering.IMatchCamera.FocusOn(Sadk.Engine.Simulation.MapPos cell)
+default System.Void Core.Game.Rendering.IMatchCamera.StopFollowing()
 default System.Void Core.Game.Rendering.IMatchCamera.ToStandardMode()
+type interface Core.Game.Rendering.IMatchControls
+System.IDisposable Core.Game.Rendering.IMatchControls.OnKey(System.String action, System.Action pressed)
+System.IDisposable Core.Game.Rendering.IMatchControls.OnMouse(System.Func<Godot.InputEventMouseButton, System.Boolean> handler)
+System.IDisposable Core.Game.Rendering.IMatchControls.WithoutBuilding()
 type interface Core.Game.Rendering.IMatchDriver
 Sadk.Session.SaveTicket Core.Game.Rendering.IMatchDriver.Save(System.String? path, Sadk.Engine.Simulation.IMessageArchive? messages = null, System.Action<Sadk.Session.SaveTicket>? then = null, System.Int32? gate = null)
 System.Boolean Core.Game.Rendering.IMatchDriver.WriteLog(System.String? path)
@@ -5299,8 +5380,10 @@ System.Int32 Core.Game.Rendering.MapFacts.MapType { get; init; }
 System.String Core.Game.Rendering.MapFacts.Name { get; init; }
 static Core.Game.Rendering.MapFacts Core.Game.Rendering.MapFacts.Of(Sadk.Engine.Simulation.IWorldView world, System.Int32 slots) [ReadsWorld()]
 Godot.Vector3 Core.Game.Rendering.MapGeometry.CellCenter(Sadk.Engine.Simulation.MapPos c)
+Godot.Vector3 Core.Game.Rendering.MapGeometry.Vertex(System.Int32 vx, System.Int32 vy)
 Sadk.Formats.Map.Cell? Core.Game.Rendering.MapGeometry.CellAt(System.Single x, System.Single z)
 System.Single Core.Game.Rendering.MapGeometry.HeightAt(System.Single x, System.Single z)
+System.Single Core.Game.Rendering.MapGeometry.StepX { get; }
 System.Single Core.Game.Rendering.MapGeometry.WaterY { get; }
 System.ValueTuple<System.Single, System.Single, System.Single, System.Single> Core.Game.Rendering.MapGeometry.Extent { get; }
 type sealed class Core.Game.Rendering.MapLayerAttribute : Sadk.Presentation.Rendering.WorldLayerAttribute
@@ -5365,12 +5448,15 @@ Core.Game.Rendering.MapGeometry Core.Game.Rendering.MatchContext.Geometry { get;
 Core.Game.Rendering.MapRenderer Core.Game.Rendering.MatchContext.Renderer { get; init; }
 Core.Game.Rendering.MatchEvents Core.Game.Rendering.MatchContext.Events { get; init; }
 Core.Game.Rendering.MatchView Core.Game.Rendering.MatchContext.View { get; init; }
+Core.Game.Rendering.PlayerColours Core.Game.Rendering.MatchContext.Colours { get; init; }
 Core.Game.Rendering.PlayerRoster Core.Game.Rendering.MatchContext.Players { get; init; }
 Sadk.Engine.Intents.IntentEmitter Core.Game.Rendering.MatchContext.Intents { get; init; }
 Sadk.Engine.Mods.RegistrySet Core.Game.Rendering.MatchContext.Registries { get; init; }
 Sadk.Engine.Mods.ServiceContainer Core.Game.Rendering.MatchContext.Services { get; }
+Sadk.Engine.Registry.Registry? Core.Game.Rendering.MatchContext.Registry { get; init; }
 Sadk.Engine.Simulation.IMapView? Core.Game.Rendering.MatchContext.Grids { get; }
 Sadk.Engine.Simulation.IWorldView Core.Game.Rendering.MatchContext.World { get; init; }
+Sadk.Engine.Simulation.MatchSetup Core.Game.Rendering.MatchContext.Setup { get; init; }
 Sadk.Engine.Simulation.ReadModel.StandingQuery<TResult?> Core.Game.Rendering.MatchContext.Watch<TResult>(Sadk.Engine.Simulation.ReadModel.IWorldQuery<TResult?> query)
 Sadk.Presentation.Rendering.RenderContext Core.Game.Rendering.MatchContext.Render { get; init; }
 Sadk.Session.IMatchHost Core.Game.Rendering.MatchContext.Host { get; init; }
@@ -5416,6 +5502,7 @@ System.Collections.Generic.IReadOnlyList<System.String> Core.Game.Rendering.Matc
 System.IDisposable Core.Game.Rendering.MatchView.HideHud(System.String reason)
 System.IDisposable Core.Game.Rendering.MatchView.TakeCamera(System.Object owner)
 System.Object? Core.Game.Rendering.MatchView.CameraOwner { get; }
+System.Void Core.Game.Rendering.MatchView.FocusCell(Sadk.Engine.Simulation.MapPos cell)
 System.Void Core.Game.Rendering.MatchView.PlayCutscene(Core.Game.Rendering.Cinematics.CutscenePath path)
 System.Void Core.Game.Rendering.MatchView.StopCutscene()
 System.Void Core.Game.Rendering.MatchView.ToStandardMode()
@@ -5595,6 +5682,8 @@ System.String Core.Game.Rendering.Objects.MapObjectRecord.Element { get; init; }
 System.String Core.Game.Rendering.Objects.MapObjectRecord.Kind { get; init; }
 System.String Core.Game.Rendering.Objects.MapObjectRecord.Source { get; init; }
 System.ValueTuple<System.Int32, System.Int32> Core.Game.Rendering.Objects.MapObjectRecord.Region { get; }
+type static class Core.Game.Rendering.Objects.ModelNodes
+static Godot.MeshInstance3D? Core.Game.Rendering.Objects.ModelNodes.Make(Sadk.Presentation.Rendering.RenderContext render, params System.String[] references)
 Core.Game.Rendering.Objects.MapObjectRecord? Core.Game.Rendering.Objects.ObjectLayer.Get(Core.Game.Rendering.Objects.ObjectId id)
 Godot.Aabb? Core.Game.Rendering.Objects.ObjectLayer.WorldBounds(Core.Game.Rendering.Objects.ObjectId id)
 Godot.Transform3D? Core.Game.Rendering.Objects.ObjectLayer.NextAt(System.String element, Sadk.Engine.Simulation.FinePos vertex)
@@ -5726,6 +5815,7 @@ static System.Collections.Generic.IReadOnlyList<System.String> Core.Game.Renderi
 override System.Object? Core.Game.Rendering.PausePanelOverlay.Open(Sadk.Engine.Intents.Intent intent)
 override System.Void Core.Game.Rendering.PausePanelOverlay.Closed()
 override System.Void Core.Game.Rendering.PausePanelOverlay.Reopen(Sadk.Engine.Intents.Intent intent)
+Godot.Color Core.Game.Rendering.PlayerColours.Of(System.Int32 player)
 type sealed class Core.Game.Rendering.PlayerPalette
 Godot.Color Core.Game.Rendering.PlayerPalette.InterfaceOf(System.Int32 index)
 Godot.Color Core.Game.Rendering.PlayerPalette.Of(System.Int32 index)
@@ -5745,6 +5835,7 @@ Sadk.Engine.Content.TribeDef? Core.Game.Rendering.PlayerRoster.TribeOf(System.In
 System.Boolean Core.Game.Rendering.PlayerRoster.IsActive(System.Int32 slot)
 System.Collections.Generic.IEnumerable<Core.Game.ReadModel.Queries.PlayerRow> Core.Game.Rendering.PlayerRoster.Active { get; }
 System.Int32 Core.Game.Rendering.PlayerRoster.Slots { get; }
+System.String Core.Game.Rendering.PlayerRoster.NameOf(System.Int32 slot)
 System.Void Core.Game.Rendering.PlayerRoster.Dispose()
 System.Void Core.Game.Rendering.PlayerRoster.Take(Sadk.Session.IMatchHost? host, Sadk.Engine.Simulation.IWorldView world)
 type sealed class Core.Game.Rendering.Previews.BuildingPreview : Core.Game.Rendering.Previews.ModelPreview, System.IDisposable
@@ -6034,6 +6125,26 @@ type sealed record Core.Game.Rendering.Selection.GoodButtonCellQuery : Sadk.Engi
 Core.Game.Rendering.Selection.GoodButtonCellQuery.ctor(Sadk.Engine.Simulation.EntityId? Unit)
 Sadk.Engine.Simulation.EntityId? Core.Game.Rendering.Selection.GoodButtonCellQuery.Unit { get; init; }
 Sadk.Engine.Simulation.MapPos Core.Game.Rendering.Selection.GoodButtonCellQuery.Answer(Sadk.Engine.Simulation.IWorldView live)
+type sealed class Core.Game.Rendering.Selection.GroundRing : Godot.MeshInstance3D, System.IDisposable
+Core.Game.Rendering.MapGeometry? Core.Game.Rendering.Selection.GroundRing.Ground { get; init; }
+Core.Game.Rendering.Selection.GroundRing.ctor()
+Core.Game.Rendering.Selection.GroundRing.ctor(Sadk.Presentation.Rendering.RenderContext render, System.String name, System.Int32 gaps = 0, System.Single fill = 0)
+System.Void Core.Game.Rendering.Selection.GroundRing.Draw(Godot.Vector3 at, System.Single radius, System.Single width, Godot.Color colour, System.Single turn = 0, System.Single fill = -1)
+const System.String Core.Game.Rendering.Selection.GroundRing.ShaderPath = "shaders/overlay/ground_ring.gdshader"
+protected override System.Boolean Core.Game.Rendering.Selection.GroundRing.GetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, out Godot.NativeInterop.godot_variant value)
+protected override System.Boolean Core.Game.Rendering.Selection.GroundRing.HasGodotClassMethod(in Godot.NativeInterop.godot_string_name method)
+protected override System.Boolean Core.Game.Rendering.Selection.GroundRing.InvokeGodotClassMethod(in Godot.NativeInterop.godot_string_name method, Godot.NativeInterop.NativeVariantPtrArgs args, out Godot.NativeInterop.godot_variant ret)
+protected override System.Void Core.Game.Rendering.Selection.GroundRing.RestoreGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
+protected override System.Void Core.Game.Rendering.Selection.GroundRing.SaveGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
+type class Core.Game.Rendering.Selection.GroundRing+MethodName : Godot.MeshInstance3D+MethodName
+Core.Game.Rendering.Selection.GroundRing+MethodName.ctor()
+static readonly Godot.StringName Core.Game.Rendering.Selection.GroundRing+MethodName.Draw
+static readonly Godot.StringName Core.Game.Rendering.Selection.GroundRing+MethodName.Rise
+type class Core.Game.Rendering.Selection.GroundRing+PropertyName : Godot.MeshInstance3D+PropertyName
+Core.Game.Rendering.Selection.GroundRing+PropertyName.ctor()
+static readonly Godot.StringName Core.Game.Rendering.Selection.GroundRing+PropertyName.material
+type class Core.Game.Rendering.Selection.GroundRing+SignalName : Godot.MeshInstance3D+SignalName
+Core.Game.Rendering.Selection.GroundRing+SignalName.ctor()
 type record struct Core.Game.Rendering.Selection.HoverAnswer : System.IEquatable<Core.Game.Rendering.Selection.HoverAnswer>
 Core.Game.Rendering.Selection.HoverAnswer.ctor(Core.Game.Rendering.Selection.HoverTip IfDrawn, Core.Game.Rendering.Selection.HoverTip IfNot, Sadk.Engine.Simulation.EntityId Candidate)
 Core.Game.Rendering.Selection.HoverTip Core.Game.Rendering.Selection.HoverAnswer.IfDrawn { get; init; }
@@ -7508,12 +7619,15 @@ override System.Boolean Core.Game.Settlers.MoveToHome.Update()
 type abstract class Core.Game.Settlers.NamedSettler : Core.Game.Settlers.Settler, Core.Game.Settlers.Kernels.IListedSettler, Sadk.Engine.Simulation.IActionTimerView, Sadk.Engine.Simulation.IEntityView, Sadk.Engine.Simulation.ISettlerView
 System.Boolean Core.Game.Settlers.NamedSettler.IsActing { protected get; }
 System.Boolean Core.Game.Settlers.NamedSettler.IsWalking { protected get; }
+System.Boolean Core.Game.Settlers.NamedSettler.PlaceAt(Sadk.Engine.Simulation.FinePos place)
+System.Boolean Core.Game.Settlers.NamedSettler.PlaceAt(Sadk.Engine.Simulation.MapPos cell)
 override Sadk.Engine.Content.SettlerType Core.Game.Settlers.NamedSettler.SettlerType { get; }
 override System.Boolean Core.Game.Settlers.NamedSettler.HasNotArrived { get; }
 override System.Void Core.Game.Settlers.NamedSettler.WriteUntagged(Sadk.Engine.Simulation.ChecksumWriter w)
 protected Core.Game.Settlers.NamedSettler.ctor(Core.Game.Settlers.SettlerInit init)
 protected System.Boolean Core.Game.Settlers.NamedSettler.WalkTo(Sadk.Engine.Simulation.MapPos cell, System.Int32 state)
 protected System.Void Core.Game.Settlers.NamedSettler.Act(System.Int32 kind, System.Int32 ticks, System.Int32 state)
+protected System.Void Core.Game.Settlers.NamedSettler.EndAct()
 protected System.Void Core.Game.Settlers.NamedSettler.GoHome()
 protected abstract System.Void Core.Game.Settlers.NamedSettler.UpdateState(System.Int32 state)
 protected override System.Void Core.Game.Settlers.NamedSettler.UpdateClass()
@@ -7560,6 +7674,9 @@ override System.Void Core.Game.Settlers.SearchScholarDiggingPosition.Load(Sadk.E
 override System.Void Core.Game.Settlers.SearchScholarDiggingPosition.Save(Sadk.Engine.Simulation.SaveWriter w)
 type abstract class Core.Game.Settlers.Settler : Core.Game.Settlers.Kernels.SettlerCore, Core.Game.Settlers.Kernels.IListedSettler, Sadk.Engine.Simulation.IActionTimerView, Sadk.Engine.Simulation.IEntityView, Sadk.Engine.Simulation.ISettlerView
 Core.Game.Map.Kernels.GridCell Core.Game.Settlers.Settler.WorkingPlaceGridCell()
+Core.Game.Military.Projectile Core.Game.Settlers.Settler.ShootAt(Core.Game.Settlers.Settler target, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String? end = null)
+Core.Game.Military.Projectile Core.Game.Settlers.Settler.ShootAt(Core.Game.Village.Building target, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String end)
+Core.Game.Military.Projectile Core.Game.Settlers.Settler.ShootAt(Sadk.Engine.Simulation.MapPos cell, System.Int32 damage, Sadk.Engine.Content.ProjectileType type, System.String end)
 Core.Game.Settlers.HomeList Core.Game.Settlers.Settler.HomeListOf { get; }
 Core.Game.Settlers.Kernels.LeaveBuilding Core.Game.Settlers.Settler.LeaveBuilding { get; }
 Core.Game.Settlers.LeaveMap Core.Game.Settlers.Settler.LeaveMap { get; }
@@ -7739,8 +7856,11 @@ Core.Game.Settlers.SettlerSystem.ctor()
 Sadk.Engine.Content.GameConfigDef Core.Game.Settlers.SettlerSystem.Config { get; }
 Sadk.Engine.Registry.RegistryEntry? Core.Game.Settlers.SettlerSystem.SkeletonDoodad { get; }
 Sadk.Engine.Simulation.CarriedBuffs Core.Game.Settlers.SettlerSystem.BuffsOf(Core.Game.Settlers.Settler s)
+Sadk.Engine.Simulation.FinePos? Core.Game.Settlers.SettlerSystem.NextCorner(Sadk.Engine.Simulation.FinePos from, Sadk.Engine.Simulation.FinePos goal)
 Sadk.Engine.Simulation.SettlerRenderInputs Core.Game.Settlers.SettlerSystem.RenderInputsOf(Core.Game.Settlers.Settler s)
 System.Boolean Core.Game.Settlers.SettlerSystem.AnnouncesItself { get; }
+System.Boolean Core.Game.Settlers.SettlerSystem.FindWay(Sadk.Engine.Simulation.MapPos from, Sadk.Engine.Simulation.MapPos to, System.Collections.Generic.List<Sadk.Engine.Simulation.MapPos> way)
+System.Boolean Core.Game.Settlers.SettlerSystem.IsStraightWay(Sadk.Engine.Simulation.FinePos from, Sadk.Engine.Simulation.FinePos to)
 System.Boolean Core.Game.Settlers.SettlerSystem.LeavesBuilding(Sadk.Engine.Registry.RegistryEntry good)
 System.Boolean Core.Game.Settlers.SettlerSystem.RemoveSettler(Core.Game.Settlers.Settler s)
 System.Boolean Core.Game.Settlers.SettlerSystem.SetLook(Core.Game.Settlers.Settler settler, Sadk.Engine.Registry.RegistryEntry? look)
@@ -7814,6 +7934,17 @@ override System.Void Core.Game.Settlers.Specialist.WriteUntagged(Sadk.Engine.Sim
 protected Core.Game.Settlers.Specialist.ctor(Core.Game.Settlers.SettlerInit init)
 protected override System.Void Core.Game.Settlers.Specialist.ReleaseLinks()
 protected override System.Void Core.Game.Settlers.Specialist.UpdateClass()
+type abstract class Core.Game.Settlers.SteeredSettler : Core.Game.Settlers.NamedSettler, Core.Game.Settlers.Kernels.IListedSettler, Sadk.Engine.Simulation.IActionTimerView, Sadk.Engine.Simulation.IEntityView, Sadk.Engine.Simulation.ISettlerView
+Sadk.Engine.Simulation.FinePos Core.Game.Settlers.SteeredSettler.StepEnd { get; }
+Sadk.Engine.Simulation.FinePos Core.Game.Settlers.SteeredSettler.Stop { get; }
+Sadk.Engine.Simulation.FinePos? Core.Game.Settlers.SteeredSettler.SteersTo { get; }
+System.Boolean Core.Game.Settlers.SteeredSettler.Stopping { get; }
+System.ValueTuple<Sadk.Engine.Simulation.FinePos, Sadk.Engine.Simulation.FinePos>? Core.Game.Settlers.SteeredSettler.Leg { get; }
+protected Core.Game.Settlers.SteeredSettler.ctor(Core.Game.Settlers.SettlerInit init)
+protected System.Boolean Core.Game.Settlers.SteeredSettler.Halt(System.Int32 state)
+protected System.Boolean Core.Game.Settlers.SteeredSettler.SteerTo(Sadk.Engine.Simulation.FinePos place, System.Int32 state, System.Int32 slack = 0)
+protected System.Boolean Core.Game.Settlers.SteeredSettler.SteerTo(Sadk.Engine.Simulation.MapPos cell, System.Int32 state, System.Int32 slack = 0)
+protected virtual System.Void Core.Game.Settlers.SteeredSettler.OnTurned(Sadk.Engine.Simulation.FinePos from, Sadk.Engine.Simulation.FinePos to)
 type record struct Core.Game.Settlers.StepSpeed : System.IEquatable<Core.Game.Settlers.StepSpeed>
 Core.Game.Settlers.StepSpeed.ctor(System.Single SlopeFactor, System.Single Speed)
 System.Single Core.Game.Settlers.StepSpeed.SlopeFactor { get; init; }
@@ -7826,6 +7957,7 @@ Core.Game.Settlers.StepSpeedQuery.ctor(System.Int32 Player, Sadk.Engine.Content.
 Sadk.Engine.Content.SettlerType Core.Game.Settlers.StepSpeedQuery.Settler { get; init; }
 Sadk.Engine.Content.TribeDef? Core.Game.Settlers.StepSpeedQuery.Tribe { get; init; }
 Sadk.Engine.Registry.RegistryEntry Core.Game.Settlers.StepSpeedQuery.Profession { get; init; }
+Sadk.Engine.Simulation.ISettlerView? Core.Game.Settlers.StepSpeedQuery.Walker { get; init; }
 Sadk.Engine.Simulation.StreetType? Core.Game.Settlers.StepSpeedQuery.OwnStreet { get; init; }
 System.Boolean Core.Game.Settlers.StepSpeedQuery.Fine { get; init; }
 System.Int32 Core.Game.Settlers.StepSpeedQuery.Player { get; init; }
@@ -14124,6 +14256,19 @@ override System.String Sadk.Engine.Diagnostic.ToString()
 type enum Sadk.Engine.DiagnosticSeverity : System.Int32
 enum Sadk.Engine.DiagnosticSeverity.Error = 0
 enum Sadk.Engine.DiagnosticSeverity.Warning = 1
+type sealed class Sadk.Engine.Diagnostics : System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic>, System.Collections.Generic.IReadOnlyCollection<Sadk.Engine.Diagnostic>, System.Collections.Generic.IReadOnlyList<Sadk.Engine.Diagnostic>, System.Collections.IEnumerable
+Sadk.Engine.Diagnostic Sadk.Engine.Diagnostics.Item[System.Int32 index] { get; }
+Sadk.Engine.Diagnostics.ctor()
+System.Boolean Sadk.Engine.Diagnostics.HasErrors { get; }
+System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic> Sadk.Engine.Diagnostics.Errors { get; }
+System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic> Sadk.Engine.Diagnostics.Of(System.String owner)
+System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic> Sadk.Engine.Diagnostics.Warnings { get; }
+System.Collections.Generic.IEnumerator<Sadk.Engine.Diagnostic> Sadk.Engine.Diagnostics.GetEnumerator()
+System.Int32 Sadk.Engine.Diagnostics.Count { get; }
+System.Void Sadk.Engine.Diagnostics.Add(Sadk.Engine.Diagnostic diagnostic)
+System.Void Sadk.Engine.Diagnostics.AddRange(System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic> diagnostics)
+System.Void Sadk.Engine.Diagnostics.Error(System.String owner, System.String message, System.String? source = null)
+System.Void Sadk.Engine.Diagnostics.Warning(System.String owner, System.String message, System.String? source = null)
 type static class Sadk.Engine.EngineIds
 const System.String Sadk.Engine.EngineIds.Close = "engine.close"
 const System.String Sadk.Engine.EngineIds.Language = "engine.language"
@@ -14866,6 +15011,10 @@ System.ValueTuple<Sadk.Engine.Settings.SettingsSectionEntry, Sadk.Engine.Setting
 event System.Action<Sadk.Engine.Settings.SettingsSectionEntry>? Sadk.Engine.Settings.SettingsSections.Registered
 event System.Action<Sadk.Engine.Settings.SettingsSectionEntry>? Sadk.Engine.Settings.SettingsSections.Removed
 static System.String Sadk.Engine.Settings.SettingsSections.Item(System.Type section, System.String property)
+type sealed record Sadk.Engine.Simulation.ActionTimerCut : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.ActionTimerCut>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
+Sadk.Engine.Simulation.ActionTimerCut.ctor(Sadk.Engine.Simulation.EntityId Entity)
+Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.ActionTimerCut.Entity { get; init; }
+override System.Type Sadk.Engine.Simulation.ActionTimerCut.EqualityContract { protected get; }
 type sealed record Sadk.Engine.Simulation.ActionTimerStarted : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.ActionTimerStarted>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
 Sadk.Engine.Simulation.ActionTimerStarted.ctor(Sadk.Engine.Simulation.EntityId Entity, System.Int32 Kind, System.Single TotalTicks)
 Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.ActionTimerStarted.Entity { get; init; }
@@ -16009,6 +16158,7 @@ System.String? Sadk.Engine.Simulation.MatchSetup.Victory { get; init; }
 System.UInt32 Sadk.Engine.Simulation.MatchSetup.GameSeed { get; init; }
 System.UInt32 Sadk.Engine.Simulation.MatchSetup.MatchSeed { get; init; }
 System.UInt32 Sadk.Engine.Simulation.MatchSetup.RandomSeed { get; init; }
+System.UInt32 Sadk.Engine.Simulation.MatchSetup.StreamSeed(System.String stream)
 System.Void Sadk.Engine.Simulation.MatchSetup.Write(Sadk.Engine.Simulation.SimBinaryWriter w)
 override System.Int32 Sadk.Engine.Simulation.MatchSetup.GetHashCode()
 static Sadk.Engine.Simulation.MatchSetup Sadk.Engine.Simulation.MatchSetup.Read(Sadk.Engine.Simulation.SimBinaryReader r, System.Int32 version = 5)
@@ -16057,10 +16207,27 @@ type static class Sadk.Engine.Simulation.ModStates
 const System.Int32 Sadk.Engine.Simulation.ModStates.First = 256
 static System.Boolean Sadk.Engine.Simulation.ModStates.IsModState(System.Int32 state)
 static System.Int32 Sadk.Engine.Simulation.ModStates.IdOf(System.String name)
+type enum Sadk.Engine.Simulation.MotionFlags : System.Byte
+enum Sadk.Engine.Simulation.MotionFlags.Aboard = 4
+enum Sadk.Engine.Simulation.MotionFlags.Dying = 8
+enum Sadk.Engine.Simulation.MotionFlags.FineMode = 1
+enum Sadk.Engine.Simulation.MotionFlags.None = 0
+enum Sadk.Engine.Simulation.MotionFlags.Queued = 2
+type record struct Sadk.Engine.Simulation.MotionSample : System.IEquatable<Sadk.Engine.Simulation.MotionSample>
+Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.MotionSample.Id { get; init; }
+Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.MotionSample.Street { get; init; }
+Sadk.Engine.Simulation.FinePos Sadk.Engine.Simulation.MotionSample.From { get; init; }
+Sadk.Engine.Simulation.FinePos Sadk.Engine.Simulation.MotionSample.To { get; init; }
+Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.MotionSample.Cell { get; init; }
 Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.MotionSample.PathStart { get; init; }
 Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.MotionSample.PathTarget { get; init; }
+Sadk.Engine.Simulation.MotionFlags Sadk.Engine.Simulation.MotionSample.Flags { get; init; }
+Sadk.Engine.Simulation.MotionSample.ctor(Sadk.Engine.Simulation.EntityId Id, Sadk.Engine.Simulation.FinePos From, Sadk.Engine.Simulation.FinePos To, System.Single Progress, Sadk.Engine.Simulation.EntityId Street, System.Byte Heading, Sadk.Engine.Simulation.MotionFlags Flags)
+System.Boolean Sadk.Engine.Simulation.MotionSample.Moving { get; }
+System.Byte Sadk.Engine.Simulation.MotionSample.Heading { get; init; }
 System.Int32 Sadk.Engine.Simulation.MotionSample.PathCount { get; init; }
 System.Int32 Sadk.Engine.Simulation.MotionSample.PathIndex { get; init; }
+System.Single Sadk.Engine.Simulation.MotionSample.Progress { get; init; }
 type class Sadk.Engine.Simulation.NamedAttribute : System.Attribute [obsolete SADK0005]
 Sadk.Engine.Simulation.NamedAttribute.ctor(System.String name)
 System.String Sadk.Engine.Simulation.NamedAttribute.Name { get; }
@@ -16626,6 +16793,12 @@ Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.SettlerPathChanged.Id { g
 Sadk.Engine.Simulation.SettlerPathChanged.ctor(Sadk.Engine.Simulation.EntityId Id)
 System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapPos>? Sadk.Engine.Simulation.SettlerPathChanged.Cells { get; init; }
 override System.Type Sadk.Engine.Simulation.SettlerPathChanged.EqualityContract { protected get; }
+type sealed record Sadk.Engine.Simulation.SettlerPlaced : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.SettlerPlaced>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
+Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.SettlerPlaced.Settler { get; init; }
+Sadk.Engine.Simulation.FinePos Sadk.Engine.Simulation.SettlerPlaced.Place { get; init; }
+Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.SettlerPlaced.Cell { get; init; }
+Sadk.Engine.Simulation.SettlerPlaced.ctor(Sadk.Engine.Simulation.EntityId Settler, Sadk.Engine.Simulation.MapPos Cell, Sadk.Engine.Simulation.FinePos Place)
+override System.Type Sadk.Engine.Simulation.SettlerPlaced.EqualityContract { protected get; }
 type sealed record Sadk.Engine.Simulation.SettlerProfessionChanged : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.SettlerProfessionChanged>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
 Sadk.Engine.Registry.RegistryEntry Sadk.Engine.Simulation.SettlerProfessionChanged.From { get; init; }
 Sadk.Engine.Registry.RegistryEntry Sadk.Engine.Simulation.SettlerProfessionChanged.To { get; init; }
@@ -18138,6 +18311,9 @@ System.Void Sadk.Presentation.Rendering.PipelineWarmup.Frame(Godot.Rid scenario,
 const System.Int32 Sadk.Presentation.Rendering.PipelineWarmup.Frames = 3
 const System.Single Sadk.Presentation.Rendering.PipelineWarmup.Distance = 8
 const System.Single Sadk.Presentation.Rendering.PipelineWarmup.Scale = 0.0001
+Godot.Texture2D? Sadk.Presentation.Rendering.RenderContext.Texture(System.String? reference)
+Sadk.Engine.Assets.AssetCache Sadk.Presentation.Rendering.RenderContext.Assets { get; }
+Sadk.Engine.Assets.VfsEntry? Sadk.Presentation.Rendering.RenderContext.Find(System.String reference, Sadk.Engine.Assets.AssetKind kind)
 System.Xml.Linq.XDocument? Sadk.Presentation.Rendering.RenderContext.Document(System.String logicalPath)
 static System.Void Sadk.Presentation.Rendering.RenderGlobals.Register(Sadk.Engine.Mods.Registrar to, System.Collections.Generic.IEnumerable<Sadk.Presentation.Rendering.RenderGlobals+Global> globals)
 static System.Void Sadk.Presentation.Rendering.RenderGlobals.Set(System.String name, Godot.Projection value)
@@ -18518,7 +18694,26 @@ Godot.Rect2 Sadk.Presentation.Ui.UiPicture.Region { get; init; }
 Sadk.Presentation.Ui.UiPicture.ctor(System.String Texture, Godot.Rect2 Region, System.Int32 Border = 0)
 System.Int32 Sadk.Presentation.Ui.UiPicture.Border { get; init; }
 System.String Sadk.Presentation.Ui.UiPicture.Texture { get; init; }
+type class Sadk.Presentation.Ui.UiProgress : Godot.Control, Sadk.Presentation.Ui.IUiWidget, System.IDisposable
+Sadk.Presentation.Ui.UiProgress.ctor()
+System.Single Sadk.Presentation.Ui.UiProgress.Value { get; set; }
+protected override System.Boolean Sadk.Presentation.Ui.UiProgress.GetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, out Godot.NativeInterop.godot_variant value)
+protected override System.Boolean Sadk.Presentation.Ui.UiProgress.SetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, in Godot.NativeInterop.godot_variant value)
+protected override System.Void Sadk.Presentation.Ui.UiProgress.RestoreGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
+protected override System.Void Sadk.Presentation.Ui.UiProgress.SaveGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 virtual System.Void Sadk.Presentation.Ui.UiProgress.Setup(Sadk.Presentation.Ui.UiBuilder ui, Sadk.Presentation.Ui.UiElement e)
+type class Sadk.Presentation.Ui.UiProgress+MethodName : Godot.Control+MethodName
+Sadk.Presentation.Ui.UiProgress+MethodName.ctor()
+type class Sadk.Presentation.Ui.UiProgress+PropertyName : Godot.Control+PropertyName
+Sadk.Presentation.Ui.UiProgress+PropertyName.ctor()
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.Value
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.bar
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.barWidth
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.tip
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.tipX
+static readonly Godot.StringName Sadk.Presentation.Ui.UiProgress+PropertyName.value
+type class Sadk.Presentation.Ui.UiProgress+SignalName : Godot.Control+SignalName
+Sadk.Presentation.Ui.UiProgress+SignalName.ctor()
 type sealed class Sadk.Presentation.Ui.UiRadialMenu : Godot.Control, System.IDisposable
 Godot.Vector2 Sadk.Presentation.Ui.UiRadialMenu.Centre { get; }
 Sadk.Presentation.Ui.UiRadialMenu.ctor()
@@ -18924,6 +19119,12 @@ System.String? Sadk.Session.SubmitResult.Reason { get; init; }
 override System.String Sadk.Session.SubmitResult.ToString()
 static Sadk.Session.SubmitResult Sadk.Session.SubmitResult.Dropped(System.String reason)
 static Sadk.Session.SubmitResult Sadk.Session.SubmitResult.Ok { get; }
+Sadk.Session.TickRecord Sadk.Session.TickRecord.With(System.ReadOnlyMemory<Sadk.Engine.Simulation.SimEvent> events)
+System.Boolean Sadk.Session.TickRecord.BetweenTicks { get; }
+System.Boolean Sadk.Session.TickRecord.MoreFollow { get; }
+System.Int32 Sadk.Session.TickRecord.Tick { get; }
+System.ReadOnlyMemory<Sadk.Engine.Simulation.MotionSample> Sadk.Session.TickRecord.Motion { get; }
+System.ReadOnlyMemory<Sadk.Engine.Simulation.SimEvent> Sadk.Session.TickRecord.Events { get; }
 type sealed class Sadk.Session.WatchedAnswer<TQuery, TResult> : System.IDisposable
 Sadk.Session.WatchedAnswer<TQuery, TResult>.ctor()
 System.Boolean Sadk.Session.WatchedAnswer<TQuery, TResult>.TryAnswer(Sadk.Session.IMatchHost? host, Sadk.Engine.Simulation.IWorldView world, TQuery question, out TResult? answer)

@@ -173,7 +173,8 @@ public sealed partial class BuildController : Node
         this.local = local;
         this.players = players;
         this.hotkeyClick = hotkeyClick;
-        flags = flagsOverride ?? (c => host.World.Map is { } m && m.InMap(c) ? m.ConstructionFlagsAt(c, local) : 0);
+        var offered = flagsOverride ?? (c => host.World.Map is { } m && m.InMap(c) ? m.ConstructionFlagsAt(c, local) : 0);
+        flags = c => Withheld > 0 ? 0 : offered(c);
         // the mod set's decisions of the box and the actions (selection.box, selection.actions), fetched once
         selection = new MenuSelection(() => host.World, local, flags, Submit, () => host, SelectionDecisions.From(renderer.Context.Rules));
         Automation = new UiAutomation(this, renderer, host, intents, local, selection);
@@ -234,6 +235,17 @@ public sealed partial class BuildController : Node
     /// The pointer on the world: the cursor's cell and its marker, the picks, the hover tooltip's probe.
     /// </summary>
     public WorldPointer Pointer { get; } = null!;
+
+    /// <summary>
+    /// How many hold the building back (<see cref="IMatchControls.WithoutBuilding"/>): while one does, no cell offers a building or a flag,
+    /// so neither the pointer's mark nor a click, the overlay or the menu's key does.
+    /// </summary>
+    internal int Withheld { get; set; }
+
+    /// <summary>
+    /// Asked for a mouse button over the world before the build mode and the selection (<see cref="IMatchControls.OnMouse"/>).
+    /// </summary>
+    internal Func<InputEventMouseButton, bool>? MouseTaken { get; set; }
 
     /// <summary>
     /// The info box, the action panel and the world tooltip of the selection.
@@ -431,7 +443,10 @@ public sealed partial class BuildController : Node
     /// <summary>
     /// Opens the menu without a cell, type first [the remake's own].
     /// </summary>
-    public void OpenTypeFirst() => Placement.OpenTypeFirst();
+    public void OpenTypeFirst()
+    {
+        if (Withheld == 0) Placement.OpenTypeFirst();
+    }
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -487,6 +502,11 @@ public sealed partial class BuildController : Node
         }
         // clicks on the world; none while the HUD is hidden (MatchView.HideHud: its selection and placement are not seen)
         if (e is not InputEventMouseButton mb) return;
+        if (MouseTaken?.Invoke(mb) == true)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (mb.ButtonIndex == MouseButton.Left)
         {
             // left clicks on the world are swallowed while the session hangs (OnMouseButton0Down S 005eaae0)

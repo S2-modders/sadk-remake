@@ -36,7 +36,7 @@ public sealed class SavedAttribute : Attribute
 /// a warning). The checksum takes the same bytes, so what is saved is what lockstep compares.
 /// <para>
 /// The values a member may hold: <c>bool</c>, the integer types, <c>float</c>, <c>double</c>, <c>string</c>, enums,
-/// <see cref="EntityId"/>, <see cref="MapPos"/>, a <see cref="RegistryEntry"/> (by kind and key), a class with saved members
+/// <see cref="EntityId"/>, <see cref="MapPos"/>, <see cref="FinePos"/>, a <see cref="RegistryEntry"/> (by kind and key), a class with saved members
 /// of its own and a constructor without parameters, and lists, arrays, sets and dictionaries of them (sets and dictionaries
 /// in the order of their keys, so two machines write the same bytes). Anything else is refused when the type is first used.
 /// </para>
@@ -148,7 +148,7 @@ public static class SavedFields
     static bool Scalar(Type t) =>
         t.IsEnum || t == typeof(bool) || t == typeof(byte) || t == typeof(sbyte) || t == typeof(short) || t == typeof(ushort)
         || t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong) || t == typeof(float) || t == typeof(double)
-        || t == typeof(string) || t == typeof(EntityId) || t == typeof(MapPos);
+        || t == typeof(string) || t == typeof(EntityId) || t == typeof(MapPos) || t == typeof(FinePos);
 
     static bool Generic(Type t, Type definition, out Type[] arguments)
     {
@@ -174,6 +174,7 @@ public static class SavedFields
             case double d: w.Double(d); return;
             case EntityId id: w.Int64(id.Value); return;
             case MapPos p: w.Int32(p.X); w.Int32(p.Y); return;
+            case FinePos p: w.Int32(p.X); w.Int32(p.Y); return;
         }
         if (t == typeof(string)) { w.Bool(v is not null); if (v is string s) w.String(s); return; }
         if (t == typeof(RegistryEntry))
@@ -230,6 +231,7 @@ public static class SavedFields
         if (t == typeof(double)) return r.Double();
         if (t == typeof(EntityId)) return new EntityId(r.Int64());
         if (t == typeof(MapPos)) return new MapPos(r.Int32(), r.Int32());
+        if (t == typeof(FinePos)) return new FinePos(r.Int32(), r.Int32());
         if (!r.Bool()) return null;
         if (t == typeof(string)) return r.String();
         if (t == typeof(RegistryEntry))
@@ -280,6 +282,7 @@ public static class SavedFields
             (string x, string y) => string.CompareOrdinal(x, y),
             (EntityId x, EntityId y) => x.Value.CompareTo(y.Value),
             (MapPos x, MapPos y) => x.Y != y.Y ? x.Y.CompareTo(y.Y) : x.X.CompareTo(y.X),
+            (FinePos x, FinePos y) => x.Y != y.Y ? x.Y.CompareTo(y.Y) : x.X.CompareTo(y.X),
             (RegistryEntry x, RegistryEntry y) => string.CompareOrdinal(x.Kind.Name + "\0" + x.Key, y.Kind.Name + "\0" + y.Key),
             (IComparable x, _) => x.CompareTo(b),
             _ => throw new InvalidOperationException($"[Saved] cannot order the keys {a?.GetType().Name}"),

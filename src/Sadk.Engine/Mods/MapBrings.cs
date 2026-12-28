@@ -18,6 +18,26 @@ public sealed record MapMod(ModSource Source, VersionRange Accepts)
     /// Where it lies in the package: <c>mods/&lt;name&gt;.zip</c>, or <c>mods/&lt;name&gt;</c> for a folder.
     /// </summary>
     public string Place { get; init; } = "";
+
+    /// <summary>
+    /// The content an installed mod must have to be used instead of the copy (<see cref="ModSource.ContentHash"/>): the
+    /// <c>contentHash</c> of the mod's row in <c>RequiredMods</c>, where <c>carried</c> stands for the copy's own; empty: any in the
+    /// range.
+    /// </summary>
+    public string ContentHash { get; init; } = "";
+
+    /// <summary>
+    /// Whether an installed mod is used instead of the copy: its version is in the range, and its content is the one the map asks for.
+    /// </summary>
+    public bool Takes(ModSource installed) =>
+        Accepts.Contains(installed.Manifest.Version)
+        && (ContentHash.Length == 0
+            || string.Equals(ContentHash == Carried ? Source.ContentHash : ContentHash, installed.ContentHash, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// <c>contentHash="carried"</c>: the content of the copy in the package.
+    /// </summary>
+    public const string Carried = "carried";
 }
 
 /// <summary>
@@ -174,7 +194,7 @@ public sealed class MapBrings
                 var source = new ModSource { Manifest = manifest, Origin = ModOrigin.Map, Location = $"{path}/{folder}", Files = files };
                 var accepts = ranges.Remove(manifest.Id, out var named) ? named.Range : VersionRange.Parse("=" + manifest.Version);
                 if (mods.Any(m => m.Source.Id == manifest.Id)) problems.Add((manifest.Id, $"{path} carries the mod {manifest.Id} twice"));
-                else mods.Add(new MapMod(source, accepts) { Place = folder });
+                else mods.Add(new MapMod(source, accepts) { Place = folder, ContentHash = named?.ContentHash ?? "" });
             }
             catch (Exception x) when (x is InvalidDataException or IOException or FormatException)
             {
@@ -438,7 +458,7 @@ public sealed class MapModSet
         foreach (var m in map.Mods)
         {
             if (hosts.Contains(m.Source.Id)) continue;
-            if (catalog.Find(m.Source.Id) is { Origin: not ModOrigin.Received } own && m.Accepts.Contains(own.Manifest.Version))
+            if (catalog.Find(m.Source.Id) is { Origin: not ModOrigin.Received } own && m.Takes(own))
             {
                 if (own.Origin != ModOrigin.BuiltIn) Enable(own, copy: false);
                 continue;

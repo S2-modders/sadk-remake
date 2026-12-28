@@ -189,8 +189,9 @@ public sealed class NpcClass : ISettlerClass
 /// dead), after the base update; it gets the state number. A new settler is in <see cref="SettlerStates.Ready"/> (1) once it
 /// has left its building; your own states are <see cref="ModState"/>s, numbered by their names.</item>
 /// <item>Its steps: <see cref="WalkTo"/> (a walk over the map to a cell, <see cref="IsWalking"/> while it lasts),
-/// <see cref="Act"/> (the action timer, <see cref="IsActing"/> while it runs), <see cref="GoHome"/> (to the nearest depot,
-/// where it enters and is gone), <see cref="Settler.Kill"/>.</item>
+/// <see cref="Act"/> (the action timer, <see cref="IsActing"/> while it runs, <see cref="EndAct"/> before its time),
+/// <see cref="PlaceAt(MapPos)"/> (onto another cell at once), <see cref="GoHome"/> (to the nearest depot, where it enters and is gone),
+/// <see cref="Settler.Kill"/>. A class that walks where it likes and turns at once derives from <see cref="SteeredSettler"/>.</item>
 /// <item>Its state: <see cref="SavedAttribute"/> members are saved with the settler, loaded and in the lockstep checksum
 /// and the state hash (<see cref="SavedFields"/>); <see cref="Settler.SaveOwn"/>, <see cref="Settler.LoadOwn"/> and
 /// <see cref="Settler.WriteOwnChecksum"/> add bytes of your own (a movie's steps).</item>
@@ -221,6 +222,7 @@ public abstract class NamedSettler : Settler
     protected NamedSettler(SettlerInit init) : base(init.System, init.Id, init.Player, init.Profession, init.Cell)
     {
         walk = new MoveToPosition(this);
+        Timer.Cut = _ => System.Emit(new ActionTimerCut(Id));
     }
 
     /// <summary>
@@ -241,8 +243,14 @@ public abstract class NamedSettler : Settler
     protected sealed override void UpdateClass()
     {
         if (!SettlerStates.IsActive(State)) return;
+        BeforeState();
         UpdateState(State);
     }
+
+    /// <summary>
+    /// The base's own step of the tick between the movement's and <see cref="UpdateState"/>.
+    /// </summary>
+    private protected virtual void BeforeState() { }
 
     /// <summary>
     /// The settler's state machine, every tick it is active, with its state number.
@@ -275,6 +283,44 @@ public abstract class NamedSettler : Settler
     /// The action timer runs.
     /// </summary>
     protected bool IsActing => !Timer.RanOut;
+
+    /// <summary>
+    /// Ends the action under way before its time (<c>Animation::Reset</c> S 0065f030), announced (<see cref="ActionTimerCut"/>), so the
+    /// figure leaves the clip with this tick; nothing when none runs. The state stays: the class sets the next one. A walk ends a running
+    /// action by itself, as every walk start of the original does.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    protected void EndAct() => Timer.Reset();
+
+    /// <summary>
+    /// Puts the settler down on <paramref name="cell"/> at once (a leap, a return, a door through the map; a remake addition over
+    /// <c>Movement::SetCellPosition</c> S 00773210): the walk under way ends, and the class finds itself standing there
+    /// (<see cref="IsWalking"/> false) at its next update, in the state it had. Announced (<see cref="SettlerPlaced"/>). False, and
+    /// nothing done, off the map and for a settler that is not active (<see cref="SettlerStates.IsActive"/>: leaving a building, going
+    /// home, dying). Whether one can stand there is the caller's question (<see cref="MapSystem.IsWalkable(MapPos)"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool PlaceAt(MapPos cell) => PlaceAt(HexGrid.SampleVertex(cell), cell);
+
+    /// <summary>
+    /// The same on a place of the fine grid, in the cell it is nearest to.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool PlaceAt(FinePos place)
+    {
+        var map = System.World.System<MapSystem>();
+        return map.InVertexGrid(place) && PlaceAt(place, HexGrid.NearestCell(place, map.Width, map.Height));
+    }
+
+    bool PlaceAt(FinePos place, MapPos cell)
+    {
+        if (!SettlerStates.IsActive(State) || !System.World.System<MapSystem>().InMap(cell)) return false;
+        if (Movement.IsBusy) Movement.Abort();
+        Movement.SetCellPosition(MapGrid.Of(cell));
+        Movement.FinePos = MapGrid.Of(place);
+        System.Emit(new SettlerPlaced(Id, cell, place));
+        return true;
+    }
 
     /// <summary>
     /// The job is over: the links released, home to the owner's nearest depot (<c>Settler::StopAndSetState3</c> S 00656740).

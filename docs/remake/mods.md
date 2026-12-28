@@ -865,7 +865,9 @@ Simulation mods turn a match into a modded match (§9.1).
 - A save records the match set (identities and order), the registry checksum, the `startup` and `match` settings and
   the engine version, and the content hash of every mod that is not built in [implemented: `MatchIdentity`].
 - Loading needs the same simulation set; otherwise the game offers to restart into it (§9.3). A newer version of a
-  mod loads a save if the save's version is at least the new version's `SaveCompatible`.
+  mod loads the saves of an older one, and says so. With `<SaveCompatible from="…"/>` in its manifest it loads a save only from that
+  version on [implemented: `OutdatedSaveException`]: an older one is refused with a box that names the mod and both versions, and the
+  player is back where he came from, instead of in a match with half of the mod's state.
 - **The save of a match on a map with mods of its own** [implemented] loads the map's set first ([map-editor.md](map-editor.md) §6.1): the
   save names its map (`SaveGame.ReadStart`), and the package is asked as when the map is entered. The save has its own ground and
   state; the scripts, texts and mods are those of the package as it is now. When something is not what the save was made with, a box

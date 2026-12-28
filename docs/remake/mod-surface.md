@@ -7,7 +7,7 @@ a thing, **react** to it and **act** on it. The state described is sadk-remake m
 area; paths are in sadk-remake, addresses `S <address>` in `/sadk_noav.exe`.
 
 Contents: §1 why, §2 which surface for which choice, §3 the engine's mechanisms, §4 the areas (military, navy with
-navalcombatfix, economy, AI and match), §5 the mod ideas that need Harmony today, §6 the order of work, §7 the decisions.
+navalcombatfix, economy, AI and match, a game of its own on a map), §5 the mod ideas that need Harmony today, §6 the order of work, §7 the decisions.
 
 The mod API as a whole (one mechanism per need, the rules for using them, the 0.4.0 migration plan api-1 to api-43 with
 its state) is [mod-api.md](mod-api.md); this document keeps the openings area by area, which the migration's phase F
@@ -398,6 +398,43 @@ then plans with that kind's costs. Costs stay integers, so the lockstep is not a
 mod registers its own. The decisions for the maintainer: whether a strategy list belongs to the profile or to the match;
 whether `ai.streetCost` takes the kind from `ai.streetKind` or chooses it itself; and whether the optimizer
 (`StreetRouteOptimizer` S 005a4b60) asks the same piece.
+
+### 4.5 A game of its own on a map [0.5]
+
+A mod that puts another game on a map (League of Settlers, `src/Mods/League`: a lane, waves, heroes a player steers, a shop) was
+written as a test of the surface: where it ended, the mod reached for an unmarked member and wrote a row into its `MISSING_API.md`.
+It stands on the surface alone now (`ModReferenceTests`; its README names the seam for each need). The openings that answer those rows, each general, each with the base game's behaviour unchanged (the regression capture is
+identical):
+
+| id | opening | proof |
+|---|---|---|
+| L1 | **A step's speed asked with the walker** [implemented]: `StepSpeedQuery.Walker` (`ISettlerView`, init-only) beside the kind, tribe and street of `movement.stepSpeed`, so a pace belongs to one settler. A base match without a layer builds no query, as before | `SteeredSettlerTests` |
+| L2 | **Whether one can stand there** [implemented]: `MapSystem.IsWalkable(MapPos)` (the free walkers' test, S 00676840) and `IsWalkable(FinePos)`, questions without a draw | the same |
+| L3 | **A steered walker** [implemented]: `SteeredSettler` over the original's fine mover (`Fine::UpdateStep` S 007740f0): `SteerTo`, `Halt`, `Stop`, `StepEnd`, `SteersTo`, `Leg`, `OnTurned`; the ways as operations of the settlers' system (`FindWay` S 00775170, `IsStraightWay`, `NextCorner`). The movement's kernels (`Movement`, `FineMover`, `Interpolator`) stay off the surface: they are the original's fields, which a class like this one drives | the same: a turn within a tick, a save in the middle of the way |
+| L4 | **Put down elsewhere, an action ended early** [implemented]: `NamedSettler.PlaceAt` with `SettlerPlaced`, `EndAct` with `ActionTimerCut` (`Animation::Reset` S 0065f030, announced for a mod's classes; [TODO] S 0065f030 for the base game's), both followed by the settlers' feed | the same |
+| L5 | **A shot from any settler** [implemented]: `ProjectileList.ShootAt` and `Settler.ShootAt` at a settler, a cell or a building, the source as a shooting soldier is (kind 0) | the same |
+| L6 | **A settler removed inside the settlers' tick** [implemented]: `SettlerLists.Remove` keeps the loop's place (S 00654a10 counts its list once), so `settler.Remove()` is safe in any settler's update | the same |
+| L7 | **A seed that differs from match to match** [implemented]: `MatchSetup.StreamSeed(name)`, a hash of the lobby's or the match's seed and a stream's name | the same |
+| L8 | **A place of the fine grid as saved state** [implemented]: `[Saved]` takes a `FinePos` | the same |
+| L9 | **A carried mod by its content** [implemented]: `contentHash` on the `RequiredMods` row of a mod the map carries (`MapMod.Takes`), `carried` for the copy's own (map-editor.md §6.1) | `MapModTests` |
+| L10 | **Settlers with a model of their own, by data** [implemented]: `visuals/settlers.xml` (`SettlerLooks`): a figure of `game/npc` or an animal for a settler good (the family `CharacterFamily.Figure`, `CoreGameFigureClass`), whether it fights, whether a look dresses it wholly; `paletteBlocks` in a figure's document | `SettlerLookTests`; seen in the stage mod's run: a figure on the settlers' bones, one on its own, an animal, a soldier's whole look, the miner's other palette |
+| L11 | **A drawn figure under a mod's hand** [implemented]: `ICharacterStage` (`Place`, `PlayClip`, `Flash`), `ICharacterPlaces.TryHead`, `TryPlace` (the frame's place of a figure outside the picture too) and `ScaleOf`, `IBuildingPlaces.FirePoints`, `ModelNodes`, `GroundRing`; `TickRecord.With` for a consumer that wraps the feed | the stage mod's run (the flash on and out, a clip restarted, the head, a crown on it, the ring); League's match (`Place` and `Flash` for every unit, a pickaxe held and swung as a claymore); `SettlerLookTests` alone for `With` |
+| L12 | **The match's screen for one match** [implemented]: `IMatchHud` (widgets hidden, a mod's layout put in, controls over the world), `IMatchControls` (nothing offered for building, the mouse and the keys before the base game's), `IWorldPointer` (what is drawn at a point); `MatchContext.Registry`, `.Colours`, `.Setup` and `PlayerRoster.NameOf` marked | the stage mod's run (widgets hidden and back, the panel, the click, the key, a building place refused and given back, a settler and a house under the pointer) |
+| L13 | **A camera that follows** [implemented]: `IMatchCamera.Follow`, over the original camera's own state: its focus set before the camera's step, the picture and the camera's state moved by what the figure moved once the figures are placed; a figure set down elsewhere at once is glided after | the stage mod's run (0.00 pixels over 50 frames of walking); `SettlerFollowTests` alone for letting go of a walking settler |
+| L14 | **A sight that goes away again** [implemented]: a block of the fog none of whose cells the exploration source shows any more is hidden again (`FogOfWarGrid.BlockChanges`), with the trees, stones and goods on it. The base game's exploration only grows (S 006b6ea0 has no way back), so its picture is the same | `FogOfWarTests`: a ward's sight there and gone, the grid as one made anew |
+| L15 | **A sound of the screen's own that is heard where it happens** [implemented]: `minDistance` of a `<Sound>` in `audio/sounds.xml`, with the cut-off `sn_set3DMinDistance` derives (S 00555a40) | `AudioTests` |
+| L16 | **A save that is too old, refused** [implemented]: `<SaveCompatible from>` in a mod's manifest is asked at the load (`OutdatedSaveException`): a message and the way back, instead of a match with half of the mod's state (mods.md §10) | `MapModTests`; League's save of 0.6.0 loaded with 0.7.0 |
+
+`tests/TestMods/StageMod` is the example that builds without Harmony (`StageModTests`: its simulation half in a match, loaded and
+unloaded clean). Its client half checks the parts that need Godot in a running match and prints a line for each (docs/development.md "Game"). [TODO] not
+seen: the client half unloaded in a running game, a ship under the pointer. Not opened, with the reason:
+
+- **A temporary sight.** The exploration grid only grows, as the original's; what shows for a while is the picture's, by a wrap of the map's
+  `IExplorationSource` and the marked `MapChanged` for its layer (the fog hides it again, L14).
+- **A look that is no good.** A look is saved with the settler and drawn on every machine, so it is an entry of the registry; a mod defines one per look.
+- **The movement's kernels** (L3) and the character library's meshes and skeletons (L10): what a mod does with them has an operation or a document.
+- **A map's own content that shows an installation's ground** under other flags: a mod's `terrain_static_data.xml` names the installation's
+  picture and its own pattern the flags; the map editor's `OwnTexture` carries a picture [TODO].
 
 ## 5. Mod ideas that need Harmony today
 

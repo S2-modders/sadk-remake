@@ -13,7 +13,7 @@
          workflow names the release after it ("0.4.1 Patch 1", tag v0.4.1-patch1-<commit>), and the main menu reads it from
          that tag. A patch plays with its version, so it changes no source of the lockstep build, and this number stays out
          of them (docs/development.md "Patches"); a new SadkVersion sets it back to 0 -->
-    <SadkPatch>1</SadkPatch>
+    <SadkPatch>0</SadkPatch>
   </PropertyGroup>
   <ItemGroup>
     <!-- Methods are promoted from quick (tier-0) to optimized code as soon as they are called often, not only after a

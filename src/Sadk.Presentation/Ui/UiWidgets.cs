@@ -1461,6 +1461,7 @@ public partial class UiTabs : Control, IUiWidget
 /// keeps it in pixels.
 /// </para>
 /// </summary>
+[Sadk.Engine.ModApi(Since = "0.5")]
 public partial class UiProgress : Control, IUiWidget
 {
     Control? bar, tip;

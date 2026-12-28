@@ -1,0 +1,7 @@
+LEAGUE_TITLE	League of Settlers
+LEAGUE_DESC	One lane from the ice to the sand, two bases, a tower each. Nobody builds: lead your hero, buy goods and items, and bring down the enemy's headquarters.
+LEAGUE_RULES_GOAL	Nobody builds here. Bring down the enemy's tower, then its headquarters: whoever does it first wins.
+LEAGUE_RULES_WAVES	Soldiers leave both bases every 30 seconds and walk the lane on their own. You lead your hero.
+LEAGUE_RULES_SHOP	Coin comes with time and with every kill. Spend it at the tent beside your headquarters.
+LEAGUE_RULES_RING	The ring of flagstones shows how far a tower shoots: on the stones it still hits.
+LEAGUE_RULES_TIME	After 30 minutes the match is decided: the side whose tower and headquarters are in better shape wins.

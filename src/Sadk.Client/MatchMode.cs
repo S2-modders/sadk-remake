@@ -131,12 +131,14 @@ public sealed class MatchMode : Mode<MatchParams>, IMapMode
         }
         made.ResyncRequested += (net, load) => Again(net, load, false);
         made.MatchLoadRequested += (net, load) => Again(net, load, true);
-        made.Refused += reason =>
+        void Leave(string title, string text)
         {
             if (p.Quit) { Intents.Emit("engine.quit", ("code", 1)); return; }
             Intents.Emit(Intent.Parse(p.Back ?? "core.mainmenu.main"));
-            Intents.Emit(EngineIds.Message, ("title", "!engine.map.title"), ("text", Sadk.Engine.Text.Locale.Format("!engine.map.refused", reason)));
-        };
+            Intents.Emit(EngineIds.Message, ("title", title), ("text", text));
+        }
+        made.Refused += reason => Leave("!engine.map.title", Sadk.Engine.Text.Locale.Format("!engine.map.refused", reason));
+        made.SaveRefused += text => Leave("!core.game.load.title", text);
         // loading=true: the loading panel over the screen while the load runs, a frame at a time (FreeGame.MatchLoadingView);
         // a failure there goes the way of a mode that fails to enter (the intent bus's engine.shell)
         if (p.Loading)
@@ -248,6 +250,11 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
 
     /// <inheritdoc cref="DroppedModsKey"/>
     public const string ChangedModsKey = "!core.game.load.modschanged", ChangedMapKey = "!core.game.load.mapchanged", MissingMapKey = "!core.game.load.mapmissing";
+
+    /// <summary>
+    /// The box over the place the player came from when a mod does not read the save any more (<see cref="OutdatedSaveException"/>).
+    /// </summary>
+    public const string OutdatedKey = "!core.game.load.outdated";
 
     /// <summary>
     /// The message of a match whose map has content of mods that are not loaded, since their code was declined
@@ -379,7 +386,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
         worldBuild = building;
         yield return LoadStep.Await(building);
         worldTaken = true;
-        if (TakeWorld(building, mapPath) is not { } built) yield break;
+        if (TakeWorld(building, mapPath, ctx.Settings) is not { } built) yield break;
         var (world, loaded) = built;
         // the view owns the built world until its host does: a load that ends before the host is made drops it here (World.Drop),
         // and the host's own drop (SimHost.Dispose) makes this one do nothing
@@ -815,7 +822,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     /// <summary>
     /// The built world, or null when it does not read (reported); any other failure of the build is thrown.
     /// </summary>
-    (World World, LoadedMap Map)? TakeWorld(Task<(World World, LoadedMap Map)> build, string? mapPath)
+    (World World, LoadedMap Map)? TakeWorld(Task<(World World, LoadedMap Map)> build, string? mapPath, ModSettings mods)
     {
         try { return build.GetAwaiter().GetResult(); }
         catch (MissingTribeException e)
@@ -823,6 +830,12 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             // back to where the match was started from, with the reason in a message of its own
             Fail(mapPath, e);
             Refused?.Invoke(e.Text(mapContent));
+            return null;
+        }
+        catch (OutdatedSaveException e)
+        {
+            Fail(mapPath, e);
+            SaveRefused?.Invoke(Sadk.Engine.Text.Locale.Format(OutdatedKey, string.Join(", ", e.Mods.Select(m => $"{mods.TitleOf(m.Id)} {m.Saved} → {m.Now}"))));
             return null;
         }
         catch (Exception e) when (IsReadFailure(e))
@@ -866,6 +879,11 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     /// The match cannot start (<see cref="MissingTribeException"/>): the reason for the player.
     /// </summary>
     public event Action<string>? Refused;
+
+    /// <summary>
+    /// The save is of a mod's version its present one does not read (<see cref="OutdatedSaveException"/>): the text for the player.
+    /// </summary>
+    public event Action<string>? SaveRefused;
 
     /// <summary>
     /// The host's world came for this player (a resync, docs/remake/multiplayer.md §5): the match is to be built again from it, the
@@ -1057,6 +1075,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     /// The camera to a cell (a message row's left click, a good button: <c>FocusOnCell</c> S 00785fe0); nothing while another
     /// owner has the camera (<see cref="TakeCamera"/>).
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public void FocusCell(MapPos cell)
     {
         if (map is null || CameraOwner is not null || !map.Geometry.Map.InMap(cell.X, cell.Y)) return;
@@ -1197,6 +1216,23 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     {
         if (CameraOwner is null) original?.ToStandardMode();
     }
+
+    /// <inheritdoc/>
+    void IMatchCamera.FocusOn(MapPos cell) => FocusCell(cell);
+
+    /// <inheritdoc/>
+    bool IMatchCamera.Follow(EntityId settler)
+    {
+        if (CameraOwner is not null || original is not { } camera || !settler.IsValid) return false;
+        camera.Follow(settler);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    EntityId IMatchCamera.Following => CameraOwner is null && original is { } camera ? camera.Following : EntityId.None;
+
+    /// <inheritdoc/>
+    void IMatchCamera.StopFollowing() => original?.Follow(EntityId.None);
 
     /// <summary>
     /// The players' colours in the world by colour index (<see cref="global::Core.Game.Rendering.PlayerPalette"/>: <c>g_PlayerColors</c>

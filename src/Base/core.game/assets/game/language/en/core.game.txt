@@ -84,6 +84,7 @@
 !core.game.load.modsmissing	It was saved with mods that are off now, and goes on without them:\n{0}
 !core.game.load.modsadded	These mods are new to it and take part from now on:\n{0}
 !core.game.load.modschanged	It was saved with other versions of these mods, and goes on with the present ones:\n{0}
+!core.game.load.outdated	It was saved with an older version of these mods, whose saves the present one does not read any more:\n{0}
 !core.game.load.mapchanged	Its map was changed after it was saved; the scripts, texts and mods are the new ones:\n{0}
 !core.game.load.mapmissing	The map it was started on is gone; it goes on without its scripts, texts and mods:\n{0}
 !core.game.load.leftout	Not on this map, since their mods are not loaded:

@@ -30,6 +30,13 @@ public static class CharacterFamily
     /// Ships: <c>settings/ships.xml &lt;Ship&gt;</c> by tribe (<c>Bavarian</c>).
     /// </summary>
     public const string Ship = "ship";
+
+    /// <summary>
+    /// Settlers a mod gives a model of their own (<c>visuals/settlers.xml</c>, <see cref="SettlerLooks"/>): a named figure of
+    /// <c>game/npc</c> or an animal; its type is the settler good's key with the good in its hand (<see cref="CoreGameFigureClass.TypeOf"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public const string Figure = "figure";
 }
 
 /// <summary>

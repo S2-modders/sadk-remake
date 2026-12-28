@@ -172,6 +172,30 @@ public sealed class MapModTests : IDisposable
         Assert.Equal(new[] { "well 2.1.0 Map" }, OrderOf(SetFor(Files(), true, "well")));
     }
 
+    /// <summary>
+    /// The row of a mod the map carries may ask for a content too (docs/remake/map-editor.md §6.1): an installed mod of the same version
+    /// but another build then gives way to the copy the map was made with.
+    /// </summary>
+    [Fact]
+    public void AnInstalledModOfAnotherBuildGivesWayToTheCopyWhenTheMapAsksForItsContent()
+    {
+        void Carry(string hash) => Map($"<Mod id=\"well\" version=\"^2.0\" contentHash=\"{hash}\"/>",
+            ("mods/well/mod.xml", Manifest("well", "2.1.0", Source)), ("mods/well/src/Entry.cs", Entry("Well")));
+        Carry("carried");
+        var dir = kit.Mod("well", "2.1.0", Source);
+        File.WriteAllText(Path.Combine(dir, "mod.xml"), Manifest("well", "2.1.0", Source));
+        Directory.CreateDirectory(Path.Combine(dir, "src"));
+        File.WriteAllText(Path.Combine(dir, "src", "Entry.cs"), Entry("Well"));
+        Assert.Equal(new[] { "well 2.1.0 Player" }, OrderOf(SetFor(Files())));          // the same files: the player's own
+        File.WriteAllText(Path.Combine(dir, "src", "Entry.cs"), Entry("Well") + "// another build\n");
+        Assert.Equal(new[] { "well 2.1.0 Map" }, OrderOf(SetFor(Files())));
+        Assert.Equal(new[] { "well 2.1.0 Map" }, OrderOf(SetFor(Files(), true, "well")));   // switched on already: replaced for the map
+        Carry("");
+        Assert.Equal(new[] { "well 2.1.0 Player" }, OrderOf(SetFor(Files())));          // a map that asks for none takes any in the range
+        Carry("ab");
+        Assert.Equal(new[] { "well 2.1.0 Map" }, OrderOf(SetFor(Files())));
+    }
+
     [Fact]
     public void ARequiredModIsSwitchedOnWithWhatItRequiresAndAMissingOneRefusesTheMap()
     {
@@ -304,6 +328,22 @@ public sealed class MapModTests : IDisposable
         Assert.Equal("hill 1.0.0", Assert.Single(saved.ChangedMods(Of("1.0.0", new string('c', 64), "0.3.0"))));
         // one that is missing is another matter (World.MissingMods)
         Assert.Empty(saved.ChangedMods(new MatchIdentity { Mods = [("core.game", "0.3.0"), ("plain", "1.0.0")] }));
+    }
+
+    /// <summary>
+    /// A mod says from which version on it reads its saves (<c>&lt;SaveCompatible from&gt;</c>): an older one is refused, any other is not.
+    /// </summary>
+    [Fact]
+    public void AnOlderSaveThanAModReadsIsRefused()
+    {
+        var manifest = ModManifest.Parse("""<Mod id="hill" version="0.8.0"><SaveCompatible from="0.7.0"/></Mod>""", "test");
+        Assert.Equal(new SemVer(0, 7, 0), manifest.SaveCompatibleFrom);
+        var from = new Dictionary<string, SemVer> { ["hill"] = manifest.SaveCompatibleFrom!.Value };
+        IReadOnlyList<(string, string)> now = [("core.game", "0.4.0"), ("hill", "0.8.0"), ("plain", "2.0.0")];
+        Assert.Equal(("hill", "0.6.9", "0.8.0"), Assert.Single(OutdatedSaveException.Of([("core.game", "0.3.0"), ("hill", "0.6.9"), ("plain", "1.0.0")], now, from)));
+        Assert.Empty(OutdatedSaveException.Of([("hill", "0.7.0"), ("plain", "1.0.0")], now, from));
+        // one that is off now is another matter (World.MissingMods)
+        Assert.Empty(OutdatedSaveException.Of([("hill", "0.6.0")], [("core.game", "0.4.0")], from));
     }
 
     [Fact]

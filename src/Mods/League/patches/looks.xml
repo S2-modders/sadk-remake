@@ -1,0 +1,37 @@
+<Patches>
+  <!-- how the lane's units are drawn: a soldier wears a soldier's look whole (his weapon, clips and face to the enemy), a hero the figure
+       of his champ (defs/figures.xml), a head taller than the soldiers -->
+  <Patch file="visuals/settlers.xml">
+    <Add xpath="/SettlerLooks">
+      <Settler good="league.minion" fights="true" wholeLook="true"/>
+      <Settler good="league.hero" fights="true" wholeLook="true"/>
+      <Settler good="league.ward" animal="LeagueMarmot"/>
+      <Settler good="league.bandit" npc="Pirat" scale="1.1"/>
+      <Settler good="league.figure.garibald" npc="Garibald" scale="1.35"/>
+      <Settler good="league.figure.olympus" npc="olympus" scale="1.35"/>
+      <Settler good="league.figure.moppet" npc="moped" scale="1.35"/>
+      <Settler good="league.figure.mchammer" npc="McHammer" scale="1.35"/>
+      <Settler good="league.figure.severin" npc="severin" scale="1.35"/>
+      <Settler good="league.figure.sakhmet" npc="sachmet" scale="1.35"/>
+      <Settler good="league.figure.hatschepsut" npc="Hatschipsut" scale="1.35"/>
+      <Settler good="league.figure.miner" npc="Miner" scale="1.35" strike="Claymore"/>
+      <Settler good="league.figure.kostas" npc="Kostas" scale="1.35"/>
+      <Settler good="league.figure.theofanos" npc="Theofanos" scale="1.35" strike="Claymore"/>
+      <Settler good="league.figure.mcdoyle" npc="McDoyle" scale="1.35"/>
+    </Add>
+  </Patch>
+  <!-- his file gives the Miner a blue skin: other blocks of his own palette for it -->
+  <Patch file="game/npc/Miner.xml">
+    <SetAttribute xpath="/npc" name="paletteBlocks" value="0=8 7=8"/>
+  </Patch>
+  <!-- the ward: the marmot of the lobby's pets (lobby/config/pets.xml), whose model the game has among its animals; it only stands -->
+  <Patch file="game/settings/animals.xml">
+    <Add xpath="/Animals">
+      <LeagueMarmot model="[data]\animals\marmot_model.KEX" mesh="[data]\animals\marmot.KEX" scale="0.013">
+        <Animations>
+          <Animation name="Stand1" filename="[data]\animals\marmot_idle1.KEX"/>
+        </Animations>
+      </LeagueMarmot>
+    </Add>
+  </Patch>
+</Patches>

@@ -182,7 +182,7 @@ public readonly record struct CharacterCounters(double InterpolationMs, double N
 /// Every character has a Godot visibility notifier (a node-free one of the rendering server, its box moved once per tick):
 /// out of view of every camera its slot leaves its batch and its per-frame work stops (§4.7).
 /// </summary>
-public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlaces
+public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, ICharacterPlaces, ICharacterStage
 {
     /// <summary>
     /// The global with the player colour table (a texture one texel high, one per colour index of the palette, renderer.md
@@ -362,7 +362,11 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
     public int BatchCount => batches.Count;
     public IEnumerable<CharacterRecord> Records => records.Values;
 
-    public void ProvideServices(RenderServices services) => services.Provide<ICharacterPlaces>(this);
+    public void ProvideServices(RenderServices services)
+    {
+        services.Provide<ICharacterPlaces>(this);
+        services.Provide<ICharacterStage>(this);
+    }
 
     public void Show(MapRenderer r, MapData m)
     {
@@ -761,6 +765,42 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
         return true;
     }
 
+    // ── what a mod does with a drawn figure (ICharacterStage) ───────────────────────────────────────────────────────
+
+    /// <inheritdoc/>
+    public bool Place(long id, int tick, CharacterPose pose, CharacterPose? from = null) => Sample(id, tick, pose, false, false, from);
+
+    /// <inheritdoc/>
+    public bool PlayClip(long id, string clip, double startTick, bool once = true, float speed = 1) =>
+        records.TryGetValue(id, out var r) && r.Visual?.ClipOf(clip) >= 0 && Play(id, new ClipRequest(clip, startTick, once, speed));
+
+    // the figures that light up: the colour and the presentation time it is gone at
+    readonly List<(CharacterRecord Record, Color Colour, double Start, double End)> flashes = new();
+
+    /// <inheritdoc/>
+    public bool Flash(long id, Color colour, float seconds)
+    {
+        if (!records.TryGetValue(id, out var r) || r.Visual is not { Look.Glows: true }) return false;
+        flashes.RemoveAll(f => f.Record == r);
+        double now = presentation.Game;
+        flashes.Add((r, colour, now, now + Math.Max(0.01, seconds)));
+        SetInstanceValue(id, CharacterInstance.Glow(colour, 1f));
+        return true;
+    }
+
+    // the flashes fade out linearly; the shader's value changes only by whole steps, so a fading figure uploads a few times
+    void FadeFlashes()
+    {
+        double now = presentation.Game;
+        for (int i = flashes.Count - 1; i >= 0; i--)
+        {
+            var (r, colour, start, end) = flashes[i];
+            float left = r.Live && now < end ? (float)((end - now) / (end - start)) : 0f;
+            if (r.Live) SetInstanceValue(r.Id, CharacterInstance.Glow(colour, left));
+            if (left <= 0f) flashes.RemoveAt(i);
+        }
+    }
+
     public CharacterRecord? Get(long id) => records.GetValueOrDefault(id);
 
     public int? LinkBone(long id) => Get(id)?.Visual?.Link is { } link ? BoneIndex(id, link) : null;
@@ -867,6 +907,30 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
     public Aabb? WorldBounds(long id) =>
         records.TryGetValue(id, out var r) && r.Visual is { } v ? PosedBox(r, v, r.Drawn ? r.Transform : TransformOf(r, r.Current)) : null;
 
+    /// <inheritdoc/>
+    public float ScaleOf(long id) => records.GetValueOrDefault(id)?.Visual?.Look.Scale ?? 1f;
+
+    /// <inheritdoc/>
+    [Sadk.Engine.HotPath]
+    public bool TryPlace(long id, out Vector3 place)
+    {
+        place = Vector3.Zero;
+        if (!records.TryGetValue(id, out var r)) return false;
+        if (r.Drawn) place = r.Transform.Origin;
+        else place = (Clock?.Invoke() is { } now && r.SampleTick >= now.Tick ? CharacterPose.Lerp(r.Previous, r.Current, now.Alpha) : r.Current).Drawn;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    [Sadk.Engine.HotPath]
+    public bool TryHead(long id, out Vector3 head)
+    {
+        head = Vector3.Zero;
+        if (!records.TryGetValue(id, out var r) || !r.Drawn || r.Visual is not { } v) return false;
+        head = r.Transform.Origin + new Vector3(0, v.Look.Height, 0);
+        return true;
+    }
+
     // the world box around the bone positions of the pose a character shows now (KModel::ComputeBoneMatrix S 0072bf20,
     // KModel::GetBounds S 0072c1a0, CharacterAnimation::UpdateWorldBounds S 006c6340), on a transform
     Aabb PosedBox(CharacterRecord r, CharacterVisual v, Transform3D transform)
@@ -952,6 +1016,7 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
         upload += Stopwatch.GetTimestamp() - uploadStart;
         UpdateSpeedEffect();
         UpdateBuffs();
+        if (flashes.Count > 0) FadeFlashes();
         Framed?.Invoke();
         clipEvents.Tick(this, presentation.Game, library.GlobalSpeed);
         sounds.Tick(Sounds, drawn, eye, (float)presentation.GameDelta, library.GlobalSpeed);

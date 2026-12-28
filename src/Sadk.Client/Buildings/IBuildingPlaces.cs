@@ -79,4 +79,12 @@ public interface IBuildingPlaces
         world = Transform3D.Identity;
         return false;
     }
+
+    /// <summary>
+    /// Where a building burns when it is damaged, in the world: the points its model has for it (<c>FIRE_03</c>, <c>FIRE_06</c>, …), else the
+    /// five the original spreads over it (<c>Building::InitFirePoints</c> S 006ac510); empty for no such building. A mod whose buildings
+    /// have a life of their own lights its fires there (<c>IParticles.Start</c>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    IReadOnlyList<Vector3> FirePoints(long id) => [];
 }

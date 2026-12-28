@@ -8,6 +8,7 @@ settler core.game 100
 ox core.game 200
 animal core.game 300
 ship core.game 400
+figure core.game 500
 [core.game.clipEventKinds]
 Sound core.game 100
 Particle core.game 200

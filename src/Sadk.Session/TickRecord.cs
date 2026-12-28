@@ -26,17 +26,20 @@ public sealed class TickRecord
     /// <summary>
     /// The tick that ran; for <see cref="BetweenTicks"/>, the tick after which the commands ran.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public int Tick { get; }
 
     /// <summary>
     /// The record holds the events of commands executed between <c>Tick</c> and the next tick, not a tick.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public bool BetweenTicks { get; }
 
     /// <summary>
     /// The events in emission order: the commands of the tick first, then the systems in their order. An event's
     /// <c>(tick, seq)</c> is the record's tick and its index here.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public ReadOnlyMemory<SimEvent> Events { get; }
 
     /// <summary>
@@ -51,6 +54,7 @@ public sealed class TickRecord
     /// that receives the record and the next one: the host then reuses the samples' array for a later tick (SimHost.Motion.cs),
     /// so a consumer that keeps samples longer copies them.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public ReadOnlyMemory<MotionSample> Motion { get; internal set; }
 
     /// <summary>
@@ -70,7 +74,17 @@ public sealed class TickRecord
     /// and for a record made outside a host). The presentation does the work it does once per frame, not per tick, with the last
     /// record (sim-boundary.md §4.2): every record's events still reach it, in order.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public bool MoreFollow { get; internal set; }
+
+    /// <summary>
+    /// This record with other events in place of its own (<see cref="Events"/>): what a consumer that wraps another hands on when it
+    /// leaves an event out, adds one or changes one for the one below. Everything else is this record's: the motion samples, the grids, the
+    /// check and its place in the frame.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public TickRecord With(ReadOnlyMemory<SimEvent> events) =>
+        new(Tick, BetweenTicks, events, Checksum, NetTick, Motion) { Grids = Grids, MoreFollow = MoreFollow };
 
     public override string ToString() =>
         $"{(BetweenTicks ? "after tick" : "tick")} {Tick}: {Events.Length} events{(Checksum is { } c ? $", net tick {NetTick} check {c}" : "")}";

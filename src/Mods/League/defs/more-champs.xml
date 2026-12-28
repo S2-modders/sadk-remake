@@ -1,0 +1,37 @@
+<Defs>
+  <!-- the champs of round two and their abilities, beside the first three in heroes.xml. The definitions are read by their files'
+       names, so these come after those: Garibald stays the first champ, whom a player gets that chooses none.
+       The numbers are measured with LeagueBalanceTool (README.md "The balance"). Ten ticks are a second at speed 1 -->
+
+  <LeagueChamp key="league.mchammer" Figure="McHammer" Look="league.figure.mchammer" Life="930" Armour="25" Damage="67" Range="1" Speed="200" AttackTicks="20"
+      Ability="league.ability.battle" Cooldown="260"/>
+  <LeagueChamp key="league.severin" Figure="severin" Look="league.figure.severin" Life="510" Armour="20" Damage="44" Range="1" Speed="215" AttackTicks="18"
+      Ability="league.ability.bandits" Cooldown="400"/>
+  <LeagueChamp key="league.sakhmet" Figure="sachmet" Look="league.figure.sakhmet" Life="340" Armour="8" Damage="26" Range="1" Speed="255" AttackTicks="11"
+      Ability="league.ability.pounce" Cooldown="180"/>
+  <LeagueChamp key="league.hatschepsut" Figure="Hatschipsut" Look="league.figure.hatschepsut" Life="320" Armour="8" Damage="32" Range="3" Speed="215" AttackTicks="14"
+      Ability="league.ability.sunbeam" Cooldown="150"/>
+  <LeagueChamp key="league.miner" Figure="Miner" Look="league.figure.miner" Life="950" Armour="25" Damage="73" Range="1" Speed="205" AttackTicks="16"
+      Ability="league.ability.undermine" Cooldown="450"/>
+  <LeagueChamp key="league.kostas" Projectile="SlingStone" Figure="Kostas" Look="league.figure.kostas" Life="390" Armour="12" Damage="25" Range="4" Speed="220" AttackTicks="15"
+      Ability="league.ability.mend" Cooldown="200"/>
+  <LeagueChamp key="league.theofanos" Figure="Theofanos" Look="league.figure.theofanos" Life="850" Armour="35" Damage="47" Range="1" Speed="215" AttackTicks="15"
+      Ability="league.ability.blessing" Cooldown="300"/>
+  <LeagueChamp key="league.mcdoyle" Figure="McDoyle" Look="league.figure.mcdoyle" Life="830" Armour="15" Damage="56" Range="1" Speed="225" AttackTicks="14"
+      Ability="league.ability.deal" Cooldown="260"/>
+
+  <!-- Range 0: around the hero, or what the ability finds for itself; Radius is then its reach from him -->
+  <LeagueAbility key="league.ability.battle" Piece="league.ability.battle" Radius="6" Ticks="45" Armour="120"/>
+  <LeagueAbility key="league.ability.bandits" Piece="league.ability.bandits" Radius="4" Ticks="150" Count="3" Soldier="league.bandit"
+      Look="league.bandit"/>
+  <LeagueAbility key="league.ability.pounce" Piece="league.ability.pounce" Range="6" Radius="2" Ticks="30" Strike="100"/>
+  <LeagueAbility key="league.ability.sunbeam" Piece="league.ability.sunbeam" Range="6" Radius="1" Ticks="8" Damage="160"/>
+  <LeagueAbility key="league.ability.undermine" Piece="league.ability.undermine" Radius="1" Ticks="15" Damage="350"/>
+  <LeagueAbility key="league.ability.mend" Piece="league.ability.mend" Radius="5" Heal="150"/>
+  <LeagueAbility key="league.ability.blessing" Piece="league.ability.blessing" Radius="5" Ticks="60" Near="14"/>
+  <LeagueAbility key="league.ability.deal" Piece="league.ability.deal" Radius="5" Ticks="80" Strike="40" Armour="15" Bounty="60"/>
+
+  <!-- Severin's bandits: a soldier no wave has, in the look defs/figures.xml has for him -->
+  <LeagueSoldier key="league.bandit" Order="9" PerWave="0" SoldierKind="0" Level="0"
+                 Life="75" Armour="5" Damage="11" Range="1" Speed="190" Sight="8" AttackTicks="11" HitTicks="5"/>
+</Defs>

@@ -16,8 +16,9 @@ namespace Core.Game.Rendering.FogOfWar;
 /// <para>
 /// <b>Blocks</b> (<c>TerrainCell::RevealFromExploreMap</c> S 006b5f80, <c>CTerrainCellMgr::RevealCellsInRect</c>
 /// S 006b6ea0): a block of 4 × 4 cells is revealed once any cell of its rectangle <c>4bx .. 4bx + 4</c> × <c>4by .. 4by +
-/// 4</c> (inclusive, the corner row and column shared with the next blocks, clamped to the map) is explored, and never
-/// hidden again. A map object or a goods pile belongs to the block <c>(x / 4, y / 4)</c> of its cell
+/// 4</c> (inclusive, the corner row and column shared with the next blocks, clamped to the map) is explored. The original never hides
+/// one again, since a player's exploration only grows; here a block none of whose cells is explored any more is hidden again [the
+/// remake's own], for an exploration source of a mod's that shows ground for a while only. A map object or a goods pile belongs to the block <c>(x / 4, y / 4)</c> of its cell
 /// (<c>CTerrainCellMgr::AddObject</c> S 006b7070) and is drawn only while that block is revealed (<c>TerrainCell::SetVisible</c>
 /// S 006b4f80).
 /// </para>
@@ -88,6 +89,12 @@ public sealed class FogOfWarGrid
     public int RevealedBlocks { get; private set; }
 
     /// <summary>
+    /// How often a block was revealed or hidden again since the grid was made: another number after an <see cref="Update"/> says that
+    /// it changed one.
+    /// </summary>
+    public int BlockChanges { get; private set; }
+
+    /// <summary>
     /// Whether a cell is explored (as last read); false outside the map.
     /// </summary>
     public bool IsExplored(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height && cells[y * Width + x] != 0;
@@ -117,7 +124,7 @@ public sealed class FogOfWarGrid
 
     /// <summary>
     /// Reads the cells of a rectangle (an exploration change of the viewing player) and writes their texels; the blocks
-    /// around it that are not revealed yet are tested again, one block beyond the rectangle (S 006b6ea0). Returns the rows
+    /// around it are tested again, one block beyond the rectangle (S 006b6ea0). Returns the rows
     /// of the overlay that changed, empty when none did.
     /// </summary>
     public (int Y0, int Y1) Update(Func<int, int, bool> explored, GridRect rect)
@@ -141,7 +148,7 @@ public sealed class FogOfWarGrid
             changedY0 = Math.Min(changedY0, y);
             changedY1 = y;
         }
-        RevealBlocks(r);
+        TestBlocks(r);
         return changedY1 < 0 ? (0, -1) : (changedY0, changedY1);
     }
 
@@ -159,7 +166,7 @@ public sealed class FogOfWarGrid
         if (shift == 0 && x1 == Width - 1) Overlay[row + 2 * Width] = cells[y * Width + Width - 1];
     }
 
-    void RevealBlocks(GridRect cellsRect)
+    void TestBlocks(GridRect cellsRect)
     {
         int bx0 = Math.Max(0, cellsRect.X0 / BlockCells - 1), bx1 = Math.Min(BlocksX - 1, cellsRect.X1 / BlockCells + 1);
         int by0 = Math.Max(0, cellsRect.Y0 / BlockCells - 1), by1 = Math.Min(BlocksY - 1, cellsRect.Y1 / BlockCells + 1);
@@ -167,10 +174,11 @@ public sealed class FogOfWarGrid
             for (int bx = bx0; bx <= bx1; bx++)
             {
                 ref byte b = ref Blocks[by * BlocksX + bx];
-                if (b != 0) continue;
-                if (!AnyExplored(bx, by)) continue;
-                b = Explored;
-                RevealedBlocks++;
+                byte now = AnyExplored(bx, by) ? Explored : (byte)0;
+                if (b == now) continue;
+                b = now;
+                RevealedBlocks += now != 0 ? 1 : -1;
+                BlockChanges++;
             }
     }
 

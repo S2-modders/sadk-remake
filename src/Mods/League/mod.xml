@@ -1,0 +1,14 @@
+<Mod id="league" version="0.7.1">
+  <Title>League of Settlers</Title>
+  <Description>One lane, two bases, a tower each. Waves of soldiers leave every 30 seconds and walk to the enemy's base; each player leads one hero with a move order, an attack and one ability, buys goods and items at the shop, and wins when the enemy's headquarters falls. Made for the map of the same name, which carries it. It changes the simulation: every player of a match needs it.</Description>
+  <Dependencies>
+    <!-- its units are settler classes of core.game, the base game built into the engine, which always loads first -->
+    <Requires id="core.game" version="^0.4"/>
+  </Dependencies>
+  <!-- the units' saved state is another since then -->
+  <SaveCompatible from="0.7.0"/>
+  <Assemblies>
+    <Simulation>bin/LeagueMod.dll</Simulation>
+    <Client>bin/LeagueMod.Client.dll</Client>
+  </Assemblies>
+</Mod>

@@ -101,7 +101,10 @@ public sealed class NpcFile
             new XAttribute("palette", Convert.ToHexString(p.Palette))))));
 
     /// <summary>
-    /// Reads the converted form (<see cref="ToXml"/>); a part whose palette is not 1024 bytes of hex gets a black one.
+    /// Reads the converted form (<see cref="ToXml"/>); a part whose palette is not 1024 bytes of hex gets a black one. The attribute
+    /// <c>paletteBlocks</c> (a mod's patch of the document; the conversion writes none), on the root for every part or on a part, takes
+    /// blocks of 16 colours from another one of the same palette, <c>"to=from to=from"</c> (<see cref="WithBlocks"/>): other colours
+    /// for a figure without a colour of the original's in the patch.
     /// </summary>
     public static NpcFile FromXml(XElement root) => new()
     {
@@ -109,8 +112,23 @@ public sealed class NpcFile
         Skeleton = (string?)root.Attribute("skeleton") ?? "",
         Idle = (string?)root.Attribute("idle") ?? "",
         Parts = root.Elements("part").Select(p => new NpcPart((string?)p.Attribute("mesh") ?? "", (string?)p.Attribute("colorIndex") ?? "",
-            Hex((string?)p.Attribute("palette")))).ToList(),
+            WithBlocks(Hex((string?)p.Attribute("palette")), (string?)p.Attribute("paletteBlocks") ?? (string?)root.Attribute("paletteBlocks")))).ToList(),
     };
+
+    /// <summary>
+    /// A palette with blocks of 16 colours taken from others of its own, all as they were before: <c>"0=8 7=8"</c> gives the blocks 0
+    /// and 7 the colours of block 8. What does not read as two blocks of 0 to 15 is left out.
+    /// </summary>
+    public static byte[] WithBlocks(byte[] palette, string? blocks)
+    {
+        if (string.IsNullOrWhiteSpace(blocks)) return palette;
+        const int block = 16 * 4;
+        var made = (byte[])palette.Clone();
+        foreach (var pair in blocks.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(b => b.Split('=')))
+            if (pair.Length == 2 && int.TryParse(pair[0], out int to) && int.TryParse(pair[1], out int from) && to is >= 0 and < 16 && from is >= 0 and < 16)
+                palette.AsSpan(from * block, block).CopyTo(made.AsSpan(to * block));
+        return made;
+    }
 
     static byte[] Hex(string? hex)
     {

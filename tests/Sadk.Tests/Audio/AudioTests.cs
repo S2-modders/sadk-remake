@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Godot;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
@@ -16,6 +17,23 @@ namespace Sadk.Tests.Audio;
 /// </summary>
 public sealed class AudioTests
 {
+    /// <summary>
+    /// A sound of the presentation's document is positional by its <c>minDistance</c>, which sets the distance it is heard over as
+    /// <c>sn_set3DMinDistance</c> does (S 00555a40); without one it has the defaults, by which it is never heard in the world.
+    /// </summary>
+    [Fact]
+    public void APresentationSoundHasItsMinimumDistance()
+    {
+        var sounds = SoundLibrary.ReadDocument(XDocument.Parse("""
+            <Sounds>
+              <Sound key="test.horn" is3D="true" minDistance="15.5"><File>a.ogg</File></Sound>
+              <Sound key="test.click" is3D="false"><File>b.ogg</File></Sound>
+            </Sounds>
+            """));
+        Assert.Equal((15.5f, 465f * 465f, true), (sounds[0].MinDistance3D, sounds[0].AudibleDistanceSq, sounds[0].Is3D));
+        Assert.Equal((1f, 1f, false), (sounds[1].MinDistance3D, sounds[1].AudibleDistanceSq, sounds[1].Is3D));
+    }
+
     // ── a mixer that records ──
 
     internal sealed class FakeOutput : ISoundOutput

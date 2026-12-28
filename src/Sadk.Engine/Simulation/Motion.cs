@@ -4,6 +4,7 @@ namespace Sadk.Engine.Simulation;
 /// What a motion sample says besides positions (docs/remake/sim-boundary.md §6.2): the walker's movement mode and the
 /// states the presentation draws differently.
 /// </summary>
+[ModApi(Since = "0.5")]
 [Flags]
 public enum MotionFlags : byte
 {
@@ -38,6 +39,7 @@ public enum MotionFlags : byte
 /// walk), the hex direction of the step (0..5, the original's numbers; kept while standing) and the flags. The
 /// presentation turns these logic values into world positions; the simulation publishes only what it stores.
 /// </summary>
+[ModApi(Since = "0.5")]
 public readonly record struct MotionSample(EntityId Id, FinePos From, FinePos To, float Progress, EntityId Street, byte Heading, MotionFlags Flags)
 {
     /// <summary>

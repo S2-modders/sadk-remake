@@ -69,6 +69,20 @@ public static class CharacterInstance
     public static double Start(float y, float z) => 2.0 * y + z;
 
     /// <summary>
+    /// The instance value of a settler that lights up (<see cref="ICharacterStage.Flash"/>; <c>INSTANCE_CUSTOM.w</c> in
+    /// <c>characters/settler.gdshaderinc</c>, which the settlers' look leaves at 0): the strength in 15 steps and the colour in five
+    /// levels a channel as one whole number, <c>strength + 16 · (r + 5 g + 25 b)</c>, at most 1999, which a half float holds exactly; 0
+    /// lights nothing.
+    /// </summary>
+    public static float Glow(Color colour, float strength)
+    {
+        int s = (int)MathF.Ceiling(Math.Clamp(strength, 0f, 1f) * 15f);
+        if (s == 0) return 0f;
+        static int Level(float v) => (int)MathF.Round(Math.Clamp(v, 0f, 1f) * 4f);
+        return s + 16 * (Level(colour.R) + 5 * Level(colour.G) + 25 * Level(colour.B));
+    }
+
+    /// <summary>
     /// The seconds of a clip's own axis shown at presentation time <paramref name="now"/> (wrapped as <c>sadk_time</c>), as
     /// <c>sadk/skin.gdshaderinc</c> computes it, for whatever the CPU needs of a pose (attachments, events): a looping clip
     /// runs on the global clock, so every character playing it is in phase (the original's shared pose pool,

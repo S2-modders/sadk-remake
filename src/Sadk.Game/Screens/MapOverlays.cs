@@ -69,8 +69,14 @@ public sealed class MapCodeOverlay : Overlay
 /// </summary>
 public sealed class MessageOverlay : Overlay
 {
+    /// <summary>
+    /// The messages the box shows.
+    /// </summary>
+    public List<Intent> Said { get; } = new();
+
     public override object? Open(Intent intent)
     {
+        Said.Add(intent);
         var box = EngineBox.Make(intent.String("title") ?? "", intent.String("text") ?? "");
         var ok = UiFonts.Button("!engine.message.ok");
         ok.Pressed += Close;
@@ -83,7 +89,9 @@ public sealed class MessageOverlay : Overlay
     /// </summary>
     public override void Reopen(Intent intent)
     {
-        if (View is EngineBox box && intent.String("text") is { } text) box.Append(text);
+        if (View is not EngineBox box || intent.String("text") is not { } text) return;
+        Said.Add(intent);
+        box.Append(text);
     }
 }
 

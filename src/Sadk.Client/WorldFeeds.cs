@@ -225,7 +225,7 @@ public sealed class WorldFeeds : IDisposable
         };
         // g_AnimTimeScale also slows the start of a tree's fall (TreeInstance::StartFalling S 006dd050)
         if (characters.Library is { } animLibrary) deposits.AnimSpeed = animLibrary.GlobalSpeed;
-        var feed = new SettlerFeed(characters, map.Geometry) { Doors = doors };
+        var feed = new SettlerFeed(characters, map.Geometry) { Doors = doors, Looks = SettlerLooks.Of(renderer.Context) };
         // what the render logics read of the logic settlers (the work, the site, the ship, the look-at cell, the opponent, the
         // work animation's speed, the carrier's street, the speed effect, the soldier's presence, the route) comes with the tick
         // records (SettlerRenderInputsChanged, the motion samples, SettlerPathChanged); what is wired here is the presentation's

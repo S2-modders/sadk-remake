@@ -1,0 +1,64 @@
+<!-- what is heard and seen at the lane's moments (Client/Fx/). The swings, the shots and the cries of the dying are not here: they come
+     with the settlers' own clips.
+       moment     hit                a blow or shot takes life from a unit
+                  hit.building       ... from a tower or headquarters; crumble: it loses some by itself, late in a match
+                  burns              the effects on a tower or headquarters with little life left, until it falls: the first where its model
+                                     has its fire points, the others over its middle
+                  death, death.hero  a soldier's, a hero's
+                  shot.tower         a tower shoots
+                  cast.<ability>     a hero uses its ability, at the hero
+                  land.<ability>     its time is over: the strike lands, at the cell it was used on
+                  on.<source>        a unit gets something for a time or at once (an ability's or an item's effect, by its key)
+                  level              a hero reaches a level
+                  recall, home       a hero's recall, as long as it lasts; it is home
+                  spawn              a dead hero is back
+                  fall.tower, fall.headquarters
+                  own.level, own.buy, own.item, own.meal, own.coin
+                                     the local player's: a level, a good, an item, food and drink bought, the coin of his hero's kill
+       sound      the sound records played together, by key: the game's (the sound kind) or the mod's (patches/league.xml)
+       interface  true: the interface's, the same wherever the camera is
+       effect     the game's particle effect (game/scripts/effects) at its place
+       seconds    how long one that does not end by itself (maxLoops 0) stays; it goes with its unit
+       every      the ticks after which the moment may sound again; the own hero's do not wait
+     crowd        the most sounds within crowdTicks ticks that are not the own hero's -->
+<Fx crowd="4" crowdTicks="10">
+  <On moment="hit" sound="sound_hit" every="6"/>
+  <On moment="hit.building" sound="sound_catapult_impact" effect="StoneDust" seconds="0.4" every="8"/>
+  <On moment="crumble" sound="sound_treefall" effect="SmallDemolitionDust" every="5"/>
+  <!-- the base game's BuildingFire is hardly seen from where a player looks on the lane -->
+  <On moment="burns" effect="SacrificeFire BlackSmoke"/>
+  <!-- a soldier's death is the fall and the cry of his clip: smoke for each would lie over the whole fight -->
+  <On moment="death.hero" sound="sound_die sound_falldown" effect="BlackSmoke" seconds="0.4"/>
+  <On moment="shot.tower" sound="sound_crossbow_shoot" every="5"/>
+
+  <On moment="cast.league.ability.rally" sound="league.fx.horn"/>
+  <On moment="on.league.ability.rally" effect="SoldierDefense" seconds="2.5"/>
+  <On moment="land.league.ability.thunderbolt" sound="sound_sacrifice_thunder" effect="FireSparkles" seconds="0.8"/>
+  <On moment="cast.league.ability.run" sound="league.fx.dash" effect="SettlerSpeed" seconds="4"/>
+  <On moment="cast.league.ability.battle" sound="sound_barracks league.fx.horn" effect="SoldierDefense" seconds="2.5"/>
+  <On moment="cast.league.ability.bandits" sound="sound_nothingFound" effect="WhiteSmokeShort"/>
+  <On moment="cast.league.ability.pounce" sound="league.fx.dash"/>
+  <On moment="land.league.ability.sunbeam" sound="league.fx.beam"/>
+  <On moment="cast.league.ability.undermine" sound="league.fx.fuse"/>
+  <On moment="land.league.ability.undermine" sound="sound_catapult_impact sound_building_collapsed"/>
+  <On moment="cast.league.ability.mend" sound="league.fx.heal"/>
+  <On moment="on.league.ability.mend" effect="Healed"/>
+  <On moment="cast.league.ability.blessing" sound="league.fx.blessing"/>
+  <On moment="on.league.ability.blessing" effect="SoldierDefense" seconds="2.5"/>
+  <On moment="cast.league.ability.deal" sound="league.fx.deal"/>
+  <On moment="on.league.ability.deal" effect="SoldierDamage" seconds="2.5"/>
+
+  <On moment="level" effect="StarSpark" seconds="1.2"/>
+  <On moment="recall" sound="league.fx.recall"/>
+  <On moment="home" sound="league.fx.home" effect="StarSpark" seconds="1.2"/>
+  <On moment="spawn" effect="Spawning"/>
+  <!-- the crash of its walls is the base game's own -->
+  <On moment="fall.tower" sound="sound_catapult_impact" effect="BoulderHit"/>
+  <On moment="fall.headquarters" sound="sound_catapult_impact sound_sacrifice_thunder" effect="BoulderHit"/>
+
+  <On moment="own.level" sound="league.fx.level" interface="true"/>
+  <On moment="own.buy" sound="league.fx.buy" interface="true"/>
+  <On moment="own.item" sound="league.fx.item" interface="true"/>
+  <On moment="own.meal" sound="league.fx.meal" interface="true"/>
+  <On moment="own.coin" sound="league.fx.coin" interface="true"/>
+</Fx>

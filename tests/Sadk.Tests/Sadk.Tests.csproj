@@ -46,6 +46,8 @@
     <ProjectReference Include="../TestMods/LookMod/LookMod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/AudioBaseMod/AudioBaseMod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/HudMod/HudMod.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../TestMods/StageMod/StageMod.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../TestMods/StageMod/Client/StageMod.Client.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/FeedMod/FeedMod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/RenderMod/RenderMod.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/PanelMod/PanelMod.csproj" ReferenceOutputAssembly="false" />
@@ -105,6 +107,9 @@
     <ProjectReference Include="../TestMods/MatchPieceMod/MatchPieceMod.csproj" />
     <!-- guild, the village's production and orders (Simulation/GuildModTests) -->
     <ProjectReference Include="../../src/Mods/Guild/GuildMod.csproj" />
+    <!-- league, the lane, the heroes, the map and the screen of League of Settlers (Mods/League) -->
+    <ProjectReference Include="../../src/Mods/League/LeagueMod.csproj" />
+    <ProjectReference Include="../../src/Mods/League/Client/LeagueMod.Client.csproj" />
     <!-- firstperson's movement rules (Renderer/FirstPersonTests) -->
     <ProjectReference Include="../../src/Mods/FirstPerson/Client/FirstPersonMod.Client.csproj" />
     <!-- core.game's renderer: the tests use only its parts that are plain C# (meshers, environment arithmetic) -->
@@ -118,7 +123,7 @@
   <!-- (no Properties on the MSBuild call: with the configuration named there a build without -c read all these projects a
        second time, as builds of their own) -->
   <Target Name="CopyTestMods" AfterTargets="Build">
-    <MSBuild Projects="../TestMods/PatchMod/PatchMod.csproj;../TestMods/BlameMod/BlameMod.csproj;../TestMods/LeakyMod/LeakyMod.csproj;../TestMods/GodotSimMod/GodotSimMod.csproj;../TestMods/IntentMod/IntentMod.csproj;../TestMods/TribeMod/TribeMod.csproj;../TestMods/VikingsMod/VikingsMod.csproj;../TestMods/SplitMod.Simulation/SplitMod.Simulation.csproj;../TestMods/SplitMod.Client/SplitMod.Client.csproj;../TestMods/SimMod/SimMod.csproj;../TestMods/SelectionMod/SelectionMod.csproj;../TestMods/AudioMod/AudioMod.csproj;../TestMods/AudioBaseMod/AudioBaseMod.csproj;../TestMods/HudMod/HudMod.csproj;../TestMods/FeedMod/FeedMod.csproj;../TestMods/PanelMod/PanelMod.csproj;../TestMods/PanelMod/Client/PanelMod.Client.csproj;../TestMods/AssetKindsMod/AssetKindsMod.csproj;../TestMods/ComponentMod/ComponentMod.csproj;../TestMods/StreamMod/StreamMod.csproj;../../src/Mods/GarrisonSlots/GarrisonSlotsMod.csproj;../../src/Mods/GarrisonSlots/Client/GarrisonSlotsMod.Client.csproj;../../src/Mods/Archery/Client/ArcheryMod.Client.csproj;../../src/Mods/Archery/ArcheryMod.csproj;../../src/Mods/HumanWave/HumanWaveMod.csproj;../TestMods/TraitKindMod/TraitKindMod.csproj;../TestMods/TraitUserMod/TraitUserMod.csproj;../TestMods/BeaconMod/BeaconMod.csproj;../TestMods/BeaconMod/Client/BeaconMod.Client.csproj;../../src/Mods/Alchemy/AlchemyMod.csproj;../../src/Mods/Hill/HillMod.csproj;../../src/Mods/Heralds/HeraldMod.csproj;../../src/Mods/Fleet/FleetMod.csproj;../../src/Mods/Fleet/Client/FleetMod.Client.csproj;../TestMods/RuleLayersMod/RuleLayersMod.csproj;../TestMods/OldNamesMod/OldNamesMod.csproj;../../src/Mods/BuilderProfession/BuilderProfession.csproj;../../src/Mods/HighestFirst/HighestFirstMod.csproj;../TestMods/EditorKindsMod/EditorKindsMod.csproj;../TestMods/UiKindsMod/UiKindsMod.csproj;../TestMods/LookMod/LookMod.csproj;../TestMods/SessionMod/SessionMod.csproj;../TestMods/SlotColumnMod/SlotColumnMod.csproj;../TestMods/CameraModeMod/CameraModeMod.csproj;../TestMods/RenderMod/RenderMod.csproj" Targets="GetTargetPath">
+    <MSBuild Projects="../TestMods/PatchMod/PatchMod.csproj;../TestMods/BlameMod/BlameMod.csproj;../TestMods/LeakyMod/LeakyMod.csproj;../TestMods/GodotSimMod/GodotSimMod.csproj;../TestMods/IntentMod/IntentMod.csproj;../TestMods/TribeMod/TribeMod.csproj;../TestMods/VikingsMod/VikingsMod.csproj;../TestMods/SplitMod.Simulation/SplitMod.Simulation.csproj;../TestMods/SplitMod.Client/SplitMod.Client.csproj;../TestMods/SimMod/SimMod.csproj;../TestMods/SelectionMod/SelectionMod.csproj;../TestMods/AudioMod/AudioMod.csproj;../TestMods/AudioBaseMod/AudioBaseMod.csproj;../TestMods/HudMod/HudMod.csproj;../TestMods/FeedMod/FeedMod.csproj;../TestMods/PanelMod/PanelMod.csproj;../TestMods/PanelMod/Client/PanelMod.Client.csproj;../TestMods/AssetKindsMod/AssetKindsMod.csproj;../TestMods/ComponentMod/ComponentMod.csproj;../TestMods/StreamMod/StreamMod.csproj;../../src/Mods/GarrisonSlots/GarrisonSlotsMod.csproj;../../src/Mods/GarrisonSlots/Client/GarrisonSlotsMod.Client.csproj;../../src/Mods/Archery/Client/ArcheryMod.Client.csproj;../../src/Mods/Archery/ArcheryMod.csproj;../../src/Mods/HumanWave/HumanWaveMod.csproj;../TestMods/TraitKindMod/TraitKindMod.csproj;../TestMods/TraitUserMod/TraitUserMod.csproj;../TestMods/BeaconMod/BeaconMod.csproj;../TestMods/BeaconMod/Client/BeaconMod.Client.csproj;../../src/Mods/Alchemy/AlchemyMod.csproj;../../src/Mods/Hill/HillMod.csproj;../../src/Mods/Heralds/HeraldMod.csproj;../../src/Mods/Fleet/FleetMod.csproj;../../src/Mods/Fleet/Client/FleetMod.Client.csproj;../TestMods/RuleLayersMod/RuleLayersMod.csproj;../TestMods/OldNamesMod/OldNamesMod.csproj;../../src/Mods/BuilderProfession/BuilderProfession.csproj;../../src/Mods/HighestFirst/HighestFirstMod.csproj;../TestMods/EditorKindsMod/EditorKindsMod.csproj;../TestMods/UiKindsMod/UiKindsMod.csproj;../TestMods/LookMod/LookMod.csproj;../TestMods/SessionMod/SessionMod.csproj;../TestMods/SlotColumnMod/SlotColumnMod.csproj;../TestMods/CameraModeMod/CameraModeMod.csproj;../TestMods/RenderMod/RenderMod.csproj;../../src/Mods/League/LeagueMod.csproj;../TestMods/StageMod/StageMod.csproj;../TestMods/StageMod/Client/StageMod.Client.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" ItemName="TestModAssembly" />
     </MSBuild>
     <Copy SourceFiles="@(TestModAssembly)" DestinationFolder="$(OutDir)testmods/%(Filename)/bin" SkipUnchangedFiles="true" />
@@ -144,6 +149,11 @@
     <None Include="../TestMods/GroundMod/**" LinkBase="testmods/GroundMod" CopyToOutputDirectory="PreserveNewest" />
     <!-- the HUD mod's layout patch, next to its assembly -->
     <None Include="../TestMods/HudMod/patches/**" LinkBase="testmods/HudMod/patches" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the stage mod's data (its assemblies go to testmods/StageMod/bin and testmods/StageMod.Client/bin with the other test mods') -->
+    <None Include="../TestMods/StageMod/mod.xml" LinkBase="testmods/StageMod" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../TestMods/StageMod/defs/**" LinkBase="testmods/StageMod/defs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../TestMods/StageMod/patches/**" LinkBase="testmods/StageMod/patches" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../TestMods/StageMod/assets/**" LinkBase="testmods/StageMod/assets" CopyToOutputDirectory="PreserveNewest" />
     <!-- the render mod's look patches, next to its assembly -->
     <None Include="../TestMods/RenderMod/patches/**" LinkBase="testmods/RenderMod/patches" CopyToOutputDirectory="PreserveNewest" />
     <!-- a code mod's data (its assembly goes to testmods/ComponentMod/bin with the other test mods') -->
@@ -166,6 +176,8 @@
     <None Include="../../src/Mods/Hill/defs/**" LinkBase="testmods/HillMod/defs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Mods/Heralds/mod.xml" LinkBase="testmods/HeraldMod" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Mods/Heralds/defs/**" LinkBase="testmods/HeraldMod/defs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Mods/League/mod.xml" LinkBase="testmods/LeagueMod" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Mods/League/defs/**" LinkBase="testmods/LeagueMod/defs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Mods/Fleet/mod.xml" LinkBase="testmods/FleetMod" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Mods/GarrisonSlots/mod.xml" LinkBase="testmods/GarrisonSlotsMod" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Mods/GarrisonSlots/defs/**" LinkBase="testmods/GarrisonSlotsMod/defs" CopyToOutputDirectory="PreserveNewest" />

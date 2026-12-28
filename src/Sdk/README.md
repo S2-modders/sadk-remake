@@ -769,7 +769,9 @@ for its areas (the interfaces in its namespaces, `Core.Game.AI`, `Core.Game.Enti
   which carrier a street orders (`Order`); the query carries the owner's tribe, its second-carrier good, the street's type
   and its running traffic average;
 - `movement.stepSpeed` (`IStepSpeedRule`): a step's slope factor and speed, asked at every step start with the walker's
-  owner, tribe, kind and, for a street carrier on his own street, that street's type;
+  owner, tribe, kind and, for a street carrier on his own street, that street's type; since 0.5 with the walker himself
+  (`query.Walker`, an `ISettlerView`), so a layer gives one settler a pace of his own:
+  `query.Walker is Runner r ? step with { Speed = step.Speed * r.Percent / 100f } : step`;
 - `resources.depositGrowth` (`IDepositGrowthRule`, base `CoreGameDepositGrowth`, layer `DepositGrowthLayer`; since 0.4): a
   deposit's growth after one update of the resource system (`DepositGrowthQuery`: the deposit, its type, its growth; the
   original's is `CoreGameDepositGrowth.Original`: the type's speed added while below 1 and at least the start size), so
@@ -1597,6 +1599,35 @@ public sealed class TiredWorker(SettlerInit init) : Worker(init)
 }
 ```
 
+**A walker who is steered** (since 0.5). `WalkTo` is the original's walk from cell to cell, which goes to its end. A class
+that turns under way, follows what moves or stops at once derives from `SteeredSettler`: `SteerTo(place, state)` walks on the
+fine grid (four steps a cell, `HexGrid.SampleVertex(cell)` for a cell's middle) in straight lines from corner to corner of
+the settlers' own way, and may be asked anew every tick; `Halt(state)` stops it where it can, within a tick or two;
+`Stop`, `StepEnd`, `SteersTo` and `Leg` say where that is, where its step leads and where it goes, `Stopping` that it only
+finishes its step; `OnTurned(from, to)` is called with every new leg. The test type `tests/SimTestTypes/SteeredTestTypes.cs` is a whole one:
+
+```csharp
+public sealed class Hound(SettlerInit init) : SteeredSettler(init)
+{
+    static readonly ModState Following = new("hounds.following");
+    [Saved] public EntityId Master = EntityId.None;
+
+    protected override void UpdateState(int state)
+    {
+        if (System.ById(Master) is not { } master) GoHome();
+        else if (HexGrid.Distance(Stop, master.FinePos) <= 4) Halt(SettlerStates.Ready);
+        else SteerTo(master.FinePos, Following, slack: 2);          // a master who moves a little does not turn it
+    }
+}
+```
+
+A pace of its own is a layer of `movement.stepSpeed` that reads `query.Walker` ("Game rules"); a pace of more than a step a
+tick takes several. Every `NamedSettler` also has `PlaceAt(cell)` or `PlaceAt(place)`, which puts it down elsewhere at once
+(a leap, a return; `SettlerPlaced`), and `EndAct()`, which ends an action before its time (`ActionTimerCut`; a walk that
+starts over an action does it by itself). `SettlerSystem.FindWay(from, to, cells)`, `IsStraightWay` and `NextCorner` are the
+ways it takes, for a system's own plans: `FindWay` and `NextCorner` draw a number, so they belong into the tick, never into a
+rule or a `Validate`.
+
 What the figure faces and follows is a member every class answers (since 0.4): `WorkTarget`, `WorkDeposit`,
 `WorksAtDeposit`, `WorkAnimSpeed`, `SiteTarget`, `CarrierStreet`, `OpponentPosition` and `PresentInBuilding` (the base answers
 none; the worker, builder, carrier and soldier answer theirs), read by `ISettlerWorkView` and by the settler's render inputs.
@@ -2057,6 +2088,9 @@ registers (`garrison.original` for every building that names none) wraps it when
 A building shoots with `b.ShootAt(settler, damage, type)` (`MilitarySystem.ShootAt`): a projectile with the bow's flight
 time from the building; it lands as every projectile does, a soldier takes the damage (`StrikeRules.TakeDamage`, its
 armour and the kill credit), any other settler, which has no life points, dies (`StrikeRules.HitSettler`, `Settler.Kill`).
+Any settler shoots the same way since 0.5, a soldier outside a fight or a figure of your own class
+(`settler.ShootAt(other, damage, type)`, or at a settler, a cell or a building with a projectile end of yours, see
+"Projectile ends"); the shot keeps its shooter's id and owner when he is gone before it lands.
 `StrikeRules.HitDamageOf(good, player)` is what a soldier of that good would deal with the player's bonus.
 
 How a soldier fights is its good's data: `<Soldier Reach="Ranged"/>` shoots from afar over its `BowRange`, `Reach="Melee"`
@@ -2268,7 +2302,8 @@ What a projectile does where it lands is a kind (registry `military.projectileEn
 the base game's three are the original's target kinds, a settler 0, a building 1 and a position 2 (`ProjectileEndNames`). A
 class derived from `ProjectileEndKind` under a name of your own, with an id of 3 or more, lands the projectiles shot with it
 from a building at a cell, a settler or a building (`building.ShootAt(cell, damage, ProjectileType.Arrow, "firestorm.burn")`,
-`building.ShootAt(settler, …)`, `building.ShootAt(otherBuilding, …)`; `ProjectileList.ShootAt` with the source first); it may
+`building.ShootAt(settler, …)`, `building.ShootAt(otherBuilding, …)`; the same three on a settler since 0.5;
+`ProjectileList.ShootAt` with the source first); it may
 reuse the base landings (`ProjectileList.LandOnSettler`, `LandOnBuilding`). A projectile aimed at a soldier or a building is
 linked to it while it flies (the target's incoming projectiles) and unlinked as it is deleted (`ProjectileEndKind.Unlink`
 calls `ProjectileList.UnlinkTarget`); a target that goes first leaves it its end and the cell where the target stood, with
@@ -2571,7 +2606,9 @@ the operation it names (the original's code path, cited in its description) and 
 | the world | `World.Settler(id)` | `SettlerSystem.ById` |
 | the world | `World.SpawnSettler(good, player, cell, leaveBuilding)` | `SettlerSystem.CreateSettler` (S 00656500): made by the good's settler class, announced, walking out of the building it stands in |
 | a building | `b.SpawnSettler(good)` | the same for the building's owner at its entrance, as the village sends one out (a carrier or soldier stands at the door) |
-| a settler | `s.SendHome()`, `s.Remove()` | `Settler.StopAndSetState3` (S 00656740: the job lost, home to the nearest depot), `SettlerSystem.RemoveSettler` (S 00654c20: erased at once) |
+| a settler | `s.SendHome()`, `s.Remove()` | `Settler.StopAndSetState3` (S 00656740: the job lost, home to the nearest depot), `SettlerSystem.RemoveSettler` (S 00654c20: erased at once; safe in another settler's update since 0.5) |
+| a settler | `s.ShootAt(settler, damage, type)`, with an end `s.ShootAt(settler, …, end)`, `s.ShootAt(cell, …, end)`, `s.ShootAt(building, …, end)` (since 0.5) | `ProjectileList.ShootAt`: a projectile from the settler, as a building's |
+| the map | `map.IsWalkable(cell)`, `map.IsWalkable(place)` (since 0.5) | whether a settler walking freely can stand on a cell, or on a place of the fine grid |
 | a map figure | `npc.MoveTo(cell)` | `Npc.SetMoveTargetCell` (`se_moveNPCTo` S 0065df90) |
 | the world | `World.SpawnAnimal(type, cell, walking)`, `animal.Kill(World)` | `ResourceSystem.SpawnAnimal` (S 00540f40), `SpawnAnimalWalking`, `Kill` (S 00541b00: dead as by a hunter's shot) |
 | the village | `village.PlaceFinished(player, type, cell)`, `PlaceManned(player, type, cell, soldier)` (since 0.4.1) | what the map scripts' `menu.createBuilding` (S 005d9a30) and `createBuildingWithSettler` (S 005d9ac0) do: a finished building without a placement test, with its worker or three soldiers |
@@ -2712,7 +2749,8 @@ public sealed class LoavesOfVersion1 : ISaveUpgrade
 
 It runs on saves of the present version too, so change only what is in the old form, and take no new id and no random number. A
 section nobody reads is dropped, and the player is told that your mod's state is lost. `src/Mods/NavalCombatFix`
-(`SavesBefore04.cs`) reads old sections and old state numbers.
+(`SavesBefore04.cs`) reads old sections and old state numbers. A version that does not read what older ones saved says so in its manifest,
+`<SaveCompatible from="0.7.0"/>`: a save of an earlier version is refused with a message instead of going on with half of your state.
 
 **Only simulation state in the state hash.** Every machine sends a check of each net tick: the random generator's state,
 the unique id counter and the state hash of one part of the world, the parts in turn (`World.CheckParts`: the world's own
@@ -3443,7 +3481,10 @@ stands). Their records need value equality: a record whose terms include an arra
 ### Your own node types
 
 Mods may define Godot node types: `public partial class RaidPanel : PanelContainer` with `_Ready`, `_Process`,
-signals and exported properties, as in a Godot project. A mode or overlay returns its view (a `Control`, or any node
+signals and exported properties, as in a Godot project. `sdk/Mod.props` brings the source generators that write
+the bridge Godot calls them by; a project of its own making needs the package `Godot.SourceGenerators` and
+`<IsGodotToolsProject>true</IsGodotToolsProject>`: without them the node is made and stands in the tree, and none of its methods is ever
+called, without a word. A mode or overlay returns its view (a `Control`, or any node
 for 3D) from `Enter`/`Open`; the game shows it and frees it when the mode or overlay goes.
 
 **Hot paths (since 0.4).** `_Process`, `_PhysicsProcess`, `_Draw` and the input handlers (`_Input`, `_UnhandledInput`,
@@ -3572,7 +3613,7 @@ or merges its own into: `visuals/streets.xml` (a street kind's look, above), `vi
 border posts: model, shader, `atSeaLevel`; since 0.4.1 a post kind of the mod's own, which its layer of the rule
 `borders.postKind` answers, and `<Default>` for a kind without a `<Post>`), `visuals/map-objects.xml` (a landscape element type's render kind),
 `visuals/buildings.xml` (the building passes' shaders, the military flags, the catapult's arm), `visuals/projectiles.xml` (a
-projectile type's model, motion and effects, "Projectile ends" above), `visuals/buffs.xml` (the effect on a settler, a
+projectile type's model, motion and effects, "Projectile ends" above), `visuals/settlers.xml` (a settler good's model, "Settlers with a model of their own" below), `visuals/buffs.xml` (the effect on a settler, a
 ship or a building while a buff holds, "Buffs" below), `visuals/scene-effects.xml` (since 0.4.1: what plays at a strike, at a
 sacrifice's order, research, run and effects, by the callback's name) and `shaders/terrain/types.xml` (the ground
 looks, "Ground looks" below). A kind without a look of its own is drawn with the document's `<Default>` and reported once,
@@ -3622,6 +3663,40 @@ stands at the figure's place), `whileMoving="true"` lets it emit only while the 
 base game's own looks are entries of the same document: patch one to change the soldiers' or the ships' effects, or
 `<Wake effect>` for the wake. A `<Look>` under a building buff's name (`village.buff.armor`) replaces the effect its kind names.
 A buff without a look shows nothing and is reported once, as is a look whose bone a figure does not have.
+
+### Settlers with a model of their own (since 0.5)
+
+A settler good of your own is drawn by the entry it has in `visuals/settlers.xml` (`Core.Game.Rendering.Characters.SettlerLooks`;
+its head explains every attribute). Without one it is the original's settler of its name, as before:
+
+<!-- excerpt: tests/TestMods/StageMod/patches/stage.xml -->
+```xml
+    <Add xpath="/SettlerLooks">
+      <Settler good="stagemod.miner" npc="Miner" scale="1.4" strike="Claymore" fights="true"/>
+      <Settler good="stagemod.queen" npc="Hatschipsut" scale="1.4"/>
+      <Settler good="stagemod.deer" animal="Deer"/>
+      <Settler good="stagemod.guard" fights="true" wholeLook="true"/>
+    </Add>
+```
+
+- `npc` draws it as a named figure of the campaign (`game/npc/<name>.xml`) with the settlers' animations, shadow, fog and picks, `animal` as
+  an animal of `animals.xml`; `scale` is its size. The item in its hand is its good's `GfxGood`, whose name chooses its clips; `strike`
+  names the soldier's weapon it holds an item as that no soldier strikes with: it stands, walks and strikes with a pickaxe as with a claymore.
+- `fights` turns it to its opponent while it stands (its class's `OpponentPosition`), as a soldier.
+- **A look is a good.** To dress a settler while the match runs, define a good per look and call `SettlerSystem.SetLook(settler, good)`: the look
+  is saved with him and every machine draws it. With `wholeLook` on the settler's own good he takes the look's item, clips and whether it
+  fights too, not its model alone.
+- Other colours for a figure: patch its document with `paletteBlocks="0=8 7=8"` on `<npc>` or a `<part>` (`SetAttribute`): blocks of 16
+  colours taken from others of its own palette, in the world and in the panels alike.
+
+What a mod does with a figure that is drawn is `ICharacterStage` (`c.Renderer.Services.Get<ICharacterStage>()`): `Place` puts it elsewhere or turns it
+over what the settlers' feed says (do it in a record consumer `after: BaseFeeds.Settlers`), `PlayClip` plays one of its clips from the start at a
+speed of yours, so that a strike hits in the tick it is dealt, `Flash` lights it up. `ICharacterPlaces` beside it says where it is:
+`TryHead` (over its head, for a name or a bar, cheap enough for a crowd), `TryAttachment` and `ScaleOf` (what hangs on one of its bones),
+`TryPlace` (where it stands in this frame's picture, or would stand if it were in it). `IBuildingPlaces.FirePoints` are the points a building
+burns at.
+`ModelNodes.Make(c.Render, "lobby/avatars/hat.KEX")` gives a model as a node lit as the game's goods are, `GroundRing` is a ring on the
+ground for what you mark.
 
 ### Shader globals, the layers' order and the map's environment (since 0.4)
 
@@ -3712,6 +3787,9 @@ their changes as yours):
 ctx.Register(MapServices.Registry, "mymod.sharedVision",
     MapServices.Of<IExplorationSource>((renderer, own) => new SharedVision(own, renderer)));
 ```
+
+It may show ground for a while only (the sight of a ward that is taken away): announce the cells with the marked `MapChanged` for
+`MapLayer.Exploration` whenever the answer for them changes, both ways, and the ground, the trees and the goods there are dark again.
 
 The test mod `tests/TestMods/RenderMod` adds a part with a symbol of its own and wraps the exploration source.
 
@@ -4004,6 +4082,27 @@ ctx.Register<CameraModeKind>(CameraModes.Registry, "mymod.orbit", new Orbit()); 
 ctx.Wrap<CameraModeKind>(CameraModes.Registry, CameraModes.Standard, below => new MyStandard(below));
 ```
 
+`IMatchCamera` also keeps the camera on a settler (since 0.5): `Follow(id)` glides there and holds him still in the picture while he walks,
+until `StopFollowing()` or until the player moves the view himself (`Following` says which it is); `FocusOn(cell)` jumps.
+
+**A game of your own on the match's screen** (since 0.5) takes what it needs for its match alone, through three services of the match; each
+handle gives back what it took, and all of it ends with the match:
+
+| You ask | It gives |
+|---|---|
+| `c.Services.Get<IMatchHud>()` | `Hide("goodInfoPanel", "miniMap")` hides widgets of the screen by their elements' names; `Layout("game/ui/layout/mymod.xml")` and `Add(element)` put a panel of your own layout into the screen, anchored to its corner; `AddOverWorld(control)` puts names and bars under every panel; `Built<T>(name)`, `PictureOf(good)`, `Ui`, `Shown` |
+| `c.Services.Get<IMatchControls>()` | `WithoutBuilding()` (no mark under the pointer, no build menu), `OnMouse(handler)` (a button over the world, before the base game's selection: true keeps it), `OnKey(action, pressed)` (your key before the base game's, where both have one) |
+| `c.Services.Get<IWorldPointer>()` | `CellAt`, `GroundAt`, `HitAt` (cell, settler, building and ship at a point of the screen), `SettlerNear(point, pixels, which)`, `Hovered` |
+
+`c.Registry` (the match's definitions), `c.Colours.Of(player)`, `c.Players.NameOf(player)` and `c.Setup` say what such a screen shows. The test
+mod `tests/TestMods/StageMod` uses all of them:
+
+<!-- excerpt: tests/TestMods/StageMod/Client/StageClient.cs -->
+```csharp
+            installed.Add(withoutBuilding = hands.WithoutBuilding());
+            installed.Add(hands.OnMouse(Click));
+```
+
 The HUD toggle (F10, `core.game.hud.toggle`) is the base game's own `HideHud`. The mod `src/Mods/FirstPerson`
 walks the map in first person on these alone: its view node (`ProcessPriority = WorldRenderer.CameraProcessPriority`)
 takes the camera, hides the HUD, captures the pointer and moves on the map's heights (`c.Geometry.HeightAt`, `WaterY`,
@@ -4033,7 +4132,8 @@ On<BuildingCompleted>(e => { if (IsGuildHall(e.Id)) World.Emit(new GuildHallBles
 ctx.Register(MatchParts.Registry, "guild.blessing", c => c.Events.On<GuildHallBlessed>(e => ShowHalo(c, e.Building)));
 ```
 
-`c.Events.OnRecord(r => …)` hands over each tick record whole (its events, motion samples, tick), and `c.Events.Tick` is
+`c.Events.OnRecord(r => …)` hands over each tick record whole (its events, motion samples, tick; `r.With(events)` is the same record with other
+events, for a consumer that wraps another), and `c.Events.Tick` is
 the tick of the record being handed out. The base game's own consumers of a record are named entries in the same line
 (`MatchEvents.Records`, `BaseRecordConsumers`: the map's changes 100, the messages 200, the quests 300, the HUD 400, the
 map script's requests 500, the renderer's feeds 600 to 665, the outcome 700, the debug commands 800, the build mode 900); yours
@@ -4175,7 +4275,9 @@ The run's audio is `AudioService`, a service of the set (`ctx.Services.Get<Audio
 parameter of your classes) and of a running match (`c.Services.Get<AudioService>()`, beside the match's `MatchAudio`); the
 mod set's `SoundSystem` is under it once the set has loaded (`AudioService.System`). Play by name or record id (`PlayUi`,
 `Play3D`, `AddEmitter`, `MenuMusic`, the `Playlist`); the sounds themselves are `sound` records of the data stage (`sn_*` in
-Lua) and their files assets. The whole audio system is marked: the players (`EffectChannels`, `SoundEmitterManager`,
+Lua) and their files assets. A sound only the screen plays needs no record every machine shares: add a `<Sound>` to the presentation
+document `audio/sounds.xml` by a patch (its head explains the attributes); one heard where it happens has `is3D="true"` and a
+`minDistance`, full up to there and silent from thirty times that on. The whole audio system is marked: the players (`EffectChannels`, `SoundEmitterManager`,
 `UiSoundPlayer`, `MusicPlayer`, `SoundPlaylist`, `VoiceOverPlayer`, `SoundLoops`), the table (`SoundLibrary`), the buses
 (`AudioBuses`), the original's arithmetic (`AudioMath`) and the output (`ISoundOutput`, `GodotSoundOutput`). Its decisions are presentation rules (above, "Game rules") whose base is the
 original's, core.game's `CoreGame…` classes:
@@ -4523,7 +4625,9 @@ A map made in the map editor can bring your mod with it. Its author chooses per 
 - **required**: the package names the mod and the versions that do, and a player without it is told which mod to install.
 
 The mod is loaded for the map alone, after the player's own mods, and leaves with it. A player who has it installed in a version the
-map accepts uses their own copy.
+map accepts uses their own copy. A map and a mod made for each other say so in the row the package's `map.xml` has for the mod
+(since 0.5): `<Mod id="yourmod" contentHash="carried"/>` lets an installed copy in only when its content is the carried one's, whatever
+its version says. The content is what reaches the simulation (`contentHash` leaves client code out, as the join between players does).
 
 - `<Transfer>forbidden</Transfer>` in `mod.xml` keeps your mod out of packages: a map can then only require it.
 - Give the mod a new version with every change of its content. The versions a map accepts are a range (`^1.2`: from 1.2, before 2.0),
@@ -4827,7 +4931,9 @@ dotnet run -- --trace-intents
     or sort the keys first. Looking a key up is fine.
   - `MathF.Sin`, `Cos`, `Atan2`, `Pow`, `Exp`, `Log` (and `Math`'s): the last bit can differ between Windows and Linux.
     `Sqrt`, `Floor`, `Ceiling` and `Abs` are exact and fine.
-  - `new Random()`, `Random.Shared`, `Guid.NewGuid()`: use `World.Random`. No clocks (`DateTime.Now`, `Stopwatch`):
+  - `new Random()`, `Random.Shared`, `Guid.NewGuid()`: use `World.Random`. It starts every match alike, as the original's
+    does: for a draw that differs from match to match take a stream of the match's seed (since 0.5),
+    `new SimRandom(World.Setup.StreamSeed("yourmod.opening"))`, and keep what it drew as `[Saved]`. No clocks (`DateTime.Now`, `Stopwatch`):
     use `World.Tick`. No `Parallel`, `Task` or threads inside a tick.
   - `GetHashCode()` of a string or an object as a key or an order (it differs per process); an unstable `Sort` with
     ties (break them by id); the order of reflection results (sort by name).

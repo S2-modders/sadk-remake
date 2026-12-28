@@ -551,6 +551,16 @@ xvfb-run -a godot --path src/Sadk.Game --rendering-driver opengl3 --rendering-me
     -- --install=$HOME/sadk_game --quit --trace-audio --script=flow.txt
 ```
 
+The test mod `tests/TestMods/StageMod` checks the parts of the mod surface that need Godot (mod-surface.md §4.5: the figures of
+`visuals/settlers.xml`, the screen, the pointer, the keys, the camera) in a running match: it prints `stagemod: ok …` or `stagemod: FAILED …`
+for each, `stagemod: ok done` at the end, and two pictures into the folder the environment variable `STAGEMOD_SHOTS` names. Its package is put
+together from the tests' build (`testmods/StageMod` with the assembly of `testmods/StageMod.Client/bin` beside its own in `bin/`):
+
+```
+printf '1 core.game.match?map=MP_2P_steinfjord&reveal=true\n120 quit\n' > stage.txt
+… -- --install=$HOME/sadk_game --mod-dir=<the package> --enable=stagemod --script=stage.txt
+```
+
 In the match a left click selects as the original's `MenuSelection` does (sadk-resurrected `docs/sim/ingame-ui.md` §3.5-§3.7;
 `SelectAtCursor` S 00788370, the first hit wins): an own flag on the cell, the building the ray hits, a building on or next
 to the cell, the ship the ray hits, the sea route whose buoy the ray hits, an own street; its info box opens at the bottom

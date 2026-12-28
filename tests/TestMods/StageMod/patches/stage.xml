@@ -1,0 +1,14 @@
+<Patches>
+  <Patch file="visuals/settlers.xml">
+    <Add xpath="/SettlerLooks">
+      <Settler good="stagemod.miner" npc="Miner" scale="1.4" strike="Claymore" fights="true"/>
+      <Settler good="stagemod.queen" npc="Hatschipsut" scale="1.4"/>
+      <Settler good="stagemod.deer" animal="Deer"/>
+      <Settler good="stagemod.guard" fights="true" wholeLook="true"/>
+    </Add>
+  </Patch>
+  <!-- his file gives the miner a blue skin: other blocks of his own palette for it -->
+  <Patch file="game/npc/Miner.xml">
+    <SetAttribute xpath="/npc" name="paletteBlocks" value="0=8 7=8"/>
+  </Patch>
+</Patches>

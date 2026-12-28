@@ -322,6 +322,36 @@ public sealed partial class MatchCamera : Node
         renderer.SetView(Focus, distance > 1e-3f ? distance : renderer.ReferenceEyeDistance);
     }
 
+    // the settler the camera is kept on (Follow), made with the first one; the figures' layer whose placement it waits for
+    SettlerFollow? follow;
+    Characters.CharacterLayer? followed;
+
+    /// <summary>
+    /// The settler the camera is kept on (<see cref="IMatchCamera.Follow"/>), or none.
+    /// </summary>
+    public Sadk.Engine.Simulation.EntityId Following => follow?.Settler ?? Sadk.Engine.Simulation.EntityId.None;
+
+    /// <summary>
+    /// Keeps the camera on a settler from the next frame on, or on nobody (<see cref="Sadk.Engine.Simulation.EntityId.None"/>).
+    /// </summary>
+    public void Follow(Sadk.Engine.Simulation.EntityId settler)
+    {
+        if (follow is null)
+        {
+            if (!settler.IsValid) return;
+            follow = SettlerFollow.Of(this, renderer);
+            followed = renderer.Layer<Characters.CharacterLayer>();
+            if (followed is not null) followed.Framed += follow.Settle;
+        }
+        follow.Follow(settler);
+    }
+
+    void ForgetSettler()
+    {
+        if (followed is not null && follow is not null) followed.Framed -= follow.Settle;
+        (followed, follow) = (null, null);
+    }
+
     /// <summary>
     /// Whether a press of a hold action starts the hold. The second press of a right double click does not start the look-around:
     /// Windows sends <c>WM_RBUTTONDBLCLK</c>, which reaches the game screen's third right-button slot (S 0072db80, returns 0)
@@ -424,7 +454,9 @@ public sealed partial class MatchCamera : Node
             CursorStep = UiScale.CursorStep,
         };
         Rules.SetZoomMode(CoreGameSettings.Zoom == MatchCameraZoom.Unlocked);
+        follow?.Before(ref input);
         var cursor = Rules.Update(input);
+        follow?.After();
         // CutsceneCamera::Tick S 0078a8a0 after Camera::Update (nGame::System::Update S 00780d20), with the real frame time; at
         // the path's end (IsFinished S 0078d190) CameraSpline::Stop and ResetToStandardMode S 00784eb0
         if (cutscene is { } path && Rules.Mode == CameraRules.CameraMode.Cutscene)
@@ -481,5 +513,9 @@ public sealed partial class MatchCamera : Node
         ReleaseCursor();
     }
 
-    public override void _ExitTree() => ReleaseCursor();
+    public override void _ExitTree()
+    {
+        ForgetSettler();
+        ReleaseCursor();
+    }
 }

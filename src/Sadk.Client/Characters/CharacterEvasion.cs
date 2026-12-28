@@ -364,6 +364,12 @@ public sealed class CharacterEvasion
     }
 
     /// <summary>
+    /// A figure's pose as it was sent to the layer last or would be now; null for an unknown one: what a figure drawn anew
+    /// (<see cref="SettlerFeed"/>'s look) starts from, since one at rest is not sent again.
+    /// </summary>
+    public CharacterPose? DrawnPose(long id) => walkers.TryGetValue(id, out var w) ? Drawn(w) : null;
+
+    /// <summary>
     /// A figure's turning state (its yaw drawn this tick is <see cref="CharacterTurn.Current"/>); null for an unknown one.
     /// </summary>
     public CharacterTurn? TurnOf(long id) => walkers.TryGetValue(id, out var w) ? w.Turn : null;

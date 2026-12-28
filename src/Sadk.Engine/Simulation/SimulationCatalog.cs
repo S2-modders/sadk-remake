@@ -125,6 +125,13 @@ public sealed class SimulationCatalog
     public IReadOnlyList<(string Id, string Version)> MatchSet { get; }
 
     /// <summary>
+    /// The mods of the match set that read the saves of an older version only from one on, and that version
+    /// (<see cref="Mods.ModManifest.SaveCompatibleFrom"/>): <see cref="World.Load(SimulationCatalog, Registry.Registry, SaveGame, MapScriptSource?)"/>
+    /// refuses an older one (<see cref="OutdatedSaveException"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, Mods.SemVer> SavesFrom { get; internal set; } = new Dictionary<string, Mods.SemVer>();
+
+    /// <summary>
     /// The content hash of each mod of the match set that is not built in (docs/remake/mods.md §9.1, <c>ModSource.ContentHashOf</c>
     /// over the files the mod set loaded; for a mod that patches simulation code its client code too), in load order, as id and
     /// hash; empty for the base game alone and for a catalog built without a mod set. The match identity

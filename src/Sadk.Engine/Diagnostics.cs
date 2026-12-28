@@ -5,8 +5,10 @@ namespace Sadk.Engine;
 /// <summary>
 /// The sink the load stages of one mod set report into (mod catalog, load order, registry, intents, simulation
 /// catalog, data files and mod code): errors and warnings in the order they were found, each with its owner and source,
-/// so a tool can show one mod's problems or only the errors.
+/// so a tool can show one mod's problems or only the errors. A definition's check reports into it (<c>DefCheck.Problems</c>), a mod's
+/// code into the set's (<c>ModContext</c>): an error stops the load of the mod it names, a warning is shown and the load goes on.
 /// </summary>
+[ModApi(Since = "0.5")]
 public sealed class Diagnostics : IReadOnlyList<Diagnostic>
 {
     readonly List<Diagnostic> items = new();

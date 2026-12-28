@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a panel of the test mod, put into the game screen for its match (IMatchHud.Add) -->
+<stagemod>
+  <board>
+    <deployment size="240 60" alignx="center" aligny="bottom" offset="0 -4"/>
+    <shape texture="ui_ingame" mapping="9 505 511 197" bordertop="14" borderleft="14" borderright="14" borderbottom="14" stretch="true"/>
+    <title controltype="label"><text content="Stage" font="Subline_Garamond" pos="16 12"/></title>
+  </board>
+</stagemod>

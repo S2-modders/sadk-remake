@@ -172,11 +172,18 @@ public sealed record MatchContext
     [ModApi(Since = "0.3")]
     public IMapView? Grids => World.Map;
 
+    /// <summary>
+    /// What the match was started with: the map, the slots, the start resources, whether other players' machines take part
+    /// (<see cref="MatchSetup.Network"/>), its seeds. Fixed for the match.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public required MatchSetup Setup { get; init; }
     public required MatchSeat Seat { get; init; }
     /// <summary>
-    /// The registry the world's types come from (the debug commands look their types up in it).
+    /// The registry the world's types come from, frozen: the definitions of every kind, the mods' own too, by kind and key, for a panel's
+    /// names, pictures and numbers. Null in a match without a data stage (a tool's).
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public required Sadk.Engine.Registry.Registry? Registry { get; init; }
     [ModApi]
     public required MapRenderer Renderer { get; init; }
@@ -234,6 +241,10 @@ public sealed record MatchContext
     /// </summary>
     public required Panels.IconConfig Icons { get; init; }
 
+    /// <summary>
+    /// The players' colours as their flags, borders and names show them (<see cref="PlayerColours.Of"/>).
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public required PlayerColours Colours { get; init; }
 
     /// <summary>

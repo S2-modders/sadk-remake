@@ -215,7 +215,8 @@ public sealed class SoundLibrary
 
     /// <summary>
     /// The sounds of a presentation sound document (<c>AudioService.SoundsDocument</c>): <c>&lt;Sound key name type looping is3D
-    /// distance2D volume priority&gt;</c> with its <c>&lt;File&gt;</c> elements; the id is the one its key hashes to
+    /// distance2D minDistance volume priority&gt;</c> with its <c>&lt;File&gt;</c> elements; a <c>minDistance</c> sets the distance it is
+    /// audible over with it, as <c>sn_set3DMinDistance</c> does (S 00555a40), which a 3D sound needs to be heard at all. The id is the one its key hashes to
     /// (<see cref="Registry.IdFromKey"/>), as a registry entry without an original id gets. A sound without a key is left out.
     /// </summary>
     public static IReadOnlyList<SoundRecord> ReadDocument(System.Xml.Linq.XDocument? document)
@@ -226,7 +227,8 @@ public sealed class SoundLibrary
             if ((string?)s.Attribute("key") is not { Length: > 0 } key) continue;
             static float F(System.Xml.Linq.XElement e, string n, float d) =>
                 float.TryParse((string?)e.Attribute(n), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
-            list.Add(new SoundRecord
+            float near = F(s, "minDistance", 0f);
+            var record = new SoundRecord
             {
                 Id = Registry.IdFromKey(key), Key = key, Name = (string?)s.Attribute("name") ?? key,
                 Files = s.Elements("File").Select(f => f.Value.Trim()).Where(f => f.Length > 0).ToArray(),
@@ -234,7 +236,8 @@ public sealed class SoundLibrary
                 Type = Enum.TryParse<SoundType>((string?)s.Attribute("type"), true, out var t) ? t : SoundType.Sound,
                 Volume = (int)F(s, "volume", 255), Priority = (int)F(s, "priority", 0),
                 Is3D = (bool?)s.Attribute("is3D") ?? true, Distance2D = F(s, "distance2D", 10f),
-            });
+            };
+            list.Add(near > 0f ? record with { MinDistance3D = near, AudibleDistanceSq = near * 30f * (near * 30f) } : record);
         }
         return list;
     }

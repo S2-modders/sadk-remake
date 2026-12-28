@@ -1,0 +1,23 @@
+<Defs>
+  <!-- a wave's soldier: a settler good in the NPC list, made of the mod's settler class; which soldier it is (below) and its
+       look, its team's tribe's soldier, are set when its wave leaves -->
+  <Good key="league.minion" Name="league.minion" Type="Settler" SettlerType="Npc" SettlerClass="league.minion"/>
+
+  <!-- the soldiers of a wave (LeagueSoldierDef), in the order they stand in it. A tick is a tenth of a second, a settler of speed
+       100 walks a cell in 17 ticks. HitTicks: when after its start a blow lands, the same for both tribes. SoldierKind and Level
+       choose the tribe's soldier it is drawn as (0 sword, 1 bow) -->
+  <LeagueSoldier key="league.close" Order="1" PerWave="3" SoldierKind="0" Level="1"
+                 Life="100" Armour="10" Damage="12" Range="1" Speed="150" Sight="8" AttackTicks="12" HitTicks="5"/>
+  <LeagueSoldier key="league.bow" Order="2" PerWave="1" SoldierKind="1" Level="1"
+                 Life="60" Armour="0" Damage="16" Range="5" Speed="150" Sight="9" AttackTicks="18" HitTicks="8"/>
+
+  <!-- the lane itself (LeagueLaneDef): when the waves leave, in seconds of game time (the first after the champs are
+       chosen and the announcer's "thirty seconds"), what the towers and headquarters are, and what brings a match to its end
+       (README.md "A match ends"): the waves grow by WaveGrowth percent until the GrowingWavesth; HeroSoldiers more join the
+       next wave for a slain hero, TowerSoldiers every wave for the enemy's fallen tower; from CrumbleAfter seconds on each
+       wave takes Crumble percent off the buildings, down to CrumbleLeast; a tower with no life left would shoot with
+       TowerLeastDamage percent of its damage. LeagueBalanceTool measures what a change does -->
+  <LeagueLane key="league.lane" FirstWave="35" WaveEvery="30" WaveGrowth="4" GrowingWaves="20" BlowSpread="35" TimeLimit="1800"
+              TowerLife="800" TowerDamage="40" TowerLeastDamage="30" TowerRange="7" TowerAttackTicks="20" HeadquartersLife="600"
+              HeroSoldiers="1" TowerSoldiers="1" CrumbleAfter="540" Crumble="6" CrumbleLeast="10" AbilityShare="30"/>
+</Defs>

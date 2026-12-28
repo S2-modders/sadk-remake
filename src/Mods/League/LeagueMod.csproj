@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- league (League of Settlers): the simulation part, without Godot. The lane's units as settler classes of their own, the
+       waves, the towers, the heroes with their orders and abilities, the shop. README.md says which file is whose. -->
+  <PropertyGroup>
+    <ModId>league</ModId>
+    <RootNamespace>League</RootNamespace>
+    <ModUsesGodot>false</ModUsesGodot>
+  </PropertyGroup>
+  <Import Project="../../Sdk/Mod.props" />
+  <ItemGroup>
+    <!-- the client part is its own assembly (Client/, with Godot) -->
+    <Compile Remove="Client/**" />
+    <None Remove="Client/**" />
+    <!-- the map's script is the map package's, compiled by the game (tests/Sadk.Tests/Mods/League/LeagueMapTool.cs packs it) -->
+    <Compile Remove="map/**" />
+    <None Remove="map/**" />
+  </ItemGroup>
+</Project>

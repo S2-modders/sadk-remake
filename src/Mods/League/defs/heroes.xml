@@ -1,0 +1,112 @@
+<Defs>
+  <!-- the settler goods of the heroes' two settler classes: figures of their own, which no village orders -->
+  <Good key="league.hero" Name="league hero" Type="Settler" SettlerType="Npc" SettlerClass="league.hero"/>
+  <Good key="league.ward" Name="league ward" Type="Settler" SettlerType="Npc" SettlerClass="league.ward"/>
+
+  <!-- the numbers are measured with LeagueBalanceTool (README.md "The balance"). Ten ticks are a second at speed 1; a settler (speed 100)
+       takes 17 ticks for a cell of flat ground -->
+  <LeagueHeroRules key="league.heroRules"
+      PickTicks="300" ReturnTicks="100"
+      StartCoin="300" TrickleTicks="10" TrickleCoin="1" SoldierCoin="15" HeroCoin="150" TowerCoin="200" OthersShare="30"
+      ShopReach="4" Chase="6" Explore="7" MinSpeed="20"
+      WardReach="5" WardSight="9" WardTicks="900"
+      RecallTicks="60" HealTicks="10" Regeneration="2" HomeReach="5" HomeHealing="10"
+      ExperienceReach="12" SoldierExperience="10" HeroExperience="80" KillExperience="50" MultiKillTicks="300"
+      ThinkTicks="10" Sight="9" RetreatPercent="30" LeavePercent="85" RecallClear="9" DangerTicks="60" FinishBlows="2"/>
+
+  <!-- the levels from the second on: Experience is the sum that reaches it; the rest is what a hero of the level has more than one
+       of the first: Life and Damage in percent of the champ's own, Armour, Power (the ability's strength in percent), and how much
+       longer a dead one is away -->
+  <LeagueLevel key="league.level2" Level="2" Experience="100" Life="12" Damage="10" Armour="5" Power="10" ReturnTicks="40"/>
+  <LeagueLevel key="league.level3" Level="3" Experience="240" Life="25" Damage="20" Armour="10" Power="20" ReturnTicks="90"/>
+  <LeagueLevel key="league.level4" Level="4" Experience="430" Life="40" Damage="32" Armour="16" Power="32" ReturnTicks="150"/>
+  <LeagueLevel key="league.level5" Level="5" Experience="680" Life="55" Damage="45" Armour="24" Power="45" ReturnTicks="200"/>
+  <LeagueLevel key="league.level6" Level="6" Experience="980" Life="70" Damage="58" Armour="31" Power="57" ReturnTicks="250"/>
+  <LeagueLevel key="league.level7" Level="7" Experience="1330" Life="86" Damage="71" Armour="38" Power="69" ReturnTicks="300"/>
+  <LeagueLevel key="league.level8" Level="8" Experience="1730" Life="102" Damage="85" Armour="45" Power="81" ReturnTicks="350"/>
+  <LeagueLevel key="league.level9" Level="9" Experience="2180" Life="118" Damage="98" Armour="52" Power="93" ReturnTicks="400"/>
+  <LeagueLevel key="league.level10" Level="10" Experience="2700" Life="135" Damage="112" Armour="60" Power="105" ReturnTicks="450"/>
+
+  <!-- what a computer player buys for its hero, in this order, and the good it then fills the bag with; a later item of the same
+       slot takes an earlier one's place. One for each champ's role; the last three are for a champ without one of its own: who
+       shoots, who can take hits, everybody else -->
+  <LeagueBuild key="league.build.garibald" Champ="league.garibald" Items="league.topHat league.ring league.redFlower league.hippieGlasses league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.olympus" Champ="league.olympus" Items="league.glasses league.sorcererHat league.orb league.ring" Filling="league.iron"/>
+  <LeagueBuild key="league.build.moppet" Champ="league.moppet" Items="league.sword league.headphones league.ring league.turban league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.mchammer" Champ="league.mchammer" Items="league.topHat league.ring league.skull league.hippieGlasses league.crown" Filling="league.leather"/>
+  <LeagueBuild key="league.build.severin" Champ="league.severin" Items="league.sword league.topHat league.ring league.hippieGlasses league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.sakhmet" Champ="league.sakhmet" Items="league.skull league.turban league.ring league.headphones league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.hatschepsut" Champ="league.hatschepsut" Items="league.sorcererHat league.orb league.glasses league.ring" Filling="league.gemstones"/>
+  <LeagueBuild key="league.build.miner" Champ="league.miner" Items="league.topHat league.ring league.sword league.hippieGlasses league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.kostas" Champ="league.kostas" Items="league.flower league.turban league.hippieGlasses league.ring" Filling="league.gemstones"/>
+  <LeagueBuild key="league.build.theofanos" Champ="league.theofanos" Items="league.ring league.redFlower league.topHat league.hippieGlasses league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.mcdoyle" Champ="league.mcdoyle" Items="league.trophy league.ring league.topHat league.hippieGlasses league.crown" Filling="league.gold"/>
+  <LeagueBuild key="league.build.far" MinRange="2" Items="league.glasses league.sorcererHat league.orb league.ring league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.tough" MinLife="550" Items="league.topHat league.ring league.redFlower league.hippieGlasses league.crown" Filling="league.iron"/>
+  <LeagueBuild key="league.build.close" Items="league.sword league.ring league.headphones league.topHat league.crown" Filling="league.iron"/>
+
+  <!-- the champs; the first is who a player gets that chooses none. Life and Damage are where the balance is set: a champ whose
+       ability moves the lane (Rally, the Bandits) or who strikes from afar has less of both than one whose ability waits for the tower -->
+  <LeagueChamp key="league.garibald" Figure="Garibald" Look="league.figure.garibald" Life="720" Armour="30" Damage="45" Range="1" Speed="220" AttackTicks="14"
+      Ability="league.ability.rally" Cooldown="250"/>
+  <LeagueChamp key="league.olympus" Projectile="SlingStone" Figure="olympus" Look="league.figure.olympus" Life="340" Armour="10" Damage="28" Range="5" Speed="210" AttackTicks="18"
+      Ability="league.ability.thunderbolt" Cooldown="210"/>
+  <LeagueChamp key="league.moppet" Figure="moped" Look="league.figure.moppet" Life="370" Armour="8" Damage="30" Range="1" Speed="280" AttackTicks="11"
+      Ability="league.ability.run" Cooldown="220"/>
+
+  <LeagueAbility key="league.ability.rally" Piece="league.ability.rally" Radius="5" Ticks="60" Armour="40" Speed="40"/>
+  <LeagueAbility key="league.ability.thunderbolt" Piece="league.ability.thunderbolt" Range="10" Radius="1" Ticks="8" Damage="120" Singe="20"/>
+  <LeagueAbility key="league.ability.run" Piece="league.ability.run" Radius="1" Ticks="40" Speed="100" Root="12"/>
+
+  <!-- the goods of the shop: one small stat each -->
+  <LeagueGood key="league.plank" Good="plank" Price="50" Life="60"/>
+  <LeagueGood key="league.iron" Good="iron" Price="60" Damage="8"/>
+  <LeagueGood key="league.coal" Good="coal" Price="50" Haste="6"/>
+  <LeagueGood key="league.leather" Good="leather" Price="50" Armour="8"/>
+  <LeagueGood key="league.water" Good="water" Price="40" Speed="12"/>
+  <LeagueGood key="league.salt" Good="salt" Price="50" Damage="6"/>
+  <LeagueGood key="league.gemstones" Good="gemstones" Price="70" Power="12"/>
+  <LeagueGood key="league.gold" Good="gold" Price="80" Bounty="15"/>
+  <!-- the consumables: used up when bought -->
+  <LeagueGood key="league.pretzel" Good="pretzel" Price="20" Consumable="true" Heal="80"/>
+  <LeagueGood key="league.cheese" Good="cheese" Price="30" Consumable="true" Heal="130"/>
+  <LeagueGood key="league.weissbeer" Good="weissbeer" Price="45" Consumable="true" Heal="210"/>
+  <LeagueGood key="league.whisky" Good="whisky" Price="70" Consumable="true" Heal="350"/>
+
+  <!-- the items: two goods and coin; what an item adds here comes on top of its goods' own stats -->
+  <LeagueItem key="league.topHat" Slot="Head" First="league.plank" Second="league.leather" Price="140" Mesh="TopHat" Life="150"/>
+  <LeagueItem key="league.sorcererHat" Slot="Head" First="league.salt" Second="league.gemstones" Price="180" Mesh="SorcererHat" Power="35"/>
+  <LeagueItem key="league.sunglasses" Slot="Face" First="league.coal" Second="league.gemstones" Price="140" Mesh="SunGlasses"
+      Effect="league.effect.dodge"/>
+  <LeagueItem key="league.headphones" Slot="Face" First="league.leather" Second="league.water" Price="140" Mesh="Headphones" Speed="35"/>
+  <LeagueItem key="league.sword" Slot="Hand" First="league.iron" Second="league.coal" Price="180" Mesh="Sword" Damage="22"/>
+  <LeagueItem key="league.ice" Slot="Hand" First="league.water" Second="league.salt" Price="180" Mesh="Fist_Ice" Effect="league.effect.slow"/>
+  <LeagueItem key="league.ring" Slot="Ring" First="league.gold" Second="league.iron" Price="160" Mesh="LeftHand_Ring" Armour="25"/>
+  <LeagueItem key="league.turban" Slot="Head" First="league.coal" Second="league.water" Price="160" Mesh="Turban" Haste="18"/>
+  <LeagueItem key="league.crown" Slot="Head" First="league.gold" Second="league.gemstones" Price="420" Mesh="Crown"
+      Life="100" Armour="10" Damage="12" Speed="10" Haste="8" Power="12"/>
+  <LeagueItem key="league.glasses" Slot="Face" First="league.iron" Second="league.gemstones" Price="200" Mesh="Glasses" Range="2"/>
+  <LeagueItem key="league.hippieGlasses" Slot="Face" First="league.plank" Second="league.gemstones" Price="140" Mesh="Glasses_Hippie"
+      Effect="league.effect.regenerate"/>
+  <LeagueItem key="league.skull" Slot="Hand" First="league.iron" Second="league.salt" Price="200" Mesh="Hand_Skull" Effect="league.effect.leech"/>
+  <LeagueItem key="league.orb" Slot="Hand" First="league.water" Second="league.gemstones" Price="180" Mesh="Hand_Orb_specular"
+      Effect="league.effect.widen"/>
+  <LeagueItem key="league.lamp" Slot="Hand" First="league.coal" Second="league.plank" Price="110" Mesh="Fist_Lamp" Effect="league.effect.farSight"/>
+  <LeagueItem key="league.trophy" Slot="Hand" First="league.gold" Second="league.plank" Price="140" Mesh="Fist_Pokal" Bounty="30"/>
+  <LeagueItem key="league.flower" Slot="Hand" First="league.water" Second="league.plank" Price="140" Mesh="Fist_Flower" Effect="league.effect.flower"/>
+  <LeagueItem key="league.redFlower" Slot="Hand" First="league.water" Second="league.iron" Price="200" Mesh="Fist_flower_red_medium"
+      Effect="league.effect.redFlower"/>
+
+  <LeagueEffect key="league.effect.slow" Piece="league.effect.slow" Amount="30" Ticks="20"/>
+  <LeagueEffect key="league.effect.dodge" Piece="league.effect.dodge" Amount="35"/>
+  <!-- life each time a hero regains some (HealTicks), on top of every hero's -->
+  <LeagueEffect key="league.effect.regenerate" Piece="league.effect.regenerate" Amount="4"/>
+  <!-- percent of a hit's damage -->
+  <LeagueEffect key="league.effect.leech" Piece="league.effect.leech" Amount="20"/>
+  <!-- cells -->
+  <LeagueEffect key="league.effect.widen" Piece="league.effect.widen" Amount="2"/>
+  <LeagueEffect key="league.effect.farSight" Piece="league.effect.farSight" Amount="5"/>
+  <!-- life each time, for the soldiers around and, with Self, for the wearer -->
+  <LeagueEffect key="league.effect.flower" Piece="league.effect.bloom" Amount="2" Radius="5"/>
+  <LeagueEffect key="league.effect.redFlower" Piece="league.effect.bloom" Amount="2" Radius="5" Self="true"/>
+</Defs>

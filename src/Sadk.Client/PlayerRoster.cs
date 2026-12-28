@@ -53,6 +53,13 @@ public sealed class PlayerRoster : IDisposable
     public TribeDef? TribeOf(int slot) => Of(slot).Tribe?.Definition as TribeDef;
 
     /// <summary>
+    /// The name the interface shows for the slot's player: his own, or a computer player's in the player's language
+    /// (<c>Player_GetDisplayName</c>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public string NameOf(int slot) => Hud.SacrificeTargetPanel.DisplayName(Of(slot));
+
+    /// <summary>
     /// The rows of the slots that hold a player, in slot order.
     /// </summary>
     public IEnumerable<PlayerRow> Active => rows.Where(r => r.Active);

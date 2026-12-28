@@ -1,0 +1,143 @@
+// League of Settlers: die Texte der Oberfläche (Schlüssel TAB Text); {0} setzt der Code ein
+!league.key.ability	Fähigkeit des Helden einsetzen
+!league.key.shop	Laden öffnen
+!league.key.ward	Aufpasser absetzen
+!league.key.centre	Zum eigenen Helden springen
+!league.key.recall	Rückruf zur eigenen Basis
+!league.pick	Wähle deinen Helden
+!league.pick.time	Noch {0} Sekunden zum Wählen
+!league.bag	Beutel
+!league.worn	Getragen
+!league.shop	Laden
+!league.shop.open	Laden
+!league.shop.close	Schließen
+!league.shop.goods	Waren
+!league.shop.consumables	Speis und Trank
+!league.shop.items	Gegenstände
+!league.returns	Zurück in {0} s
+!league.stats	Sch {0}  Rüs {1}  Tem {2}
+!league.built	Aus {0} und {1}
+!league.stat.life	+{0} Leben
+!league.stat.armour	+{0} Rüstung
+!league.stat.damage	+{0} Schaden
+!league.stat.range	+{0} Reichweite
+!league.stat.speed	+{0} % Tempo
+!league.stat.haste	{0} % kürzere Abklingzeit
+!league.stat.power	+{0} % Stärke der Fähigkeit
+!league.stat.bounty	+{0} % Münzen je Sieg
+!league.stat.heal	Heilt {0} Leben
+!league.slot.head	Auf dem Kopf getragen
+!league.slot.face	Im Gesicht getragen
+!league.slot.hand	In der Hand gehalten
+!league.slot.ring	Als Ring getragen
+!league.effect.slow	Treffer verlangsamen das Ziel
+!league.effect.dodge	Turmschüsse gehen öfter daneben
+!league.garibald	Garibald
+!league.garibald.role	Panzer, Nahkampf
+!league.olympus	Olympus
+!league.olympus.role	Artillerie, Fernkampf
+!league.moppet	Moppet
+!league.moppet.role	Läuferin, Nahkampf
+!league.ability.rally	Sammeln
+!league.ability.rally.text	Die Soldaten deiner Welle um Garibald bekommen für ein paar Sekunden mehr Rüstung und Tempo.
+!league.ability.thunderbolt	Donnerkeil
+!league.ability.thunderbolt.text	Ein Schlag auf ein fernes Feld. Er trifft auch Turm und Hauptquartier.
+!league.ability.run	Nichts wie weg
+!league.ability.run.text	Moppet rennt doppelt so schnell, Soldaten und Turm verlieren sie aus den Augen, und wen sie passiert, der bleibt kurz stehen.
+!league.plank	Brett
+!league.iron	Eisen
+!league.coal	Kohle
+!league.leather	Leder
+!league.water	Wasser
+!league.salt	Salz
+!league.gemstones	Edelsteine
+!league.gold	Gold
+!league.pretzel	Brezel
+!league.cheese	Käse
+!league.weissbeer	Weißbier
+!league.whisky	Whisky
+!league.topHat	Zylinder
+!league.sorcererHat	Zauberhut
+!league.sunglasses	Sonnenbrille
+!league.headphones	Kopfhörer
+!league.sword	Schwert
+!league.ice	Eis
+!league.ring	Ring
+!league.refused.no-team	Du gehörst zu keiner Mannschaft
+!league.refused.picked	Du hast schon einen Helden
+!league.refused.no-champ	Diesen Helden gibt es nicht
+!league.refused.no-hero	Dein Held ist nicht auf dem Feld
+!league.refused.no-target	Dort ist nichts anzugreifen
+!league.refused.cooldown	Noch nicht bereit
+!league.refused.too-far	Zu weit weg
+!league.refused.blocked	Dort geht das nicht
+!league.refused.not-at-shop	Dein Held ist nicht am Laden
+!league.refused.no-ware	Das gibt es hier nicht
+!league.refused.no-coin	Zu wenig Münzen
+!league.refused.bag-full	Dein Beutel ist voll
+!league.refused.no-goods	Dir fehlen die Waren dafür
+!league.refused.full-life	Dein Held ist unverletzt
+!league.key.follow	Kamera auf dem eigenen Helden halten
+!league.mchammer	McHammer
+!league.mchammer.role	Lockvogel, Nahkampf
+!league.severin	Severin
+!league.severin.role	Raufbold, Nahkampf
+!league.sakhmet	Sachmet
+!league.sakhmet.role	Meuchlerin, Nahkampf
+!league.hatschepsut	Hatschepsut
+!league.hatschepsut.role	Magierin, kurze Distanz
+!league.miner	Bergmann
+!league.miner.role	Belagerer, Nahkampf
+!league.kostas	Kostas
+!league.kostas.role	Heiler, Fernkampf
+!league.theofanos	Theofanos
+!league.theofanos.role	Beschützer, Nahkampf
+!league.mcdoyle	McDoyle
+!league.mcdoyle.role	Händler, Nahkampf
+!league.ability.battle	Mächtig Kloppe
+!league.ability.battle.text	Die feindlichen Soldaten um McHammer gehen ein paar Sekunden auf ihn los, und er steckt viel weniger Schaden ein.
+!league.ability.bandits	Banditen
+!league.ability.bandits.text	Drei Banditen kämpfen eine Weile an Severins Seite, dann sind sie wieder weg.
+!league.ability.pounce	Sprung
+!league.ability.pounce.text	Sachmet springt zu einem Feind in Reichweite. Ihr erster Treffer danach zählt doppelt.
+!league.ability.sunbeam	Sonnenstrahl
+!league.ability.sunbeam.text	Einen Moment später trifft ein Sonnenstrahl einen Feind dort, einen Helden vor einem Soldaten.
+!league.ability.undermine	Untergraben
+!league.ability.undermine.text	Schwerer Schaden am feindlichen Turm oder Hauptquartier, neben dem der Bergmann steht.
+!league.ability.mend	Heilen
+!league.ability.mend.text	Heilt Kostas und die Soldaten deiner Mannschaft um ihn herum.
+!league.ability.blessing	Segen
+!league.ability.blessing.text	Ein paar Sekunden lang kann der feindliche Turm Theofanos und deinen Soldaten um ihn nichts anhaben.
+!league.ability.deal	Waffenhandel
+!league.ability.deal.text	Die Soldaten deiner Welle um McDoyle schlagen eine Weile härter zu, und er bekommt mehr Münzen je Sieg.
+!league.refused.no-soldiers	Keine Soldaten in der Nähe
+!league.refused.no-building	Nicht neben dem feindlichen Turm oder Hauptquartier
+!league.refused.no-tower	Der feindliche Turm ist zu weit weg
+!league.refused.unhurt	Hier ist niemand verletzt
+!league.level	Stufe {0}
+!league.recall	Rückruf: Dein Held steht eine Weile still und ist dann zu Hause. Ein Treffer oder ein Befehl beendet ihn.
+!league.recall.time	Zu Hause in {0} s
+!league.shop.head	Kopf
+!league.shop.face	Gesicht
+!league.shop.hand	Hand
+!league.shop.ring	Ring
+!league.effect.regenerate	Erhält jede Sekunde {0} Leben mehr zurück
+!league.effect.leech	{0} % des Schadens deiner Treffer heilen dich
+!league.effect.widen	Deine Fähigkeit reicht {0} Felder weiter
+!league.effect.farSight	Du siehst {0} Felder weiter in den Nebel
+!league.effect.flower	Deine Soldaten um dich herum erhalten jede Sekunde {0} Leben zurück
+!league.effect.redFlower	Du und deine Soldaten um dich herum erhaltet jede Sekunde {0} Leben zurück
+!league.turban	Turban
+!league.crown	Krone
+!league.glasses	Brille
+!league.hippieGlasses	Hippiebrille
+!league.skull	Totenschädel
+!league.orb	Kristallkugel
+!league.lamp	Lampe
+!league.trophy	Pokal
+!league.flower	Blume
+!league.redFlower	Rote Blume
+!league.refused.recalling	Dein Held ist schon auf dem Weg nach Hause
+!league.refused.rooted	Dein Held kommt nicht vom Fleck
+!league.stat.range.close	+{0} Reichweite, aber nur für Fernkämpfer
+!league.key.pause	Spiel anhalten (P öffnet hier den Laden)

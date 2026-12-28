@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How a settler of a good is drawn where it is not the original's way (docs/remake/renderer.md §9), a presentation
+     document: a mod adds an entry for a settler good of its own (SettlerLooks.cs). The base game has none: every one of its
+     settlers is the <Character> of game/character/settler_config.xml named <tribe>_<good>.
+     <Settler good>: the settlers of a good, by the good's key. Its attributes, each left out for the original's way:
+       npc="Garibald"     its model is the named figure of game/npc/<name>.xml (the speaking heads of the campaign), with
+                          the settlers' animations, shadow, fog and picks
+       animal="Marmot"    its model is an animal of game/settings/animals.xml, standing and walking by that animal's clips
+       scale="1.35"       with npc or animal: how much larger than a settler of the game, or than the animal
+       strike="Claymore"  with npc: the soldier's weapon it holds the good in its hand as, when no soldier strikes with that
+                          one (a pickaxe): it stands, walks and strikes by that soldier's clips
+       fights="true"      it is drawn as a soldier is: while it stands it turns to its opponent (the settler class's
+                          OpponentPosition, CharacterSoldier::Update S 006c7f80)
+       wholeLook="true"   in the look of another settler good (SettlerSystem.SetLook) it takes that good's item in its hand,
+                          its clips and whether it fights too, not its model and colours alone
+     A settler in a look is drawn by the look's entry (npc, animal, scale, strike); fights and wholeLook are its own
+     profession's. -->
+<SettlerLooks>
+</SettlerLooks>

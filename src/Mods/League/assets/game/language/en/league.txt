@@ -1,0 +1,143 @@
+// League of Settlers: the screen's texts (key TAB text); {0} is filled in by the code
+!league.key.ability	Use the hero's ability
+!league.key.shop	Open the shop
+!league.key.ward	Put down the ward
+!league.key.centre	Look at your hero
+!league.key.recall	Recall to your base
+!league.pick	Choose your champ
+!league.pick.time	{0} seconds left to choose
+!league.bag	Bag
+!league.worn	Worn
+!league.shop	Shop
+!league.shop.open	Shop
+!league.shop.close	Close
+!league.shop.goods	Goods
+!league.shop.consumables	Food and drink
+!league.shop.items	Items
+!league.returns	Back in {0} s
+!league.stats	Dmg {0}  Arm {1}  Spd {2}
+!league.built	Built from {0} and {1}
+!league.stat.life	+{0} life
+!league.stat.armour	+{0} armour
+!league.stat.damage	+{0} damage
+!league.stat.range	+{0} range
+!league.stat.speed	+{0} % speed
+!league.stat.haste	{0} % shorter cooldown
+!league.stat.power	+{0} % ability strength
+!league.stat.bounty	+{0} % coin per kill
+!league.stat.heal	Heals {0} life
+!league.slot.head	Worn on the head
+!league.slot.face	Worn on the face
+!league.slot.hand	Held in the hand
+!league.slot.ring	Worn as a ring
+!league.effect.slow	Hits slow the target
+!league.effect.dodge	Tower shots miss more often
+!league.garibald	Garibald
+!league.garibald.role	Tank, close combat
+!league.olympus	Olympus
+!league.olympus.role	Artillery, long range
+!league.moppet	Moppet
+!league.moppet.role	Runner, close combat
+!league.ability.rally	Rally
+!league.ability.rally.text	Your wave's soldiers around Garibald gain armour and speed for a few seconds.
+!league.ability.thunderbolt	Thunderbolt
+!league.ability.thunderbolt.text	One strike on a far cell. It also damages a tower or headquarters.
+!league.ability.run	Run for it
+!league.ability.run.text	Moppet runs at double speed, soldiers and tower lose sight of her, and enemies she passes are rooted for a moment.
+!league.plank	Plank
+!league.iron	Iron
+!league.coal	Coal
+!league.leather	Leather
+!league.water	Water
+!league.salt	Salt
+!league.gemstones	Gemstones
+!league.gold	Gold
+!league.pretzel	Pretzel
+!league.cheese	Cheese
+!league.weissbeer	Weissbeer
+!league.whisky	Whisky
+!league.topHat	Top hat
+!league.sorcererHat	Sorcerer's hat
+!league.sunglasses	Sunglasses
+!league.headphones	Headphones
+!league.sword	Sword
+!league.ice	Ice
+!league.ring	Ring
+!league.refused.no-team	You are in no team
+!league.refused.picked	You have a champ already
+!league.refused.no-champ	No such champ
+!league.refused.no-hero	Your hero is not on the lane
+!league.refused.no-target	Nothing to attack there
+!league.refused.cooldown	Not ready yet
+!league.refused.too-far	Too far away
+!league.refused.blocked	Not possible there
+!league.refused.not-at-shop	Your hero is not at the shop
+!league.refused.no-ware	Not for sale
+!league.refused.no-coin	Not enough coin
+!league.refused.bag-full	Your bag is full
+!league.refused.no-goods	You lack the goods for it
+!league.refused.full-life	Your hero is unhurt
+!league.key.follow	Keep the camera on your hero
+!league.mchammer	McHammer
+!league.mchammer.role	Decoy, close combat
+!league.severin	Severin
+!league.severin.role	Bruiser, close combat
+!league.sakhmet	Sakhmet
+!league.sakhmet.role	Assassin, close combat
+!league.hatschepsut	Hatshepsut
+!league.hatschepsut.role	Mage, short range
+!league.miner	Miner
+!league.miner.role	Siege, close combat
+!league.kostas	Kostas
+!league.kostas.role	Healer, long range
+!league.theofanos	Theofanos
+!league.theofanos.role	Guardian, close combat
+!league.mcdoyle	McDoyle
+!league.mcdoyle.role	Economy, close combat
+!league.ability.battle	Mighty battle
+!league.ability.battle.text	The enemy's soldiers around McHammer turn on him for a few seconds, while he takes far less damage.
+!league.ability.bandits	Bandits
+!league.ability.bandits.text	Three bandits fight at Severin's side for a while, then they are gone again.
+!league.ability.pounce	Pounce
+!league.ability.pounce.text	Sakhmet leaps to an enemy in range. Her first hit after it counts double.
+!league.ability.sunbeam	Sunbeam
+!league.ability.sunbeam.text	A moment later a beam of the sun strikes one enemy there, a hero before a soldier.
+!league.ability.undermine	Undermine
+!league.ability.undermine.text	Heavy damage to the enemy's tower or headquarters the Miner stands next to.
+!league.ability.mend	Mend
+!league.ability.mend.text	Heals Kostas and the soldiers of your team around him.
+!league.ability.blessing	Blessing
+!league.ability.blessing.text	For a few seconds the enemy's tower cannot hurt Theofanos and your soldiers around him.
+!league.ability.deal	Arms deal
+!league.ability.deal.text	Your wave's soldiers around McDoyle hit harder for a while, and he earns more coin per kill.
+!league.refused.no-soldiers	No soldiers around
+!league.refused.no-building	Not beside the enemy's tower or headquarters
+!league.refused.no-tower	The enemy's tower is too far away
+!league.refused.unhurt	Nobody around is hurt
+!league.refused.rooted	Your hero cannot move
+!league.level	Level {0}
+!league.recall	Recall: your hero stands still for a while and is home then. A hit or an order ends it.
+!league.recall.time	Home in {0} s
+!league.shop.head	Head
+!league.shop.face	Face
+!league.shop.hand	Hand
+!league.shop.ring	Ring
+!league.effect.regenerate	Regains {0} more life every second
+!league.effect.leech	{0} % of your hits' damage heals you
+!league.effect.widen	Your ability reaches {0} cells wider
+!league.effect.farSight	You see {0} cells farther into the fog
+!league.effect.flower	Your soldiers around you regain {0} life every second
+!league.effect.redFlower	You and your soldiers around you regain {0} life every second
+!league.turban	Turban
+!league.crown	Crown
+!league.glasses	Glasses
+!league.hippieGlasses	Hippie glasses
+!league.skull	Skull
+!league.orb	Orb
+!league.lamp	Lamp
+!league.trophy	Trophy
+!league.flower	Flower
+!league.redFlower	Red flower
+!league.refused.recalling	Your hero is on its way home already
+!league.stat.range.close	+{0} range, but only for champs that shoot
+!league.key.pause	Pause the game (P opens the shop here)

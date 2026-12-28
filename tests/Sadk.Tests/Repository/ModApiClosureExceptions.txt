@@ -20,13 +20,17 @@ Sadk.Engine.Simulation.SessionState
 
 # reviewed, stays member-marked (0.4.0): a match part's context; a mod reaches the match through its marked members (Render, Intents,
 # View, Host, Clock, Submit, Watch, Registries, Services, Events, World, Players, MapInfo, Questions, Ask, Grids, Renderer,
-# Local, Geometry); its other public members are core.game's wiring of its built-in parts (CurrentMatch, MatchHandlers,
+# Local, Geometry, Registry, Colours, Setup); its other public members are core.game's wiring of its built-in parts (CurrentMatch, MatchHandlers,
 # WorldFeeds, NetSession, the HUD frame's binding, the panels' builder), which a mark of the whole record would freeze as stable
 Core.Game.Rendering.MatchContext
 
 # reviewed, stays member-marked (0.5): the pass a mod draws a layer of its own in; its marked members are what that takes (Supported,
 # Add, Warm, Attach), its other public ones the renderer's and core.game's wiring (the views' order, the frame, reports)
 Sadk.Presentation.Rendering.DisplayPass
+
+# reviewed, stays member-marked (0.5): the players' colours of a match; a mod reads a player's (Of, marked); its other members are how
+# core.game fills it from the records
+Core.Game.Rendering.PlayerColours
 
 # not reviewed: named by marked members in Core.Game.AI; the API round of that area marks each or closes it with a reason
 Core.Game.AI.AiNeed
@@ -221,7 +225,6 @@ Sadk.Engine.Simulation.MapScriptSource
 Sadk.Engine.Simulation.MapUpdateBatch
 Sadk.Engine.Simulation.MatchIdentity
 Sadk.Engine.Simulation.MatchScriptSupport
-Sadk.Engine.Simulation.MotionSample
 Sadk.Engine.Simulation.NamedImplementation
 Sadk.Engine.Simulation.RecordTails
 Sadk.Engine.Simulation.ResolvedRule
@@ -236,7 +239,6 @@ Sadk.Engine.Simulation.WorldInputs
 Sadk.Engine.Text.TextService
 
 # not reviewed: named by marked members in Sadk.Engine; the API round of that area marks each or closes it with a reason
-Sadk.Engine.Diagnostics
 
 # not reviewed: named by marked members in Sadk.Formats.Images; the API round of that area marks each or closes it with a reason
 Sadk.Formats.Images.RgbaImage

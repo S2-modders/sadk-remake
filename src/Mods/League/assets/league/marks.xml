@@ -1,0 +1,25 @@
+<!-- what an ability shows on the ground and on the units (Client/AbilityMarks.cs), by the ability's key. The root's values hold for an
+     ability without an entry, and for what an entry leaves out.
+       at       hero: around him, going with him; cell: where it was used. Without it: at the cell for an ability with a Range
+       ring     spread: from the middle to its reach; gather: from its reach to the middle; stay: whole while it is on its way.
+                Without it: stay at a cell, spread around the hero
+       radius   the reach in cells, where it is not the ability's own Radius
+       seconds  how long, where it is not the ability's own Ticks (around the hero: the root's)
+       colour   of the ring; without it the player's
+       fill     how strongly the ground inside glows, 0 to 1: more and more until it lands at a cell, else less and less
+       beam     the radius in cells of the column of light where it lands at a cell, 0 for none; beamColour
+       effect   the game's particle effect (game/scripts/effects) where it lands
+       streak   true: a streak from where the hero stood to the cell
+     and for each unit that gets the ability's effect on it (LaneUnitAffected):
+       units    the colour of a ring under it as long as it lasts
+       rise     the colour of a ring that rises from its feet once -->
+<Marks seconds="0.5" beam="0.15" beamColour="1 0.97 0.75">
+  <Mark ability="league.ability.battle" ring="gather" colour="1 0.25 0.12" fill="0.25" units="1 0.25 0.12"/>
+  <Mark ability="league.ability.bandits" radius="1.5" colour="0.85 0.6 0.3" fill="0.3" rise="0.85 0.6 0.3"/>
+  <Mark ability="league.ability.pounce" ring="spread" radius="0" seconds="0.35" colour="1 0.8 0.2" beam="0" streak="true" units="1 0.8 0.2"/>
+  <Mark ability="league.ability.sunbeam" colour="1 0.7 0.15" fill="0.6" beam="0.5" beamColour="1 0.85 0.35" effect="BuildingFireShort"/>
+  <Mark ability="league.ability.undermine" at="cell" radius="0.5" colour="1 0.5 0.15" fill="0.5" beam="0" effect="DemolitionDust"/>
+  <Mark ability="league.ability.mend" colour="0.35 1 0.45" fill="0.25" rise="0.35 1 0.45"/>
+  <Mark ability="league.ability.blessing" colour="1 0.92 0.55" fill="0.25" units="1 0.92 0.55" rise="1 0.92 0.55"/>
+  <Mark ability="league.ability.deal" colour="0.95 0.75 0.25" fill="0.25" units="0.95 0.75 0.25"/>
+</Marks>

@@ -1,0 +1,17 @@
+<Defs>
+  <!-- what the heroes and the bandits look like: a settler good each, which a unit wears as its look (SettlerSystem.SetLook) and saves with
+       it. GfxGood is what it holds, which also chooses its clips; the model, its size and how a tool is held as a weapon are in
+       visuals/settlers.xml (patches/looks.xml) -->
+  <Good key="league.figure.garibald" Name="league.figure.garibald" Type="Settler" SettlerType="Npc" GfxGood="halberd"/>
+  <Good key="league.figure.olympus" Name="league.figure.olympus" Type="Settler" SettlerType="Npc" GfxGood="sling"/>
+  <Good key="league.figure.moppet" Name="league.figure.moppet" Type="Settler" SettlerType="Npc" GfxGood="sword"/>
+  <Good key="league.figure.mchammer" Name="league.figure.mchammer" Type="Settler" SettlerType="Npc" GfxGood="claymore"/>
+  <Good key="league.figure.severin" Name="league.figure.severin" Type="Settler" SettlerType="Npc" GfxGood="halberd"/>
+  <Good key="league.figure.sakhmet" Name="league.figure.sakhmet" Type="Settler" SettlerType="Npc" GfxGood="sword"/>
+  <Good key="league.figure.hatschepsut" Name="league.figure.hatschepsut" Type="Settler" SettlerType="Npc" GfxGood="bow"/>
+  <Good key="league.figure.miner" Name="league.figure.miner" Type="Settler" SettlerType="Npc" GfxGood="pickaxe"/>
+  <Good key="league.figure.kostas" Name="league.figure.kostas" Type="Settler" SettlerType="Npc" GfxGood="sling"/>
+  <Good key="league.figure.theofanos" Name="league.figure.theofanos" Type="Settler" SettlerType="Npc" GfxGood="crook"/>
+  <Good key="league.figure.mcdoyle" Name="league.figure.mcdoyle" Type="Settler" SettlerType="Npc" GfxGood="claymore"/>
+  <Good key="league.bandit" Name="league.bandit" Type="Settler" SettlerType="Npc" GfxGood="sword"/>
+</Defs>

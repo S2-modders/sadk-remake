@@ -57,6 +57,7 @@ public sealed class PlayerColours
     /// A player's colour; white for no player or one whose colour is not known (<c>Render_GetPlayerColorOrWhite</c>
     /// S 006d8d00 gives white without players).
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public Color Of(int player) => player >= 0 && player < colourIndex.Length && colourIndex[player] >= 0 ? palette(colourIndex[player]) : Colors.White;
 
     /// <summary>

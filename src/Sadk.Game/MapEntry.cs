@@ -28,6 +28,9 @@ public sealed class MapEntry
     int frames;
     bool unloaded;
     TimeSpan unloading;
+    // what the engine's message box says as the old set goes (why a match on the map did not start): said again over the mode the new set
+    // starts in, since entering a mode closes the boxes over the last
+    readonly List<Intent> said = new();
     // what the set just switched to adds for its map: a set that still is not the right one is not switched to again
     string? switchedTo;
 
@@ -112,6 +115,7 @@ public sealed class MapEntry
         {
             unloaded = true;
             frames = 0;
+            said.AddRange(bus.Overlays.OfType<MessageOverlay>().SelectMany(m => m.Said));
             var leaving = System.Diagnostics.Stopwatch.StartNew();
             GameMods.Unload();
             unloading = leaving.Elapsed;
@@ -140,9 +144,14 @@ public sealed class MapEntry
 
     /// <summary>
     /// Once a frame without a switch, after the bus: what the old set handed over and nothing of the new one took goes
-    /// (<see cref="SetHandover"/>).
+    /// (<see cref="SetHandover"/>), and a message that stood over the old set's screen stands over the new one's.
     /// </summary>
-    public void Settle() => Gate.Handover.Clear();
+    public void Settle()
+    {
+        Gate.Handover.Clear();
+        foreach (var message in said) bus.Emit(message);
+        said.Clear();
+    }
 
     void Say(string key, IEnumerable<string> problems) =>
         bus.Emit(EngineIds.Message, IntentTable.Engine, ("title", "!engine.map.title"), ("text", Locale.Format(key, string.Join("\n", problems))));

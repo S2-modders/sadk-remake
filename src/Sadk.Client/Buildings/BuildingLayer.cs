@@ -294,6 +294,13 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
         return inNode * sk.GetBoneGlobalPose(i);
     }
 
+    public IReadOnlyList<Vector3> FirePoints(long id)
+    {
+        if (!records.TryGetValue(id, out var r)) return [];
+        var world = r.Node.IsInsideTree() ? r.Node.GlobalTransform : r.Node.Transform;
+        return Array.ConvertAll(r.FirePoints, p => world * p);
+    }
+
     /// <summary>
     /// What could not be drawn and why, each once.
     /// </summary>

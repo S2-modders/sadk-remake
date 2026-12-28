@@ -205,8 +205,11 @@ public sealed partial class World
     /// script needs <paramref name="script"/> (the package's, <see cref="MatchMaps.ForSave"/>): its top-level chunk runs again
     /// before the logic part, then <c>onLoaded</c>; without it the loaded match runs no script at all (no quests, no cinematics).
     /// </summary>
-    public static World Load(SimulationCatalog catalog, Registry.Registry registry, SaveGame save, MapScriptSource? script) =>
-        new(catalog, save.LoadSetup, new WorldInputs(registry, save.Map, script) { Save = save });
+    public static World Load(SimulationCatalog catalog, Registry.Registry registry, SaveGame save, MapScriptSource? script)
+    {
+        OutdatedSaveException.Check(catalog, save);
+        return new(catalog, save.LoadSetup, new WorldInputs(registry, save.Map, script) { Save = save });
+    }
 
     /// <summary>
     /// <see cref="Load(SimulationCatalog, Registry.Registry, SaveGame, MapScriptSource?)"/> without a map script: a save of a map

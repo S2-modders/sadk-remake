@@ -49,9 +49,9 @@ public interface IFogOfWar
     IDisposable Suspend() => new Undo(static () => { });
 
     /// <summary>
-    /// Raised when what the fog of war draws changed: blocks were revealed, or it was switched on or off (the setting, a
-    /// cinematic's <see cref="Suspend"/>). The layers that hide whole batches by it test them again; the
-    /// shaders read the new state themselves. A fog of war that never changes need not raise it.
+    /// Raised when what the fog of war draws changed: blocks were revealed or hidden again, or it was switched on or off
+    /// (the setting, a cinematic's <see cref="Suspend"/>). The layers that hide whole batches by it test the hidden ones again; the
+    /// shaders read the new state themselves, and hide what stands on a block that is hidden again. A fog of war that never changes need not raise it.
     /// </summary>
     event Action? Changed { add { } remove { } }
 }

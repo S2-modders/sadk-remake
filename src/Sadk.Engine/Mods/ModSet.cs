@@ -466,6 +466,7 @@ public sealed partial class ModSet : IModObjects
         var matchSet = MatchSet;
         var catalog = SimulationCatalog.Build(mods.Select(m => new SimulationSource(m.Id, m.SimulationCode, BuiltIn: m.Source.Origin == ModOrigin.BuiltIn)), Settings, matchSet,
             ReadContentHashes(diagnostics));
+        catalog.SavesFrom = mods.Where(InMatchSet).Where(m => m.Source.Manifest.SaveCompatibleFrom is not null).ToDictionary(m => m.Id, m => m.Source.Manifest.SaveCompatibleFrom!.Value);
         diagnostics.AddRange(catalog.Diagnostics);
         // a rule layer that silences the one below (RuleSet.Resolve), in the log, validate-mods and the mods screen
         foreach (var w in catalog.Diagnostics.Warnings) host.Log($"simulation: warning: {w}");

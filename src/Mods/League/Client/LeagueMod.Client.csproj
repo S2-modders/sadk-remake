@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- league's client part (with Godot): the hero's orders from the mouse and keys, the ability and shop panels, the life
+       bars, the heroes drawn as the named figures. The simulation part never references it. -->
+  <PropertyGroup>
+    <ModId>league</ModId>
+    <RootNamespace>League.Client</RootNamespace>
+    <ModRoot>$(MSBuildProjectDirectory)/..</ModRoot>
+  </PropertyGroup>
+  <Import Project="../../../Sdk/Mod.props" />
+  <ItemGroup>
+    <ProjectReference Include="../LeagueMod.csproj" Private="false" />
+  </ItemGroup>
+</Project>

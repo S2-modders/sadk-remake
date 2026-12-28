@@ -38,7 +38,13 @@ public sealed class MapGeometry
     public const int BlockVertexSteps = BlockCells * VertexStepsPerCell;
 
     public S2mMap Map { get; }
+
+    /// <summary>
+    /// The width of a step of the fine grid along a row in the world's units: a quarter of a cell's.
+    /// </summary>
+    [ModApi(Since = "0.5")]
     public float StepX { get; }
+
     public float HeightScale { get; }
     public float StepZ { get; }
     public float OriginX { get; }
@@ -109,8 +115,9 @@ public sealed class MapGeometry
     public float D3DZ(int vy) => vy * StepZ + OriginZ;
 
     /// <summary>
-    /// A vertex's Godot position.
+    /// A vertex's Godot position: a place of the fine grid (<c>FinePos</c>) on the ground, in the world.
     /// </summary>
+    [ModApi(Since = "0.5")]
     public Vector3 Vertex(int vx, int vy) => new(D3DX(vx, vy), Map.HeightAt(vx, vy) * HeightScale, -D3DZ(vy));
 
     /// <summary>

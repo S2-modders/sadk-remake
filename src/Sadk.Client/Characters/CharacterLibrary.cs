@@ -61,6 +61,38 @@ public sealed class CharacterLook
     public required CharacterMeshData[] Levels { get; init; }
 
     /// <summary>
+    /// The same look at another size, its meshes and materials shared.
+    /// </summary>
+    internal CharacterLook WithScale(float scale)
+    {
+        var look = new CharacterLook
+        {
+            Key = $"{Key}*{scale.ToString(System.Globalization.CultureInfo.InvariantCulture)}", Kind = Kind, Skeleton = Skeleton, Scale = scale,
+            Levels = Levels, Meshes = Meshes, LodRanges = LodRanges, Bounds = Bounds, Palettes = Palettes, Glows = Glows,
+        };
+        look.Materials.AddRange(Materials);
+        return look;
+    }
+
+    float height = float.NaN;
+
+    /// <summary>
+    /// How high the model reaches over its feet at rest, in world units with its <see cref="Scale"/>: the highest point of its first level
+    /// in the bind pose, counted at the first question (<see cref="ICharacterPlaces.TryHead"/>).
+    /// </summary>
+    public float Height
+    {
+        get
+        {
+            if (!float.IsNaN(height)) return height;
+            float top = 0;
+            if (Levels.Length > 0)
+                foreach (var p in Levels[0].Positions) top = MathF.Max(top, p.Y);
+            return height = top * Scale;
+        }
+    }
+
+    /// <summary>
     /// Their rendering meshes, with the look's materials.
     /// </summary>
     public required ArrayMesh[] Meshes { get; init; }
@@ -80,6 +112,11 @@ public sealed class CharacterLook
     /// Whether the look's shader takes a palette (settlers).
     /// </summary>
     public bool Palettes { get; init; }
+
+    /// <summary>
+    /// Whether the look's shader lights a figure up by its instance value (<see cref="CharacterInstance.Glow"/>: the settlers').
+    /// </summary>
+    public bool Glows { get; init; }
 
     /// <summary>
     /// The levels drawn: the original's, or (refined) the original's first and in place of each further one Godot's
@@ -298,18 +335,77 @@ public sealed class CharacterLibrary
                     foreach (var l in baked.Log.Skip(lines)) Note($"{reference}: {l}");
                 }
                 foreach (var l in baked.Log) Report($"{reference}: {l}");
-                var data = baked.TextureData();
-                var image = Image.CreateFromData(baked.Width, baked.Height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
-                var clips = baked.ClipTableData();
-                var table = Image.CreateFromData(Math.Max(1, baked.Clips.Count), 1, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(clips.AsSpan()).ToArray());
-                result = new CharacterSkeleton
-                {
-                    Path = reference, Baked = baked, Animation = ImageTexture.CreateFromImage(image), ClipTable = ImageTexture.CreateFromImage(table),
-                };
+                result = Upload(reference, baked);
             }
         }
         skeletons[reference] = result;
         return result;
+    }
+
+    /// <summary>
+    /// A baked skeleton with its animations and clip table as textures.
+    /// </summary>
+    internal static CharacterSkeleton Upload(string path, BakedSkeleton baked)
+    {
+        var data = baked.TextureData();
+        var image = Image.CreateFromData(baked.Width, baked.Height, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
+        var clips = baked.ClipTableData();
+        var table = Image.CreateFromData(Math.Max(1, baked.Clips.Count), 1, false, Image.Format.Rgbaf, MemoryMarshal.AsBytes(clips.AsSpan()).ToArray());
+        return new CharacterSkeleton { Path = path, Baked = baked, Animation = ImageTexture.CreateFromImage(image), ClipTable = ImageTexture.CreateFromImage(table) };
+    }
+
+    /// <summary>
+    /// A look of one level made in code with the settlers' shader (<see cref="CoreGameFigureClass"/>), once per key: a material per surface from
+    /// <paramref name="material"/>, handed the shader of the shader map entry <paramref name="fx"/> and the surface's index. Null
+    /// (reported) when nothing of it can be drawn.
+    /// </summary>
+    internal CharacterLook? LookOf(string key, CharacterSkeleton skeleton, CharacterMeshData data, float scale, string fx, ObjectPass pass,
+        Func<Shader, int, ShaderMaterial> material)
+    {
+        if (looks.TryGetValue(key, out var known)) return known;
+        CharacterLook? look = null;
+        var entry = shaderMap.Find(fx, null);
+        if (entry?.ShaderFor(pass) is not { } path || LoadShader(path) is not { } shader) Report($"{key}: no {pass} shader for {fx}: not drawn");
+        else
+        {
+            var made = new List<ShaderMaterial>();
+            var mesh = Build(data, (_, surface) =>
+            {
+                var m = material(shader, surface);
+                TakeAnimations(m, skeleton);
+                made.Add(m);
+                return m;
+            });
+            if (mesh is null) Report($"{key}: nothing of it can be drawn");
+            else
+            {
+                look = new CharacterLook
+                {
+                    Key = key, Kind = entry.Kind, Skeleton = skeleton, Scale = scale, Levels = [data], Meshes = [mesh],
+                    Bounds = PosesBounds(skeleton, data.Reach(skeleton.Baked.Skeleton)), Glows = true,
+                };
+                look.Materials.AddRange(made);
+            }
+        }
+        looks[key] = look;
+        return look;
+    }
+
+    static void TakeAnimations(ShaderMaterial m, CharacterSkeleton skeleton)
+    {
+        m.SetShaderParameter("anim_tex", skeleton.Animation);
+        m.SetShaderParameter("clip_tex", skeleton.ClipTable);
+        m.SetShaderParameter("anim_bones", skeleton.Baked.BoneCount);
+        m.SetShaderParameter("anim_frames_per_row", skeleton.Baked.FramesPerRow);
+    }
+
+    // the bounds of every pose: the bones' over every clip, and what a mesh reaches beyond its bones
+    static Aabb PosesBounds(CharacterSkeleton skeleton, float reach)
+    {
+        var (bmin, bmax) = skeleton.Baked.BoneBounds;
+        var min = new Vector3(bmin.X, bmin.Y, bmin.Z) - Vector3.One * reach;
+        var max = new Vector3(bmax.X, bmax.Y, bmax.Z) + Vector3.One * reach;
+        return new Aabb(min, max - min);
     }
 
     /// <summary>
@@ -365,13 +461,7 @@ public sealed class CharacterLibrary
             {
                 if (cache.TryGetValue((texture ?? "", surface), out var made)) return made;
                 made = material(shader, texture, surface);
-                if (made is not null)
-                {
-                    made.SetShaderParameter("anim_tex", skeleton.Animation);
-                    made.SetShaderParameter("clip_tex", skeleton.ClipTable);
-                    made.SetShaderParameter("anim_bones", skeleton.Baked.BoneCount);
-                    made.SetShaderParameter("anim_frames_per_row", skeleton.Baked.FramesPerRow);
-                }
+                if (made is not null) TakeAnimations(made, skeleton);
                 cache[(texture ?? "", surface)] = made;
                 return made;
             }
@@ -380,15 +470,12 @@ public sealed class CharacterLibrary
             if (drawn == 0) Report($"{key}: nothing of {string.Join(", ", meshes)} can be drawn");
             else
             {
-                var (bmin, bmax) = skeleton.Baked.BoneBounds;
-                float reach = levels.Take(drawn).Max(l => l.Reach(skeleton.Baked.Skeleton));
-                var min = new Vector3(bmin.X, bmin.Y, bmin.Z) - Vector3.One * reach;
-                var max = new Vector3(bmax.X, bmax.Y, bmax.Z) + Vector3.One * reach;
                 look = new CharacterLook
                 {
                     Key = key, Kind = entry!.Kind, Skeleton = skeleton, Scale = scale, Levels = levels.Take(drawn).ToArray(),
-                    Meshes = arrayMeshes.Take(drawn).Select(a => a!).ToArray(), LodRanges = lodRanges, Bounds = new Aabb(min, max - min),
-                    Palettes = palettes,
+                    Meshes = arrayMeshes.Take(drawn).Select(a => a!).ToArray(), LodRanges = lodRanges,
+                    Bounds = PosesBounds(skeleton, levels.Take(drawn).Max(l => l.Reach(skeleton.Baked.Skeleton))),
+                    Palettes = palettes, Glows = palettes,
                 };
                 look.Materials.AddRange(cache.Values.OfType<ShaderMaterial>());
             }
@@ -578,7 +665,7 @@ public sealed class CharacterLibrary
     // ── the original's families ───────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Registers the four families of the original's documents (core.game's client entry point does, when it loads). The <c>.fx</c> names are the original's per family (the character
+    /// Registers the four families of the original's documents and the figures of <c>visuals/settlers.xml</c> (core.game's client entry point does, when it loads). The <c>.fx</c> names are the original's per family (the character
     /// manager's <c>skin_color_mesh.fx</c>, S 006947d0; the donkey's, animals' and ships' effects, animation-models.md §3.15)
     /// and reach the remake's shaders through <c>shaders/fx-map.xml</c>.
     /// </summary>
@@ -588,6 +675,7 @@ public sealed class CharacterLibrary
         to.Register(CharacterFamilies.Registry, CharacterFamily.Ox, new CoreGameOxClass(), 200);
         to.Register(CharacterFamilies.Registry, CharacterFamily.Animal, new CoreGameAnimalClass(), 300);
         to.Register(CharacterFamilies.Registry, CharacterFamily.Ship, new CoreGameShipClass(), 400);
+        to.Register(CharacterFamilies.Registry, CharacterFamily.Figure, new CoreGameFigureClass(), 500);
     }
 
     internal CharacterVisual? ResolveSettler(string type)

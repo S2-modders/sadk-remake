@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- the client part, with Godot: the figures, the screen, the pointer, the keys and the camera, checked in a running match -->
+  <PropertyGroup>
+    <TargetFramework>$(SadkTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Godot's source generators outside a Godot project, as src/Sdk/Mod.props gives them to a game mod -->
+    <IsGodotToolsProject>true</IsGodotToolsProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../StageMod.csproj" Private="false" />
+    <ProjectReference Include="../../../../src/Sadk.Engine/Sadk.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../../../src/Sadk.Simulation/Sadk.Simulation.csproj" Private="false" />
+    <ProjectReference Include="../../../../src/Sadk.Session/Sadk.Session.csproj" Private="false" />
+    <ProjectReference Include="../../../../src/Sadk.Presentation/Sadk.Presentation.csproj" Private="false" />
+    <ProjectReference Include="../../../../src/Sadk.Client/Sadk.Client.csproj" Private="false" />
+    <PackageReference Include="GodotSharp" Version="4.7.2" ExcludeAssets="runtime" />
+    <!-- writes the bridge by which Godot calls a node's methods: without it StageNode._Process is never called, and nothing says so -->
+    <PackageReference Include="Godot.SourceGenerators" Version="4.7.2" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

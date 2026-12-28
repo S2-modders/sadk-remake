@@ -164,8 +164,8 @@ core.game's map layers offer:
 | `IGroundOcclusion` (occluders by `OccluderKey`) | ground occlusion | map objects, buildings |
 | `IMapEnvironment` (light and additions at the focus, hour, clock, weather seed; the editor's probe, fog switch, preview, hour) | environment | weather, the match's environment part, the map editor's environment controls (§11.3) |
 | `IParticles` (start, one-shot, follow, stop, movies, an owner's node let go; handles `IEffectHandle`, `IMovieHandle`) | particles | buildings (fires, dust, clip events), characters (clip events, wakes), map objects (a gate's fire), the scene's effects, the projectiles, the resource hints, a map script's effects |
-| `IBuildingPlaces` (node, world box, pick box, ray test, bone transform, turned box, hit distance, containment, shot point) | buildings | the scene's effects; the projectiles; the selection ring, picks, previews and the catapult box |
-| `ICharacterPlaces` (bones, link bone, attachment, link point, world box, drawn, explored, position, top, records) | characters | goods, the scene's effects, the projectiles; the ship and settler picks, the selection ring, the ship box's picture, the soldier overlays |
+| `IBuildingPlaces` (node, world box, pick box, ray test, bone transform, turned box, hit distance, containment, shot point, fire points) | buildings | the scene's effects; the projectiles; the selection ring, picks, previews and the catapult box |
+| `ICharacterPlaces` (bones, link bone, attachment, link point, world box, drawn, explored, position, top, head, scale, place, records), `ICharacterStage` (a mod's pose, clip and flash over the feed's) | characters | goods, the scene's effects, the projectiles; the ship and settler picks, the selection ring, the ship box's picture, the soldier overlays |
 | `IProjectiles` (hold, release, drop) | projectiles | buildings (a catapult's arm) |
 | `IObjectPlaces` (records, world box, near fade, hold all) | map objects | the selection picture, the buoy picks, the minimap's overview, a mod's camera |
 | `IBuildOverlay` (flags, alpha, excluded cell, map changes) | build overlay | the build placement (the info map) |
@@ -323,8 +323,8 @@ steps: whole batches on the CPU, each object in the shaders:
   both cells at a rounding tie; it grows and never shrinks while the batch lives). A batch none of whose blocks is drawn as
   revealed (`IFogOfWar.ShowsBlock`) is hidden whole (`RenderingServer.InstanceSetVisible`). The test runs when a batch's
   blocks grow (in the layer's frame, before the upload) and when the fog of war raises `IFogOfWar.Changed`: after blocks
-  were revealed (only the hidden batches are tested again, since a block is never hidden again) and when it is switched on
-  or off (the setting, a cinematic's `Suspend`: every batch). The map objects' overview pass (`HoldAll`, the minimap) hides
+  were revealed or hidden again (only the hidden batches are tested again; the base game's exploration never shrinks, and what an
+  exploration source of a mod's showed for a while the shaders hide by its block) and when it is switched on or off (the setting, a cinematic's `Suspend`: every batch). The map objects' overview pass (`HoldAll`, the minimap) hides
   no batch, as the original reveals every block for it (`CLandscape::PrepareFullCellPass` S 0068a270). A batch is hidden
   only when the shaders would draw none of its members (`FogBatchCullTests`), so the picture is the shaders' alone. Without
   a viewing player (the map view, the map editor) or with the fog of war off nothing is hidden. The figures' rule is the
@@ -1057,6 +1057,22 @@ animals, ships and animated building parts use one skinning path of their own in
   black).
 - **Gallery**: `core.game.charactergallery {map, tribe (Bavarian by default), clip, owner, walkers, field, view=grid|
   first|walker|animals|ship|lod|field, lod, level, notifiers, ownPhase, stats, …}`.
+
+### 9.2 Settlers with a model of their own [implemented, the remake's own]
+
+`visuals/settlers.xml` gives a settler good a model beside the original's `<Character>`s (`SettlerLooks`; empty in the base game). The settlers' feed
+draws such a settler, or one in the look of such a good, by the family `figure` (`CoreGameFigureClass`), its type the good's key with the
+item in its hand:
+
+- **A figure of `game/npc`** (the campaign's speaking heads): the figures have the settlers' 46 bones by name.
+  Where the rest offsets agree (0.002 model units) the vertices are taken over into the settlers' skeleton (`v' = v · bind · bind'⁻¹`), so the
+  figure plays from the settlers' animation texture; the others (the women, a few of the men) get the settlers' clips baked on their own bone
+  lengths, the root's way scaled by the height of the hips, only the clips the item in the hand needs. The parts' palettes stand where a
+  settler's lies in the atlas (block 0, 0 of their own 16 × 16 texture), so the settlers' shader draws them.
+- **An animal** of `animals.xml` with its standing, walking and dying clips under the settlers' slot names.
+
+A settler lights up (`ICharacterStage.Flash`) by `INSTANCE_CUSTOM.w`, which his shader leaves free otherwise: strength and colour as one whole
+number up to 1999 (`CharacterInstance.Glow`, `character_glow`), exact in a half float, added as emission.
 
 ## 10. Terrain [draft]
 

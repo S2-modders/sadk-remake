@@ -28,7 +28,14 @@ public sealed class RenderContext
     BareNameIndex? names;
 
     public VirtualFileSystem Vfs { get; }
+
+    /// <summary>
+    /// The shared cache the game loads its textures, shaders, models and sounds through (<c>Assets.Load&lt;Shader&gt;(path,
+    /// AssetKinds.Shader)</c>), a mod's own files among them: one object per file for everybody.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public AssetCache Assets { get; }
+
     public Sadk.Engine.Registry.Registry Registry { get; }
     public PresentationDocuments? Documents { get; }
 
@@ -115,6 +122,7 @@ public sealed class RenderContext
     /// (<see cref="OriginalReference.WithDataPrefix"/>). The file found gives way to the player's language's variant when a
     /// layer has one (<see cref="Sadk.Engine.Text.TextService.LocalizedPath"/>).
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public VfsEntry? Find(string reference, AssetKind kind)
     {
         var e = FindAsWritten(reference, kind);
@@ -133,6 +141,7 @@ public sealed class RenderContext
     /// A texture by an original reference, loaded through the asset cache; null (reported once) when it is missing or
     /// does not load.
     /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
     public Texture2D? Texture(string? reference)
     {
         if (string.IsNullOrWhiteSpace(reference)) return null;

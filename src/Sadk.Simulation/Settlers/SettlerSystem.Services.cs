@@ -176,8 +176,8 @@ public sealed partial class SettlerSystem
     /// <summary>
     /// A settler's step-speed question for his movement (<see cref="Kernels.Movement.StepSpeed"/>): for a street carrier's step
     /// from a cell of his street, the speed times the factor of that street's kind (<see cref="Net.StreetKind.SpeedFactor"/>, float32;
-    /// 1 for the base game's kinds); then the match's <c>movement.stepSpeed</c> asked with his owner, tribe, kind and profession
-    /// and that street's type.
+    /// 1 for the base game's kinds); then the match's <c>movement.stepSpeed</c> asked with his owner, tribe, kind and profession,
+    /// that street's type and himself.
     /// </summary>
     internal Kernels.Movement.StepSpeedAdjust StepSpeedOf(Settler s)
     {
@@ -192,7 +192,7 @@ public sealed partial class SettlerSystem
             if (own is not null && KindsChangeSpeed) speed *= own.StreetKind.SpeedFactor;
             if (original) return (factor, speed);
             var tribe = PlayerTable.IsSlot(s.Player) ? World.System<PlayerTable>()[s.Player].TribeDef : null;
-            var answer = StepSpeedRule.Step(new StepSpeedQuery(s.Player, tribe, type, s.Profession, fine, factor, speed, own?.Traffic.Type));
+            var answer = StepSpeedRule.Step(new StepSpeedQuery(s.Player, tribe, type, s.Profession, fine, factor, speed, own?.Traffic.Type) { Walker = s });
             return (answer.SlopeFactor, answer.Speed);
         };
     }

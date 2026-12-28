@@ -19,12 +19,22 @@ uniform bool receive_shadow = true;
 varying vec3 v_normal;          // world normal, unit length at the vertices, interpolated and not normalised
 varying flat vec3 v_owner;      // the owner's colour
 varying flat vec2 v_palette;    // the palette block's texel offset in the atlas
+varying flat vec3 v_glow;       // the light of a figure that lights up (character_glow), black for every other
 varying vec4 v_idx;             // the index texel (written in fragment())
 varying vec3 v_view;            // toward the eye (written in fragment())
 
 // COLOR_INDEX_SCALE's numerators (S 006910e0: 15.0 and 256.0, doubles S 007e2aa8, S 007e62d8) and a palette's side
 const vec2 SETTLER_INDEX_SCALE = vec2(15.0, 256.0);
 const float SETTLER_PALETTE_SIDE = 16.0;
+
+// a flash of the figure (the remake's own, ICharacterStage.Flash): the instance value as CharacterInstance.Glow packs it, the strength
+// in 15 steps and the colour in five levels a channel; 0 is none
+vec3 character_glow(float value) {
+	int packed_value = int(value + 0.5);
+	int levels = packed_value / 16;
+	vec3 colour = vec3(float(levels % 5), float((levels / 5) % 5), float(levels / 25)) * 0.25;
+	return colour * (float(packed_value % 16) / 15.0);
+}
 
 void vertex() {
 	SadkClip clip = sadk_clip(INSTANCE_CUSTOM, COLOR.a);
@@ -42,6 +52,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	v_owner = character_owner_colour(COLOR.r);
 	v_palette = vec2(max(COLOR.g, 0.0), max(COLOR.b, 0.0)) * SETTLER_PALETTE_SIDE;
+	v_glow = character_glow(INSTANCE_CUSTOM.w);
 }
 
 void fragment() {
@@ -58,6 +69,7 @@ void fragment() {
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION = sadk_lin(v_glow);
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, world_pos);
 }
 

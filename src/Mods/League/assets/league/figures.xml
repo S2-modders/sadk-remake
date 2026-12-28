@@ -1,0 +1,10 @@
+<!-- the cut of the lobby's items that fits a figure's head: the tribe and sex their names end with (Bavarian, Egypt or Scot, _Male or
+     _Female); on the root for every figure (LeagueChamp Figure) the document does not name -->
+<Figures cut="Scot_Male">
+  <Figure name="Garibald" cut="Bavarian_Male"/>
+  <Figure name="moped" cut="Egypt_Female"/>
+  <Figure name="severin" cut="Bavarian_Male"/>
+  <Figure name="sachmet" cut="Egypt_Female"/>
+  <Figure name="Hatschipsut" cut="Egypt_Female"/>
+  <Figure name="Miner" cut="Bavarian_Male"/>
+</Figures>

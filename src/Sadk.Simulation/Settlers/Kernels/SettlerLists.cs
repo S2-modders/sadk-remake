@@ -88,11 +88,30 @@ public sealed class SettlerLists<T> where T : class, IListedSettler
     public void Add(int settlerType, T settler) => lists[settlerType].Add(settler);
 
     /// <summary>
-    /// Removes a settler at once (<c>System::RemoveSettler</c> S 00654c20); keeps the order of the rest.
+    /// Removes a settler at once (<c>System::RemoveSettler</c> S 00654c20); keeps the order of the rest. Safe while
+    /// <see cref="Update"/> runs, from a settler's own update too: the loop neither skips nor repeats a settler.
+    /// [deviation: crash] S 00654a10: the original counts the list once before its loop, so an erase from inside it would make it read
+    /// past the end; core.game's own calls come from outside the loop.
     /// </summary>
-    public bool Remove(int settlerType, T settler) => lists[settlerType].Remove(settler);
+    public bool Remove(int settlerType, T settler)
+    {
+        int at = lists[settlerType].IndexOf(settler);
+        if (at < 0) return false;
+        TakeOut(settlerType, at);
+        return true;
+    }
 
-    // the loop's place while Update runs (Exchange keeps it right): the list, the index of the settler being updated, the
+    // takes an entry out of its list, the loop's place kept right
+    void TakeOut(int type, int at)
+    {
+        lists[type].RemoveAt(at);
+        if (loopType != type) return;
+        if (at < loopIndex) loopIndex--;
+        else if (at == loopIndex) loopCurrentGone = true;
+        if (at < loopCount) loopCount--;
+    }
+
+    // the loop's place while Update runs (Remove and Exchange keep it right): the list, the index of the settler being updated, the
     // count read before the loop, and whether the settler being updated was taken out of its list
     int loopType = -1, loopIndex, loopCount;
     bool loopCurrentGone;
@@ -115,13 +134,7 @@ public sealed class SettlerLists<T> where T : class, IListedSettler
             from[at] = replacement;
             return true;
         }
-        from.RemoveAt(at);
-        if (loopType == oldType)
-        {
-            if (at < loopIndex) loopIndex--;
-            else if (at == loopIndex) loopCurrentGone = true;
-            if (at < loopCount) loopCount--;
-        }
+        TakeOut(oldType, at);
         lists[newType].Add(replacement);
         return true;
     }

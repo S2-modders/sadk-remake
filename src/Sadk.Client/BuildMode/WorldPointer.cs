@@ -13,7 +13,7 @@ namespace Core.Game.Rendering.BuildMode;
 /// (<see cref="WorldPicks"/>: the map objects in the original's list order, the ships) and the world hover tooltip's probe
 /// (<c>UpdateHoverTooltipIfCellVisible</c> S 005efd60).
 /// </summary>
-public sealed class WorldPointer
+public sealed class WorldPointer : IWorldPointer
 {
     readonly Node owner;
     readonly MapRenderer renderer;
@@ -249,4 +249,105 @@ public sealed class WorldPointer
             if (streetText.Length > 0) GD.Print($"core.game.build: street cursor on ({hovered.X}, {hovered.Y}): {streetText}");
         }
     }
+
+    // ── what a mod asks (IWorldPointer) ─────────────────────────────────────────────────────────────────────────────
+
+    /// <inheritdoc/>
+    public MapPos? CellAt(Vector2 screen) => renderer.Map is null ? null : CellUnder(screen);
+
+    /// <inheritdoc/>
+    public Vector3? GroundAt(Vector2 screen) => renderer.Map is null ? null : renderer.Pick(screen);
+
+    /// <inheritdoc/>
+    public WorldHit HitAt(Vector2 screen)
+    {
+        if (renderer.Map is null) return WorldHit.None;
+        var ground = renderer.Pick(screen);
+        var hits = HitsAt(screen);
+        var camera = renderer.Camera;
+        var settler = renderer.Services.Get<Characters.ICharacterPlaces>() is { } characters
+            ? HoverPicks.Nearest(characters, camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen)) : EntityId.None;
+        return new WorldHit(ground is { } p && renderer.CellAt(p.X, p.Z) is { } c ? new MapPos(c.X, c.Y) : null, settler, hits.Building, hits.Ship)
+        {
+            Ground = ground,
+        };
+    }
+
+    /// <inheritdoc/>
+    public EntityId SettlerNear(Vector2 screen, float pixels, Func<EntityId, bool>? which = null)
+    {
+        if (renderer.Map is null || renderer.Services.Get<Characters.ICharacterPlaces>() is not { } characters) return EntityId.None;
+        var camera = renderer.Camera;
+        var best = EntityId.None;
+        float nearest = pixels * pixels;
+        foreach (var r in characters.Records)
+        {
+            if (!r.Drawn || r.Visual?.Class?.Pick != Characters.CharacterPick.Sphere) continue;
+            var id = new EntityId(r.Id);
+            if (which is not null && !which(id)) continue;
+            // about its middle: half way up the figure
+            var middle = characters.TryHead(r.Id, out var head) ? (r.Transform.Origin + head) / 2 : r.Transform.Origin;
+            if (camera.IsPositionBehind(middle)) continue;
+            float d = camera.UnprojectPosition(middle).DistanceSquaredTo(screen);
+            if (d < nearest) (best, nearest) = (id, d);
+        }
+        return best;
+    }
+}
+
+/// <summary>
+/// What is drawn at a point of the screen (offered in <see cref="MatchContext.Services"/> by the part <see cref="BaseMatchParts.Build"/>):
+/// the pointer as the base game's selection has it, and the picks of a mod that gives orders of its own by a click. The points are
+/// screen positions as an input event carries them (<c>InputEventMouse.Position</c>). It answers from the frame that is drawn; the
+/// simulation checks a command that comes of it again.
+/// </summary>
+[Sadk.Engine.ModApi(Since = "0.5")]
+public interface IWorldPointer
+{
+    /// <summary>
+    /// The cell under the mouse pointer in this frame, <see cref="MapPos.None"/> off the map.
+    /// </summary>
+    MapPos Hovered { get; }
+
+    /// <summary>
+    /// The cell a point of the screen lies over, or null off the map.
+    /// </summary>
+    MapPos? CellAt(Vector2 screen);
+
+    /// <summary>
+    /// The point of the ground there, in the world, or null off the map.
+    /// </summary>
+    Vector3? GroundAt(Vector2 screen);
+
+    /// <summary>
+    /// What is drawn there: the cell and the ground, the settler, the building and the ship in front.
+    /// </summary>
+    WorldHit HitAt(Vector2 screen);
+
+    /// <summary>
+    /// The drawn settler nearest to a point, no farther than so many pixels, among those <paramref name="which"/> takes (null: all). For
+    /// an order at a figure in a crowd, where the pointer needs not lie on it exactly; none when there is none.
+    /// </summary>
+    EntityId SettlerNear(Vector2 screen, float pixels, Func<EntityId, bool>? which = null);
+}
+
+/// <summary>
+/// What is drawn at a point of the screen (<see cref="IWorldPointer.HitAt"/>).
+/// </summary>
+/// <param name="Cell">the cell, null off the map</param>
+/// <param name="Settler">the settler nearest to the eye whose figure the point lies on, or none</param>
+/// <param name="Building">the building, by its model, its flag or its site, or none</param>
+/// <param name="Ship">the ship, or none</param>
+[Sadk.Engine.ModApi(Since = "0.5")]
+public readonly record struct WorldHit(MapPos? Cell, EntityId Settler, EntityId Building, EntityId Ship)
+{
+    /// <summary>
+    /// The point of the ground, null off the map.
+    /// </summary>
+    public Vector3? Ground { get; init; }
+
+    /// <summary>
+    /// Nothing there.
+    /// </summary>
+    public static WorldHit None => new(null, EntityId.None, EntityId.None, EntityId.None);
 }

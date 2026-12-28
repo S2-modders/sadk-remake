@@ -1,0 +1,7 @@
+LEAGUE_TITLE	League of Settlers
+LEAGUE_DESC	Eine Straße vom Eis bis in den Sand, zwei Basen, je ein Turm. Niemand baut: Führe deinen Helden, kaufe Waren und Gegenstände und bringe das gegnerische Hauptquartier zu Fall.
+LEAGUE_RULES_GOAL	Hier baut niemand. Bringe erst den gegnerischen Turm und dann das Hauptquartier zu Fall: Wer das zuerst schafft, gewinnt.
+LEAGUE_RULES_WAVES	Alle 30 Sekunden verlassen Soldaten beide Basen und laufen von selbst die Straße entlang. Du führst deinen Helden.
+LEAGUE_RULES_SHOP	Münzen gibt es mit der Zeit und für jeden besiegten Gegner. Ausgeben kannst du sie am Zelt neben deinem Hauptquartier.
+LEAGUE_RULES_RING	Der Ring aus Steinplatten zeigt, wie weit ein Turm schießt: Auf den Steinen trifft er noch.
+LEAGUE_RULES_TIME	Nach 30 Minuten wird entschieden: Es gewinnt die Seite, deren Turm und Hauptquartier besser dastehen.

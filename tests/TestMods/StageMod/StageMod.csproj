@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- the seams a game of its own on a map uses (docs/remake/mod-surface.md §4.5): the simulation part -->
+  <PropertyGroup>
+    <TargetFramework>$(SadkTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Sadk.Engine/Sadk.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../../src/Sadk.Simulation/Sadk.Simulation.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="mod.xml;assets/**;defs/**;patches/**" />
+    <!-- the client part is its own assembly (Client/, with Godot) -->
+    <Compile Remove="Client/**" />
+    <None Remove="Client/**" />
+  </ItemGroup>
+</Project>

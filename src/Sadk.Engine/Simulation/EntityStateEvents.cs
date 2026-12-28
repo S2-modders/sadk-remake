@@ -33,6 +33,22 @@ public sealed record SettlerPathChanged(EntityId Id) : SimEvent
 public sealed record ActionTimerStarted(EntityId Entity, int Kind, float TotalTicks) : SimEvent;
 
 /// <summary>
+/// An action ended before its time (<c>NSettlers::Animation::Reset</c> S 0065f030 while a kind runs): a walk started over it, or its
+/// owner broke it off. The figure leaves the action's clip with the tick instead of playing it to its end. Announced for the settlers
+/// of a mod's classes (core.game's <c>NamedSettler</c>); [TODO] S 0065f030 for the base game's own, whose clips still run on to
+/// the timer's first length.
+/// </summary>
+[ModApi(Since = "0.5")]
+public sealed record ActionTimerCut(EntityId Entity) : SimEvent;
+
+/// <summary>
+/// A settler was put down somewhere else at once (core.game's <c>NamedSettler.PlaceAt</c>, a remake addition): the cell and the place on
+/// the fine grid it stands at now. A figure is drawn there from this tick on, without gliding over the ground between.
+/// </summary>
+[ModApi(Since = "0.5")]
+public sealed record SettlerPlaced(EntityId Settler, MapPos Cell, FinePos Place) : SimEvent;
+
+/// <summary>
 /// An entity's state number changed (sim-boundary.md §5.1; the original's scene polls <c>Settler +0x54</c>): the new value
 /// in the numbering of its kind (settlers: settlers-jobs.md §2.4, one numbering for all classes; animals: dying, dead,
 /// disappearing, map-resources.md §3.10).

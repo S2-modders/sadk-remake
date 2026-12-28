@@ -84,6 +84,7 @@
 !core.game.load.modsmissing	Er wurde mit Mods gespeichert, die jetzt aus sind; das Spiel läuft ohne sie weiter:\n{0}
 !core.game.load.modsadded	Diese Mods sind neu für ihn und wirken ab jetzt mit:\n{0}
 !core.game.load.modschanged	Er wurde mit anderen Versionen dieser Mods gespeichert; das Spiel läuft mit den jetzigen weiter:\n{0}
+!core.game.load.outdated	Er wurde mit einer älteren Version dieser Mods gespeichert, deren Spielstände die jetzige nicht mehr liest:\n{0}
 !core.game.load.mapchanged	Seine Karte wurde nach dem Speichern geändert; Skripte, Texte und Mods sind die neuen:\n{0}
 !core.game.load.mapmissing	Die Karte, auf der er begann, ist nicht mehr da; das Spiel läuft ohne ihre Skripte, Texte und Mods weiter:\n{0}
 !core.game.load.leftout	Nicht auf dieser Karte, weil ihre Mods nicht geladen sind:

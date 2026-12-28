@@ -94,6 +94,12 @@ public sealed class ActionTimer
     public Action<ActionTimer>? Started { get; set; }
 
     /// <summary>
+    /// Called where <see cref="Reset"/> ends a running kind before its time: the presentation's notice (<c>ActionTimerCut</c>), never
+    /// read back. Set for a mod's settler classes (<c>NamedSettler</c>).
+    /// </summary>
+    internal Action<ActionTimer>? Cut { get; set; }
+
+    /// <summary>
     /// <c>Animation::Tick</c> S 0065f040: when a kind runs, <c>remaining −= 1</c>; at <c>&lt;= 0</c> kind and remaining
     /// become 0.
     /// </summary>
@@ -115,8 +121,10 @@ public sealed class ActionTimer
     /// </summary>
     public void Reset()
     {
+        bool running = Kind != ActionKinds.None;
         Kind = ActionKinds.None;
         Remaining = 0f;
+        if (running) Cut?.Invoke(this);
     }
 
     /// <summary>
