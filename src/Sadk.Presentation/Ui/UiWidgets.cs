@@ -1087,11 +1087,32 @@ public partial class UiSlider : Control, IUiWidget, IUiTipOwner
     float value, textMin, textMax;
     int snapCount;
     string textFormat = "%.0f%%";
+    Func<float, string>? textOf;
 
     /// <summary>
     /// The player holds the throttle.
     /// </summary>
     public bool Dragging => dragging;
+
+    /// <summary>
+    /// The player let the throttle go, after the last <see cref="ValueChanged"/> of the drag: for a value that is applied only then
+    /// (the interface's size, which moves the slider itself).
+    /// </summary>
+    public event Action? Released;
+
+    /// <summary>
+    /// The value label's text for a value 0..1, set by the code a slider serves whose positions are no even range; null, the
+    /// default: the layout's <c>textFormat</c>. Setting it shows the text again.
+    /// </summary>
+    public Func<float, string>? TextOf
+    {
+        get => textOf;
+        set
+        {
+            textOf = value;
+            PlaceThrottle();
+        }
+    }
 
     /// <summary>
     /// The number of snap positions (<c>snapCount</c>; 0 or 1: none). The layout's, or set by the code a slider serves when its
@@ -1248,7 +1269,8 @@ public partial class UiSlider : Control, IUiWidget, IUiTipOwner
             throttle.Position = new Vector2(start + value * (end - start), throttle.Position.Y);
         }
         // UpdateValueText S 004cfdf0: the number computed in single precision (FSTP float), widened to a double for the formatter
-        if (useText && valueText is not null) valueText.Text = Printf(textFormat, (float)((textMax - textMin) * value + textMin));
+        if (useText && valueText is not null)
+            valueText.Text = textOf is not null ? textOf(value) : Printf(textFormat, (float)((textMax - textMin) * value + textMin));
     }
 
     /// <summary>
@@ -1312,8 +1334,10 @@ public partial class UiSlider : Control, IUiWidget, IUiTipOwner
                 SetValue(0.5f, notify: true);
                 return;
             }
+            bool held = dragging;
             dragging = mb.Pressed && Live;
             if (dragging) SetValue(At(mb.Position), notify: true);
+            else if (held) Released?.Invoke();
         }
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
         {

@@ -414,6 +414,7 @@ public sealed partial class OptionsPanel : Control
                 BindItem(OptionsItem.OfEngine(entry, s, HasText), new OptionsValue(() => ValueOf(section, setting), v => Set(section, setting, v)));
             }
         }
+        BindInterfaceSize();
         foreach (var topic in GraphicsTopics.All)
         {
             // a step sets its values; the entry shown is the step the settings hold, or Custom after them (renderer.md §19)
@@ -585,6 +586,7 @@ public sealed partial class OptionsPanel : Control
     public override void _EnterTree()
     {
         foreach (var s in Sections) s.Changed += Reload;
+        UiScale.Changed += ShowInterfaceSize;
         if (Locale.Current is { } text) text.Changed += Reload;
         // the labels are measured in the theme's fonts, which they have in the tree
         Callable.From(Refit).CallDeferred();
@@ -593,6 +595,7 @@ public sealed partial class OptionsPanel : Control
     public override void _ExitTree()
     {
         foreach (var s in Sections) s.Changed -= Reload;
+        UiScale.Changed -= ShowInterfaceSize;
         if (Locale.Current is { } text) text.Changed -= Reload;
     }
 
@@ -635,6 +638,7 @@ public sealed partial class OptionsPanel : Control
     public void Close()
     {
         if (!Visible) return;
+        ApplyInterfaceSize();
         FadeOut(eased: true);
         CloseRequested?.Invoke();
     }

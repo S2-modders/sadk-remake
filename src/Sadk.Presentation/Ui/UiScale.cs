@@ -20,6 +20,11 @@ public static class UiScale
     public static float Factor { get; private set; } = 1;
 
     /// <summary>
+    /// The largest scale the window has room for now (<see cref="Limit"/>), where the options' slider ends.
+    /// </summary>
+    public static float Largest { get; private set; } = 1;
+
+    /// <summary>
     /// The screen's backing scale: how many of the window's pixels one of the system's points has (2 on a Retina screen;
     /// 1 on Windows and X11, where a point is a pixel).
     /// </summary>
@@ -38,7 +43,7 @@ public static class UiScale
     public static float CursorScale => Factor / ScreenScale;
 
     /// <summary>
-    /// After a change of <see cref="Factor"/> or <see cref="ScreenScale"/>.
+    /// After a change of <see cref="Factor"/>, <see cref="Largest"/> or <see cref="ScreenScale"/>.
     /// </summary>
     public static event Action? Changed;
 
@@ -76,18 +81,43 @@ public static class UiScale
 
     /// <summary>
     /// The largest scale at which a window of <paramref name="window"/> pixels still has <see cref="Room"/>: a step of the setting
-    /// (1.25 at 1920 × 1080, 1.75 at 2560 × 1440, 2.5 at 3840 × 2160), at least 1. A step more cuts the options' frame at the top and
-    /// the bottom, two take its tabs and its close button off the screen, and with them the way back; Windows' own scaling of a small
+    /// (1.4 at 1920 × 1080, 1.85 at 2560 × 1440, 2.8 at 3840 × 2160), at least 1. Beyond it the options' frame is cut at the top and
+    /// the bottom, then its tabs and its close button leave the screen, and with them the way back; Windows' own scaling of a small
     /// screen is often beyond it.
     /// </summary>
     public static float Limit(Vector2I window)
     {
-        float fits = Math.Min(window.X / (float)Room.X, window.Y / (float)Room.Y);
-        float limit = 1;
-        foreach (int step in SettingsSchema.Of<InterfaceSettings>().Find(nameof(InterfaceSettings.Size))!.Choices!)
-            if (step / 100f <= fits) limit = Math.Max(limit, step / 100f);
-        return limit;
+        int fits = Math.Min(window.X * 100 / Room.X, window.Y * 100 / Room.Y);
+        return Math.Clamp(fits / Step * Step, 100, (int)Setting.Max) / 100f;
     }
+
+    static SettingInfo Setting => SettingsSchema.Of<InterfaceSettings>().Find(nameof(InterfaceSettings.Size))!;
+
+    // the setting's step in percent
+    static int Step => (int)Setting.Step;
+
+    /// <summary>
+    /// The smallest size the options offer, in percent.
+    /// </summary>
+    public const int Smallest = 75;
+
+    /// <summary>
+    /// The sizes the options' slider has, one a position: 0 (Auto), then every step from <see cref="Smallest"/> to
+    /// <paramref name="largest"/> (<see cref="Largest"/>), in percent.
+    /// </summary>
+    public static IReadOnlyList<int> Sizes(float largest)
+    {
+        var sizes = new List<int> { 0 };
+        for (int size = Smallest; size <= (int)MathF.Round(largest * 100); size += Step) sizes.Add(size);
+        return sizes;
+    }
+
+    /// <summary>
+    /// The place of a chosen size in <paramref name="sizes"/> (<see cref="Sizes"/>): its own, else the nearest one's (a size chosen in
+    /// a larger window stands at the end); Auto only for 0.
+    /// </summary>
+    public static int PlaceOf(int size, IReadOnlyList<int> sizes) =>
+        size <= 0 ? 0 : Enumerable.Range(1, sizes.Count - 1).MinBy(i => Math.Abs(sizes[i] - size));
 
     /// <summary>
     /// The scale of a window: the size set in percent, or <paramref name="auto"/> for 0, no larger than its <see cref="Limit"/>.
@@ -100,8 +130,10 @@ public static class UiScale
         int screen = headless ? 0 : DisplayServer.WindowGetCurrentScreen();
         float screenScale = headless ? 1 : Math.Max(1, DisplayServer.ScreenGetScale(screen));
         float factor = Of(InterfaceSettings.Current.Size, Auto(screen), window.Size);
-        if (factor == Factor && screenScale == ScreenScale && Mathf.IsEqualApprox(window.ContentScaleFactor, factor)) return;
+        float largest = Limit(window.Size);
+        if (factor == Factor && largest == Largest && screenScale == ScreenScale && Mathf.IsEqualApprox(window.ContentScaleFactor, factor)) return;
         Factor = factor;
+        Largest = largest;
         ScreenScale = screenScale;
         window.ContentScaleFactor = factor;
         Changed?.Invoke();

@@ -77,7 +77,7 @@ AudioSettings.Ambience at=<Audio ambience> type=Single default=1 min=0 max=1 ste
 AudioSettings.Interface at=<Audio interface> type=Single default=1 min=0 max=1 step=0.01 choices=- text=!engine.audio.interface
 AudioSettings.Voice at=<Audio voice> type=Single default=1 min=0 max=1 step=0.01 choices=- text=!engine.audio.voice
 AudioSettings.MuteInBackground at=<Audio muteInBackground> type=Boolean default=true min=- max=- step=0.01 choices=- text=!engine.audio.muteInBackground
-InterfaceSettings.Size at=<Interface size> type=Int32 default=0 min=0 max=300 step=1 choices=0|75|100|125|150|175|200|250|300 text=!engine.interface.size
+InterfaceSettings.Size at=<Interface size> type=Int32 default=0 min=0 max=300 step=5 choices=0|75|100|125|150|175|200|250|300 text=!engine.interface.size
 InterfaceSettings.Font at=<Interface font> type=InterfaceFont default=Vector min=- max=- step=0.01 choices=- text=!engine.interface.font
 InterfaceSettings.OriginalCursor at=<Interface originalCursor> type=Boolean default=true min=- max=- step=0.01 choices=- text=!engine.interface.originalCursor
 InterfaceSettings.Performance at=<Interface performance> type=Boolean default=false min=- max=- step=0.01 choices=- text=!engine.interface.performance

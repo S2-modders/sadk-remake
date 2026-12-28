@@ -5,6 +5,7 @@ using Sadk.Engine.Settings;
 using Sadk.Engine.Text;
 using Sadk.Presentation.Rendering;
 using Sadk.Presentation.Settings;
+using Sadk.Presentation.Ui;
 
 namespace Core.Game.Rendering.Options;
 
@@ -320,6 +321,8 @@ public static class OptionsLayout
                 // a volume of the remake's beside the original's four, made as theirs
                 if (section.Type == typeof(AudioSettings) && s.Type == typeof(float))
                     return (VolumeSlider(engine.ControlName, s.TextKey), new[] { item });
+                if (section.Type == typeof(InterfaceSettings) && s.Name == nameof(InterfaceSettings.Size))
+                    return (SizeSlider(engine.ControlName, s.TextKey, s.ChoiceKey(0)), new[] { item });
                 return (Element(engine), new[] { item });
             }
             if (src.Mods?.Find(item) is { } d)
@@ -575,6 +578,18 @@ public static class OptionsLayout
             new XElement("deployment", new XAttribute("pos", "0 0")),
             new XElement("headline", new XAttribute("controltype", "label"), new XAttribute("template", "t_sliderVolumeHeadline"),
                 new XElement("text", new XAttribute("content", labelKey), new XAttribute("uppercase", "true"))));
+
+    /// <summary>
+    /// The interface size's slider, made as the original's volume sliders (<see cref="VolumeSlider"/>) with <paramref name="autoKey"/>
+    /// under its left end; the panel sets its positions and its right end by the window's room (<see cref="UiScale.Sizes"/>).
+    /// </summary>
+    public static XElement SizeSlider(string name, string labelKey, string autoKey)
+    {
+        var slider = VolumeSlider(name, labelKey);
+        slider.Add(new XElement("min", new XAttribute("controltype", "label"), new XAttribute("template", "t_slidersubline"),
+            new XElement("text", new XAttribute("content", autoKey))));
+        return slider;
+    }
 
     /// <summary>
     /// The name of a range slider's edit field, the typed value (child of the slider's element).
