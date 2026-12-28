@@ -495,13 +495,13 @@ public partial class MainMenuView : Control, IPreparingView
 
     Label? buildLine;
 
-    // which game this is: a release's version and commit (its build.json, offered by the host as GameBuild), else the version of
+    // which game this is: a release's version, patch and commit (its build.json, offered by the host as GameBuild), else the version of
     // a development build
     string VersionLine()
     {
         var version = Sadk.Engine.Mods.EngineInfo.Version.ToString();
         return ctx.Services.Get<Sadk.Engine.Updates.GameBuild>() is { } release
-            ? Sadk.Engine.Text.Locale.Format("!core.mainmenu.release", version, release.ShortCommit is { Length: > 0 } commit ? commit : release.Tag)
+            ? Sadk.Engine.Text.Locale.Format("!core.mainmenu.release", MainMenuRules.ReleaseVersion(version, release.Tag), release.ShortCommit is { Length: > 0 } commit ? commit : release.Tag)
             : Sadk.Engine.Text.Locale.Format("!core.mainmenu.build", version);
     }
 

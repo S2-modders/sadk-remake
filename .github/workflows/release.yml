@@ -121,6 +121,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's:.*<SadkVersion>\(.*\)</SadkVersion>.*:\1:p' Directory.Build.props)
+          title="SAdK Remake $version"
+          # a patch of the version (docs/development.md "Patches"): v0.4.1-patch1-<commit>, "SAdK Remake 0.4.1 Patch 1"
+          patch=$(sed -n 's:.*<SadkPatch>\(.*\)</SadkPatch>.*:\1:p' src/Sadk.Game/Sadk.Game.csproj)
+          if [ "${patch:-0}" != 0 ]; then version="$version-patch$patch"; title="$title Patch $patch"; fi
           short=${GITHUB_SHA::8}
           name="sadk-remake-$version-$short"
           tag="v$version-$short"
@@ -165,5 +169,5 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "$dist"/* --clobber
           else
-            gh release create "$tag" "$dist"/* --target "$GITHUB_SHA" --title "SAdK Remake $version ($short)" --notes-file "$notes"
+            gh release create "$tag" "$dist"/* --target "$GITHUB_SHA" --title "$title ($short)" --notes-file "$notes"
           fi

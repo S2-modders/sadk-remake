@@ -237,6 +237,16 @@ signed so. A player takes the download mark off the game folder once (`xattr -dr
 `READ ME FIRST - macOS.txt` beside the app says), since the app is not notarized. `.github/workflows/claude.yml` runs Claude Code on every issue opened by someone with write access and on
 "@claude" in comments; the rules of those runs are `.github/claude-ci.md`.
 
+**Patches.** A patch is a release of a version that is already out and plays with it: `SadkPatch` in
+`src/Sadk.Game/Sadk.Game.csproj` (0 for the version itself) names it `v0.4.1-patch1-<commit>`, "SAdK Remake 0.4.1 Patch 1", and the
+main menu shows "0.4.1 Patch 1" from that tag (`MainMenuRules.ReleaseVersion`). `SadkVersion` stays, and so must the lockstep
+build and the match identity, or its players cannot join those of the version: a patch changes nothing below the lockstep
+projects, in `Directory.Build.props`, or in core.game's `defs/`, `patches/` and rules. The patch number is not in
+`Directory.Build.props` for that reason (the file is part of the lockstep build). Before the commit is marked, `git diff --stat
+<the version's tag> -- src/Sadk.{Engine,Formats,Lua,Net,Session,Simulation} src/Base/core.game Directory.Build.props` is empty,
+and a `host` of the one build with a `join` of the other ends in sync (`Sadk.Headless`), both ways round. A change of the
+simulation needs a new `SadkVersion`, which sets `SadkPatch` back to 0.
+
 **Updates.** The workflow writes `build.json` into each game folder: the repository, the release's tag, the commit, when it
 was packed and the end of the platform's archive name (`Sadk.Engine.Updates.GameBuild`). Only a game with it updates itself;
 a game run from the editor or exported by hand does not. Once the main menu is entered (not in a run with `--quit`, `--script`,

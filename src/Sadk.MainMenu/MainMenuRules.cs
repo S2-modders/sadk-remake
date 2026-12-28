@@ -29,6 +29,20 @@ public static class MainMenuRules
     };
 
     /// <summary>
+    /// A release's version as the menu names it: the game's (<c>0.4.1</c>), with the patch its tag carries
+    /// (<c>v0.4.1-patch1-&lt;commit&gt;</c>: <c>0.4.1 Patch 1</c>; docs/development.md "Patches"). The game's own version is the
+    /// same with and without a patch, since both play together.
+    /// </summary>
+    public static string ReleaseVersion(string version, string tag)
+    {
+        const string mark = "-patch";
+        int at = tag.IndexOf(mark, StringComparison.Ordinal);
+        if (at < 0) return version;
+        var number = tag[(at + mark.Length)..].Split('-')[0];
+        return number.Length > 0 && number.All(char.IsAsciiDigit) ? $"{version} Patch {number}" : version;
+    }
+
+    /// <summary>
     /// Entries in their order: lower <see cref="MenuItem.Order"/> first, then as added (<paramref name="added"/> is in the order
     /// they were added).
     /// </summary>
