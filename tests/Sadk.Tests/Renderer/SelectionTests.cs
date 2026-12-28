@@ -285,11 +285,48 @@ public sealed class SelectionTests
         Assert.Equal(new CreateFlag(to.X, to.Y), s.Sent[^1]);
         Assert.Equal(1, sel.Mode);
         Assert.DoesNotContain(s.Sent, c => c is CancelStreet);
+        // the preview stands until the simulation has answered (Cancel S 0078b1d0 leaves it, Reset S 0078b7b0 removes it)
+        Assert.True(sel.Street.AwaitsStreet);
+        Assert.Equal(sel.Street.Plan, sel.Street.Preview.Street);
         s.Publish();
         Assert.True(sel.Street.Ended);
+        Assert.False(sel.Street.AwaitsStreet);
         var built = s.World.View<IStreetNetView>()!.StreetsOf(0)[^1];
         Assert.True(built.Attached);
         Assert.Equal(to, built.Path[^1]);
+        // the added street is the one placed here, from its start to its last waypoint; another one, or it the other way, is not
+        Assert.True(sel.Street.Places(built.Path));
+        Assert.False(sel.Street.Places(built.Path.Reverse().ToArray()));
+        Assert.False(sel.Street.Places(built.Path.Take(2).ToArray()));
+    }
+
+    [Fact]
+    public void AFlagThatFinishesNoStreetEndsTheWaitingStreetMode()
+    {
+        if (Open() is not { } s) return;
+        var sel = s.Selection;
+        var to = Target(s.World, 4);
+        // another command's answer leaves the mode; the flag's own ends it, refused or without a street, and the preview with it
+        foreach (var answer in new[] { CommandResult.Refused("cannot-place-flag"), CommandResult.Ok })
+        {
+            sel.SelectAt(CastleFlag);
+            sel.Press(1);
+            Assert.Equal(StreetClick.Accepted, sel.ClickInStreetMode(to));
+            var mode = sel.Street!;
+            sel.Apply(new CommandResolved(0, "core.game.createflag", answer));
+            Assert.False(mode.Ended);
+            mode.Cancel(true, new List<IGameCommand>());
+            Assert.True(mode.AwaitsStreet);
+            sel.Apply(new CommandResolved(1, "core.game.createflag", answer));
+            sel.Apply(new CommandResolved(0, "core.game.startstreet", answer));
+            Assert.True(mode.AwaitsStreet);
+            sel.Apply(new CommandResolved(0, "core.game.createflag", answer));
+            Assert.True(mode.Ended);
+            Assert.Empty(mode.Preview.Street);
+            sel.Update();
+            s.World.Execute(new CancelStreet(), 0);
+            s.World.TakeEvents();
+        }
     }
 
     [Fact]
@@ -366,6 +403,8 @@ public sealed class SelectionTests
         Assert.IsType<CancelStreet>(s.Sent[^1]);
         Assert.Equal(0x20007u, s.World.Catalog.Commands.Of(s.Sent[^1]).Original);
         Assert.Equal(1, sel.Mode);
+        // a dropped street is not waited for: its preview goes at once
+        Assert.False(sel.Street!.AwaitsStreet);
         s.Publish();
         Assert.True(sel.Street!.Ended);
         Assert.Empty(s.World.View<IStreetNetView>()!.StreetsOf(0));

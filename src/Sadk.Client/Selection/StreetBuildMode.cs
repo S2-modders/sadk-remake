@@ -151,6 +151,15 @@ public sealed class StreetBuildMode
     public bool PendingRemove { get; private set; }
 
     /// <summary>
+    /// Cancelled with the command on its way that builds the street: a flag at its end (<see cref="PendingRemove"/>), or a last
+    /// click that completed the plan. The preview stands until the mode ends, no longer following the cursor
+    /// (<c>nGame::System::Render</c> S 007835d0 tests <c>+0x39</c>; only <c>Reset</c> S 0078b7b0 removes it). The original keeps the
+    /// preview of a dropped street until its command has run too; the remake takes that one away at once, also while the game is
+    /// paused.
+    /// </summary>
+    public bool AwaitsStreet => Cancelled && !Ended && (PendingRemove || planCanComplete);
+
+    /// <summary>
     /// The mode was taken away (<c>nGame::System::EndStreetBuildMode</c> S 00783430).
     /// </summary>
     public bool Ended { get; private set; }
@@ -255,7 +264,8 @@ public sealed class StreetBuildMode
     /// <summary>
     /// <c>StreetBuildMode::Cancel(deferred)</c> S 0078b1d0: the placement cursor off, cancelled; deferred → only marked (the
     /// command just sent ends the mode); with only the start waypoint the mode ends without a command; otherwise
-    /// <see cref="CancelStreet"/> is sent and the mode ends when the simulation answers.
+    /// <see cref="CancelStreet"/> is sent and the mode ends when the simulation answers. The preview is not touched
+    /// (<see cref="AwaitsStreet"/>).
     /// </summary>
     public void Cancel(bool deferred, ICollection<IGameCommand> send)
     {
@@ -311,6 +321,33 @@ public sealed class StreetBuildMode
     {
         if (command is "core.game.extendstreet" or "core.game.cancelstreet") End();
         return Ended;
+    }
+
+    /// <summary>
+    /// A command of the local player has run or was refused (<see cref="CommandResolved"/>, after the events it raised): the flag
+    /// the mode waited for (<see cref="PendingRemove"/>, 0x20004) ends it also when it finished no street [the remake's own: the
+    /// original's mode, and with it its preview, would stay until the next placement].
+    /// </summary>
+    public bool OnResolved(string command)
+    {
+        if (PendingRemove && command == "core.game.createflag") End();
+        return Ended;
+    }
+
+    /// <summary>
+    /// Whether a street the simulation added is the one placed here: from the start waypoint to the last one (the simulation plans
+    /// its own way between them).
+    /// </summary>
+    public bool Places(IReadOnlyList<MapPos> path) =>
+        waypoints.Count > 1 && path.Count > 1 && path[0] == waypoints[0] && path[^1] == waypoints[^1];
+
+    /// <summary>
+    /// The preview's last refresh (<see cref="RefreshPreview"/>) while its plan is still asked, without the cursor: for a cancelled
+    /// placement, whose preview stands but follows the cursor no longer.
+    /// </summary>
+    public void FinishRefresh()
+    {
+        if (hovered.IsNone) UpdatePreview(waypoints[^1]);
     }
 
     // nGame::System::EndStreetBuildMode S 00783430 → Reset S 0078b7b0: the previews gone, the placement cursor off

@@ -144,6 +144,9 @@ public sealed class BuildPlacement
     {
         infoOverlays?.Apply(e);
         if (e is MapChanged m) overlay?.Note(m, local);
+        // the street placed: raised by the command that also ends the placement (BuildStreet S 00666d00, then the planner's change)
+        else if (e is StreetAdded a && a.Owner == local && selection.Street is { Ended: false } s && s.Places(a.Path))
+            (placed, placedStreet) = (s, a.Id.Value);
     }
 
     /// <summary>
@@ -396,27 +399,52 @@ public sealed class BuildPlacement
 
     bool InMap(MapPos c) => renderer.Map is { } m && c.X >= 0 && c.Y >= 0 && c.X < m.Map.Width && c.Y < m.Map.Height;
 
+    // the placement whose street the simulation added, and that street: the preview stands in for it until its strip is drawn
+    StreetBuildMode? placed;
+    long placedStreet;
+
     /// <summary>
     /// Street placement's preview for the cursor's cell (<c>StreetBuildMode::UpdatePreview</c> S 0078bbe0, only when the cell
     /// changed), every frame while the street mode exists and is not cancelled (<c>nGame::System::Render</c> S 007835d0), also
-    /// while it waits for the simulation to finish the street. The cursor's pictures on the cells are the pointer's
-    /// (<see cref="StreetCursorMarkers"/>).
+    /// while it waits for the simulation to finish the street. The preview of a placement left with the command on its way that
+    /// builds the street stands as it is until the mode ends (<see cref="StreetBuildMode.AwaitsStreet"/>), in a network match for
+    /// several ticks. The cursor's pictures on the cells are the pointer's (<see cref="StreetCursorMarkers"/>).
+    /// <para>
+    /// The remake's own timing: a street added is drawn a frame or a few later (<see cref="Streets.StreetLayer"/>), so the preview
+    /// of a finished placement goes in the frame that shows the street (<see cref="Streets.IStreetStrips"/>), whether the mode has
+    /// ended by then or not. The original adds the street and ends the mode in one call.
+    /// </para>
     /// </summary>
     /// <param name="cursor">the cursor's cell now (read only while a street is placed)</param>
     public void UpdateStreetPreview(Func<MapPos> cursor)
     {
-        if (selection.Street is not { Ended: false, Cancelled: false } s)
+        var s = selection.Street is { Ended: false } running ? running : null;
+        if (placed is not null)
         {
-            if (!shownPreview.Equals(StreetPreview.Empty)) preview.Show(shownPreview = StreetPreview.Empty);
+            if (renderer.Services.Get<Streets.IStreetStrips>() is { } strips && !strips.Drawn(placedStreet)) return;
+            ShowPreview(StreetPreview.Empty);
+            // the mode still waits for the simulation's word that ends it
+            if (s == placed) return;
+            placed = null;
+        }
+        if (s is null or { Cancelled: true, AwaitsStreet: false })
+        {
+            ShowPreview(StreetPreview.Empty);
             return;
         }
-        var at = cursor();
-        if (!at.IsNone) s.UpdatePreview(at);
-        if (!s.Preview.Equals(shownPreview))
-        {
-            preview.Show(shownPreview = s.Preview);
+        var at = MapPos.None;
+        if (s.Cancelled) s.FinishRefresh();
+        else if (!(at = cursor()).IsNone) s.UpdatePreview(at);
+        if (ShowPreview(s.Preview))
             GD.Print($"core.game.select: street preview for {at}: street {preview.Cells.Street} cells, tail {preview.Cells.Tail} cells{(s.Preview.TailRed ? " (red)" : "")}");
-        }
+    }
+
+    // the preview drawn, if it is another than the one shown
+    bool ShowPreview(StreetPreview p)
+    {
+        if (p.Equals(shownPreview)) return false;
+        preview.Show(shownPreview = p);
+        return true;
     }
 
     // the hexagon marker's tints [the remake's own]; the original's mark of the clicked cell is the selection ring

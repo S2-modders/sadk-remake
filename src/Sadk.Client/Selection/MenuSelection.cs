@@ -738,7 +738,11 @@ public sealed class MenuSelection
     {
         if (Street is not { Ended: false } s) return;
         if (e is StreetPlannerChanged p && p.Player == Local) s.OnPlannerChanged(p);
-        else if (e is CommandResolved { Result.Accepted: false } r && r.Sender == Local) s.OnRefused(r.Command);
+        else if (e is CommandResolved r && r.Sender == Local)
+        {
+            if (!r.Result.Accepted) s.OnRefused(r.Command);
+            s.OnResolved(r.Command);
+        }
     }
 
     // ── actions ───────────────────────────────────────────────────────────────────────────────────────────────────

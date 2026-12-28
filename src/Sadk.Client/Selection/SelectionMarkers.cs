@@ -84,6 +84,8 @@ public sealed partial class StreetPreviewNode : Node3D
     readonly MultiMeshInstance3D tailBuoys = new() { Name = "TailBuoys", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     ShaderMaterial? plain, alpha, red, buoyAlpha, buoyRed;
     bool loaded, buoysLoaded;
+    // the light settings the strips' material maps were set for
+    (LightModel Model, float Relief)? lightLook;
 
     public StreetPreviewNode() { }
 
@@ -183,7 +185,11 @@ public sealed partial class StreetPreviewNode : Node3D
     // the street layer's shader with texture set 0, once per map; the tints from graphics.xml (white when it gives none)
     bool Materials(MapData map)
     {
-        if (loaded) return plain is not null;
+        if (loaded)
+        {
+            FollowLight(map);
+            return plain is not null;
+        }
         loaded = true;
         var rc = renderer.Context;
         var gfx = map.Settings.Street!;
@@ -214,6 +220,17 @@ public sealed partial class StreetPreviewNode : Node3D
         plain = Make(null, StreetLayer.PassPriority + 1);
         alpha = Make(gfx.AlphaStreetColor, StreetLayer.PassPriority + 4);
         red = Make(gfx.RedStreetColor, StreetLayer.PassPriority + 4);
+        FollowLight(map);
         return true;
+    }
+
+    // the built streets' material maps for the light settings as they are now (StreetLayer.ApplyMaterialMaps), so the street that
+    // takes the preview's place looks the same
+    void FollowLight(MapData map)
+    {
+        var light = (renderer.Settings.LightModel, renderer.Settings.MaterialRelief);
+        if (plain is null || light == lightLook) return;
+        lightLook = light;
+        foreach (var m in new[] { plain, alpha!, red! }) StreetLayer.ApplyMaterialMaps(renderer.Context, m, map.Settings.Street!.Texture0);
     }
 }

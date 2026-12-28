@@ -170,6 +170,7 @@ core.game's map layers offer:
 | `IObjectPlaces` (records, world box, near fade, hold all) | map objects | the selection picture, the buoy picks, the minimap's overview, a mod's camera |
 | `IBuildOverlay` (flags, alpha, excluded cell, map changes) | build overlay | the build placement (the info map) |
 | `IStreetBuoys` (buoy mesh, buoy pass material) | streets | the street placement's preview of a water street |
+| `IStreetStrips` (whether a street's strip is drawn yet) | streets | the street placement's preview, which stands in for a street until then |
 | `IWorkplaceAnimations`, `IBuildingEntrances` | buildings | the settler feed and the entrance passes (wired by the match) |
 | `IAttachedItems` | goods | the settler feed (wired by the match) |
 
@@ -2197,7 +2198,13 @@ deliberate omission, not a `[TODO]`; a mod that wants the ribbon draws its own.
   mesh into Godot's packed arrays where it ran (`StreetArrays`) and hands its working lists back at once
   (`StreetMeshData.Rent` / `Return`, sized for the lay before it starts), so the lists in use are as many as lays run at
   once, not as many as the batch holds; the main thread puts the arrays into the
-  mesh the street, crossing or door path has (a new one at its first lay), so a change shows a frame or a few later. A
+  mesh the street, crossing or door path has (a new one at its first lay), so a change shows a frame or a few later. What a
+  change takes away (a street split by a flag, a crossing, the door path of an upgraded building) stays drawn until then
+  and is freed in the frame that puts the batch in place, so no frame shows neither. The street placement's preview does the
+  same: once the simulation has added the street, it stands until the layer has its strip in place
+  (`IStreetStrips.Drawn`), and before that while the command that builds the street is on its way
+  (`StreetBuildMode.AwaitsStreet`; the original's `Cancel` S 0078b1d0 leaves the preview, only `Reset` S 0078b7b0 removes
+  it). A placement the player drops loses its preview at once, unlike in the original, which waits for the command. A
   lay is data in an array kept from batch to batch (its record, trims, cells and its look's material), not a function. `street.gdshader` applies a depth
   offset of 0.1 world units and the normal map; the parameters come from `graphics.xml` `<Street>`.
 - **The near-plane pull** (§8.2) is not reproduced as a depth shift: Godot draws opaque objects before transparent

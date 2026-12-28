@@ -123,10 +123,13 @@ public interface IStreetSource
 /// The remake's own timing: a street, crossing or door path that an event touches is laid once at the end of the frame
 /// however many of the frame's ticks touched it, and on the workers (the strips sample the drawn surface thousands of times a
 /// street, which at the finer terrain details took the main thread 65–120 ms for one street on a big map); the main thread
-/// swaps the finished meshes in, so a change shows a frame or a few later. The original lays them in the event.
+/// swaps the finished meshes in, so a change shows a frame or a few later. The original lays them in the event. What a change
+/// takes away stays drawn until then and goes in the frame that shows what replaces it (a flag set on a street: the street's
+/// two halves), so no frame shows the ground without either; what the street placement's preview stands in for, it learns from
+/// <see cref="IStreetStrips"/>.
 /// </para>
 /// </summary>
-public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IStreetBuoys
+public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IStreetBuoys, IStreetStrips
 {
     sealed class StreetRecord(StreetSpawn spawn)
     {
@@ -134,6 +137,8 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         public MeshInstance3D? Node;
         public MultiMeshInstance3D? Buoys;
         public GridRect Cells = spawn.Path.Aggregate(GridRect.Empty, (r, c) => r.Include(c));
+        // its first lay has ended: the strip is in place, or there is none to come
+        public bool Laid;
         // the node's world box as it stands since its last lay (WorldBounds); known: asked since the lay
         public Aabb World;
         public bool WorldKnown;
@@ -225,6 +230,9 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     StreetArrays?[] laid = [];
     string?[] layErrors = [];
     int layCount;
+    // what the changes gathered now took away (strips, crossings, door paths), still drawn, and what the running batch replaces:
+    // freed in the frame that puts the batch's lays in place (LayPending), so nothing is gone before what comes instead is there
+    readonly List<MeshInstance3D> leaving = new(), replaced = new();
     // lays started since the map was shown, by kind (Report)
     readonly long[] laysStarted = new long[3];
     // the batch running on .NET's pool (Godot's pool wants every group task waited for, also at exit)
@@ -269,6 +277,10 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     public IReadOnlyList<IStreetSource> Sources => sources.ConvertAll(l => l.Source);
 
     public int Count => streets.Count;
+
+    /// <inheritdoc/>
+    public bool Drawn(long street) =>
+        !streets.TryGetValue(street, out var r) || r.Laid || gfx is null || !LookOf(r.Spawn.Type).Strip;
 
     /// <summary>
     /// The node of a street, or null.
@@ -424,7 +436,11 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     /// </summary>
     public ShaderMaterial? BuoyMaterial => buoyMaterial;
 
-    public void ProvideServices(RenderServices services) => services.Provide<IStreetBuoys>(this);
+    public void ProvideServices(RenderServices services)
+    {
+        services.Provide<IStreetBuoys>(this);
+        services.Provide<IStreetStrips>(this);
+    }
 
     void LoadBuoy(Sadk.Presentation.Rendering.RenderContext rc, ShaderMap shaderMap)
     {
@@ -473,6 +489,9 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         dirtyStreets.Clear();
         dirtyCrossings.Clear();
         dirtyDoors.Clear();
+        // their nodes go with the root
+        leaving.Clear();
+        replaced.Clear();
         streets.Clear();
         nodes.Clear();
         crossingNodes.Clear();
@@ -630,7 +649,8 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     public void Remove(long id)
     {
         if (!streets.Remove(id, out var r)) return;
-        r.Node?.QueueFree();
+        Leave(r.Node);
+        // buoys are placed in the event, not laid: they go in it too
         r.Buoys?.QueueFree();
         // DetachFlagNodes S 0069e880: a node goes with its last street
         nodes.Remove(id);
@@ -693,7 +713,8 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         if (!doors.Remove(building, out var d)) return;
         if (!demolished || d.Node is null)
         {
-            d.Node?.QueueFree();
+            // an upgrade's type change: the new building's path is laid with the next batch
+            Leave(d.Node);
             return;
         }
         d.Demolition = 0;
@@ -714,12 +735,27 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         // a node gone with its last street takes its crossing along
         if (!nodes.TryGet(cell, out var node))
         {
-            if (crossingNodes.Remove(cell, out var shown)) shown.QueueFree();
+            if (crossingNodes.Remove(cell, out var shown)) Leave(shown);
             return;
         }
         RebuildCrossing(cell);
         foreach (var id in node.Streets)
             if (id != except && streets.TryGetValue(id, out var other)) Rebuild(other);
+    }
+
+    // a node whose record went: drawn until the batch of lays that replaces it is in place. It gives its name up at once, for
+    // the crossing or door path that comes to the same place while it still stands
+    void Leave(MeshInstance3D? node)
+    {
+        if (node is null) return;
+        node.Name = $"Leaving {node.Name}";
+        leaving.Add(node);
+    }
+
+    static void FreeAll(List<MeshInstance3D> nodes)
+    {
+        foreach (var node in nodes) OwnedMeshes.Free(node);
+        nodes.Clear();
     }
 
     void Rebuild(StreetRecord r)
@@ -749,7 +785,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
 
     // Godot's light: the surface map and the height map beside a material's texture (RenderContext.MaterialMap), by the
     // settings as they are now; under the original light and without relief the shader reads neither
-    static void ApplyMaterialMaps(Sadk.Presentation.Rendering.RenderContext rc, ShaderMaterial m, string? texture)
+    internal static void ApplyMaterialMaps(Sadk.Presentation.Rendering.RenderContext rc, ShaderMaterial m, string? texture)
     {
         bool godot = rc.Settings.LightModel == Sadk.Presentation.Rendering.LightModel.Godot;
         var surface = godot ? rc.MaterialMap(texture, Sadk.Formats.Images.Materials.MaterialMaps.SurfaceSuffix) : null;
@@ -952,8 +988,8 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         }
     }
 
-    // the finished lays put in place, then the ones gathered since started on the workers (one batch at a time; a record
-    // changed again while its lay runs is laid again by the next batch). No lambda in here: its closure would be made at
+    // the finished lays put in place and what they replace freed, both in this frame; then the ones gathered since started on the
+    // workers (one batch at a time; a record changed again while its lay runs is laid again by the next batch). No lambda in here: its closure would be made at
     // every call, and this runs every frame (StartLays holds the batch's)
     void LayPending()
     {
@@ -962,6 +998,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
             if (!layWork.IsCompleted) return;
             for (int i = 0; i < layCount; i++)
             {
+                if (laying[i].Street is { } street) street.Laid = true;
                 if (layErrors[i] is { } why) GD.PrintErr($"core.game.streets: a lay failed: {why}");
                 else if (laid[i] is { } arrays)
                 {
@@ -975,8 +1012,9 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
             Array.Clear(layErrors, 0, layCount);
             layCount = 0;
             layWork = null;
+            FreeAll(replaced);
         }
-        if (map is null || Root is null || gfx is null || !Pending) return;
+        if (map is null || Root is null || gfx is null || !Pending && leaving.Count == 0) return;
         int most = dirtyStreets.Count + dirtyCrossings.Count + dirtyDoors.Count;
         if (laying.Length < most)
         {
@@ -995,7 +1033,14 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
         dirtyStreets.Clear();
         dirtyCrossings.Clear();
         dirtyDoors.Clear();
-        if (n == 0) return;
+        // nothing comes instead: it goes now
+        if (n == 0)
+        {
+            FreeAll(leaving);
+            return;
+        }
+        replaced.AddRange(leaving);
+        leaving.Clear();
         for (int i = 0; i < n; i++) laysStarted[(int)laying[i].Kind]++;
         layCount = n;
         layWork = StartLays(laying, laid, layErrors, n, map.Geometry, gfx, map.Geometry.Lod);
