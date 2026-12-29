@@ -95,6 +95,39 @@ public class MapChangeTests
         }
     }
 
+    /// <summary>
+    /// A vertex's slopes along the lattice's lines, whether taken at the fixed steps inside the map or looked up at its border,
+    /// are those of the rule written out: the mean of the steps before and after it, 0 at a peak or a dip, at most three times
+    /// the smaller step; at the border the one step there is.
+    /// </summary>
+    [Fact]
+    public void ALatticeSlopeIsTheLimitedMeanOfTheStepsAroundItsVertex()
+    {
+        var rng = new Random(11);
+        var map = Map(6, 5, (x, y) => rng.Next(4) == 0 ? 800 : Hills(x, y));
+        var surface = new TerrainSurface(map, Scaling);
+        float? Height(Vector2 g)
+        {
+            int y = (int)g.Y, x = (int)(g.X - 0.5f * (y & 1));
+            return g.X < 0 || g.Y < 0 || x >= surface.VertexWidth || y >= surface.VertexHeight || g.X - 0.5f * (y & 1) < 0 ? null : surface.Sample(x, y);
+        }
+        for (int vy = 0; vy < surface.VertexHeight; vy++)
+            for (int vx = 0; vx < surface.VertexWidth; vx++)
+            {
+                var g = TerrainSurface.GridPoint(vx, vy);
+                var slopes = surface.LatticeSlopes(vx, vy);
+                for (int k = 0; k < 3; k++)
+                {
+                    var d = TerrainSurface.LineDirections[k];
+                    float? forward = Height(g + d) - surface.Sample(vx, vy), back = surface.Sample(vx, vy) - Height(g - d);
+                    float expected = forward is { } f && back is { } b
+                        ? b * f <= 0 ? 0 : Math.Clamp((b + f) / 2, -3 * MathF.Min(MathF.Abs(b), MathF.Abs(f)), 3 * MathF.Min(MathF.Abs(b), MathF.Abs(f)))
+                        : forward ?? back ?? 0;
+                    Assert.Equal(expected, k == 0 ? slopes.X : k == 1 ? slopes.Y : slopes.Z);
+                }
+            }
+    }
+
     [Fact]
     public void TheBorderPostsAreTheOwnedCellsWithTheBorderBitInLandAndWaterLists()
     {

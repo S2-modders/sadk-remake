@@ -304,8 +304,12 @@ public sealed class TerrainSurface
         var ga = GridPoint(a.X, a.Y);
         var before = Vertex(ga - (GridPoint(b.X, b.Y) - ga));
         float ha = Sample(a.X, a.Y), forward = Sample(b.X, b.Y) - ha;
-        if (!Inside(before.X, before.Y)) return forward;
-        float back = ha - Sample(before.X, before.Y);
+        return Inside(before.X, before.Y) ? Limited(ha - Sample(before.X, before.Y), forward) : forward;
+    }
+
+    // the slope between two steps of a line, limited monotonically (Fritsch–Carlson)
+    static float Limited(float back, float forward)
+    {
         if (back * forward <= 0) return 0;
         float m = (back + forward) / 2;
         float limit = 3 * MathF.Min(MathF.Abs(back), MathF.Abs(forward));
@@ -325,6 +329,23 @@ public sealed class TerrainSurface
     /// both do.
     /// </summary>
     public Vector3 LatticeSlopes(int vx, int vy)
+    {
+        int width = VertexWidth;
+        if (vx > 0 && vy > 0 && vx < width - 1 && vy < VertexHeight - 1)
+        {
+            // off the map's border each neighbour is a fixed step away (the odd rows lie half a step to the right). Worth its
+            // lines: the first change in a tile asks for all its 16,384 vertices in one frame (TiledTexture.Upload)
+            int i = vy * width + vx, odd = vy & 1;
+            float h = heights[i];
+            return new Vector3(Limited(h - heights[i - 1], heights[i + 1] - h),
+                Limited(h - heights[i - width - 1 + odd], heights[i + width + odd] - h),
+                Limited(h - heights[i - width + odd], heights[i + width - 1 + odd] - h));
+        }
+        return LatticeSlopesAtTheBorder(vx, vy);
+    }
+
+    // LatticeSlopes for any vertex, its neighbours looked up on the lattice
+    Vector3 LatticeSlopesAtTheBorder(int vx, int vy)
     {
         var g = GridPoint(vx, vy);
         Span<float> s = stackalloc float[3];
