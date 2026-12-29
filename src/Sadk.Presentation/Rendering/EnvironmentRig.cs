@@ -420,7 +420,7 @@ public sealed partial class EnvironmentRig : Node3D
         }
         FarPlane = EnvironmentMath.FarPlane(Fog, EnvironmentMath.Reach(eye, renderer.Bounds));
         if (renderer.Camera.Far != FarPlane) renderer.Camera.Far = FarPlane;
-        Sun.DirectionalShadowMaxDistance = EnvironmentMath.ShadowDistance(renderer.EyeDistance, s.ShadowRange, FarPlane);
+        FitShadow(eye, s);
         MirrorSun.Transform = Sun.Transform;
         if (s.DepthOfField && depthOfField is not null)
         {
@@ -442,6 +442,35 @@ public sealed partial class EnvironmentRig : Node3D
             mirrorTextureSet = true;
         }
         Mirror.Frame(renderer, MirrorPlaneY, FarPlane, s);
+    }
+
+    // what stands on the highest ground, in units: with it the shadow map's first cascade holds next to nothing
+    const float StandingHeight = 20;
+    ShadowReach shadowReach;
+
+    // the sun's shadow map over the ground in view (EnvironmentMath.FitShadow)
+    void FitShadow(Vector3 eye, RenderSettings s)
+    {
+        (float, float)? ground = null;
+        var camera = renderer.Camera;
+        if (renderer.GroundHeights is { } heights && camera.IsInsideTree() && camera.Projection == Camera3D.ProjectionType.Perspective)
+        {
+            var size = camera.GetViewport().GetVisibleRect().Size;
+            float low = heights.Low, high = heights.High + StandingHeight;
+            // the mirror view with shadows uses this map too; what it shows lies behind the water, as deep as it is high
+            if (s.ReflectionShadows) low = MathF.Min(low, 2 * MirrorPlaneY - high);
+            ground = EnvironmentMath.GroundDepths(eye, -camera.GlobalBasis.Z,
+                [camera.ProjectRayNormal(Vector2.Zero), camera.ProjectRayNormal(new Vector2(size.X, 0)),
+                    camera.ProjectRayNormal(new Vector2(0, size.Y)), camera.ProjectRayNormal(size)], low, high);
+        }
+        var reach = EnvironmentMath.FitShadow(EnvironmentMath.ShadowDistance(renderer.EyeDistance, s.ShadowRange, FarPlane), ground);
+        if (reach == shadowReach) return;
+        shadowReach = reach;
+        Sun.DirectionalShadowMaxDistance = reach.Distance;
+        Sun.DirectionalShadowSplit1 = reach.Split1;
+        Sun.DirectionalShadowSplit2 = reach.Split2;
+        Sun.DirectionalShadowSplit3 = reach.Split3;
+        Sun.DirectionalShadowFadeStart = reach.FadeStart;
     }
 
     /// <summary>

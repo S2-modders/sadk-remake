@@ -5339,6 +5339,7 @@ event System.Action<Core.Game.Rendering.MapData>? Core.Game.Rendering.MapRendere
 override Godot.Vector3? Core.Game.Rendering.MapRenderer.Pick(Godot.Vector2 screen)
 override System.Single Core.Game.Rendering.MapRenderer.GroundHeight(System.Single x, System.Single z)
 override System.ValueTuple<System.Single, System.Single, System.Single, System.Single>? Core.Game.Rendering.MapRenderer.Bounds { get; }
+override System.ValueTuple<System.Single, System.Single>? Core.Game.Rendering.MapRenderer.GroundHeights { get; }
 protected override System.Boolean Core.Game.Rendering.MapRenderer.HasGodotClassMethod(in Godot.NativeInterop.godot_string_name method)
 protected override System.Boolean Core.Game.Rendering.MapRenderer.InvokeGodotClassMethod(in Godot.NativeInterop.godot_string_name method, Godot.NativeInterop.NativeVariantPtrArgs args, out Godot.NativeInterop.godot_variant ret)
 protected override System.Void Core.Game.Rendering.MapRenderer.ReportWorld(System.Collections.Generic.List<System.String> lines)

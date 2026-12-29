@@ -675,7 +675,8 @@ public sealed class RenderSettings : SettingsSection
     public ShadowFilter ShadowFilter { get; set; } = ShadowFilter.Hard;
 
     /// <summary>
-    /// How far the shadow map reaches, relative to the camera's eye distance.
+    /// How far the shadow map reaches at most, relative to the camera's eye distance (it ends with the ground in view,
+    /// <see cref="EnvironmentMath.FitShadow"/>).
     /// </summary>
     [Setting("Shadows", "range", Min = 1, Max = 10, Step = 0.5)]
     public float ShadowRange { get; set; } = 2.5f;

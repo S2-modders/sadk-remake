@@ -163,6 +163,78 @@ public sealed class EnvironmentAndWaterTests
         Assert.Equal(204f, EnvironmentMath.ShadowDistance(100, 2.5f, 204));        // never beyond the far plane
     }
 
+    // the view's corner directions of a camera of 50 degrees, looking down by the given angle
+    static (Godot.Vector3 Forward, Godot.Vector3[] Corners) View(float down)
+    {
+        float d = down * MathF.PI / 180, v = MathF.Tan(25 * MathF.PI / 180), h = v * 16 / 9;
+        var forward = new Godot.Vector3(0, -MathF.Sin(d), -MathF.Cos(d));
+        var up = new Godot.Vector3(0, MathF.Cos(d), -MathF.Sin(d));
+        var right = new Godot.Vector3(1, 0, 0);
+        return (forward, new[] { (-h, v), (h, v), (-h, -v), (h, -v) }.Select(c => (forward + right * c.Item1 + up * c.Item2).Normalized()).ToArray());
+    }
+
+    [Fact]
+    public void TheGroundShowsBetweenTheDepthsOfTheViewsCorners()
+    {
+        // straight down from 100: the ground at one depth everywhere
+        var (forward, corners) = View(90);
+        var depths = EnvironmentMath.GroundDepths(new Godot.Vector3(0, 100, 0), forward, corners, 0, 0)!.Value;
+        Assert.Equal(100f, depths.Near, 2);
+        Assert.Equal(100f, depths.Far, 2);
+        // at a slant: every ground point in view lies between the two
+        (forward, corners) = View(53);
+        var eye = new Godot.Vector3(0, 200, 0);
+        depths = EnvironmentMath.GroundDepths(eye, forward, corners, -10, 40)!.Value;
+        for (float a = 0; a <= 1; a += 0.125f)
+            for (float b = 0; b <= 1; b += 0.125f)
+                foreach (float height in new[] { -10f, 5f, 40f })
+                {
+                    var ray = corners[0].Lerp(corners[1], a).Lerp(corners[2].Lerp(corners[3], a), b);
+                    float depth = (eye.Y - height) / -ray.Y * ray.Dot(forward);
+                    Assert.InRange(depth, depths.Near - 0.01f, depths.Far + 0.01f);
+                }
+        // the horizon in view: no farthest ground; the eye below the highest ground: no nearest
+        (forward, corners) = View(20);
+        depths = EnvironmentMath.GroundDepths(new Godot.Vector3(0, 30, 0), forward, corners, 0, 50)!.Value;
+        Assert.Equal((0f, float.PositiveInfinity), depths);
+        // a look upwards, or from below all ground: nothing to go by
+        (forward, corners) = View(-60);
+        Assert.Null(EnvironmentMath.GroundDepths(eye, forward, corners, 0, 50));
+        (forward, corners) = View(60);
+        Assert.Null(EnvironmentMath.GroundDepths(new Godot.Vector3(0, -100, 0), forward, corners, 0, 50));
+    }
+
+    [Fact]
+    public void TheShadowMapIsLaidOverTheGroundInView()
+    {
+        // unknown ground, or ground past the range: the whole range with Godot's own splits and fade
+        var whole = EnvironmentMath.FitShadow(600, null);
+        Assert.Equal((600f, 0.1f, 0.8f), (whole.Distance, whole.Split1, whole.FadeStart));
+        Assert.Equal(0.2f, whole.Split2, 5);
+        Assert.Equal(0.5f, whole.Split3, 5);
+        Assert.Equal(whole, EnvironmentMath.FitShadow(600, (0, float.PositiveInfinity)));
+        Assert.Equal(whole, EnvironmentMath.FitShadow(600, (20, 900)));
+        // ground from 200 to 345: it ends just behind it, unfaded, and the first cascade is the air before it
+        var fit = EnvironmentMath.FitShadow(600, (200, 345));
+        Assert.Equal(360f, fit.Distance, 2);
+        Assert.Equal(180f, fit.Distance * fit.Split1, 2);
+        Assert.Equal(1f, fit.FadeStart);
+        // the fade stays where the whole range has it
+        fit = EnvironmentMath.FitShadow(600, (200, 535));
+        Assert.Equal(540f, fit.Distance, 2);
+        Assert.Equal(480f, fit.Distance * fit.FadeStart, 2);
+        for (float near = 0; near <= 700; near += 7)
+            for (float far = near; far <= 700; far += 7)
+            {
+                fit = EnvironmentMath.FitShadow(600, (near, far));
+                // never short of the ground in view or of the range, and the cascades in order
+                Assert.True(fit.Distance >= MathF.Min(far, 600) - 0.01f && fit.Distance <= 600);
+                Assert.True(0 < fit.Split1 && fit.Split1 < fit.Split2 && fit.Split2 < fit.Split3 && fit.Split3 < 1, fit.ToString());
+            }
+        // a little higher or lower while scrolling: the same map, so its edges stay still
+        Assert.Equal(EnvironmentMath.FitShadow(600, (200, 345)), EnvironmentMath.FitShadow(600, (203, 350)));
+    }
+
     [Fact]
     public void TheLightTravelsByHeadingAndElevation()
     {

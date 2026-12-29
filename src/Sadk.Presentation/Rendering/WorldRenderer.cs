@@ -509,6 +509,13 @@ public partial class WorldRenderer : Node3D
     public virtual (float X0, float X1, float Z0, float Z1)? Bounds => null;
 
     /// <summary>
+    /// The heights the world's ground lies within, water included; null when unknown. The sun's shadow map is laid over the
+    /// ground in view with it (<see cref="EnvironmentMath.FitShadow"/>), so too wide costs a little and too narrow loses
+    /// shadows; without it the shadow map covers its whole range.
+    /// </summary>
+    public virtual (float Low, float High)? GroundHeights => null;
+
+    /// <summary>
     /// The world point under a screen position, or null.
     /// </summary>
     public virtual Vector3? Pick(Vector2 screen) => null;

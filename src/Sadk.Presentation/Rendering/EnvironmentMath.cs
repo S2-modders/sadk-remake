@@ -55,9 +55,61 @@ public static class EnvironmentMath
     }
 
     /// <summary>
-    /// How far the sun's shadow map reaches: <c>range</c> times the eye distance, at least 30 and at most 1500 units, and
-    /// never beyond the far plane (the remake's own values).
+    /// How far the sun's shadow map may reach: <c>range</c> times the eye distance, at least 30 and at most 1500 units, and
+    /// never beyond the far plane (the remake's own values). <see cref="FitShadow"/> ends it earlier where the view does.
     /// </summary>
     public static float ShadowDistance(float eyeDistance, float range, float far) =>
         MathF.Min(Math.Clamp(eyeDistance * range, 30f, 1500f), far);
+
+    /// <summary>
+    /// The depths along the view between which ground can show whose height is within <paramref name="low"/> ..
+    /// <paramref name="high"/>, from the directions of the view's four corners: the nearest is where a corner's ray passes the
+    /// highest ground (0 with the eye below it), the farthest where one passes the lowest, infinite as soon as a corner looks level
+    /// or upwards. Null when no corner looks down at such ground.
+    /// </summary>
+    public static (float Near, float Far)? GroundDepths(Vector3 eye, Vector3 forward, ReadOnlySpan<Vector3> corners, float low, float high)
+    {
+        float near = float.PositiveInfinity, far = 0;
+        foreach (var ray in corners)
+        {
+            if (ray.Y > -1e-4f) { far = float.PositiveInfinity; continue; }
+            float depthPerHeight = ray.Dot(forward) / -ray.Y;
+            near = MathF.Min(near, (eye.Y - high) * depthPerHeight);
+            far = MathF.Max(far, (eye.Y - low) * depthPerHeight);
+        }
+        return far <= 0 || float.IsInfinity(near) ? null : (MathF.Max(near, 0), far);
+    }
+
+    /// <summary>
+    /// The sun's shadow map over the ground in view (<see cref="GroundDepths"/>) within <paramref name="range"/>
+    /// (<see cref="ShadowDistance"/>): it ends where the ground does, and its first cascade takes the air before the ground, so
+    /// that the others share the ground alone. Without ground depths, and where the view reaches past the range, it is the whole
+    /// range with Godot's own splits (0.1, 0.2, 0.5) and fade (its last fifth); between the two everything moves without a jump.
+    /// <para>
+    /// The depths are taken in steps of a twentieth of the range: Godot keeps a shadow's edges still under a moving camera
+    /// only while the cascades keep their size, and the eye's height over the ground changes as the camera scrolls.
+    /// </para>
+    /// </summary>
+    public static ShadowReach FitShadow(float range, (float Near, float Far)? ground)
+    {
+        const float steps = 20;
+        float end = 1, air = 0;
+        if (ground is { } g && range > 0)
+        {
+            end = Math.Clamp(MathF.Ceiling(g.Far / range * steps) / steps, 1 / steps, 1);
+            air = MathF.Floor(g.Near / range * steps) / steps;
+        }
+        float first = Math.Clamp(air / end, 0.1f, 0.95f), rest = 1 - first;
+        return new ShadowReach(range * end, first, first + rest / 9, first + rest * 4 / 9, MathF.Min(1, 0.8f / end));
+    }
 }
+
+/// <summary>
+/// How the sun's shadow map lies along the view (<see cref="EnvironmentMath.FitShadow"/>).
+/// </summary>
+/// <param name="Distance">the view depth it ends at</param>
+/// <param name="Split1">where the first cascade ends, as a share of the distance (two and four cascades)</param>
+/// <param name="Split2">where the second ends (four cascades)</param>
+/// <param name="Split3">where the third ends (four cascades)</param>
+/// <param name="FadeStart">where the shadows begin to fade out, as a share of the distance</param>
+public readonly record struct ShadowReach(float Distance, float Split1, float Split2, float Split3, float FadeStart);
