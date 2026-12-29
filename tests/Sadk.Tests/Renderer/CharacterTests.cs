@@ -253,6 +253,37 @@ public sealed class CharacterTests
         Assert.Throws<ArgumentException>(() => blocks.Give((5, 5)));
     }
 
+    [Fact]
+    public void AFullPaletteAtlasGrowsAndEverySettlerKeepsItsBlock()
+    {
+        var blocks = new PaletteBlocks(64);
+        var held = Enumerable.Range(0, 4096).Select(_ => blocks.Take()!.Value).ToList();
+        Assert.Null(blocks.Take());
+
+        // more than two doublings: 64 x 64, 64 x 128, 128 x 128, 128 x 256
+        foreach (var (columns, rows) in new[] { (64, 128), (128, 128), (128, 256) })
+        {
+            blocks.Grow();
+            Assert.Equal((columns, rows, columns * rows), (blocks.Columns, blocks.Rows, blocks.Capacity));
+            while (blocks.Take() is { } b)
+            {
+                Assert.InRange(b.X, 0, columns - 1);
+                Assert.InRange(b.Y, 0, rows - 1);
+                held.Add(b);
+            }
+            // no block twice: a settler never shares another's palette
+            Assert.Equal(blocks.Capacity, held.Count);
+            Assert.Equal(held.Count, held.Distinct().Count());
+        }
+        // the blocks handed out before it grew keep the original's order, and old and new ones are given back alike
+        Assert.Equal(PaletteBlocks.PackingOrder(64), held.Take(4096));
+        blocks.Give(held[5]);
+        blocks.Give(held[^1]);
+        Assert.Equal(held.Count - 2, blocks.Used);
+        Assert.Equal(held[5], blocks.Take());
+        Assert.Equal(held[^1], blocks.Take());
+    }
+
     // ── the animation choice (animation-models.md §3.9) ───────────────────────────────────────────────────────────────
 
     static AnimationList Set(params (string Name, int Tribes)[] names)

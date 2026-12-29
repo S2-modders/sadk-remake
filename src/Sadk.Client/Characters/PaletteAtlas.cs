@@ -4,26 +4,38 @@ namespace Core.Game.Rendering.Characters;
 
 /// <summary>
 /// Where the blocks of a palette atlas go and which are free (docs/remake/renderer.md §9; animation-models.md §3.15 part
-/// 5): blocks of 16 × 16 texels in an atlas of <c>side</c> blocks per row and column, handed out in the original's packing
-/// order for equal blocks (<c>CTextureAtlas::InsertNode</c> S 004ee1d0, the binary split: the first row left to right,
-/// then alternately a column and a row of the rest), and given back when a settler goes, which the original never does
-/// (its atlas holds 4096 palettes over a scene's life; the remake's holds 4096 at once). Plain C#.
+/// 5): blocks of 16 × 16 texels in an atlas that starts with <c>side</c> blocks per row and column, handed out in the
+/// original's packing order for equal blocks (<c>CTextureAtlas::InsertNode</c> S 004ee1d0, the binary split: the first row
+/// left to right, then alternately a column and a row of the rest), and given back when a settler goes, which the original
+/// never does. The original's atlas holds 4096 palettes over a scene's life; this one doubles when it is full
+/// (<see cref="Grow"/>), and a block keeps its place for as long as it is held. Plain C#.
 /// </summary>
 public sealed class PaletteBlocks
 {
-    readonly int side;
     readonly List<(int X, int Y)> order;
+    readonly Dictionary<(int X, int Y), int> indices = new();
     readonly SortedSet<int> free = new();
     int next;
 
-    /// <param name="side">blocks per row and column (1024 / 16 = 64 for the original's atlas)</param>
+    /// <param name="side">blocks per row and column at first (1024 / 16 = 64 for the original's atlas)</param>
     public PaletteBlocks(int side)
     {
-        this.side = side;
+        Columns = Rows = side;
         order = PackingOrder(side);
+        for (int i = 0; i < order.Count; i++) indices.Add(order[i], i);
     }
 
-    public int Capacity => side * side;
+    /// <summary>
+    /// Blocks in a row of the atlas.
+    /// </summary>
+    public int Columns { get; private set; }
+
+    /// <summary>
+    /// Rows of blocks in the atlas.
+    /// </summary>
+    public int Rows { get; private set; }
+
+    public int Capacity => Columns * Rows;
 
     /// <summary>
     /// Blocks in use.
@@ -31,7 +43,8 @@ public sealed class PaletteBlocks
     public int Used => next - free.Count;
 
     /// <summary>
-    /// A free block (the earliest freed one first, else the next of the packing order), or null when the atlas is full.
+    /// A free block (the first of the packing order that was freed, else the next one never used), or null when the atlas is
+    /// full.
     /// </summary>
     public (int X, int Y)? Take()
     {
@@ -46,16 +59,30 @@ public sealed class PaletteBlocks
     }
 
     /// <summary>
+    /// Doubles the atlas, downwards while it is as wide as high, else to the right; the new blocks follow the old ones row by
+    /// row, and every block handed out stays where it is.
+    /// </summary>
+    public void Grow()
+    {
+        int columns = Columns, rows = Rows;
+        if (columns < rows) Columns *= 2;
+        else Rows *= 2;
+        for (int y = 0; y < Rows; y++)
+            for (int x = y < rows ? columns : 0; x < Columns; x++)
+            {
+                indices.Add((x, y), order.Count);
+                order.Add((x, y));
+            }
+    }
+
+    /// <summary>
     /// Gives a block back.
     /// </summary>
     public void Give((int X, int Y) block)
     {
-        int i = block.Y >= 0 && block.X >= 0 ? IndexOf(block) : -1;
-        if (i < 0 || i >= next) throw new ArgumentException($"block {block} was not handed out");
+        if (!indices.TryGetValue(block, out int i) || i >= next) throw new ArgumentException($"block {block} was not handed out");
         if (!free.Add(i)) throw new ArgumentException($"block {block} is free already");
     }
-
-    int IndexOf((int X, int Y) block) => order.IndexOf(block);
 
     /// <summary>
     /// The order in which the original's binary split packs equal square images into a square atlas of
@@ -114,14 +141,17 @@ public sealed class PaletteBlocks
 }
 
 /// <summary>
-/// The settlers' palette atlas (renderer.md §9; animation-models.md §3.15 part 5): a 1024 × 1024 RGBA8 texture of 16 × 16
-/// blocks, one block per settler (row = slot, column = shade, column 0 the darkest), drawn when the settler is added and
-/// freed when it goes. Changes reach the GPU once per frame (<see cref="Flush"/>), the whole texture in one upload.
+/// The settlers' palette atlas (renderer.md §9; animation-models.md §3.15 part 5): an RGBA8 texture of 16 × 16 blocks, one
+/// block per settler (row = slot, column = shade, column 0 the darkest), drawn when the settler is added and freed when it
+/// goes. It starts at the original's 1024 × 1024 (4096 settlers) and doubles when more are alive at once; the shader takes its
+/// size from the texture. Changes reach the GPU once per frame (<see cref="Flush"/>), the whole texture in one upload.
+/// <para>The original's atlas does not grow: past 4096 palettes <c>CTextureAtlas::AddImage</c> S 004ee710 returns 0 and the
+/// region lookup reads before its array [inferred].</para>
 /// </summary>
 public sealed class PaletteAtlas
 {
     /// <summary>
-    /// The atlas side in texels (<c>CCharacterMgr::LoadFromXml</c> S 00695130).
+    /// The atlas's side in texels at first (<c>CCharacterMgr::LoadFromXml</c> S 00695130).
     /// </summary>
     public const int Size = 1024;
 
@@ -145,11 +175,17 @@ public sealed class PaletteAtlas
     }
 
     /// <summary>
-    /// Places a palette (256 ARGB colours, row = slot); returns its block, or null when the atlas is full.
+    /// Places a palette (256 ARGB colours, row = slot) and returns its block; a full atlas grows first.
     /// </summary>
-    public (int X, int Y)? Add(uint[] palette)
+    public (int X, int Y) Add(uint[] palette)
     {
-        if (blocks.Take() is not { } b) return null;
+        if (blocks.Take() is not { } b)
+        {
+            blocks.Grow();
+            // the texels drawn so far stay where they are, the new ones are transparent black as at the start
+            image.Crop(blocks.Columns * Block, blocks.Rows * Block);
+            b = blocks.Take()!.Value;
+        }
         for (int row = 0; row < Block; row++)
             for (int col = 0; col < Block; col++)
             {
@@ -173,6 +209,8 @@ public sealed class PaletteAtlas
     {
         if (!dirty) return;
         dirty = false;
-        Texture.Update(image);
+        // a grown atlas is a new texture behind the same resource, so the materials that hold it keep it
+        if (Texture.GetHeight() != image.GetHeight() || Texture.GetWidth() != image.GetWidth()) Texture.SetImage(image);
+        else Texture.Update(image);
     }
 }

@@ -542,10 +542,7 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
             FollowsGround = follows, Previous = pose, Current = pose, SampleTick = tick,
         };
         if (visual?.SlotMap is { } slotMap && visual.Look.Palettes && library!.NewPalette(slotMap, newPalette))
-        {
             r.Palette = library.Atlas.Add(newPalette);
-            if (r.Palette is null) Report("the palette atlas is full: further settlers share no palette");
-        }
         r.Colour = CharacterInstance.Colour(spec.Owner, r.Palette, 1);
         r.Custom = CharacterInstance.Custom(-1, false, 0);
         records[id] = r;
