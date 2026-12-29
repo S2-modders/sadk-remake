@@ -834,6 +834,18 @@ at most 2048 × 2048 (one or two cascades, 2048 to 4096, the lightest soft filte
 cascades costs far more and, as the maintainer found (2026-10-15), improves the picture very little; the heavier
 presets stay as options, not defaults. The GPU time saved goes to the smooth terrain (§10.2).
 
+**What the shadow map covers** [implemented]: the ground in view. The setting's range (2.5 eye distances) is the most it
+reaches; it ends where the lowest ground leaves the view, and the first cascade takes the air before the highest ground, so
+next to nothing is drawn into it and the others share the ground alone (`EnvironmentMath.GroundDepths`, `FitShadow`;
+the depths at which the view's four corner rays pass the world's lowest and highest ground, `WorldRenderer.GroundHeights`, 20
+units added for what stands on it). The nearer a corner comes to the horizon the farther it reaches, up to the whole range
+with Godot's own splits, and the fade stays where the range has it, so nothing jumps. The depths go in steps of a
+twentieth of the range: Godot keeps a shadow's edges still under a moving camera only while the cascades keep their size, and
+the eye's height changes while it scrolls. With shadows in the water mirror the map reaches as far as the mirror sees. A world
+without known heights (a mod's) keeps the whole range. Measured on the Punic Wars save, twelve wheel steps out (245
+units), highest preset, release export, Intel UHD 630 at a quarter of the render scale, two rounds each: 1,520 to 500
+shadow draws, 1.72 to 0.86 million triangles, the main view's GPU time 57.7 to 50.1 ms, the frame 91 to 84 ms.
+
 **Which parts cast** [implemented, sadk-remake d8f9737, e94cc01]: `ShadowCasters.Mask` follows the original's
 `Scene::ApplyShadowQuality` S 0067f420 per shadow level: nothing below 2, buildings (0x8) at 2, buildings and map
 objects (0xC) at 3 and 4, everything (0x3FF) from 5; the parts gated by `RenderWithExternalEffect` S 006884a0 /
@@ -1753,7 +1765,7 @@ original's relation between the view and its haze.
   The ease of the zoom (`zoomCurrent`, CI §3.2) drives `e`, so the fog moves smoothly with the camera.
 - The environment spheres still blend the fog colour and distances first; the scale applies to the blended result.
 - **Everything that ends with the fog follows it**: the far plane (the fog's end plus a small margin; nothing beyond
-  is seen, below the horizon the sky is the fog colour), the shadow range, the mirror view's range, the distance bands
+  is seen, below the horizon the sky is the fog colour), the shadow range (its most, §8.4), the mirror view's range, the distance bands
   of the terrain LOD (§10.3) and of the object LODs. Zooming out therefore costs more only as far as more is really
   seen, and a high view over the whole map never fogs out.
 - **Without fog** (the fog off, or a world without one) the far plane is 3000 units, or just beyond the world's

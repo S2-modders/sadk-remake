@@ -231,6 +231,13 @@ public sealed partial class MapRenderer : WorldRenderer
     public override (float X0, float X1, float Z0, float Z1)? Bounds => Map?.Geometry.Extent;
 
     /// <summary>
+    /// The map's lowest and highest ground, or the water's height where that is higher.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public override (float Low, float High)? GroundHeights =>
+        Map is { } m ? (m.HeightRange.Low * m.Geometry.HeightScale, MathF.Max(m.HeightRange.High * m.Geometry.HeightScale, m.Geometry.WaterY)) : null;
+
+    /// <summary>
     /// The cell nearest to a Godot (x, z), or null.
     /// </summary>
     public Cell? CellAt(float x, float z) => Map?.Geometry.CellAt(x, z);
