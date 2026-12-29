@@ -233,7 +233,7 @@ public sealed partial class MapRenderer : WorldRenderer
     /// <summary>
     /// The map's lowest and highest ground, or the water's height where that is higher.
     /// </summary>
-    [ModApi(Since = "0.5")]
+    [ModApi(Since = "0.4.2")]
     public override (float Low, float High)? GroundHeights =>
         Map is { } m ? (m.HeightRange.Low * m.Geometry.HeightScale, MathF.Max(m.HeightRange.High * m.Geometry.HeightScale, m.Geometry.WaterY)) : null;
 
