@@ -956,6 +956,16 @@ animals, ships and animated building parts use one skinning path of their own in
   the one mesh at every distance. Without the attribute a model from a modelling tool (no KEX source record) gets
   them and a model of the original does not. The levels switch at the settlers' ranges. The shipped mod
   `littlebunny` is the default's case: 2036, 1018, 508 and 254 triangles.
+- *The transport ox's levels of detail* are the remake's own as well: the original has one mesh of 1,624 triangles for it
+  (animation-models.md §3.14), and 162 of them in one view were half of the characters' triangles in every pass. Its
+  `<Donkey>` in `character/settler_config.xml` takes `levels` (`auto`, also without it: Godot's levels of 812, 394 and 196
+  triangles; `off`: the one mesh, the original's look), `mesh1` .. `mesh3` as a settler's, and ranges of its own (`lod0Range` ..
+  `lod2Range`, all three or none; meshes named by hand switch at the settlers' without them). The generated levels switch
+  at 30, 120 and 180 units (`CharacterLibrary.OxRanges`), not at the settlers' 30, 40 and 60: the level of 394 triangles
+  loses the colours of the garland on its head, which shows at the start zoom (63 units) and at 99 units and no longer at
+  156. Measured on the Punic Wars save, twelve wheel steps out (245 units), highest preset, Intel UHD 630 at a quarter
+  of the render scale: 4.70 to 4.02 million triangles in the picture, the shadow map and the mirror together, the frame 99 to
+  91 ms.
 - **Unseen characters cost nothing**: their visibility notifier takes them out of their batches (§4.7), so neither
   their vertices nor their interpolation are processed; the pose is computed from the clock in the vertex shader, so
   a character shows the right point of its clip the moment it comes back into view.

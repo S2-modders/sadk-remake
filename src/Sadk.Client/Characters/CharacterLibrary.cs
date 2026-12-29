@@ -452,7 +452,13 @@ public sealed class CharacterLibrary
                     levels.Add(data);
                     want = triangles;
                 }
-                if (levels.Count > 1) Report($"{key}: {levels.Count - 1} generated levels of detail ({string.Join(", ", levels.Select(l => l.Triangles))} triangles)");
+                if (levels.Count > 1)
+                {
+                    string line = $"{key}: {levels.Count - 1} generated levels of detail ({string.Join(", ", levels.Select(l => l.Triangles))} triangles)";
+                    // a mod's author reads it in the game's log; of the original's own model it is no problem to log
+                    if (exported) Report(line);
+                    else Note(line);
+                }
             }
             // levels named by hand switch at the kind's ranges, or the settlers' when the kind has none
             else if (levels.Count > 1) lodRanges ??= Settings.LodRanges;
@@ -714,13 +720,26 @@ public sealed class CharacterLibrary
         };
     }
 
+    /// <summary>
+    /// The eye distances at which the transport ox's generated levels switch when its <c>&lt;Donkey&gt;</c> names none [the
+    /// remake's own values, by eye on pictures of 1600 pixels' width]: the first (812 triangles for 1,624) shows no difference; the
+    /// second loses the colours of the garland on its head, which is seen up to about 100 units; from about 150 units the levels
+    /// cannot be told apart. The settlers' ranges (30, 40, 60) would show the last one at the match's start zoom (63 units).
+    /// </summary>
+    static readonly float[] OxRanges = [30, 120, 180];
+
     internal CharacterVisual? ResolveOx()
     {
         if (Settings.Donkey is not { } d) { Report("ox: no <Donkey> in settler_config.xml: not drawn"); return null; }
         if (d.Model is null || d.Meshes.Count == 0) { Report("ox: <Donkey> without model or mesh: not drawn"); return null; }
         if (Skeleton(d.Model, d.Animations.Files) is not { } skeleton) return null;
+        // the original draws the ox's one mesh at every distance (animation-models.md §3.14); the remake makes its further levels:
+        // a late settlement has hundreds of oxen, half of the characters' triangles in the picture, the shadow map and the mirror
+        bool named = d.Meshes.Count > 1, make = !string.Equals(d.Levels, "off", StringComparison.OrdinalIgnoreCase);
+        if (make && d.Levels is { } l && !l.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            Report($"ox: levels=\"{l}\" is neither auto nor off: the default");
         var look = Look($"ox|{string.Join("|", d.Meshes)}", skeleton, d.Meshes, d.Scale, "donkey.fx", ObjectPass.Cutout, merge: false,
-            Settings.LodRanges, palettes: false, Textured("ox"));
+            d.LodRanges ?? (named ? Settings.LodRanges : OxRanges), palettes: false, Textured("ox"), generateLevels: make);
         return look is null ? null : new CharacterVisual
         {
             Family = CharacterFamily.Ox, Type = "", Look = look, Animations = d.Animations, Slots = CharacterSettings.SettlerSlots,

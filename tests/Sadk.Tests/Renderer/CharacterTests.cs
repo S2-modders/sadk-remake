@@ -477,6 +477,25 @@ public sealed class CharacterTests
     }
 
     [Fact]
+    public void TheOxNamesItsLevelsAndTheirRangesOrNeither()
+    {
+        static DonkeyGfx Ox(string attributes) => CharacterSettings.Load(p => p.EndsWith("settler_config.xml") ? XDocument.Parse($"""
+            <settler_config>
+              <Characters scale="1" lod0Range="30" lod1Range="40" lod2Range="60"/>
+              <Donkey mesh="ox.KEX" model="ox_model.KEX" {attributes}/>
+            </settler_config>
+            """) : null).Donkey!;
+        // the original's entry has neither: the ox's own ranges are the renderer's, not the settlers'
+        var plain = Ox("");
+        Assert.Null(plain.Levels);
+        Assert.Null(plain.LodRanges);
+        Assert.Equal("off", Ox("levels=\"off\"").Levels);
+        Assert.Equal(new[] { 20f, 50f, 90.5f }, Ox("lod0Range=\"20\" lod1Range=\"50\" lod2Range=\"90.5\"").LodRanges);
+        // all three or none
+        Assert.Null(Ox("lod0Range=\"20\" lod1Range=\"50\"").LodRanges);
+    }
+
+    [Fact]
     public void MissingDocumentsAndRangesAreReportedNotInvented()
     {
         var s = CharacterSettings.Load(p => p.EndsWith("settler_config.xml") ? XDocument.Parse("<settler_config><Characters/></settler_config>") : null);

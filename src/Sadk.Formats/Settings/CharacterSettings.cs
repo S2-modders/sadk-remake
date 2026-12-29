@@ -108,8 +108,15 @@ public sealed record SettlerGfx(string Name, IReadOnlyList<string> Meshes, strin
 /// <summary>
 /// The active <c>&lt;Donkey&gt;</c> of <c>settler_config.xml</c> (in the shipped data the transport ox; S 00693880): scale,
 /// meshes, skeleton, the bone goods hang on, and its own animation list under the settlers' slot names.
+/// <para>
+/// The remake's own attributes (the original draws the ox's one mesh at every distance): <paramref name="Levels"/> is the
+/// attribute <c>levels</c>, as an animal's (<see cref="AnimalTypeGfx"/>): <c>auto</c>, also without it, makes further levels
+/// of detail from the one mesh, <c>off</c> draws the one mesh at every distance; <paramref name="LodRanges"/> are the eye
+/// distances its levels switch at (<c>lod0Range</c> .. <c>lod2Range</c>, all three or none).
+/// </para>
 /// </summary>
-public sealed record DonkeyGfx(float Scale, IReadOnlyList<string> Meshes, string? Model, string Link, AnimationList Animations);
+public sealed record DonkeyGfx(float Scale, IReadOnlyList<string> Meshes, string? Model, string Link, AnimationList Animations,
+    string? Levels = null, float[]? LodRanges = null);
 
 /// <summary>
 /// One animal type of <c>settings\animals.xml</c> (<c>AnimalMgr::LoadAnimalTypesFromXml</c> S 0069b7c0; animation-models.md
@@ -266,9 +273,8 @@ public sealed class CharacterSettings
         var chars = root.Element("Characters") ?? root;
         Scale = Float(chars, "scale");
         if (Scale is null) Problems.Add("settler_config.xml: <Characters scale>");
-        var ranges = new[] { Float(chars, "lod0Range"), Float(chars, "lod1Range"), Float(chars, "lod2Range") };
-        if (ranges.All(r => r is not null)) LodRanges = ranges.Select(r => r!.Value).ToArray();
-        else Problems.Add("settler_config.xml: <Characters lod0Range lod1Range lod2Range> (characters keep their first mesh)");
+        LodRanges = Ranges(chars);
+        if (LodRanges is null) Problems.Add("settler_config.xml: <Characters lod0Range lod1Range lod2Range> (characters keep their first mesh)");
         BoatOffset = Floats(chars, "boatOffset", 2);
         GoodOffset = Floats(chars, "goodOffset", 2);
         GoodRotation = Float(chars, "goodRotation");
@@ -290,9 +296,14 @@ public sealed class CharacterSettings
             var set = new AnimationList();
             if (d.Element("Animations") is { } a) ReadAnimations(a, set, null);
             // scale 1.0 without the attribute (S 00693880); an empty link means no bone (S 00694a70)
-            Donkey = new DonkeyGfx(Float(d, "scale") ?? 1f, MeshList(d).ToArray(), Attr(d, "model"), Attr(d, "link") ?? "", set);
+            Donkey = new DonkeyGfx(Float(d, "scale") ?? 1f, MeshList(d).ToArray(), Attr(d, "model"), Attr(d, "link") ?? "", set,
+                Attr(d, "levels"), Ranges(d));
         }
     }
+
+    // lod0Range, lod1Range, lod2Range; null unless all three are there
+    static float[]? Ranges(XElement e) =>
+        Float(e, "lod0Range") is { } r0 && Float(e, "lod1Range") is { } r1 && Float(e, "lod2Range") is { } r2 ? [r0, r1, r2] : null;
 
     // mesh, mesh1, mesh2, mesh3: the list stops at the first missing one (animation-models.md §6.1)
     static IEnumerable<string> MeshList(XElement e)
