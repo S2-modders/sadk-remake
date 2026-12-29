@@ -181,6 +181,7 @@ public sealed partial class InfoOverlayPanel : Control
         questions.Take();
         if (overlays.Count == 0 || GetViewport().GetCamera3D() is not { } camera) return;
         var viewport = GetViewportRect().Size;
+        var eye = camera.GlobalTransform;
         // the overlays' content as their question answers it for this frame (null until the first answer)
         var content = watched.TryAnswer(host(), world(), question, out var answered) ? answered : null;
         foreach (var w in want) w.Clear();
@@ -195,18 +196,19 @@ public sealed partial class InfoOverlayPanel : Control
                 Advance(e, delta);
                 continue;
             }
+            // hidden on a layer that is off, with no fade running: nothing of it changes, wherever the camera goes
+            bool on = e.Category < 0 || e.Category >= layers.Length || layers[e.Category];
+            if (!on && e.Fade is null && !e.View.Visible) continue;
             // an anchor in the camera's own plane (a first-person camera standing in the building it belongs to) has no
             // point on the screen: Godot's projection divides by its depth and reports an error for 0. It counts as behind
-            var eye = camera.GlobalTransform;
             bool ahead = (e.Anchor - eye.Origin).Dot(-eye.Basis.Z) > 1e-4f && !camera.IsPositionBehind(e.Anchor);
             var p = ahead ? camera.UnprojectPosition(e.Anchor) : default;
-            bool show = (e.Category < 0 || e.Category >= layers.Length || layers[e.Category]) && InfoMapRules.OnScreen(p, viewport, ahead);
+            bool show = on && InfoMapRules.OnScreen(p, viewport, ahead);
             // [known] Overlay::SetWorldPosition S 0063d870 (disassembly 0063d9b2..0063da40): placed every frame, centred on its anchor; a
             // hidden overlay with no fade running ([+0x13c] == 0) and an enabled layer (OverlayPanel::IsLayerEnabled S 0061fae0)
             // fades in from 0
             // (FadeIn → nUi_FadeInObject S 004c3d50), a shown one with no fade running fades out, 0.2 s, linear; a running fade
             // finishes first. The fade advances after the placement (nUi::Object::Update)
-            e.View.Position = InfoMapRules.Corner(p, e.View.Size, e.Lift, viewport.Y);
             if (e.Fade is null)
             {
                 if (show && !e.View.Visible)
@@ -217,6 +219,10 @@ public sealed partial class InfoOverlayPanel : Control
                 }
                 else if (!show && e.View.Visible) e.Fade = 0;
             }
+            // the original places a hidden overlay too; here only one that shows is placed: a move is told to every control below
+            // the view, and each of its pictures fits itself to its owner again (UiPixelSnap), so with a hidden overlay over each
+            // of the player's buildings a moving camera laid thousands of controls out in every frame
+            if (e.View.Visible) e.View.Position = InfoMapRules.Corner(p, e.View.Size, e.Lift, viewport.Y);
             Advance(e, delta);
             // the content is refreshed in every frame while the overlay shows (S 00641030, S 0063de50, S 0063e2d0), from the
             // answer of the overlays' question; the views apply only what changed. An overlay that shows is asked for, so its
