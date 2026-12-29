@@ -1450,7 +1450,12 @@ chunk, pattern, pass and level), which the merged pass removes.
   change's size, not the map's. A tile's layer is made, when it is sent, from what the texture is made of (`TileFill`):
   the heights, normals and cell layers from the surface (`TerrainSurface`) and the cells' patterns, so the graphics
   device holds the only copy of the texture; the refined heights, whose slopes cost the most to make, the normals and the
-  cell layers keep the layers of the tiles that changed once and make only their changed texels again. They are never
+  cell layers keep the layers of the tiles that changed once and make only their changed texels again. A tile's first change
+  therefore makes its whole layer in that frame, which a flag shows (up to four tiles at a corner of chunks): 16,384 vertices,
+  whose slopes are read at fixed steps inside the map (`TerrainSurface.LatticeSlopes`). Heights and normals of a tile took
+  2.7 to 3 ms on this machine (release export, Punic Wars save) and take 0.8 to 0.9, a later change in it 0.1 to 0.2; the slopes
+  alone in the unoptimized build the Godot editor runs 9 to 10 ms and 1.1. Making several first layers on more threads was tried
+  and dropped: one of four such frames waited 12 ms for a helper the system had taken off its core. They are never
   dropped: on `MP_6P_megagrid` with six computer players at speed 20 (release export, Low detail) the kept layers grow to
   23.6 MB over 22 minutes (5.9 hours of game time) and level off, 6 % of the 384 MB the whole copies held
   (`TerrainGpu.KeptBytes`, the STATS line's `kept=`). A grid kept on the CPU anyway (the fog of war's
