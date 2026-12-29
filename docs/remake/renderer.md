@@ -931,9 +931,9 @@ animals, ships and animated building parts use one skinning path of their own in
   CPU (`prev`, `current`, `Alpha`; route splines for street walkers, height snap, evade offset) and their LOD band
   chosen by distance (settler LOD ranges from `settler_config.xml`, fewer meshes keep the last). A few thousand
   instances per frame are cheap in C# with arrays of structs.
-- **Palettes**: one 1024² palette atlas of 16 × 16 blocks, as the original's; a settler's block is drawn when it is
-  added, with the palette generator (presentation stream, [sim-boundary.md](sim-boundary.md) §8), and freed when it
-  is removed.
+- **Palettes**: one palette atlas of 16 × 16 blocks, 1024² at first as the original's; a settler's block is drawn when it
+  is added, with the palette generator (presentation stream, [sim-boundary.md](sim-boundary.md) §8), and freed when it
+  is removed. The atlas doubles when more settlers are alive than it has blocks.
 - **Attachments** (goods in hands, tools, boat cargo): the attachment bone's matrix is evaluated on the CPU from the
   same animation table for that one bone and written into the item's instance.
 - **Animation events** (`<Sound>`, `<Particle>`, `<Item>` children with start times, AM §3.12) are fired on the CPU
@@ -993,7 +993,10 @@ animals, ships and animated building parts use one skinning path of their own in
   (bounds: the bone bounds over all baked frames, grown by the largest |p × inverseBind| of each vertex's main bone); a
   `CharacterNode` proxy per character with inspectable state; samples put on the ground once per tick and the height
   interpolated in between (the remake's choice).
-- **Palettes**: settler palettes in the original's 1024² atlas, packed in its order; blocks freed and reused.
+- **Palettes**: settler palettes in an atlas of the original's 1024² (4096 blocks), packed in its order; blocks freed and
+  reused. When all are held it doubles, down and to the right by turns (`PaletteBlocks.Grow`), and every block keeps its
+  place; the shader reads the size from the texture. The original's stays at 4096 palettes a scene (S 004ee710 returns 0
+  past them [inferred]).
 - **Shaders**: `sadk/skin.gdshaderinc` (engine); `characters/settler` after `skin_color_mesh.fx` (the index map read at
   the nearest mip with red decremented, the light inside the palette lookup, owner colour, specular, fog; the colour is
   computed in `light()`); `characters/animal` for `animals.fx` and `donkey.fx` (the original light model, alpha ≥
