@@ -1225,7 +1225,9 @@ tools/soak.sh 1 50              # -j 4 at a time, -o <folder> for the logs, --tr
 
 **Save files.** The game saves as `.aav` when no mod of the match changes the simulation (the base game alone, or mods of
 the presentation only) and as the remake's extended `.aavx` when one does (`SimulationCatalog.ExtendedBy`,
-`SaveGame.FileExtensionFor`); both are keyed as a `.aav`, so a renamed save still opens, and the load panel lists both.
+`SaveGame.FileExtensionFor`); both are compressed alike (`PackedSave`, sim-boundary.md §9.1) and open under any name, and
+the load panel lists both. Builds before 0.4.2 wrote the original's container: this build reads those saves, they do not read
+this build's.
 A save whose mods are off now either fails to load with a message naming them or loads and names them in a box over the match
 (`World.MissingMods`). Remake saves from before `core.game.village.remakestate` (2026-10-26) load as well: their building
 records still carry that state. `RemakeSaveFileTests` runs over every save of the folder `SADK_REMAKE_SAVES` names, or of

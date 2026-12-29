@@ -1473,11 +1473,19 @@ since program start); the better look gives every peer, every load and every ses
 
 ### 9.1 Save and load as built [implemented, sadk-remake 8d0b24a]
 
-- **File**: the original's container (SF); the map part in the map-file layout; the logic part (`Game File Logic`
+- **File**: a 20-byte header (`SADKPACK`, the form's version, the plaintext's length and its CRC-32), then the plaintext
+  compressed with Brotli at quality 5 (`PackedSave`). Read by its first bytes, under any name; a damaged file is refused.
+  The original's saves and the remake's before 0.4.2 are the original's container (SF; LZSS over 1 KB, scrambled) and load
+  as before, as a bare plaintext does (`SaveGame.ReadPlain`). Measured against that container (2026-12-29): Punic Wars late in a
+  match 5.86 → 1.72 MB, Ship Ahoi 1.23 → 0.37 MB, the campaign's C09 1.01 → 0.50 MB, a 1024 × 1024 map at tick 300,000
+  60.8 → 20.0 MB (written in 3.0 s instead of 4.3, on the worker; read in 0.7 s instead of 1.2). Of those 20.0 MB 17.1 are
+  the heights (`ElevationMap`, 4,097 × 4,097 values); storing each height's difference to a prediction from its neighbours, in byte
+  planes, would make them 6.2 MB, but saves next to nothing on the smaller maps [not built].
+- **Plaintext**: the map part in the map-file layout; the logic part (`Game File Logic`
   v6: the random generator, players, village, settlers, transport, military, street net, AI, statistics, script and
   quests, sacrifices, chests); then the remake's block (the match identity, the setup, the session values and per-system
   extension sections with their lengths) behind a 16-byte footer the original never reads. `S2mWriter` writes all
-  31 shipped maps byte for byte. `tools/sadk_crypt.py` reads the remake's `.aav`. Strings are Latin-1.
+  31 shipped maps byte for byte. Strings are Latin-1.
 - **Sections**: `ISaveSection` (`Save`, `Load`, `Relink`, `PostLoad`, `AfterPostLoad`), ordered by After / Before.
   A load checks each section's name and version.
 - **Load** is the normal build, with the logic part read between the map script and the post-load

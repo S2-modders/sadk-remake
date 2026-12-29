@@ -126,7 +126,7 @@ public sealed partial class SimHost
     }
 
     /// <summary>
-    /// <see cref="Save"/> into a save file (<see cref="SaveGame.WriteFile"/>: the original's container, keyed by the file's name).
+    /// <see cref="Save"/> into a save file (<see cref="SaveGame.WriteFile"/>: compressed, readable under any name).
     /// </summary>
     public void SaveFile(string path, IMessageArchive? messages = null) => SaveGame.WriteFile(path, Save(messages));
 

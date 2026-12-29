@@ -36,7 +36,7 @@ namespace Sadk.Headless;
 ///     --ticks runs that many ticks offline after it and prints the checksum then (a script's milestones and its end
 ///     summary cover those ticks too; each player message says whether the message list adds it or refreshes a listed one,
 ///     and the summary counts both per key); --log writes the session, which replay runs again; --save writes the world at the
-///     end as a save (the original's .aav container); --god makes the local human a god (the remake's debug god mode:
+///     end as a save (.aav); --god makes the local human a god (the remake's debug god mode:
 ///     buildings placed complete, depots full, the map seen), --god=0,2 the named slots; --navy prints the sea routes and the
 ///     ships at the end; without --commands the --ticks run lists the buildings placed and completed, the attacks
 ///     ("!You are under attack!"), the territory buildings removed and every destroy countdown started (a computer player

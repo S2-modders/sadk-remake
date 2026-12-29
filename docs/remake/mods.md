@@ -889,8 +889,8 @@ Simulation mods turn a match into a modded match (§9.1).
   on without them (`World.MissingMods`).
 - **File names** [decided by the maintainer 2026-11-11; implemented]: a save is `.aav` when no mod of the match changes the
   simulation (the base game alone, or mods of the presentation only: the match set holds no mod but the built-in ones),
-  and the remake's extended `.aavx` when one does (`SimulationCatalog.ExtendedBy`). Both are the original's container keyed
-  as a `.aav` (renaming keeps them readable); a save name stands for one file, so saving under a name removes the same
+  and the remake's extended `.aavx` when one does (`SimulationCatalog.ExtendedBy`). Both have the same compressed form
+  (sim-boundary.md §9.1; renaming keeps them readable); a save name stands for one file, so saving under a name removes the same
   name under the other extension; the load panel lists both. The original is not meant to load a remake save: the `.aav` keeps the original's layout only up to the end of its
   logic part, so one reader loads both the original's saves and the remake's.
 - Saves of the original (`../sim/save-format.md`, which the remake loads) store original ids; `core.game` maps them to keys

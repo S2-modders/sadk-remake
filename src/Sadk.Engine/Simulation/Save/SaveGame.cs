@@ -46,8 +46,7 @@ public sealed class SaveGame
 
     /// <summary>
     /// The extension of the remake's extended saves: those of a match whose mods change the simulation
-    /// (<see cref="SimulationCatalog.ExtendedBy"/>), which the original's game cannot play. The remake's own: the container
-    /// is keyed as a <c>.aav</c>'s (<see cref="ContainerName"/>), so such a save can be renamed as well.
+    /// (<see cref="SimulationCatalog.ExtendedBy"/>), which the original's game cannot play. The remake's own.
     /// </summary>
     public const string ExtendedFileExtension = ".aavx";
 
@@ -106,7 +105,7 @@ public sealed class SaveGame
     }
 
     /// <summary>
-    /// The name a save file's container is keyed by: the file's own name, a <c>.aavx</c> as the <c>.aav</c> of the same name
+    /// The name the container of a save from before 0.4.2 (or of the original's) is keyed by: the file's own name, a <c>.aavx</c> as the <c>.aav</c> of the same name
     /// (the base key, so the file can be renamed; <c>FileCrypt_DeriveFileKey</c> S 006eeac0 keeps it for <c>.aav</c> only).
     /// </summary>
     public static string ContainerName(string path)
@@ -321,23 +320,22 @@ public sealed class SaveGame
     }
 
     /// <summary>
-    /// Reads a save file: a container is decrypted under its own name (<see cref="ContainerName"/>: a <c>.aav</c> or <c>.aavx</c>
-    /// under any name), a plain file is taken as
-    /// the plaintext (the install's one <c>C02.sav</c> is one, save-format.md §2.6).
+    /// Reads a save file of any form (<see cref="ReadPlain"/>).
     /// </summary>
-    public static SaveGame ReadFile(string path, Registry.Registry registry)
-    {
-        var blob = File.ReadAllBytes(path);
-        return Parse(SadkContainer.IsEncrypted(blob) ? SadkContainer.Decrypt(blob, ContainerName(path)) : blob, registry);
-    }
+    public static SaveGame ReadFile(string path, Registry.Registry registry) => Parse(ReadPlain(path), registry);
 
     /// <summary>
-    /// A save file's plaintext: a container decrypted under its own name (<see cref="ContainerName"/>), a plain file as it is.
+    /// A save file's plaintext, by what the file begins with: the remake's compressed form (<see cref="PackedSave"/>); the
+    /// original's container, as the original's saves and the remake's before 0.4.2 have it, decrypted under its own name
+    /// (<see cref="ContainerName"/>: a <c>.aav</c> or <c>.aavx</c> under any name); anything else is taken as the plaintext
+    /// itself (the install's one <c>C02.sav</c> is one, save-format.md §2.6).
     /// </summary>
     public static byte[] ReadPlain(string path)
     {
         var blob = File.ReadAllBytes(path);
-        return SadkContainer.IsEncrypted(blob) ? SadkContainer.Decrypt(blob, ContainerName(path)) : blob;
+        return PackedSave.Is(blob) ? PackedSave.Read(blob)
+            : SadkContainer.IsEncrypted(blob) ? SadkContainer.Decrypt(blob, ContainerName(path))
+            : blob;
     }
 
     /// <summary>
@@ -355,26 +353,18 @@ public sealed class SaveGame
     /// (<see cref="Setup"/>, <see cref="Identity"/>). Both null for one of the original's saves. It needs no mod of the save's, so
     /// it says which map, and with it which mods, the save needs before they are loaded.
     /// </summary>
-    public static (MatchSetup? Setup, MatchIdentity? Identity) ReadStart(string path)
-    {
-        var blob = File.ReadAllBytes(path);
-        var d = SadkContainer.IsEncrypted(blob) ? SadkContainer.Decrypt(blob, ContainerName(path)) : blob;
-        if (RemakePartOf(d, 0) is not { } offset) return (null, null);
-        var (_, identity, setup) = ReadHead(new SaveReader(d, offset, d.Length - 16 - offset, new Registry.Registry()));
-        return (setup, identity);
-    }
+    public static (MatchSetup? Setup, MatchIdentity? Identity) ReadStart(string path) => ReadStartOf(ReadPlain(path));
 
     /// <summary>
-    /// Writes a save's plaintext into a container keyed by the file's name (<see cref="ContainerName"/>), through a temporary
-    /// file that then replaces the target (the original truncates and writes in place, save-format.md §9).
+    /// Writes a save's plaintext compressed (<see cref="PackedSave"/>), through a temporary file that then replaces the target
+    /// (the original truncates and writes in place, save-format.md §9).
     /// </summary>
     public static void WriteFile(string path, ReadOnlySpan<byte> plain)
     {
-        var blob = SadkContainer.Encrypt(plain, ContainerName(path));
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var temp = path + ".tmp";
-        File.WriteAllBytes(temp, blob);
+        using (var file = File.Create(temp)) PackedSave.Write(file, plain);
         File.Move(temp, path, overwrite: true);
     }
 
