@@ -250,16 +250,6 @@ public static class Filters
         return o;
     }
 
-    public static FloatImage ResizeNearest(FloatImage src, int nw, int nh)
-    {
-        var o = new FloatImage(nw, nh, src.Channels, src.Srgb);
-        for (int c = 0; c < src.Channels; c++)
-            for (int y = 0; y < nh; y++)
-                for (int x = 0; x < nw; x++)
-                    o.Planes[c][y * nw + x] = src.Planes[c][(y * src.Height / nh) * src.Width + x * src.Width / nw];
-        return o;
-    }
-
     static float[] ResizePlane(float[] p, int w, int h, int nw, int nh, bool wrap)
     {
         const int a = 3;

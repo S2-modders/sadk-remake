@@ -3327,8 +3327,6 @@ picture, by effect per cost, all as refined-look switches beside the faithful lo
      alternating runs each)] the main view's GPU time: the original light 1.5 ms, Godot's light with the material maps
      1.6 ms (and 110 MB more video memory), with the relief at 0.12 2.6 ms.
    CHORD gives usable roughness and building normals for new assets (2026-10-15), set aside for now.
-   `tools/PbrPrototype` (outside `Sadk.sln`, ships nothing; its README) is where the generators were tried: its
-   comparison page, and its mode `PBR_MOD=<folder>`, which writes the same maps as a data-only mod.
 6. **The interface**: scaling with the window (content scale), the original's hover look of the menu entries
    (Head_Garamond in capitals), backgrounds for the shell and mods screens.
 7. **Refined water**: colour by depth, foam from a CPU-baked shore-distance field and a tunable Schlick fresnel, as the
