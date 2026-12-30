@@ -139,7 +139,7 @@ public sealed class LeagueBalanceTool(ITestOutputHelper output)
         public World Match(string left, string right, int seed)
         {
             var setup = MatchKit.Setup(map, (i, slot) => i < LeagueNames.Teams ? slot with { Kind = SlotKind.Computer } : slot) with { RandomSeed = (uint)seed * 2654435761u };
-            var world = new World(HeroKit.Catalog, setup, new WorldInputs(registry, map.Map, map.ScriptSource(MatchKit.Vfs, MatchKit.ScriptSupport, null, runCode: true)));
+            var world = new World(HeroKit.Catalog, setup, new WorldInputs(registry, map.Map, map.ScriptSource(MatchKit.Vfs, MatchKit.SupportFor(map), null, runCode: true)));
             var heroes = world.System<HeroSystem>();
             heroes.Pick(0, Prefix + left);
             heroes.Pick(1, Prefix + right);

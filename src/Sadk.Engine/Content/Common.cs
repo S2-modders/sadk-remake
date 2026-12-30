@@ -41,6 +41,12 @@ public class GoodAmountList : Freezable, IReadOnlyList<GoodAmount>, IDefCollecti
     }
 
     /// <summary>
+    /// <see cref="AddAmount"/> as C# writes a list out: <c>Costs = { { "ale", 10 }, { "meat", 5 } }</c>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void Add(Ref<GoodDef> good, int amount) => AddAmount(good, amount);
+
+    /// <summary>
     /// Sets the amount of a good, appending it when absent.
     /// </summary>
     public void Set(Ref<GoodDef> good, int amount)

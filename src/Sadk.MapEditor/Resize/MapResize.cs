@@ -287,7 +287,7 @@ public static partial class MapResize
         var files = new List<MapScriptFile>();
         if (map.Script is { } s) files.Add(s);
         files.AddRange(map.ScriptFiles);
-        files.AddRange(code ?? map.CodeFiles);
+        files.AddRange((code ?? map.CodeFiles).Where(f => ScriptFiles.IsCode(f.Name)));
         int count = 0;
         string? first = null;
         foreach (var f in files)

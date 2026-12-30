@@ -54,7 +54,7 @@ public sealed class MapCodeOverlay : Overlay
     static string Text(MapDecision? question)
     {
         if (question is null) return "";
-        var brought = question.Set.Code.Select(m => Locale.Format("!engine.mapcode.mod", m.Manifest.Title, m.Manifest.Version))
+        var brought = question.Set.Code.Where(m => !m.OfMap).Select(m => Locale.Format("!engine.mapcode.mod", m.Manifest.Title, m.Manifest.Version))
             .Concat(question.Map.Scripts.Select(s => Locale.Format("!engine.mapcode.script", System.IO.Path.GetFileName(s.Name))));
         if (FromRoom(question)) return Locale.Format("!engine.mapcode.textroom", string.Join("\n", brought));
         return Locale.Format(question.CodeRequired ? "!engine.mapcode.textmatch" : "!engine.mapcode.text", question.Map.Name, string.Join("\n", brought));

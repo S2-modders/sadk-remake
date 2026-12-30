@@ -25,7 +25,7 @@ public sealed class ScriptTests : IDisposable
     static MapScriptFile File(string name, string code) => new(name, Encoding.UTF8.GetBytes(code));
 
     static EditorSession Open(params MapScriptFile[] files) =>
-        EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord") with { CodeFiles = files });
+        EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord") with { OwnFiles = files });
 
     static string Text(EditorSession s, string name) => Encoding.UTF8.GetString(s.Scripts.Single(f => f.Name == name).Code);
 
@@ -105,9 +105,9 @@ public sealed class ScriptTests : IDisposable
         if (!MatchKit.Available) return;
         foreach (string[] points in new[] { Array.Empty<string>(), ["the \"old\" bridge", "ford"] })
             Assert.Empty(MatchKit.MapCode.Check("3 valleys", [File("script/Start.cs", ScriptFiles.Template("3 valleys", points)), File("script/Waves.cs", ScriptFiles.Empty("Waves"))]));
-        var map = MatchKit.Map("MP_2P_steinfjord") with { CodeFiles = [File("script/Start.cs", ScriptFiles.Template("steinfjord", []))] };
+        var map = MatchKit.Map("MP_2P_steinfjord") with { OwnFiles = [File("script/Start.cs", ScriptFiles.Template("steinfjord", []))] };
         var world = new World(MatchKit.Catalog(), MatchKit.WithoutComputers(map),
-            new WorldInputs(MatchKit.Registry, map.Map, map.ScriptSource(MatchKit.Vfs, MatchKit.ScriptSupport, runCode: true)));
+            new WorldInputs(MatchKit.Registry, map.Map, map.ScriptSource(MatchKit.Vfs, MatchKit.SupportFor(map), runCode: true)));
         var won = MatchKit.GameSpeedHost(world).Step(3050).Records.SelectMany(r => r.Events.ToArray()).OfType<MatchDecided>().ToList();
         Assert.Empty(world.System<Core.Game.MapScript.MapScriptSystem>().Reports);
         Assert.Single(won);

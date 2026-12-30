@@ -1,14 +1,15 @@
 using System.Text;
 using System.Xml.Linq;
 using Sadk.Engine;
+using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 
 namespace Core.MapEditor;
 
 /// <summary>
-/// A map's C# script files in the editor (docs/remake/map-editor.md §6.2): in the package under <c>script/</c>, and while they are
-/// worked on in a folder of the map's own (<see cref="FolderOf"/>), where another program edits them. A package says with
-/// <c>scriptApi="csharp-1"</c> in <c>map.xml</c> that it has some.
+/// The files of a map's own mod in the editor (<see cref="MapOwnMod"/>, docs/remake/map-editor.md §6.2): in the package under
+/// <c>script/</c>, and while they are worked on in a folder of the map's own (<see cref="FolderOf"/>), laid out the same, where other
+/// programs edit them. A package says with <c>scriptApi="csharp-1"</c> in <c>map.xml</c> that it has C# among them.
 /// </summary>
 [ModApi(Since = "0.3")]
 public static class ScriptFiles
@@ -21,16 +22,15 @@ public static class ScriptFiles
     /// <summary>
     /// The folder of the files in a package.
     /// </summary>
-    public const string PackageFolder = "script/";
+    public const string PackageFolder = MapOwnMod.Folder;
 
     // in the folder: the hash of the files as the map's package last had them
     const string BaseFile = ".saved";
 
     /// <summary>
-    /// Whether a path in a package is a file of its C# script.
+    /// Whether a path in a package is a C# file of the map.
     /// </summary>
-    public static bool IsCode(string path) =>
-        path.StartsWith(PackageFolder, StringComparison.OrdinalIgnoreCase) && path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
+    public static bool IsCode(string path) => MapOwnMod.IsCode(path);
 
     internal static bool HasApi(XElement? manifest) => (string?)manifest?.Attribute("scriptApi") == Api;
 
@@ -48,29 +48,38 @@ public static class ScriptFiles
     }
 
     /// <summary>
-    /// The folder in which the scripts of the map of a name are worked on, <c>&lt;user data&gt;/map-scripts/&lt;name&gt;</c>.
+    /// The folder in which the mod of the map of a name is worked on, <c>&lt;user data&gt;/map-scripts/&lt;name&gt;</c>.
     /// </summary>
     public static string FolderOf(string map) => Path.Combine(UserData.Root, "map-scripts", map);
 
     /// <summary>
-    /// The script files of a folder by their paths in a package, in path order: every <c>.cs</c> file but those of folders a build
-    /// writes (<c>bin</c>, <c>obj</c>) and hidden ones. Null when the folder is not there.
+    /// The mod's files in a folder by their paths in a package, in path order: what <see cref="MapOwnMod.IsFile"/> takes, but no hidden
+    /// ones. Null when the folder is not there.
     /// </summary>
     public static List<MapScriptFile>? Read(string folder)
     {
         if (!Directory.Exists(folder)) return null;
         var files = new List<MapScriptFile>();
-        foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
-            var path = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            if (path.Split('/').SkipLast(1).Any(part => part is "bin" or "obj" || part.StartsWith('.')) || Path.GetFileName(path).StartsWith('.')) continue;
-            files.Add(new MapScriptFile(PackageFolder + path, File.ReadAllBytes(file)));
+            var path = PackageFolder + Path.GetRelativePath(folder, file).Replace('\\', '/');
+            if (MapOwnMod.IsFile(path) && !Path.GetFileName(path).StartsWith('.')) files.Add(new MapScriptFile(path, File.ReadAllBytes(file)));
         }
         return files.OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>
-    /// The place of a script file in a folder; a path that leads out of it is refused.
+    /// The files of a folder that are no part of the mod, by their paths in it: what lies where the game does not look (a definition
+    /// outside <c>defs/</c>, a picture in the root), and a <c>mod.xml</c>, which the map stands for. The project and hidden files are left out.
+    /// </summary>
+    public static IReadOnlyList<string> Strays(string folder) => !Directory.Exists(folder) ? [] :
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'))
+            .Where(f => !MapOwnMod.IsFile(PackageFolder + f) && !f.Split('/').Any(p => p.StartsWith('.') || p is "bin" or "obj")
+                        && Path.GetExtension(f).ToLowerInvariant() is not (".csproj" or ".sln" or ".slnx" or ".user"))
+            .Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>
+    /// The place of a file of the mod in a folder; a path that leads out of it is refused.
     /// </summary>
     internal static string PathIn(string folder, string name)
     {
@@ -87,7 +96,7 @@ public static class ScriptFiles
     }
 
     /// <summary>
-    /// Makes the folder hold these files and no other script file.
+    /// Makes the folder hold these files and no other of the mod's.
     /// </summary>
     internal static void WriteAll(string folder, IReadOnlyList<MapScriptFile> files)
     {
@@ -126,6 +135,37 @@ public static class ScriptFiles
     }
 
     /// <summary>
+    /// Where in a package a file from anywhere goes by its kind, under its own name: C# to the mod's root, definitions to <c>defs/</c>,
+    /// pictures, sounds and texts to their folders in the game's file system, Lua to the data stage or the libraries; anything else is an
+    /// asset. A name with folders in it (<c>client/Panel.cs</c>, <c>assets/game/gfx/blast.png</c>) says the place itself. Null for a name
+    /// no file can have, or a place the game does not read.
+    /// </summary>
+    public static string? PlaceOf(string name)
+    {
+        name = name.Replace('\\', '/').Trim('/');
+        if (name.Contains('/'))
+        {
+            var parts = name.Split('/');
+            var place = PackageFolder + string.Join('/', parts.Select(EditorMaps.Sanitize));
+            return parts.All(p => EditorMaps.Sanitize(p) is { Length: > 0 } clean && !clean.StartsWith('.')) && MapOwnMod.IsFile(place) ? place : null;
+        }
+        var file = EditorMaps.Sanitize(name);
+        var ending = Path.GetExtension(file).ToLowerInvariant();
+        if (file.Length == ending.Length || file.StartsWith('.')) return null;
+        return ending is "" or ".cs" ? NameOf(file) : PackageFolder + ending switch
+        {
+            ".xml" when file.Equals(Sadk.Engine.Intents.IntentTable.FileName, StringComparison.OrdinalIgnoreCase) => "",
+            ".xml" => "defs/",
+            ".png" or ".jpg" or ".jpeg" or ".webp" or ".tga" or ".dds" or ".bmp" or ".svg" => "assets/game/gfx/",
+            ".ogg" or ".wav" or ".mp3" => "assets/game/sound/",
+            ".txt" => "assets/game/language/en/",
+            ".lua" when Path.GetFileNameWithoutExtension(file).ToLowerInvariant() is "data" or "data-updates" or "data-final-fixes" or "settings" => "data/",
+            ".lua" => "scripts/",
+            _ => "assets/",
+        } + file;
+    }
+
+    /// <summary>
     /// A text as a C# name: its letters and digits, each part with a capital.
     /// </summary>
     internal static string Identifier(string text, string fallback)
@@ -157,7 +197,9 @@ public static class ScriptFiles
         return $$"""
             // The script of this map. The game makes one object of the class for each match and calls its On… methods; anything
             // later is asked for with After, Every, When and On. Save this file and start a test play to see a change.
-            // The guide: sdk/README.md in the game's folder, "A map's script".
+            // This folder is a mod that only this map has: further files may hold whatever a mod does (sacrifices, buildings, systems,
+            // changed rules), with definitions in defs/ and pictures, sounds and texts in assets/.
+            // The guide: sdk/README.md in the game's folder, "A map's script" and "A map's own mod".
             {{known}}
             public sealed class {{Identifier(map, "MyMap")}} : MapScript
             {
@@ -185,6 +227,28 @@ public static class ScriptFiles
 
             """.ReplaceLineEndings("\n");
     }
+
+    /// <summary>
+    /// A first file of definitions: a sacrifice, commented out, that the map's script carries out.
+    /// </summary>
+    public static string Definitions() => """
+        <Defs>
+          <!-- What this map adds to the game, or changes in it. The guide: sdk/README.md in the game's folder, "Content in XML".
+               A new thing's key begins with "thismap.".
+
+               A sacrifice the map's script carries out: in the script, "protected override void OnSacrifice(RunningSacrifice sacrifice)".
+               The picture is the file assets/game/gfx/blast.png of this folder.
+
+          <Sacrifice key="thismap.blast" Name="The big blast" Description="Blows up the stones around the temple."
+                     IconTexture="blast.png" Duration="20" RegenerationDelay="6000">
+            <Costs><Item Good="goldBav" Amount="5"/></Costs>
+            <NamedEffects><Effect use="sacrifice.functionRunScript"/></NamedEffects>
+          </Sacrifice>
+          <Update kind="tribe" key="bavarians"><OfferedSacrifices><Add>thismap.blast</Add></OfferedSacrifices></Update>
+          -->
+        </Defs>
+
+        """.ReplaceLineEndings("\n");
 
     /// <summary>
     /// A further file of a script: an empty class.

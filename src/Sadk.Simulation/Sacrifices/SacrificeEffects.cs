@@ -350,9 +350,15 @@ public class ExploreHarborsEffect : NamedSacrificeEffect
 /// <summary>
 /// 1006, <c>FunctionRunScript</c> S 005b2410: the map script's <c>sacrifice_execute(definition id)</c>.
 /// </summary>
-[ModApi, SlotImplementation("sacrifice.functionRunScript")]
+[ModApi, SlotImplementation(Name)]
 public class RunScriptEffect : NamedSacrificeEffect
 {
+    /// <summary>
+    /// The name it is registered under, for a definition's <see cref="Sadk.Engine.Content.SacrificeDef.NamedEffects"/>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public const string Name = "sacrifice.functionRunScript";
+
     /// <inheritdoc/>
     public override void Fire(in SacrificeEffectContext c) => c.Sacrifices.RunScript(c.Sacrifice);
 }

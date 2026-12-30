@@ -1,5 +1,3 @@
-using Sadk.Engine.Intents;
-
 namespace Core.MapEditor;
 
 /// <summary>
@@ -14,7 +12,6 @@ public sealed partial class EditorView
     internal void OpenNewSession(Func<EditorSession?> make) => AskUnsaved(() =>
     {
         if (Context is not { } c || make() is not { } session) return;
-        mod.Stash(new EditorStash(session, c.ModeId, OverlaysShown.ToList(), null, back, null));
-        intents.Emit(Intent.Parse("core.mapeditor.open?resume=true"));
+        OpenNew(c, session);
     });
 }

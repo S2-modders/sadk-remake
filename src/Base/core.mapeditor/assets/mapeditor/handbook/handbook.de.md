@@ -240,7 +240,7 @@ aus Farben: Rot, Gelb und Magenta sind Fels mit Kohle, Gold und Eisenerz, Blau s
 | Kartengröße ändern | Eine neue Größe für die Karte. |
 | Wasser-Shader | Das Aussehen des Wassers. |
 | Opferungen und Startwaren | Was die Tempel jedes Volkes anbieten und womit sein Hauptquartier beginnt. |
-| Mods dieser Karte, Skripte | Mods und C#-Skripte, die mit der Karte kommen (siehe das Kapitel dazu). |
+| Mods dieser Karte, Skript-Mod | Mods, die mit der Karte kommen, und ihre eigene mit dem C#-Skript (siehe das Kapitel dazu). |
 | Objekte tauschen | Eine Textur oder Objektart über die ganze Karte durch eine andere ersetzt. |
 | Logik-Editor | Regeln, die Felder finden und ändern. |
 | Vorlage des Logik-Editors anwenden | Führt eine gespeicherte Regel sofort aus. |
@@ -429,15 +429,17 @@ Entfernung zum Wasser, Ufer, zum Kartenrand, zu einer Startposition, Nachbarn, R
 entfernen, setzen oder ersetzen; eine Bodentextur oder einen Rohstoff setzen; auswählen. Arbeite auf dem logischen Raster der Felder oder dem feineren Raster der Eckpunkte. **Sammeln** zeigt, was eine Regel findet, in der Farbe der Regel.
 Viele fertige Regeln gehören zum Editor (Wald, Steine, mit Gras füllen, Meeresgrund, Fisch und die Regeln des DnG-Editors), unter **Vorlage des Logik-Editors anwenden**.
 
-### Mods dieser Karte und Skripte
+### Mods dieser Karte und Skript-Mod
 
 Ein Mod kann **mit der Karte** kommen: seine Kopie wird in der Datei der Karte gespeichert, und wer die Karte spielt, hat ihn. Oder die Karte kann ihn **verlangen**: der Spieler muss ihn installieren. **Bearbeiten, Mods dieser Karte** legt
 das für jeden Mod fest, den du auf der Karte benutzt, samt den Versionen, die funktionieren; **Karte prüfen** warnt, wenn eine Karte Inhalt eines Mods benutzt, von dem die Spieler nichts erfahren.
 
 ![Mods dieser Karte](pictures/de/mods.jpg)
 
-**Bearbeiten, Skripte** gibt der Karte ein Skript in C# für Aufträge, Meldungen und Ereignisse. Seine Dateien gehören zur Karte und werden in einem eigenen Projektordner mit dem Editor deiner Wahl bearbeitet;
-**Prüfen** übersetzt sie. Eine Karte mit einem Skript fragt den Spieler, bevor sie es ausführt. Mods und Skripte hält nur das Remake-Format.
+**Bearbeiten, Skript-Mod** gibt der Karte eine eigene Mod: ein Skript in C# für Aufträge, Meldungen und Ereignisse, und daneben alles, was eine Mod haben kann, etwa eine Opferung, die nur
+diese Karte kennt, mit Bild und Texten. Ihre Dateien gehören zur Karte und werden in einem eigenen Projektordner mit dem Editor deiner Wahl bearbeitet; **Datei hinzufügen** legt ein Bild, einen
+Klang oder einen Text dorthin, wo er hingehört, **Prüfen** übersetzt das Skript, und **Jetzt laden** lädt die Mod neu, sodass der Editor zeigt, was sie hinzufügt (ein Testspiel macht das von selbst).
+Beim Neuladen bleibt die Karte, wie sie ist, die Schritte zum Rückgängigmachen aber nicht. Eine Karte mit einem Skript fragt den Spieler, bevor sie es ausführt. Mods und Skripte hält nur das Remake-Format.
 
 ![Skripte](pictures/de/scripts.jpg)
 

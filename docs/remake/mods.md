@@ -57,6 +57,7 @@ What a part changes, and therefore whether the mod is a simulation mod:
 | `assets/` | no | presentation only; the simulation never reads an asset (§8.3); a folder mod's folder is found in whatever case it is spelled (`Assets/`) |
 | `patches/` | no | patch presentation documents only |
 | `scripts/` | yes | run inside the simulation when a map script requires them |
+| a map's `script/` | as the parts above | the map's own mod, `thismap`: this layout without a `mod.xml`, in the map package ([map-editor.md](map-editor.md) §6.2) |
 | `assets/maps/` | per map | a map is compared and transferred as a map, not as part of the mod set; an overlay folder that changes a map's `world/` or `script/` changes that map (assets.md §5.6) |
 
 Whether a mod changes the simulation is read from its contents [implemented 2026-10-15]: a simulation assembly or
@@ -691,7 +692,7 @@ points, unloading with Harmony unpatching and the leak check (§9.3) are the sam
   with the "tools project" properties of §7.1, so a node type gets its bridges and a missing `partial` is Godot's
   `GD0001` error, as in the editor. A game without them refuses a client part that defines a `GodotObject` type, naming
   the type, instead of loading a node whose `_Ready` would never be called.
-- **Cache.** The build (dll and portable PDB) is kept in `<user data>/cache/mods/<id>/<name>-<key>.dll` (a map's script: `map-<name>` in place of the id); the key is a
+- **Cache.** The build (dll and portable PDB) is kept in `<user data>/cache/mods/<id>/<name>-<key>.dll` (a map's own mod, [map-editor.md](map-editor.md) §6.2: `map-<name>` in place of the id); the key is a
   SHA-256 over the build rules' version, the engine version, the compiler's version, the part's side and name, every
   reference's identity (name and module version id; an image's name and content hash; the runtime as one identity of
   its version, runtime identifier and `System.Private.CoreLib`'s module version id), the analyzers' content hashes and

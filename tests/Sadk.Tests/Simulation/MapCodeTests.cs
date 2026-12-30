@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text;
 using Core.Game;
 using Core.Game.Map;
@@ -30,7 +29,7 @@ public sealed class MapCodeTests
 
     static LoadedMap Scripted(IReadOnlyList<MapScriptFile> files, params (string Name, int X, int Y)[] points)
     {
-        var map = MatchKit.Map(MapName) with { CodeFiles = files };
+        var map = MatchKit.Map(MapName) with { OwnFiles = files };
         if (points.Length > 0)
             map.Map.Sections.PutAll([MapSection.Read("world/sections/core.game.points.xml", () => Encoding.UTF8.GetBytes(
                 $"<Section version=\"1\">{string.Concat(points.Select(p => $"<Point name=\"{p.Name}\" x=\"{p.X}\" y=\"{p.Y}\"/>"))}</Section>"))!]);
@@ -47,7 +46,7 @@ public sealed class MapCodeTests
     static Run Play(LoadedMap map, MatchSetup? setup = null, bool allowed = true)
     {
         var log = new List<string>();
-        var source = map.ScriptSource(MatchKit.Vfs, MatchKit.ScriptSupport, log.Add, allowed);
+        var source = map.ScriptSource(MatchKit.Vfs, MatchKit.SupportFor(map), log.Add, allowed);
         var world = new World(MatchKit.Catalog(), setup ?? MatchKit.WithoutComputers(map), new WorldInputs(MatchKit.Registry, map.Map, source));
         return new Run(world, MatchKit.GameSpeedHost(world), source, log);
     }
@@ -156,7 +155,7 @@ public sealed class MapCodeTests
     static Run Load(byte[] saved, LoadedMap map, bool allowed)
     {
         var log = new List<string>();
-        var source = map.ScriptSource(MatchKit.Vfs, MatchKit.ScriptSupport, log.Add, allowed);
+        var source = map.ScriptSource(MatchKit.Vfs, MatchKit.SupportFor(map), log.Add, allowed);
         var save = SaveGame.Parse(saved, MatchKit.Registry);
         // the map's named points come from its package (MatchMaps.ForSave)
         save.Map.Sections.PutAll(map.Map.Sections);
@@ -274,10 +273,7 @@ public sealed class MapCodeTests
     }
 
     [Theory]
-    [InlineData("class A { }", "no class that derives from MapScript")]
     [InlineData("class A : MapScript { } class B : MapScript { }", "a map has one script class")]
-    [InlineData("class A : MapScript { } [SimSystem(\"x\")] class S : SimSystem { }", "put it into a mod the map carries")]
-    [InlineData("class A : MapScript { } [GameCommand(\"a.b.c\")] record C : IGameCommand { public CommandResult Validate(CommandContext c) => default!; public void Execute(CommandContext c) { } }", "put it into a mod the map carries")]
     [InlineData("class A : MapScript { protected override void OnStarted() => After(5, () => Log(\"x\")); }", "takes a method of the script by its name")]
     [InlineData("class A : MapScript { [Saved] readonly List<int> x = new(); }", "take readonly away from x")]
     [InlineData("class A : MapScript { [Saved] System.Text.StringBuilder x = new(); }", "cannot hold a StringBuilder")]
@@ -285,6 +281,20 @@ public sealed class MapCodeTests
     {
         if (!MatchKit.Available) return;
         Assert.Contains(Problems(code), p => p.Contains("error", StringComparison.Ordinal) && p.Contains(said, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A map's mod may hold what any mod does (docs/remake/map-editor.md §6.2), and needs no script.
+    /// </summary>
+    [Theory]
+    [InlineData("class A { }")]
+    [InlineData("class A : MapScript { } [SimSystem(\"thismap.x\")] class S : SimSystem { }")]
+    [InlineData("[GameCommand(\"thismap.b\")] record C : IGameCommand { public CommandResult Validate(CommandContext c) => default!; public void Execute(CommandContext c) { } }")]
+    [InlineData("[HarmonyLib.HarmonyPatch(typeof(MapSystem), \"RaiseLand\")] static class P { static void Postfix() { } }")]
+    public void WhatEveryModMayHaveAMapsModMayHave(string code)
+    {
+        if (!MatchKit.Available) return;
+        Assert.DoesNotContain(Problems(code), p => p.Contains("error", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -314,7 +324,7 @@ public sealed class MapCodeTests
 
     /// <summary>
     /// What a script is compiled with is what the set's mods registered (<see cref="MapScriptSurface"/>): without core.game's
-    /// registration a script does not see its namespaces; a type a mod adds to the mods' own is refused as the engine's are.
+    /// registration a script does not see its namespaces.
     /// </summary>
     [Fact]
     public void AScriptIsCheckedAgainstWhatTheModsRegistered()
@@ -327,11 +337,7 @@ public sealed class MapCodeTests
             string[] Check(MapScriptSurface surface, string code) =>
                 new MapScriptBuild(compiler, surface).Check("valley", [File("script/Start.cs", code)]).Select(MapScriptBuild.Line).ToArray();
             Assert.Contains(Check(new MapScriptSurface(), "class A : MapScript { }"), p => p.Contains("CS0246", StringComparison.Ordinal));
-            var surface = MatchKit.CoreGameMapScripts();
-            surface.AddModsOwn(typeof(InvalidOperationException), "a failure of a mod's own");
-            Assert.Empty(Check(surface, "class A : MapScript { }"));
-            Assert.Contains(Check(surface, "class A : MapScript { } class Boom : InvalidOperationException { }"),
-                p => p.Contains("error: Boom is a failure of a mod's own, which is fixed before a match starts", StringComparison.Ordinal));
+            Assert.Empty(Check(MatchKit.CoreGameMapScripts(), "class A : MapScript { }"));
         }
         finally
         {
@@ -344,25 +350,6 @@ public sealed class MapCodeTests
     {
         if (!MatchKit.Available) return;
         Assert.Empty(Problems(Proof));
-    }
-
-    // ── The end ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void TheScriptsAssemblyGoesWithTheMatch()
-    {
-        if (!MatchKit.Available) return;
-        RunAndEnd();
-        Assert.DoesNotContain(MapName, MapScriptCode.StillLoaded());
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        static void RunAndEnd()
-        {
-            var run = Play(Scripted(Proof, Bridge));
-            run.Step(300);
-            _ = run.Host.Save();
-            run.Source!.Dispose();
-        }
     }
 
     /// <summary>

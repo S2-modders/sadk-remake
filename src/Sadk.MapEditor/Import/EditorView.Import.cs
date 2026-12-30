@@ -76,13 +76,13 @@ public sealed partial class EditorView
         GD.Print($"core.mapeditor: {file} imported");
         foreach (var line in result.Report) GD.Print("core.mapeditor:   " + line);
         mod.PendingImport = new ImportShown(type, result, session.Edit.Map.Width, session.Edit.Map.Height);
-        mod.Stash(new EditorStash(session, c.ModeId, OverlaysShown.ToList(), null, back, null));
-        intents.Emit(Intent.Parse("core.mapeditor.open?resume=true"));
+        OpenNew(c, session, (type.Title ?? type.Text, string.Join('\n', result.Report)));
     }
 
     // after the new map's view entered the tree: the import's report, once
     void ShowPendingImport(EditorContext c)
     {
+        if (remade?.Report is { } report && Ui is { } ui) EditorDialogs.Text(ui, report.Title, Escape(report.Text), _ => { });
         if (mod.PendingImport is not { } shown || Ui is null) return;
         mod.PendingImport = null;
         var r = shown.Imported;

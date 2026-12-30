@@ -74,7 +74,7 @@ public sealed class TribesDialog(EditorContext c) : EditDialog(c, "!core.mapedit
         sacrifices.AddChild(Text("!core.mapeditor.tribes.sacrifices.about"));
         sacrifices.AddChild(Buttons(
             ("!core.mapeditor.tribes.defaults", () => SetSacrifices(TribeSetup.DefaultSacrifices)),
-            ("!core.mapeditor.tribes.all", () => SetSacrifices(t => TribeSetup.Sacrifices(Context.Registry, t, Context.Edit.SacrificesOf(t.Id)).Select(e => e.Id).ToList())),
+            ("!core.mapeditor.tribes.all", () => SetSacrifices(t => TribeSetup.Sacrifices(Context.Registry, t, Context.Edit.SacrificesOf(t.Id)).Except(TribeSetup.AlwaysOffered(t)).Select(e => e.Id).ToList())),
             ("!core.mapeditor.tribes.none", () => SetSacrifices(_ => []))));
         shown = Text("");
         sacrifices.AddChild(shown);
@@ -172,7 +172,7 @@ public sealed class TribesDialog(EditorContext c) : EditDialog(c, "!core.mapedit
 
     // ── What is shown ────────────────────────────────────────────────────────────────────────────────────────────────
 
-    AtlasTexture? Picture(UiPicture? p) => p is not null && Context.Render.Texture(p.Texture) is { } atlas ? UiBuilder.Atlas(atlas, p.Region) : null;
+    AtlasTexture? Picture(UiPicture? p) => p is not null && Context.Render.Texture(p.Texture) is { } atlas ? UiBuilder.Atlas(atlas, p) : null;
 
     static string NameOf(RegistryEntry e) => e.Definition switch
     {
@@ -197,7 +197,14 @@ public sealed class TribesDialog(EditorContext c) : EditDialog(c, "!core.mapedit
             // the rows are made anew for another tribe or when the map's list brings one the tribe has not, else only set
             if (shownTribe != t.Id || !offered.SequenceEqual(sacrificeBoxes.Select(b => b.Entry)) || !givable.SequenceEqual(goodBoxes.Select(b => b.Entry)))
                 MakeRows(t, offered, givable);
-            foreach (var (e, box) in sacrificeBoxes) box.SetPressedNoSignal(chosen.Contains(e.Id));
+            // what a mod offers in any case is shown chosen, and is not the map's to take away
+            var always = TribeSetup.AlwaysOffered(t).Select(e => e.Id).ToHashSet();
+            chosen = chosen.Union(always).ToList();
+            foreach (var (e, box) in sacrificeBoxes)
+            {
+                box.SetPressedNoSignal(chosen.Contains(e.Id));
+                box.Disabled = always.Contains(e.Id);
+            }
             foreach (var (e, box) in goodBoxes) box.SetValueNoSignal(goods.FirstOrDefault(g => g.Good == e.Id).Amount);
             var (atOnce, researched) = TribeSetup.Rows(Context.Registry, chosen);
             shown.Text = string.Format(Locale.Fetch("!core.mapeditor.tribes.sacrifices.count"), chosen.Count)
@@ -222,8 +229,10 @@ public sealed class TribesDialog(EditorContext c) : EditDialog(c, "!core.mapedit
             foreach (var e in row)
             {
                 var def = e.As<SacrificeDef>();
+                bool always = TribeSetup.AlwaysOffered(tribe).Contains(e);
                 var line = new HBoxContainer();
-                string costs = Costs(def), tip = $"{costs}\n{Locale.Fetch(SacrificeTipRules.DescriptionKey(def.Name))}";
+                string costs = Costs(def), tip = $"{costs}\n{Locale.Fetch(SacrificeTipRules.DescriptionKey(def))}"
+                    + (always ? "\n" + Locale.Fetch("!core.mapeditor.tribes.sacrifices.always") : "");
                 var box = new CheckBox
                 {
                     Text = NameOf(e), Icon = Picture(SacrificeIcons.Of(def, icons!.Goods)), ExpandIcon = false, TooltipText = tip,

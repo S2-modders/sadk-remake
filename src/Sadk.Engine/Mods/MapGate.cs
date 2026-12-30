@@ -109,9 +109,8 @@ public sealed class MapAdmission
 /// own mods. The game's host asks, switches the set and comes back with the same intent until the step is
 /// <see cref="MapStep.Enter"/>.
 /// <para>
-/// The question is asked when the map's code would run: for its mods with code in every mode of the map, for its scripts only in
-/// a mode that runs them (<see cref="MapUse.RunsScript"/>). One answer covers both, per content hash
-/// (<see cref="MapBrings.CodeHash"/>). An allowed hash is remembered (<see cref="MapConsents"/>); a declined one as long as the
+/// The question is asked when the map's code would run: that of its mods, the one of its own among them, in every mode of the map. One
+/// answer covers all of it, per content hash (<see cref="MapBrings.CodeHash"/>). An allowed hash is remembered (<see cref="MapConsents"/>); a declined one as long as the
 /// modes entered are of that map, so a test play does not ask what the editor just asked.
 /// </para>
 /// <para>
@@ -124,6 +123,9 @@ public sealed class MapGate
     readonly VirtualFileSystem vfs;
     readonly MapConsents consents;
     string? declined;
+    // the sets whose map's own mod did not load, by their keys (another version of it gives another key), each with the map's set that was
+    // loaded before it
+    readonly Dictionary<string, MapModSet?> broken = new(StringComparer.Ordinal);
 
     public MapGate(VirtualFileSystem vfs, MapConsents consents)
     {
@@ -192,7 +194,7 @@ public sealed class MapGate
     {
         var mods = Installed();
         var code = MapModSet.For(map, mods.Catalog, mods.Enabled, withCode: true).Code;
-        return code.Count == 0 && map.Scripts.Count == 0 || consents.Allows(map.CodeHash(code));
+        return code.Count == 0 || consents.Allows(map.CodeHash(code));
     }
 
     /// <summary>
@@ -202,12 +204,27 @@ public sealed class MapGate
     public bool AllowOwn(MapBrings map)
     {
         var mods = Installed();
-        var code = MapModSet.For(map, mods.Catalog, mods.Enabled, withCode: true).Code;
+        var code = MapModSet.For(map, mods.Catalog, mods.Enabled, withCode: true).Code.Where(m => !m.OfMap).ToList();
         var all = map.Mods.Where(m => m.Source.HasCode).Select(m => m.Source).ToList();
         bool written = true;
         if (code.Count > 0 || map.Scripts.Count > 0) written &= consents.Allow(map.CodeHash(code), map.Name);
         if (all.Count != code.Count) written &= consents.Allow(map.CodeHash(all), map.Name);
         return written;
+    }
+
+    /// <summary>
+    /// The set of a map did not load. When it was the map's own mod (<see cref="MapOwnMod"/>), a mode that can do without it (the editor,
+    /// the map view) gets the map without it from now on, until the mod is another; true then.
+    /// </summary>
+    /// <param name="set">the set</param>
+    /// <param name="errors">why it did not load</param>
+    /// <param name="before">the map's set that was loaded before it, for a mode that goes back to it (<see cref="MapUse.FallsBack"/>);
+    /// null for the player's own</param>
+    public bool DidNotLoad(MapModSet set, IEnumerable<Diagnostic> errors, MapModSet? before = null)
+    {
+        if (set.Catalog.Find(MapOwnMod.Id) is not { OfMap: true } || errors.All(e => e.Owner != MapOwnMod.Id)) return false;
+        broken[set.Key] = before;
+        return true;
     }
 
     /// <summary>
@@ -232,25 +249,30 @@ public sealed class MapGate
     public MapDecision Peek(MapUse? use)
     {
         var (catalog, enabled, loaded) = Installed();
-        var map = use is null ? MapBrings.None : MapBrings.Of(vfs, use.Map);
+        var map = use is null || use.Map.Length == 0 ? MapBrings.None : MapBrings.Of(vfs, use.Map);
         var set = MapModSet.For(map, catalog, enabled, withCode: true, use?.Room);
         bool required = use is { CodeRequired: true };
         MapDecision Refused(MapModSet s) => new(MapStep.Refuse, map, s, map.Problems.Errors.Concat(s.Problems.Errors).ToList());
+        // what the mode shows was made with the loaded set and lives in it
+        if (use is { KeepsSet: true })
+            return new(MapStep.Enter, map, set, Array.Empty<Diagnostic>()) { Entered = (Admission.ScriptAllowed, Admission.CodeDeclined, declined ?? "") };
         if (map.Problems.HasErrors || set.Problems.HasErrors) return Refused(set);
 
-        bool hasCode = set.Code.Count > 0 || map.Scripts.Count > 0;
-        bool runs = set.Code.Count > 0 || use is { RunsScript: true } && map.Scripts.Count > 0;
+        bool hasCode = set.Code.Count > 0;
         var hash = hasCode ? map.CodeHash(set.Code) : "";
         bool allowed = !hasCode || Always == MapAnswer.Allow || consents.Allows(hash);
         bool without = !allowed && !required && (Always == MapAnswer.Without || declined == hash);
-        if (runs && !allowed && required && Always == MapAnswer.Without)
+        if (!allowed && required && Always == MapAnswer.Without)
             return new(MapStep.Refuse, map, set, new[] { new Diagnostic("", DiagnosticSeverity.Error, map.Path, "its code was declined, and a game with other players needs it") }) { CodeRequired = true };
-        if (runs && !allowed && !without) return new(MapStep.Ask, map, set, Array.Empty<Diagnostic>()) { CodeRequired = required };
+        if (!allowed && !without) return new(MapStep.Ask, map, set, Array.Empty<Diagnostic>()) { CodeRequired = required };
         if (without)
         {
             set = MapModSet.For(map, catalog, enabled, withCode: false, use?.Room);
             if (set.Problems.HasErrors) return Refused(set);
         }
+        if (use is { RunsScript: false, CodeRequired: false } && broken.TryGetValue(set.Key, out var before))
+            set = use.FallsBack && before is not null && !broken.ContainsKey(before.Key) ? before
+                : MapModSet.For(map, catalog, enabled, withCode: !without, use.Room, withOwn: false);
         if (set.Key != loaded) return new(MapStep.Switch, map, set, Array.Empty<Diagnostic>());
         return new(MapStep.Enter, map, set, Array.Empty<Diagnostic>()) { Entered = (allowed && map.Scripts.Count > 0, without, hash) };
     }

@@ -417,7 +417,7 @@ public sealed partial class InfoBoxView : Control
         if (p is null) return null;
         if (pictures.TryGetValue(p, out var made)) return made;
         if (texture(p.Texture) is not { } atlas) return null;
-        made = new AtlasTexture { Atlas = atlas, Region = p.Region, FilterClip = true };
+        made = new AtlasTexture { Atlas = atlas, Region = p.Region == UiPicture.Whole ? new Rect2(Vector2.Zero, atlas.GetSize()) : p.Region, FilterClip = true };
         pictures[p] = made;
         return made;
     }

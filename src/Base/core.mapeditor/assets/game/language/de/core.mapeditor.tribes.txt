@@ -11,6 +11,7 @@
 !core.mapeditor.tribes.sacrifices.atonce	Ohne Forschung
 !core.mapeditor.tribes.sacrifices.research	Mit Forschung
 !core.mapeditor.tribes.sacrifices.step	Opferungen
+!core.mapeditor.tribes.sacrifices.always	Eine Mod bietet sie diesem Volk in jedem Fall an.
 !core.mapeditor.tribes.goods	Startwaren
 !core.mapeditor.tribes.goods.about	Was das Hauptquartier dieses Volkes auf dieser Karte zu Beginn enthält. In einem Spiel mit hohen oder mittleren Startrohstoffen kommen die Bonuswaren des Volkes dazu (beim Computer nur in der schwersten Einstellung).
 !core.mapeditor.tribes.goods.step	Startwaren

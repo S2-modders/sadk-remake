@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Sadk.Engine;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Mods;
@@ -232,11 +233,12 @@ public sealed class MapModTests : IDisposable
         var gate = Gate(Files());
         Assert.Equal(MapStep.Enter, Decide(gate, null).Step);
         var asked = Decide(gate, Edit);
-        Assert.Equal((MapStep.Ask, "well"), (asked.Step, Assert.Single(asked.Set.Code).Id));
+        Assert.Equal(MapStep.Ask, asked.Step);
+        Assert.Equal(new[] { "well", MapOwnMod.Id }, asked.Set.Code.Select(m => m.Id));
         Assert.True(gate.Answer(asked, MapAnswer.Allow));
         var set = Decide(gate, Edit);
         Assert.Equal(MapStep.Switch, set.Step);
-        Assert.Equal(new[] { "trees 1.0.0 Map", "well 1.0.0 Map" }, OrderOf(set.Set));
+        Assert.Equal(new[] { "trees 1.0.0 Map", "well 1.0.0 Map", "thismap 1.0.0 Map" }, OrderOf(set.Set));
         Assert.Equal(MapStep.Enter, Decide(gate, Edit, set.Set.Key).Step);
         Assert.Equal((MapPath, true, false), (gate.Admission.Map, gate.Admission.ScriptAllowed, gate.Admission.CodeDeclined));
         Assert.Equal(MapStep.Enter, Decide(gate, Play, set.Set.Key).Step);   // the same answer holds for the script
@@ -268,18 +270,76 @@ public sealed class MapModTests : IDisposable
         Assert.Equal(MapStep.Ask, Decide(gate, Edit).Step);
     }
 
+    // ── The map's own mod (MapOwnMod) ────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The files under <c>script/</c> are a mod of the map: asked about wherever the map is shown, loaded last, and the same mod whatever
+    /// the map is called; the Lua script beside them is no part of it.
+    /// </summary>
     [Fact]
-    public void AScriptAloneIsAskedAboutWhereItRunsAndChangesNoSet()
+    public void AMapsOwnModIsAskedAboutAndLoadedAfterEveryOther()
     {
-        Map("", ("script/Win.cs", "class Win { }"));
+        kit.Mod("zebra");
+        (string, string)[] own = [("script/Win.cs", "class Win { }"), ("script/defs/x.xml", "<Defs/>"), ("script/assets/game/gfx/a.png", "one"), ("script/valley.lua", "x = 1")];
+        Map("", [("mods/trees/mod.xml", Manifest("trees")), .. own]);
+        var brings = MapBrings.Of(Files(), MapPath);
+        Assert.Equal(["script/Win.cs", "script/assets/game/gfx/a.png", "script/defs/x.xml"], brings.OwnFiles.Select(f => f.Name));
+        Assert.Equal((MapOwnMod.Id, "valley", true), (brings.Own!.Id, brings.Own.Manifest.Title, brings.Own.HasCode));
         var gate = Gate(Files());
-        Assert.Equal(MapStep.Enter, Decide(gate, Edit).Step);
-        Assert.False(gate.Admission.ScriptAllowed);
-        var asked = Decide(gate, Play);
-        Assert.Equal(MapStep.Ask, asked.Step);
+        var asked = Decide(gate, Edit);
+        Assert.Equal((MapStep.Ask, MapOwnMod.Id), (asked.Step, Assert.Single(asked.Set.Code).Id));
         gate.Answer(asked, MapAnswer.Allow);
-        Assert.Equal(MapStep.Enter, Decide(gate, Play).Step);
-        Assert.True(gate.Admission.ScriptAllowed);
+        var set = SetFor(Files(), enabled: "zebra");
+        Assert.Equal(new[] { "zebra 1.0.0 Player", "trees 1.0.0 Map", "thismap 1.0.0 Map" }, OrderOf(set));
+
+        // another picture is another mod, and code that is allowed with it is asked about again
+        Map("", [("mods/trees/mod.xml", Manifest("trees")), own[0], own[1], ("script/assets/game/gfx/a.png", "two")]);
+        Assert.NotEqual(set.Key, SetFor(Files(), enabled: "zebra").Key);
+        Assert.Equal(MapStep.Ask, Decide(Gate(Files()), Edit).Step);
+    }
+
+    /// <summary>
+    /// An own mod without code is loaded without a question; the id is every map's, so no installed and no carried mod may have it.
+    /// </summary>
+    [Fact]
+    public void DataAloneIsNotAskedAboutAndTheIdIsTheMaps()
+    {
+        Map("", ("script/defs/x.xml", "<Defs/>"));
+        Assert.Equal(MapStep.Switch, Decide(Gate(Files()), Play).Step);
+        Map("", ("mods/mine/mod.xml", Manifest(MapOwnMod.Id)));
+        Assert.True(MapBrings.Of(Files(), MapPath).Problems.HasErrors);
+        kit.Mod(MapOwnMod.Id);
+        var catalog = kit.Catalog();
+        Assert.Null(catalog.Find(MapOwnMod.Id));
+        Assert.Contains(catalog.Problems, p => p.Message.Contains(MapOwnMod.Id, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// An own mod that does not load keeps a match out, not the editor: the map opens without it, or with the version that was loaded
+    /// before where the mode asks for that. What a mode made with the loaded set keeps that set.
+    /// </summary>
+    [Fact]
+    public void AnOwnModThatDoesNotLoadLeavesTheEditorOpen()
+    {
+        Map("", ("script/defs/x.xml", "<Defs><!-- good --></Defs>"));
+        var gate = Gate(Files());
+        var good = Decide(gate, Edit).Set;
+        Map("", ("script/defs/x.xml", "<Defs"));
+        var bad = Decide(gate, Play, good.Key).Set;
+        Assert.False(gate.DidNotLoad(bad, [new Diagnostic("trees", DiagnosticSeverity.Error, null, "another mod's")], good));
+        Diagnostic[] errors = [new(MapOwnMod.Id, DiagnosticSeverity.Error, "defs/x.xml", "does not read")];
+        Assert.True(gate.DidNotLoad(bad, errors, good));
+        Assert.Equal(MapStep.Switch, Decide(gate, Play).Step);           // a match needs it
+        var without = Decide(gate, Edit);
+        Assert.Equal((MapStep.Enter, ""), (without.Step, without.Set.Key));
+        var back = Decide(gate, Edit with { FallsBack = true });
+        Assert.Equal((MapStep.Switch, good.Key), (back.Step, back.Set.Key));
+        // the earlier one does not load either any more
+        Assert.True(gate.DidNotLoad(good, errors));
+        Assert.Equal(MapStep.Enter, Decide(gate, Edit with { FallsBack = true }).Step);
+
+        Assert.Equal(MapStep.Enter, Decide(gate, Edit with { KeepsSet = true }, "another set").Step);
+        Assert.Equal(MapStep.Enter, Decide(gate, new MapUse("", RunsScript: false) { KeepsSet = true }, "another set").Step);
     }
 
     [Fact]

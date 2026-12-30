@@ -9,7 +9,14 @@ namespace Sadk.Presentation.Ui;
 /// nine-patch border a <c>&lt;shape border&gt;</c> gives.
 /// </summary>
 [Sadk.Engine.ModApi(Since = "0.4")]
-public sealed record UiPicture(string Texture, Rect2 Region, int Border = 0);
+public sealed record UiPicture(string Texture, Rect2 Region, int Border = 0)
+{
+    /// <summary>
+    /// The region of a picture that is a file of its own: all of it.
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public static Rect2 Whole => default;
+}
 
 /// <summary>
 /// The primitives of the original's layout files (ingame-ui.md §3.1): the files every screen reads, a picture's texture path

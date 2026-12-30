@@ -21,6 +21,9 @@
     <ProjectReference Include="../Sadk.Client/Sadk.Client.csproj" />
     <ProjectReference Include="../Sadk.Simulation/Sadk.Simulation.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sadk.Tests" />
+  </ItemGroup>
   <!-- the game's analyzers: the hot-path rules (SADK1004 to SADK1012, docs/development.md "Code", "Hot paths"); the
        open-by-default rule checks only a project that sets SadkOpenByDefault, which it reads through the property below -->
   <ItemGroup>

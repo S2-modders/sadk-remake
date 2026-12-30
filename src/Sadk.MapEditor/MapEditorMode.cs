@@ -41,13 +41,15 @@ public sealed class MapEditorMode : Mode<MapEditorParams>, IMapMode
     }
 
     /// <summary>
-    /// The map to open, or the one of the session to take up again; the editor does not run a map's script.
+    /// The map to open, or the one of the session to take up again; the editor has the map's own mod loaded, whose content it places, and
+    /// does not run its script.
     /// </summary>
     public MapUse? MapOf(Intent args)
     {
         var p = IntentParams.Create<MapEditorParams>(args);
         // the same map the view opens (EditorView): the gate prepares that map's mods, not another's
-        var map = p.Resume ? mod.StashedMap : p.Map ?? RecentMap(ctx.Settings, ctx.Vfs) ?? FirstMap(ctx.Vfs);
+        if (p.Resume && mod.StashedMap(ctx.Vfs) is { } aside) return aside;
+        var map = p.Map ?? RecentMap(ctx.Settings, ctx.Vfs) ?? FirstMap(ctx.Vfs);
         return map is null ? null : new MapUse(map, RunsScript: false);
     }
 
@@ -107,6 +109,8 @@ public sealed partial class EditorView : Node3D
     double clockNow;
     IReadOnlyList<string>? restoreOverlays;
     string? back;
+    // what this view's session was made again from, after a switch of the mod set
+    KeptSession? remade;
 
     /// <summary>
     /// For Godot, which makes a node type's objects itself in some cases.
@@ -136,12 +140,13 @@ public sealed partial class EditorView : Node3D
         hud.AddChild(ui);
         uiRoot = ui;
 
-        // the session: one put aside (resume), or the map read from its package
+        // the session: one put aside (resume), one kept over a switch of the mod set, or the map read from its package
         var stash = p.Resume ? mod.TakeStash() : null;
+        var kept = p.Resume && stash is null ? TestPlayMaps.Kept(rc.Vfs) : null;
         if (!p.Resume) mod.DropStash(rc.Vfs);
         // without a map asked for: the map opened last that is still there (File's first entry), else the first map package, which
         // is not remembered as opened (it would stand first in File's list after every start)
-        var path = stash?.Session.PackagePath ?? p.Map ?? MapEditorMode.RecentMap(ctx.Settings, rc.Vfs);
+        var path = stash?.Session.PackagePath ?? kept?.Map ?? p.Map ?? MapEditorMode.RecentMap(ctx.Settings, rc.Vfs);
         bool remember = path is not null;
         path ??= MapEditorMode.FirstMap(rc.Vfs);
         EditorSession session;
@@ -153,7 +158,9 @@ public sealed partial class EditorView : Node3D
                 if (path is null) throw new FileNotFoundException("no map package in the installation");
                 if (ctx.Simulation is not { } catalog) throw new InvalidOperationException("the mod set has no simulation");
                 session = OpenPackage(catalog, rc, path);
+                if (kept is not null) stash = kept.Into(session);
             }
+            if (p.Resume) TestPlayMaps.Took(rc.Vfs);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or KeyNotFoundException or InvalidOperationException
                                       or FormatException or ArgumentException)
@@ -206,6 +213,8 @@ public sealed partial class EditorView : Node3D
         MapPackages.LoadEditorXml(Context, stash is not null ? stash.Sidecar : session.SidecarRead);
         restoreOverlays = stash?.Overlays;
         back = stash?.Back ?? p.Back;
+        remade = kept;
+        if (kept?.Says is { } says) Context.Say(says);
     }
 
     /// <summary>

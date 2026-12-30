@@ -339,6 +339,7 @@
 !engine.map.line.missing	Missing mods: {0}
 !engine.map.line.broken	The map's mods cannot be read
 !engine.map.line.script	With its own script
+!engine.map.line.own	With its own content
 !engine.map.line.mods	With mods: {0}
 !engine.map.line.modsandscript	With mods: {0}, and its own script
 !engine.map.full.carried	{0} {1}: comes with the map

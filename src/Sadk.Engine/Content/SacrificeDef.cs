@@ -20,7 +20,7 @@ public sealed record SacrificeEffect(SacrificeEffectType Type, int Arg1, int Arg
 [ModApi]
 public class SacrificeDef : Def
 {
-    string name = "unknown", gfxName = "unknown", buffGfxName = "unknown", iconTexture = "", iconRegion = "", targetGroup = "";
+    string name = "unknown", gfxName = "unknown", buffGfxName = "unknown", iconTexture = "", iconRegion = "", description = "", targetGroup = "";
     int duration = 1, researchDuration, regenerationDelay = 1;
     SacrificeTarget target = SacrificeTarget.Owner;
     bool abortable = true, forCampaign;
@@ -54,10 +54,19 @@ public class SacrificeDef : Def
 
     /// <summary>
     /// The icon's cell in <see cref="IconTexture"/>: <c>"x y width height"</c> in pixels, as <c>iconconfig.xml</c>'s <c>pos</c>
-    /// and <c>size</c> (<c>"400 180 40 40"</c>, a cell of <c>ui_buffs</c> no original sacrifice uses).
+    /// and <c>size</c> (<c>"400 180 40 40"</c>, a cell of <c>ui_buffs</c> no original sacrifice uses). Empty with a texture that
+    /// is a file with an extension: the whole picture.
     /// </summary>
     [Presentation, OmitWhenEmpty]
     public string IconRegion { get => iconRegion; set => Set(ref iconRegion, value); }
+
+    /// <summary>
+    /// What the tooltip says about the sacrifice [the remake's own]: a text key, or the text itself. Empty: the text of the key
+    /// <see cref="Name"/> with <c>_desc</c>, as the original (<c>SacrificeProperty::GetDescTextKey</c> S 00636750).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    [Presentation, OmitWhenEmpty]
+    public string Description { get => description; set => Set(ref description, value); }
 
     /// <summary>
     /// <c>sf_setDuration</c>: ticks; default 1.

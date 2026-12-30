@@ -50,7 +50,7 @@ public sealed record MapRequirement(string Id, VersionRange Range, string Conten
 
 /// <summary>
 /// What a map package brings besides its map (docs/remake/map-editor.md §6.1, §6.2): the mods in it (<c>mods/&lt;id&gt;/</c> or
-/// <c>mods/&lt;id&gt;.zip</c>, each laid out as an installed mod), the mods it requires and its C# scripts (<c>script/*.cs</c>).
+/// <c>mods/&lt;id&gt;.zip</c>, each laid out as an installed mod), the mods it requires and the mod of its own (<see cref="MapOwnMod"/>).
 /// <code><![CDATA[
 /// <Map ...>
 ///   <RequiredMods>
@@ -60,7 +60,7 @@ public sealed record MapRequirement(string Id, VersionRange Range, string Conten
 /// </Map>
 /// ]]></code>
 /// The mods are read from the package file itself, not from what loaded mods lay over it, so the answer does not depend on the
-/// set that is loaded; the scripts are read as a match reads them, overlays included.
+/// set that is loaded; the map's own mod is read as a match reads it, overlays included.
 /// </summary>
 public sealed class MapBrings
 {
@@ -106,7 +106,19 @@ public sealed class MapBrings
     public IReadOnlyList<MapRequirement> Rows { get; private init; } = Array.Empty<MapRequirement>();
 
     /// <summary>
-    /// The C# scripts by path.
+    /// The mod the map has of its own (<see cref="MapOwnMod"/>), or null.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public ModSource? Own { get; private init; }
+
+    /// <summary>
+    /// The files of <see cref="Own"/> by their paths in the package.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public IReadOnlyList<MapScriptFile> OwnFiles { get; private init; } = Array.Empty<MapScriptFile>();
+
+    /// <summary>
+    /// The C# files among them.
     /// </summary>
     public IReadOnlyList<MapScriptFile> Scripts { get; private init; } = Array.Empty<MapScriptFile>();
 
@@ -126,7 +138,7 @@ public sealed class MapBrings
         using var package = MapPackage.Open(vfs, entry);
         bool mods = package.Files.EnumerateFiles().Any(e => e.Key.StartsWith(ModsFolder, StringComparison.Ordinal));
         return Read(entry.Path, package.Name, mods ? ModFiles(vfs.ReadAllBytes(entry)) : NoFiles, package.Manifest.Root?.Element("RequiredMods"),
-            MatchMaps.CodeFiles(package));
+            MatchMaps.OwnFiles(package));
     }
 
     static readonly IReadOnlyDictionary<string, byte[]> NoFiles = new Dictionary<string, byte[]>();
@@ -142,9 +154,9 @@ public sealed class MapBrings
         if (!zip.TryGet("map.xml", out var xml)) throw new InvalidDataException($"{path}: no map.xml");
         using var stream = zip.Open(xml);
         var manifest = XDocument.Load(stream).Root;
-        var scripts = zip.Entries.Where(e => MatchMaps.IsCodeFile(e.Key)).OrderBy(e => e.Path, StringComparer.Ordinal)
+        var own = zip.Entries.Where(e => MapOwnMod.IsFile(e.Key)).OrderBy(e => e.Path, StringComparer.Ordinal)
             .Select(e => new MapScriptFile(e.Path, zip.ReadAllBytes(e))).ToList();
-        return Read(path, (string?)manifest?.Attribute("name") ?? "", ModFiles(package), manifest?.Element("RequiredMods"), scripts);
+        return Read(path, (string?)manifest?.Attribute("name") ?? "", ModFiles(package), manifest?.Element("RequiredMods"), own);
     }
 
     /// <summary>
@@ -166,8 +178,8 @@ public sealed class MapBrings
     /// <param name="name">the map's name</param>
     /// <param name="modFiles">the package's files under <see cref="ModsFolder"/> (<see cref="ModFiles"/>)</param>
     /// <param name="required">the manifest's <c>RequiredMods</c>, or null</param>
-    /// <param name="scripts">its C# scripts</param>
-    public static MapBrings Read(string path, string name, IReadOnlyDictionary<string, byte[]> modFiles, XElement? required, IReadOnlyList<MapScriptFile> scripts)
+    /// <param name="own">the files of its own mod (<see cref="MapOwnMod.IsFile"/>)</param>
+    public static MapBrings Read(string path, string name, IReadOnlyDictionary<string, byte[]> modFiles, XElement? required, IReadOnlyList<MapScriptFile> own)
     {
         var ranges = new Dictionary<string, MapRequirement>(StringComparer.Ordinal);
         var problems = new List<(string Owner, string Message)>();
@@ -193,7 +205,8 @@ public sealed class MapBrings
                 var manifest = ModManifest.Parse(Encoding.UTF8.GetString(layer.ReadAllBytes(xml)).TrimStart('\uFEFF'), $"{path}/{folder}/mod.xml");
                 var source = new ModSource { Manifest = manifest, Origin = ModOrigin.Map, Location = $"{path}/{folder}", Files = files };
                 var accepts = ranges.Remove(manifest.Id, out var named) ? named.Range : VersionRange.Parse("=" + manifest.Version);
-                if (mods.Any(m => m.Source.Id == manifest.Id)) problems.Add((manifest.Id, $"{path} carries the mod {manifest.Id} twice"));
+                if (manifest.Id == MapOwnMod.Id) problems.Add((manifest.Id, $"{path}/{folder}: the id {MapOwnMod.Id} is the map's own mod's, whose files lie in {MapOwnMod.Folder}"));
+                else if (mods.Any(m => m.Source.Id == manifest.Id)) problems.Add((manifest.Id, $"{path} carries the mod {manifest.Id} twice"));
                 else mods.Add(new MapMod(source, accepts) { Place = folder, ContentHash = named?.ContentHash ?? "" });
             }
             catch (Exception x) when (x is InvalidDataException or IOException or FormatException)
@@ -206,7 +219,9 @@ public sealed class MapBrings
             Mods = mods.OrderBy(m => m.Source.Id, StringComparer.Ordinal).ToList(),
             Required = ranges.Values.OrderBy(r => r.Id, StringComparer.Ordinal).ToList(),
             Rows = rows,
-            Scripts = scripts,
+            Own = MapOwnMod.Of(path, name, own),
+            OwnFiles = own,
+            Scripts = own.Where(f => MapOwnMod.IsCode(f.Name)).ToList(),
         };
         foreach (var (owner, message) in problems) brings.Problems.Error(owner, message, path);
         return brings;
@@ -234,13 +249,13 @@ public sealed class MapBrings
     }
 
     /// <summary>
-    /// Whether the package brings anything at all: mods, mods it requires or C# scripts.
+    /// Whether the package brings anything at all: mods, mods it requires or a mod of its own.
     /// </summary>
-    public bool Any => Mods.Count > 0 || Required.Count > 0 || Scripts.Count > 0 || Problems.Count > 0;
+    public bool Any => Mods.Count > 0 || Required.Count > 0 || Own is not null || Problems.Count > 0;
 
     /// <summary>
     /// The hash (SHA-256, hex) of the code the map would run, what the player's consent is remembered by
-    /// (<see cref="MapConsents"/>): every file of the given mods of the package and every C# script.
+    /// (<see cref="MapConsents"/>): every file of the given mods of the package and, when it has code, of the map's own mod.
     /// </summary>
     public string CodeHash(IEnumerable<ModSource> mods)
     {
@@ -250,12 +265,15 @@ public sealed class MapBrings
             hash.AppendData(Encoding.UTF8.GetBytes($"{path}\0{bytes.Length}\0"));
             hash.AppendData(bytes);
         }
-        foreach (var m in mods.OrderBy(m => m.Id, StringComparer.Ordinal))
+        foreach (var m in mods.Where(m => !m.OfMap).OrderBy(m => m.Id, StringComparer.Ordinal))
         {
             using var files = m.OpenFiles();
             foreach (var e in files.Entries.OrderBy(e => e.Key, StringComparer.Ordinal)) Add($"{ModsFolder}{m.Id}/{e.Key}", files.ReadAllBytes(e));
         }
+        // the code first: a map whose own mod is C# alone keeps the hash it was allowed by before there was more to one
         foreach (var s in Scripts) Add(s.Name, s.Code);
+        if (Scripts.Count > 0)
+            foreach (var f in OwnFiles.Where(f => !MapOwnMod.IsCode(f.Name))) Add(f.Name, f.Code);
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 }
@@ -378,7 +396,7 @@ public sealed class MapModSet
     public string Key { get; }
 
     /// <summary>
-    /// The mods of the package that are loaded and have code: what the player is asked about.
+    /// The mods of the package that are loaded and have code, the map's own among them: what the player is asked about.
     /// </summary>
     public IReadOnlyList<ModSource> Code { get; }
 
@@ -406,10 +424,11 @@ public sealed class MapModSet
     /// <param name="catalog">the player's catalog</param>
     /// <param name="enabled">the ids of the player's set</param>
     /// <param name="withCode">false: the player declined the map's code, so its mods with code are left out</param>
+    /// <param name="withOwn">false: without the map's own mod, which did not load (<see cref="MapGate.DidNotLoad"/>)</param>
     /// <param name="room">the mods of the room's host the set is for (docs/remake/mods.md §9.2): they come in place of the player's own
     /// mods of the match set, each from the player's mods or those received from a host in exactly its version and content hash; null
     /// for the player's own set</param>
-    public static MapModSet For(MapBrings map, ModCatalog catalog, IReadOnlyList<string> enabled, bool withCode, RoomMods? room = null)
+    public static MapModSet For(MapBrings map, ModCatalog catalog, IReadOnlyList<string> enabled, bool withCode, RoomMods? room = null, bool withOwn = true)
     {
         var ids = enabled.Where(id => room is null || !room.Leaves(catalog.Find(id))).ToList();
         int playerCount = ids.Count;
@@ -428,6 +447,8 @@ public sealed class MapModSet
         }
         foreach (var (id, version, hash) in room?.Mods ?? Array.Empty<(string, string, string)>())
         {
+            // the map's own mod comes with the map alone: the room's map is the host's, by its content hash
+            if (id == MapOwnMod.Id) continue;
             hosts.Add(id);
             // the map's copy, when it is the host's; else the player's or a received one
             var carried = map.Mods.FirstOrDefault(m => m.Source.Id == id && RoomMods.Is(m.Source, version, hash))?.Source;
@@ -480,6 +501,17 @@ public sealed class MapModSet
             else if (r.ContentHash.Length > 0 && !string.Equals(r.ContentHash, own.ContentHash, StringComparison.OrdinalIgnoreCase))
                 missing.Add(new(r, MissingReason.OtherBuild, own.Manifest.Version));
             else if (own.Origin != ModOrigin.BuiltIn) Enable(own, copy: false);
+        }
+        // the map's own mod: always the map's, whatever a player has installed under its id
+        if (map.Own is { } ofMap && withOwn)
+        {
+            if (!withCode && ofMap.HasCode) declined.Add(ofMap);
+            else
+            {
+                copies.Add(ofMap);
+                if (ofMap.HasCode) code.Add(ofMap);
+                Enable(ofMap, copy: true);
+            }
         }
         var with = copies.Count == 0 ? catalog : catalog.With(copies);
         // what the added mods require comes on with them, when it is installed (the load order reports what is not)

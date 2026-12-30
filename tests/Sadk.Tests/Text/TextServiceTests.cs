@@ -128,11 +128,15 @@ public sealed class TextServiceTests
     [Fact]
     public void AModsTableWinsAndGoesWithItsLayer()
     {
-        var mod = Layer("mod:x", ("game/language/xx/x.txt", "!TWO\tmod two\n!x.own\tmod's own\n"));
+        var mod = Layer("mod:x", ("game/language/xx/x.txt", "!TWO\tmod two\n!x.own\tmod's own\n"), ("game/language/zz/x.txt", "!TWO\tzz\n!x.foreign\tonly here\n"));
         var vfs = Vfs(Install, mod);
         var t = new TextService(vfs, "xx");
         Assert.Equal("mod two", t.Fetch("!TWO"));
         Assert.Equal("mod's own", t.Fetch("!x.own"));
+        // a mod written in one language: its text, whatever the player's language, and never what the simulation may ask for
+        Assert.Equal("only here", t.Fetch("!x.foreign"));
+        Assert.Equal("only here", t.FetchMap("!x.foreign"));
+        Assert.False(t.IsValid("!x.foreign"));
         vfs.Unmount(mod);
         t.Reload();
         Assert.Equal("base two", t.Fetch("!TWO"));
@@ -202,7 +206,9 @@ public sealed class TextServiceTests
         var two = Layer("install", ("game/language/xx/ui.txt", "!A\ta\n"), ("game/language/yy/ui.txt", "!A\tb\n"));
         var t = new TextService(Vfs(two), null);
         Assert.Equal("", t.BaseLanguage);
-        Assert.Equal("!A", t.Fetch("!A"));
+        // the player reads a text of either rather than its key; the simulation has no language to ask
+        Assert.Equal("a", t.Fetch("!A"));
+        Assert.False(t.IsValid("!A"));
     }
 
     [Fact]

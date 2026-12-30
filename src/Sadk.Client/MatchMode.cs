@@ -163,16 +163,7 @@ public sealed class MatchMode : Mode<MatchParams>, IMapMode
     public override void Exit()
     {
         view?.Close();
-        // the script's assembly is checked when the view is freed and the next mode stands, as the mods' is after an unload
-        if (view is { HadMapCode: true } && Engine.GetMainLoop() is SceneTree tree)
-            tree.CreateTimer(1.0, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += CheckMapCode;
         view = null;
-    }
-
-    static void CheckMapCode()
-    {
-        if (MapScriptCode.StillLoaded() is { Count: > 0 } left)
-            GD.PrintErr($"map scripts still loaded after their match (restart to remove them): {string.Join(", ", left)}");
     }
 }
 
@@ -790,11 +781,9 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             bool runCode = ctx.EnteredMap is { ScriptAllowed: true } entered && string.Equals(entered.Map, loaded.Ref.Path, StringComparison.OrdinalIgnoreCase);
             if (netSession is not null && loaded.CodeFiles.Count > 0 && !runCode)
                 throw new InvalidDataException(Sadk.Engine.Text.Locale.Fetch("!core.game.mapscript.notallowed"));
-            installs.Add(EndMapScript, "mapScript");
             return () =>
             {
-                // compiled and loaded here, on the world's worker thread: a script that does not compile is a map that does not read
-                var script = mapScript = ctx.MatchScripts is { } support
+                var script = ctx.MatchScripts is { } support
                     ? loaded.ScriptSource(rc.Vfs, support, line => { if (printed.Add(line)) GD.Print(line); }, runCode)
                     : null;
                 return (save is not null ? World.Load(catalog, registry, save, script)
@@ -806,21 +795,6 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             Fail(mapPath, e);
             return null;
         }
-    }
-
-    // the map's script as the world got it: its C# assembly goes with the match
-    MapScriptSource? mapScript;
-
-    /// <summary>
-    /// The map's C# script was loaded for this match (<see cref="MapScriptCode"/>): its assembly must be gone once the view is.
-    /// </summary>
-    internal bool HadMapCode { get; private set; }
-
-    void EndMapScript()
-    {
-        HadMapCode = mapScript?.Code is not null;
-        mapScript?.Dispose();
-        mapScript = null;
     }
 
     /// <summary>

@@ -529,7 +529,7 @@ pages, `updateCinematic`, `addCutsceneDebugName`; `addDebriefing` and `addExtro`
 `After`.
 
 **The callbacks** (§7): `onStarted`, `onLoaded` and `onCinematicFinished` are `OnStarted`, `OnLoaded` and `OnCinematicDone` at the same places of the tick; the
-tick's trigger pass is `OnTick` and the triggers `After`, `Every`, `When`, `On<TEvent>`; a sacrifice's script line is `OnSacrifice`, the interface's callbacks `OnInterface`.
+tick's trigger pass is `OnTick` and the triggers `After`, `Every`, `When`, `On<TEvent>`; a sacrifice's script line is `OnSacrifice` (with the running sacrifice, whose building `PlaceOf` finds), the interface's callbacks `OnInterface`.
 
 ## 6. The presentation tables
 

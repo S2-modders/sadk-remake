@@ -1787,9 +1787,10 @@ a definition names more in `NamedEffects`, with the parameters the effect reads.
 <Update kind="tribe" key="bavarians"><OfferedSacrifices><Add>alchemy.mineralBav</Add></OfferedSacrifices></Update>
 ```
 
-Its texts are the `Name` (`mineralAlchemy`) and `Name_desc` keys of the mod's text tables. Its icon in the sacrifice boxes
+Its texts are the `Name` (`mineralAlchemy`) and `Name_desc` keys of the mod's text tables; `Description` (since 0.5) names another key or
+is the text itself. Its icon in the sacrifice boxes
 and the sacrifice bar is `IconTexture` (a texture as the layouts name one, or a file of `game/gfx/`
-with its extension) at `IconRegion` (`x y width height`); without them the original's `iconconfig.xml <Sacrifices>` entry
+with its extension) at `IconRegion` (`x y width height`), or such a file whole when it has no region (since 0.5: `IconTexture="blast.png"`); without them the original's `iconconfig.xml <Sacrifices>` entry
 of its name, else the icon of its first cost good.
 
 ```csharp
@@ -1825,6 +1826,10 @@ replaces it (see "Named pieces stack"): `SpareDockedShips(ISacrificeEffect below
 that names an effect no loaded mod registers, or parameters it refuses (`CheckParameters`), stops the load. A mod's
 sacrifice is offered at the temples of the tribes whose `OfferedSacrifices` name it (the original offers the map file's
 list only), or in code with `sacrifice.OfferTo(World, player)`.
+
+The effect `sacrifice.functionRunScript` (`RunScriptEffect.Name`) leaves it to the map's script: `OnSacrifice` in C#, `sacrifice_execute` in Lua.
+`world.Emit(new EffectShown("DemolitionDust", cell))` shows a particle effect once on a cell the player has explored, from any simulation code
+(since 0.5); `MapSystem.RaiseLand` raises or lowers the land.
 
 What core.game's effects do is the sacrifice system's, open for your effect to call (since 0.4): `GiveGoods(s, good, n)`
 (S 0065ffc0: into the building's output stock, counted in the statistics), `HealOwnUnits(s)` (S 00660270), `RevealTargetBuildings(s)`
@@ -4647,11 +4652,12 @@ A mode of your own that shows or plays a map says which one (`IMapMode`), and th
 
 ### A map's script
 
-A map can have a script of its own: quests, messages, what happens when, who wins. It is written in C#, part of the map and
-not a mod: it comes with the map's file, runs for matches on that map and is gone after them. The map has to be in the Remake
-format. Who plays somebody else's map is asked once before its script runs.
+A map can have a script of its own: quests, messages, what happens when, who wins. It is written in C# and comes with the map's file,
+is there for that map and gone after it. The map has to be in the Remake format. Who plays somebody else's map is asked once before
+its script runs. The script is part of **a mod that belongs to the map alone**, so whatever a mod can do, it can: a sacrifice, a
+building, a picture, a rule of your own (next chapter, "A map's own mod").
 
-**Where to write it.** In the map editor, Edit, Scripts…: **New script** writes a first one that already works; **Edit** opens the
+**Where to write it.** In the map editor, Edit, Script mod…: **New script** writes a first one that already works; **Edit** opens the
 file, **Open the project** the whole folder in an editor for C#, which then completes and explains everything below (the .NET 10
 SDK is needed for that, not for playing). Save the file, start a test play in the map editor, see what it does, change it.
 Nothing has to be built: the game compiles the files itself, and **Check** lists its errors with file and line.
@@ -4717,7 +4723,7 @@ public sealed class Valley : MapScript
 ```
 
 **What the game calls.** `OnStarted` once, when the match begins; `OnLoaded` then and after every load; `OnTick` ten times a
-second; `OnCinematicDone`, `OnSacrifice` and `OnInterface` when those things happen. Everything else the script asks for:
+second; `OnCinematicDone`, `OnInterface` and `OnSacrifice` (a sacrifice the script answers for, below) when those things happen. Everything else the script asks for:
 
 | | |
 |---|---|
@@ -4740,10 +4746,11 @@ game's data (`"woodCutter"`, `"wood"`; `definitions.md` lists what they are made
 - the end: `Win`, `Lose`, `IsPlaying`, `HasWon`;
 - buildings and streets: `Buildings`, `BuildingAt`, `Build`, `BuildManned`, `Destroy`, `GiveBuilding`, `SetProduction`, `BuildStreet`,
   `ForbidBuilding`, `ForbidSoldier`;
-- goods: `CountGoods`, `GiveGoods`, `TakeGoods`, `CountProduced`; the land: `AddDoodad`, `AddDeposit`, `AddChest`, `ChangeGround`;
+- goods: `CountGoods`, `GiveGoods`, `TakeGoods`, `CountProduced`; the land: `AddDoodad`, `AddDeposit`, `FindDeposits`, `RemoveDeposits`, `AddChest`, `ChangeGround`,
+  `RaiseLand` (a hill, a hollow, an island out of the sea), `ShowEffect` (a particle effect on a cell);
 - ships and settlers: `Ships`, `AddShip`, `SendShip`, `SinkShip`, `AddSettler`, `SettlerAt`, `SendNpc`;
 - the players among each other: `SetTeam`, `GiveEverything`, `IsAttacking`, `HasReached`; `Computer(1)` with `Attacks`, `Expands`,
-  `Spare(0)`; sacrifices: `AddSacrifice`, `IsSacrificeRunning`;
+  `Spare(0)`; sacrifices: `AddSacrifice`, `IsSacrificeRunning`, `PlaceOf`;
 - chance: `RandomNumber(1, 6)`, `Chance(30)`; for yourself: `Log("…")`, a line in the game's log.
 
 `World` leads to everything else a mod's simulation code can reach (below, "The supported surface"). Texts may be keys of the
@@ -4761,9 +4768,67 @@ For the same reason nothing says who sits at this computer: `HumanPlayers` are t
 **When something goes wrong**, the method ends there, the match goes on, and the message list and the log name the file and the line, once. A
 script that does not compile starts no match.
 
-**What a script cannot have** are the things that are fixed before a match starts: game commands, systems, rules, new buildings and
-goods, Harmony patches. Put them into a mod and let the map carry it (Edit, Mods of this map); the script then uses the mod's
-types as well.
+### A map's own mod
+
+Since 0.5 the files beside a map's script are a mod like every other, tied to the one map: laid out as a mod's folder, saved in the
+map's file, loaded when the map is opened or played, after all other mods, and unloaded with it. Nobody installs it, and it shows
+in no list of mods. It is the place for what only this map has. A mod that exists already and is worth having elsewhere is
+better **carried** by the map ("Your mod in a map" above); the map's own mod sees its types and definitions, since it depends on every mod loaded.
+
+| in the folder | |
+|---|---|
+| `Start.cs`, any `*.cs` | the simulation's code: the map script, systems, commands, rules, effects, Harmony patches, an `IMod` |
+| `client/*.cs` | the code that draws: Godot, HUD widgets, an `IClientMod`; it sees the simulation's code, not the other way round |
+| `defs/*.xml` | definitions: sacrifices, buildings, goods, changes to those there are ([Content in XML](#content-in-xml)) |
+| `assets/` | pictures (`game/gfx/`), sounds (`game/sound/`), texts (`game/language/<language>/`), models, effects |
+| `patches/`, `data/`, `scripts/`, `intents.xml` | as in every mod |
+
+There is no `mod.xml`: the map stands for it, and the mod's id is **`thismap`** on every map. What has to begin with the mod's id begins with that:
+`[SimSystem("thismap.quarry")]`, `[GameCommand("thismap.dig")]`, `key="thismap.blast"`, `!thismap.hello`. There may be a script class or none.
+
+A sacrifice that blows up the stones around its temple and raises the hill, complete. `defs/sacrifices.xml` (**New definitions…** writes
+one to start from; `Duration` and `RegenerationDelay` in ticks, ten a second):
+
+<!-- a map's own mod: run by MapOwnModTests -->
+```xml
+<Defs>
+  <Sacrifice key="thismap.blast" Name="!thismap.blast" Description="!thismap.blast.about" IconTexture="blast.png"
+             Duration="30" RegenerationDelay="600">
+    <Costs><Item Good="goldBav" Amount="5"/></Costs>
+    <NamedEffects><Effect use="sacrifice.functionRunScript"/></NamedEffects>
+  </Sacrifice>
+  <Update kind="tribe" key="bavarians"><OfferedSacrifices><Add>thismap.blast</Add></OfferedSacrifices></Update>
+</Defs>
+```
+
+`assets/game/gfx/blast.png` is its picture, `assets/game/language/en/thismap.txt` its texts (a key, a tab, the text; a player of a language you
+have not written sees the one you have), and the script does the rest:
+
+```csharp
+public sealed class Start : MapScript
+{
+    protected override void OnSacrifice(RunningSacrifice sacrifice)
+    {
+        if (sacrifice.Definition.Key != "thismap.blast") return;
+        var place = PlaceOf(sacrifice);
+        foreach (var stone in FindDeposits(place, 6)) ShowEffect("DemolitionDust", stone);
+        RemoveDeposits(place, 6);
+        RaiseLand(place, 8, 2500);
+    }
+}
+```
+
+- **In the editor**: Edit, Script mod… lists the files. **Add file…** puts a picture, a sound, a text or a definition where files of its kind belong;
+  a file that lies where the game does not look is named by **Check**. After a change **Load now** loads the mod again, so that the
+  editor shows and places what it adds; a test play does it by itself. Either takes about a second and keeps the map as it stands with its
+  unsaved changes, but the steps to undo are gone. While nothing changed, a test play keeps them.
+- **When it does not load**, no match starts, and the message names the file. The editor opens the map all the same, with the version that
+  loaded last or without the mod, so that it can be mended.
+- **A sacrifice's temples**: `OfferedSacrifices` offers it to a tribe in any case. Named in the tribe's `<Sacrifices>` instead, it is one of those that
+  Edit, Sacrifices and starting goods switches on and off for the map.
+- **In a game with others** everyone plays with the mod: it goes with the map to who has it not, and is part of what a room compares.
+- **Trust**: it is asked about as a map's other code is, once per content and wherever the map is opened. Definitions, pictures and texts without
+  code are not asked about.
 
 ### Map-script functions and statistics series
 
@@ -5037,7 +5102,8 @@ replacement. The members 0.3 deprecated (SADK0001 to SADK0004) are gone in 0.4. 
 piece `construction.builder` (`CoreGameConstructionBuilder`, override `Finished`), and a layer of the old rule is still asked
 in its place; SADK0007, `AiAttackQuery`'s building as the simulation's class (its 0.3 constructor, `Target` and deconstruction):
 read `TargetId` and `TargetView`; SADK0008, the view publication's `[Published]` and `[PublishedOver]`, which do nothing:
-take them off. SADK0005: the slots' old attribute names. `[GameRule]` and `[NamedContract]` are `[Slot]` (a piece registry with `Pieces = true`); `[Rule]`,
+take them off. Deprecated in 0.5: SADK0009, `MapScriptSurface.AddModsOwn` and `ModsOwn`, which do nothing: a map's C# files are a mod of
+their own and may declare whatever a mod does. SADK0005: the slots' old attribute names. `[GameRule]` and `[NamedContract]` are `[Slot]` (a piece registry with `Pieces = true`); `[Rule]`,
 `[Named]` and the attributes derived from it (`[WorkBehaviour]`, `[PlacementRule]`, `[SacrificeEffect]`, `[AiTask]`,
 `[VictoryCondition]`, `[CommandHandler]`, `[ComponentType]` and the others) are `[SlotImplementation]`; what two of them
 carried beside the name stands in an attribute of its own (`[AiTaskAfter("ai.economy")]`, `[VictoryConditionTitle("!KEY")]`).

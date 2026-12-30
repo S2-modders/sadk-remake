@@ -54,7 +54,7 @@ public sealed partial class EditorView
         if (c.Mod.Maps is { } maps)
         {
             var mods = maps.Installed();
-            var set = MapModSet.For(plan.Result.Brings, mods.Catalog, mods.Enabled, withCode: true);
+            var set = MapModSet.For(plan.Result.With(s.Scripts), mods.Catalog, mods.Enabled, withCode: true);
             var problems = set.Missing.Select(m => m.Text).ToList();
             if (problems.Count == 0) problems.AddRange(LoadOrder.Resolve(set.Catalog, set.Enabled).Errors.Errors.Select(e => e.ToString()));
             if (problems.Count > 0) return string.Format(Locale.Fetch("!core.mapeditor.mods.wontload"), string.Join("\n", problems));

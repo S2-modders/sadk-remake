@@ -229,7 +229,8 @@ All a mod's `defs/*.xml` can state, made from the code's own types. How the file
 | `GfxName` | text | `unknown` | `sf_setGfxName`. |
 | `BuffGfxName` | text | `unknown` | `sf_setBuffGfxName`. |
 | `IconTexture` | text |  | The sacrifice's own icon [the remake's own, for a sacrifice the original's `iconconfig.xml <Sacrifices>` has no entry for]: a texture as the layouts name one (`ui_buffs`, a file of `game/gfx/`; with an extension, such as a mod's `myicon.png`, the file itself), with `SacrificeDef.IconRegion`. Empty: the icon of `iconconfig.xml` by `SacrificeDef.Name`, as the original. |
-| `IconRegion` | text |  | The icon's cell in `SacrificeDef.IconTexture`: `"x y width height"` in pixels, as `iconconfig.xml`'s `pos` and `size` (`"400 180 40 40"`, a cell of `ui_buffs` no original sacrifice uses). |
+| `IconRegion` | text |  | The icon's cell in `SacrificeDef.IconTexture`: `"x y width height"` in pixels, as `iconconfig.xml`'s `pos` and `size` (`"400 180 40 40"`, a cell of `ui_buffs` no original sacrifice uses). Empty with a texture that is a file with an extension: the whole picture. |
+| `Description` | text |  | What the tooltip says about the sacrifice [the remake's own]: a text key, or the text itself. Empty: the text of the key `SacrificeDef.Name` with `_desc`, as the original (`SacrificeProperty::GetDescTextKey` S 00636750). |
 | `Duration` | whole number | `1` | `sf_setDuration`: ticks; default 1. |
 | `Costs` | list of: [GoodAmount](#goodamount) |  | `sf_addCost`: goods to deliver to the temple; merging append, with the side effects of §3.2. |
 | `Effects` | list of: [SacrificeEffect](#sacrificeeffect) |  | `sf_addEffect`: plain append, applied in list order (§3.9). |

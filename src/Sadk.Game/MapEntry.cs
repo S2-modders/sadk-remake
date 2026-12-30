@@ -22,12 +22,15 @@ public sealed class MapEntry
     readonly IntentBus bus;
     // the intent that waits, and the question about its map
     Intent? waiting;
+    MapUse? waitingUse;
     MapDecision? asked;
     // the set to load before the waiting intent goes on, and how many frames the notice is shown before
     MapModSet? next;
     int frames;
     bool unloaded;
     TimeSpan unloading;
+    // the map's set that is loaded, and the one the switch under way took away
+    MapModSet? loadedFor, before;
     // what the engine's message box says as the old set goes (why a match on the map did not start): said again over the mode the new set
     // starts in, since entering a mode closes the boxes over the last
     readonly List<Intent> said = new();
@@ -76,6 +79,7 @@ public sealed class MapEntry
                 return false;
             case MapStep.Switch when !again:
                 waiting = intent;
+                waitingUse = use;
                 next = decision.Set;
                 return false;
             case MapStep.Switch:
@@ -106,7 +110,9 @@ public sealed class MapEntry
 
     /// <summary>
     /// One step of a switch, once a frame: the old set goes with everything it shows, a notice stands for two frames, the new set
-    /// loads, the waiting intent goes on. A set that does not load gives the player's own back and says why.
+    /// loads, the waiting intent goes on. A set that does not load gives the player's own back and says why; when it was for the mod the map
+    /// has of its own, a mode that can do without that mod goes on (the map editor, where it is put right), and a match goes back to where it
+    /// was started from.
     /// </summary>
     public void Step()
     {
@@ -116,6 +122,8 @@ public sealed class MapEntry
             unloaded = true;
             frames = 0;
             said.AddRange(bus.Overlays.OfType<MessageOverlay>().SelectMany(m => m.Said));
+            before = loadedFor?.Key == GameMods.MapSet ? loadedFor : null;
+            loadedFor = null;
             var leaving = System.Diagnostics.Stopwatch.StartNew();
             GameMods.Unload();
             unloading = leaving.Elapsed;
@@ -133,13 +141,20 @@ public sealed class MapEntry
         {
             GD.Print($"map: the mod set switched {(set.Key.Length > 0 ? "for" : "back from")} a map: unloaded in {unloading.TotalMilliseconds:F0} ms, loaded in {loading.ElapsedMilliseconds} ms");
             switchedTo = set.Key;
+            loadedFor = set.Key.Length > 0 ? set : null;
             if (intent is not null) bus.StartInto(intent);
             return;
         }
         foreach (var e in errors) GD.PrintErr($"mods: {e}");
+        bool ownMod = Gate.DidNotLoad(set, errors, before);
+        var onward = intent is null || !ownMod ? null
+            : waitingUse is { RunsScript: false, CodeRequired: false } ? intent
+            : intent.String("back") is { Length: > 0 } back ? Intent.Parse(back) : null;
         if (set.Key.Length == 0 || GameMods.LoadPlayerSet().Count > 0) GameMods.Load(Array.Empty<string>());
-        bus.Emit(EngineIds.Start, IntentTable.Engine);
-        Say("!engine.map.modsfailed", errors.Select(e => e.ToString()));
+        // over the mode entered next, which may switch the set once more
+        said.Add(Message("!engine.map.modsfailed", errors.Select(e => e.ToString())));
+        if (onward is not null) bus.StartInto(onward);
+        else bus.Emit(EngineIds.Start, IntentTable.Engine);
     }
 
     /// <summary>
@@ -153,6 +168,8 @@ public sealed class MapEntry
         said.Clear();
     }
 
-    void Say(string key, IEnumerable<string> problems) =>
-        bus.Emit(EngineIds.Message, IntentTable.Engine, ("title", "!engine.map.title"), ("text", Locale.Format(key, string.Join("\n", problems))));
+    void Say(string key, IEnumerable<string> problems) => bus.Emit(Message(key, problems));
+
+    static Intent Message(string key, IEnumerable<string> problems) =>
+        Intent.Of(EngineIds.Message, ("title", "!engine.map.title"), ("text", Locale.Format(key, string.Join("\n", problems))));
 }

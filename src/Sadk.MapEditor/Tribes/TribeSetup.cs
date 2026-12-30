@@ -118,13 +118,20 @@ public sealed class TribeSetup
     }
 
     /// <summary>
+    /// The sacrifices a mod offers the tribe on every map, whatever the map's list says (<see cref="TribeDef.OfferedSacrifices"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public static IReadOnlyList<RegistryEntry> AlwaysOffered(RegistryEntry tribe) =>
+        tribe.As<TribeDef>().OfferedSacrifices.Select(s => s.Entry).OfType<RegistryEntry>().ToList();
+
+    /// <summary>
     /// The sacrifices a tribe can be given: all of its own (<see cref="TribeDef.Sacrifices"/>), then what its default and its
-    /// list on the map hold besides (a campaign map's own).
+    /// list on the map hold besides (a campaign map's own), then what mods offer it anyway (<see cref="AlwaysOffered"/>).
     /// </summary>
     public static IReadOnlyList<RegistryEntry> Sacrifices(Registry registry, RegistryEntry tribe, IEnumerable<int> onMap) =>
         tribe.As<TribeDef>().Sacrifices.Select(s => s.Entry)
             .Concat(DefaultSacrifices(tribe).Concat(onMap).Select(id => registry.TryGetById(BaseKinds.Sacrifice, id, out var e) ? e : null))
-            .OfType<RegistryEntry>().Where(e => e.Definition is SacrificeDef)
+            .OfType<RegistryEntry>().Concat(AlwaysOffered(tribe)).Where(e => e.Definition is SacrificeDef)
             .DistinctBy(e => e.Id).ToList();
 
     /// <summary>

@@ -3,6 +3,7 @@ using Core.Game.Statistics;
 using Core.Game.Transport;
 using Core.Game.Victory;
 using Core.Game.Village;
+using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
@@ -23,6 +24,12 @@ public abstract partial class MapScript
     /// The building that stands on the cell (its own cell, not one of those it covers), or null.
     /// </summary>
     public Building? BuildingAt(MapPos cell) => World.BuildingAt(OnMap(cell));
+
+    /// <summary>
+    /// The cell of the building a sacrifice is made at.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public MapPos PlaceOf(Sacrifices.RunningSacrifice sacrifice) => System<VillageSystem>()?.ById(sacrifice.Building)?.Cell ?? MapPos.None;
 
     /// <summary>
     /// The player's finished buildings, oldest first; of one type when <paramref name="type"/> names it.

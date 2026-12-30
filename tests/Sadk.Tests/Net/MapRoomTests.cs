@@ -270,16 +270,20 @@ public sealed class MapRoomTests
         Refused(first, "!core.game.room.otherengine", needs with { ContentHash = needs.ContentHash + 1, Engine = "9.9.9" });
     }
 
+    /// <summary>
+    /// A map whose only code is its script has a mod of its own (<see cref="MapOwnMod"/>): the room is on the set with it.
+    /// </summary>
     [Fact]
     public void AScriptAloneNeedsThePlayersWordToo()
     {
         using var first = new Computer().WithMap(well: null, script: "class Win { }").Start();
         Assert.True(first.EnterRoom("maps/valley.sadkmap", MapAnswer.Allow));
-        Assert.False(first.Entry.HoldsMapSet);
+        Assert.True(first.Entry.HoldsMapSet);
         var needs = first.Entry.NeedsOf("maps/valley.sadkmap", "valley", new NetGuid(Valley));
         Assert.True(needs.RunsCode);
         using var second = new Computer().WithMap(well: null, script: "class Win { }").Start();
-        Assert.Equal(RoomStep.Enter, second.Entry.Join(needs).Step);   // the same set, and still not without asking
+        Assert.Equal(RoomStep.Enter, second.Entry.Join(needs).Step);
+        Assert.False(second.EnterRoom("maps/valley.sadkmap", MapAnswer.Without));
         Assert.True(second.EnterRoom("maps/valley.sadkmap", MapAnswer.Allow));
         Assert.Equal(RoomStep.Go, second.Entry.Join(needs).Step);
         using var changed = new Computer().WithMap(well: null, script: "class Lose { }").Start();

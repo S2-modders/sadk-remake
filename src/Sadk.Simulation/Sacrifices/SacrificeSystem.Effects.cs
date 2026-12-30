@@ -50,6 +50,13 @@ public interface ISacrificeScript
     /// Calls <c>sacrifice_execute(definitionId)</c> if the map's script is loaded.
     /// </summary>
     void SacrificeExecute(int definitionId);
+
+    /// <summary>
+    /// The effect of a running sacrifice, with who made it, where and against whom, for a script that asks for more than the
+    /// definition; else <see cref="SacrificeExecute(int)"/>.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    void SacrificeExecute(RunningSacrifice sacrifice) => SacrificeExecute(sacrifice.DefinitionId);
 }
 
 /// <remarks>
@@ -141,7 +148,7 @@ public sealed partial class SacrificeSystem
     /// The map script's side of <c>FunctionRunScript</c> (1006): <c>sacrifice_execute(definition id)</c> when a script is loaded.
     /// What core.game's effect calls and a mod's effect may call.
     /// </summary>
-    public void RunScript(RunningSacrifice s) => scriptSide?.SacrificeExecute(s.DefinitionId);
+    public void RunScript(RunningSacrifice s) => scriptSide?.SacrificeExecute(s);
 
     /// <summary>
     /// <c>FunctionExploreMap</c> (1007, S 00660020): the whole map explored for the owner (<see cref="RevealMapRadius"/> from (0, 0)).

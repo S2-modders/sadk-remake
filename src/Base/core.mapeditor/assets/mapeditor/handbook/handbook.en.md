@@ -243,7 +243,7 @@ are rock with coal, gold and iron ore, blue is stones, green is trees and white 
 | Resize map | A new size for the map. |
 | Water shader | The look of the water. |
 | Sacrifices and starting goods | What each tribe's temples offer and what its headquarters starts with. |
-| Mods of this map, Scripts | Mods and C# scripts that come with the map (see the chapter on them). |
+| Mods of this map, Script mod | Mods that come with the map, and the map's own with its C# script (see the chapter on them). |
 | Swap objects | One texture or object kind replaced by another over the whole map. |
 | Logical editor | Rules that find cells and change them. |
 | Use pre-made logical editor preset | Runs a saved rule at once. |
@@ -433,15 +433,17 @@ distance to water, shore, the map's edge, a start position, neighbours, noise, a
 object; set a ground texture or a resource; select. Work on the logical grid of the cells or the finer grid of the vertices. **Collect** shows what a rule finds, in the rule's colour.
 Many pre-made rules come with the editor (forest, stones, fill with grass, sea ground, fish, and the rules of the DnG editor), under **Use pre-made logical editor preset**.
 
-### Mods of this map and Scripts
+### Mods of this map and Script mod
 
 A mod can come **with the map**: its copy is saved in the map's file and whoever plays the map has it. Or the map can **require** it: the player has to install it. **Edit, Mods of this map** sets
 that for each mod you use on the map and the versions that work; **Check map** warns when a map uses a mod's content that players are not told about.
 
 ![Mods of this map](pictures/mods.jpg)
 
-**Edit, Scripts** gives the map a script in C# for quests, messages and events. Its files are part of the map and are edited in a project folder of their own with the editor you prefer;
-**Check** compiles them. A map with a script asks the player before running it. Mods and scripts are held by the Remake format only.
+**Edit, Script mod** gives the map a mod of its own: a script in C# for quests, messages and events, and beside it whatever a mod can have, such as a sacrifice only this map knows, with
+its picture and its texts. Its files are part of the map and are edited in a project folder of their own with the editor you prefer; **Add file** puts a picture, a sound or a text where it belongs,
+**Check** compiles the script, and **Load now** loads the mod again so that the editor shows what it adds (a test play does it by itself). Loading it again keeps the map as it stands,
+but not the steps to undo. A map with a script asks the player before running it. Mods and scripts are held by the Remake format only.
 
 ![Scripts](pictures/scripts.jpg)
 

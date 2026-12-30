@@ -7,6 +7,24 @@ Each entry gives the removed line as `modapi.txt` wrote it, what to use instead,
 minor while the game is 0.x (`docs/development.md` "Versions"); a member to be removed first carries
 `[Obsolete("…", DiagnosticId = "SADKnnnn")]` for one released version.
 
+## 0.5.0
+
+**The C# files of a map are a mod of their own** (`thismap`, docs/remake/map-editor.md §6.2): they declare whatever a mod does.
+
+- `System.Collections.Generic.IReadOnlyList<System.ValueTuple<System.String, System.String>> Sadk.Engine.Mods.MapScriptSurface.ModsOwn { get; }`
+  Deprecated (SADK0009), always empty. Nothing takes its place.
+- `System.Void Sadk.Engine.Mods.MapScriptSurface.AddModsOwn(System.Type type, System.String what)`
+  Deprecated (SADK0009), does nothing: take the call out.
+
+What behaves differently for a mod written for 0.4:
+
+- **A map's script is compiled when the map's mod set is loaded**, after every mod's `OnLoad`, not when the match is made. What your mod
+  registers for scripts (`ModContext.MapScripts`) has to be there by the end of its `OnLoad`. A script that does not compile keeps its map from being
+  played as a mod that does not load does.
+- **The mod id `thismap` is taken**: every map's own mod has it, and a mod of that id is not loaded.
+- **A text in none of the player's languages is shown in whatever language has it**, English first, where its key was shown
+  (`TextService.Fetch`, `TryFetch`, `FetchMap`, `TryFetchMap`). `TextService.IsValid`, which the simulation may ask, answers as before.
+
 ## 0.4.1
 
 No line leaves the marked surface. What behaves differently for a mod written for 0.4.0:

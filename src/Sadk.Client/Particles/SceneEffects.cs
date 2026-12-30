@@ -24,6 +24,8 @@ namespace Core.Game.Rendering.Particles;
 /// struck soldier, spraying towards the striker, or towards the cell the projectile came from.</description></item>
 /// <item><description><see cref="SpawnTriggered"/> (slot +0xdc, <c>Scene::OnSpawnTriggered</c> S 00682100): the spawn point type's
 /// particle effect at the point's cell (<see cref="SpawnPointEffects"/>).</description></item>
+/// <item><description><see cref="EffectShown"/> [the remake's own]: the particle effect a map's script or a mod names, on a cell the
+/// viewing player has explored.</description></item>
 /// <item><description>The building buffs of <c>Building::Update</c> S 006abcf0 (<see cref="BuildingBuffs"/>): each building's
 /// tests as the simulation made them against the owners' modifier tables, from its render inputs
 /// (<see cref="BuildingRenderInputsChanged"/>), applied once per frame with the frame's last record.</description></item>
@@ -144,6 +146,9 @@ public sealed class SceneEffects
                 break;
             case StrikeLanded k:
                 OnStrike(k);
+                break;
+            case EffectShown shown:
+                if (Explored?.Invoke(shown.Cell) == true) Particles?.OneShot(shown.Effect, geometry.CellCenter(shown.Cell));
                 break;
         }
     }

@@ -12,7 +12,8 @@ namespace Core.MapEditor;
 /// A session the editor put aside, to take it up again with <c>core.mapeditor.open?resume=true</c>: File, New's empty map (the
 /// editor opens on it as on a map read from a package) and the map left for a test play (map-editor.md §8). It keeps what a new
 /// view of the session needs to look as the editor was left: the mode, the overlays shown, the sidecar parts' state (their
-/// <see cref="MapPackages.EditorXml"/>, read back as a package's would be), the way back out of the editor and the camera.
+/// <see cref="MapPackages.EditorXml"/>, read back as a package's would be), the way back out of the editor and the camera. It
+/// lasts as long as the mod set; what lasts longer is <see cref="KeptSession"/>.
 /// </summary>
 internal sealed record EditorStash(EditorSession Session, string? Mode, IReadOnlyList<string>? Overlays, XElement? Sidecar, string? Back,
     (Vector3 Focus, float Yaw, float Pitch, float Distance)? Camera)
@@ -55,7 +56,8 @@ internal static class TestPlayMaps
     static string TestName(string name) => "~test_" + name;
 
     /// <summary>
-    /// Serves a package in memory as <see cref="PathOf"/> its name, replacing the test play's earlier map. Returns the logical path.
+    /// Serves a package in memory as <see cref="PathOf"/> its name, replacing the test play's earlier map. Returns the logical path. The
+    /// layer stays when the mod set is switched for the map.
     /// </summary>
     public static string Mount(VirtualFileSystem vfs, string name, byte[] package)
     {
@@ -70,7 +72,30 @@ internal static class TestPlayMaps
     /// </summary>
     public static void Unmount(VirtualFileSystem vfs)
     {
-        if (vfs.Layers.FirstOrDefault(l => l.Name == LayerName) is { } old) vfs.Unmount(old);
+        if (LayerOf(vfs) is { } old) vfs.Unmount(old);
+    }
+
+    static MemoryLayer? LayerOf(VirtualFileSystem vfs) => vfs.Layers.OfType<MemoryLayer>().FirstOrDefault();
+
+    /// <summary>
+    /// Keeps a session with the package it was written into, for the case that the mod set is switched before the editor is back.
+    /// </summary>
+    public static void Keep(VirtualFileSystem vfs, EditorStash session, string? says = null, (string Title, string Text)? report = null)
+    {
+        if (LayerOf(vfs) is { } layer) layer.Kept = KeptSession.Of(session, layer.Path, layer.Bytes) with { Says = says, Report = report };
+    }
+
+    /// <summary>
+    /// The session kept with the package served; null without one.
+    /// </summary>
+    public static KeptSession? Kept(VirtualFileSystem vfs) => LayerOf(vfs)?.Kept;
+
+    /// <summary>
+    /// The session is open again: it is no longer kept, while its package stays, which it was read from.
+    /// </summary>
+    public static void Took(VirtualFileSystem vfs)
+    {
+        if (LayerOf(vfs) is { } layer) layer.Kept = null;
     }
 
     /// <summary>
@@ -120,20 +145,23 @@ internal static class TestPlayMaps
     public const string StartIntent = "core.mapeditor.testplay.start";
 
     /// <summary>
-    /// One file held in memory, at one logical path.
+    /// The package held in memory, at its logical path, with the session it was written from.
     /// </summary>
     sealed class MemoryLayer : VfsLayer
     {
-        readonly byte[] bytes;
-
         public MemoryLayer(string name, string path, byte[] bytes) : base(name)
         {
-            this.bytes = bytes;
+            Path = path;
+            Bytes = bytes;
             Add(path, bytes.Length, DateTime.UtcNow);
         }
 
-        public override Stream Open(VfsEntry entry) => new MemoryStream(bytes, writable: false);
+        public string Path { get; }
+        public byte[] Bytes { get; }
+        public KeptSession? Kept { get; set; }
 
-        public override byte[] ReadAllBytes(VfsEntry entry) => bytes;
+        public override Stream Open(VfsEntry entry) => new MemoryStream(Bytes, writable: false);
+
+        public override byte[] ReadAllBytes(VfsEntry entry) => Bytes;
     }
 }

@@ -637,7 +637,8 @@ label.
   an empty text (`Localization::GetText` S 00496070). A mod's own keys are `!<mod id>.<name>` in its
   `assets/game/language/<lang>/*.txt`.
 - **Order**: within a language, map scope before game scope; the chosen language before the base language across
-  both scopes, then the key. Within a layer the original's five files come first in its order (briefings, ui,
+  both scopes, then English or whatever language has the text (the remake's own: a mod or a map written in one language shows its texts,
+  not its keys), then the key. Within a layer the original's five files come first in its order (briefings, ui,
   credits, lobby_ui, lobby_items; `Localization::LoadAllTextFiles` S 00496b80), then the layer's other `*.txt` by name.
   `game/language/<lang>/` is the original's `[data]\language\<code>\` (S 00496b80, `BuildLanguagePath` S 004955a0).
 - **Godot**: the message ids are the keys as written; each language's translation has the base language merged under

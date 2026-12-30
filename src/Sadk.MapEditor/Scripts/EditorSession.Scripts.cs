@@ -15,10 +15,10 @@ public sealed partial class EditorSession
     ScriptState scripts = new();
 
     /// <summary>
-    /// The map's C# script files by their paths in the package (docs/remake/map-editor.md §6.2), as the next save writes them; while there
-    /// is a <see cref="ScriptFolder"/>, as it was last read.
+    /// The files of the map's own mod by their paths in the package (<see cref="Sadk.Engine.Mods.MapOwnMod"/>, docs/remake/map-editor.md
+    /// §6.2), as the next save writes them; while there is a <see cref="ScriptFolder"/>, as it was last read.
     /// </summary>
-    public IReadOnlyList<MapScriptFile> Scripts => scripts.Files ?? Loaded.CodeFiles;
+    public IReadOnlyList<MapScriptFile> Scripts => scripts.Files ?? Loaded.OwnFiles;
 
     /// <summary>
     /// The folder another program edits the files in, or null while they are only in the package. It is what counts then: a save, a
@@ -46,6 +46,22 @@ public sealed partial class EditorSession
             foreach (var f in files)
                 if (!Scripts.Any(old => old.Name == f.Name && old.Code.AsSpan().SequenceEqual(f.Code))) CodeTrust.Add(f);
         scripts.Files = files;
+    }
+
+    /// <summary>
+    /// The files where a package of the map written now does not hold them as they are: changed since it was read, or in a format without
+    /// scripts; null when it does.
+    /// </summary>
+    internal IReadOnlyList<MapScriptFile>? UnwrittenScripts => scripts.Files ?? (Format.Scripts || Scripts.Count == 0 ? null : Scripts);
+
+    /// <summary>
+    /// Takes over what was kept of the files and of the code known as the author's (<see cref="KeptSession"/>).
+    /// </summary>
+    internal void TakeKept(Sadk.Engine.Mods.MapCodeTrust trust, IReadOnlyList<MapScriptFile>? files, string? folder)
+    {
+        CodeTrust = trust;
+        scripts.Files = files;
+        scripts.Folder = folder;
     }
 
     /// <summary>
@@ -123,12 +139,12 @@ public sealed partial class EditorSession
     }
 
     /// <summary>
-    /// A package's files with the map's script files in place of those it had (map-editor.md §6.2); the Original format has none.
+    /// A package's files with those of the map's own mod in place of those it had (map-editor.md §6.2); the Original format has none.
     /// </summary>
     public IReadOnlyDictionary<string, byte[]> WithScripts(IReadOnlyDictionary<string, byte[]> companions)
     {
         var now = ReadScriptFolder();
-        var files = companions.Where(f => !ScriptFiles.IsCode(f.Key)).ToDictionary(f => f.Key, f => f.Value);
+        var files = companions.Where(f => !Sadk.Engine.Mods.MapOwnMod.IsFile(f.Key)).ToDictionary(f => f.Key, f => f.Value);
         if (Format.Scripts)
             foreach (var f in now) files[f.Name] = f.Code;
         return files;

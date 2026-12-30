@@ -15,7 +15,14 @@ public sealed partial class EditorSession
         public string? PackagePath;
         public byte[]? Identity;
         public Dictionary<string, byte[]> LeftOut = new(StringComparer.Ordinal);
+        public byte[]? Unwritten;
     }
+
+    /// <summary>
+    /// The package the session was made again from after a switch of the mod set (<see cref="KeptSession"/>), until the map is saved: it
+    /// holds the edited state of the files a save carries over, which the package on disk does not. Null when the one on disk does.
+    /// </summary>
+    internal byte[]? Unwritten { get => file.Unwritten; set => file.Unwritten = value; }
 
     /// <summary>
     /// The package's own <c>assets/</c> files that a save in a format without them left out of the package on disk

@@ -1511,6 +1511,7 @@ System.Void Core.Game.Map.MapSystem.LevelCellToCellHeight(Sadk.Engine.Simulation
 System.Void Core.Game.Map.MapSystem.LevelVertexDisk(Sadk.Engine.Simulation.FinePos vertex, System.Int32 height)
 System.Void Core.Game.Map.MapSystem.NotifyLostTerritory(System.ReadOnlySpan<System.Boolean> lost, System.Boolean notify, Sadk.Engine.Simulation.MapPos pos)
 System.Void Core.Game.Map.MapSystem.OnTerritoryChangedAt(Sadk.Engine.Simulation.MapPos cell, System.Int32 radius)
+System.Void Core.Game.Map.MapSystem.RaiseLand(Sadk.Engine.Simulation.MapPos around, System.Int32 radius, System.Int32 by)
 System.Void Core.Game.Map.MapSystem.RebuildContinents()
 System.Void Core.Game.Map.MapSystem.RecalcTerritoryAll(Sadk.Engine.Simulation.MapPos anchor, System.Boolean notify)
 System.Void Core.Game.Map.MapSystem.RecomputeConstruction(Sadk.Engine.Simulation.GridRect rect)
@@ -1693,6 +1694,7 @@ Core.Game.Village.Building? Core.Game.MapScript.MapScript.BuildManned(System.Int
 Core.Game.Village.Building? Core.Game.MapScript.MapScript.BuildingAt(Sadk.Engine.Simulation.MapPos cell)
 Core.Game.Village.Building? Core.Game.MapScript.MapScript.BuildingUnderAttack(System.Int32 player)
 Sadk.Engine.Simulation.MapPos Core.Game.MapScript.MapScript.Place(System.String name)
+Sadk.Engine.Simulation.MapPos Core.Game.MapScript.MapScript.PlaceOf(Core.Game.Sacrifices.RunningSacrifice sacrifice)
 Sadk.Engine.Simulation.MapPos? Core.Game.MapScript.MapScript.FindPlace(System.Int32 player, Sadk.Engine.Simulation.MapPos near, System.Int32 radius, Core.Game.MapScript.PlaceSize size, System.Boolean military = false)
 Sadk.Engine.Simulation.MapPos? Core.Game.MapScript.MapScript.WhereReached(System.Int32 player, System.Int32 other)
 Sadk.Engine.Simulation.World Core.Game.MapScript.MapScript.World { get; }
@@ -1721,6 +1723,7 @@ System.Collections.Generic.IReadOnlyList<Core.Game.MapScript.MapQuest> Core.Game
 System.Collections.Generic.IReadOnlyList<Core.Game.Navy.Ship> Core.Game.MapScript.MapScript.Ships(System.Int32 player)
 System.Collections.Generic.IReadOnlyList<Core.Game.Village.Building> Core.Game.MapScript.MapScript.BuildingSites(System.Int32 player, System.String? type = null)
 System.Collections.Generic.IReadOnlyList<Core.Game.Village.Building> Core.Game.MapScript.MapScript.Buildings(System.Int32 player, System.String? type = null)
+System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapPos> Core.Game.MapScript.MapScript.FindDeposits(Sadk.Engine.Simulation.MapPos around, System.Int32 radius, System.String? deposit = null)
 System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapPos> Core.Game.MapScript.MapScript.FindDoodads(System.String doodad, Sadk.Engine.Simulation.MapPos around, System.Int32 radius)
 System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapPos> Core.Game.MapScript.MapScript.Places(System.String beginning)
 System.Collections.Generic.IReadOnlyList<System.Int32> Core.Game.MapScript.MapScript.HumanPlayers { get; }
@@ -1776,6 +1779,8 @@ System.Void Core.Game.MapScript.MapScript.Lose(System.Int32 player)
 System.Void Core.Game.MapScript.MapScript.MarkOnMinimap(Sadk.Engine.Simulation.MapPos at)
 System.Void Core.Game.MapScript.MapScript.On<T>(System.Action<T> then)
 System.Void Core.Game.MapScript.MapScript.PlayCinematic(params Core.Game.MapScript.Scene[] scenes)
+System.Void Core.Game.MapScript.MapScript.RaiseLand(Sadk.Engine.Simulation.MapPos around, System.Int32 radius, System.Int32 by)
+System.Void Core.Game.MapScript.MapScript.RemoveDeposits(Sadk.Engine.Simulation.MapPos around, System.Int32 radius, System.String? deposit = null)
 System.Void Core.Game.MapScript.MapScript.RemoveDeposits(Sadk.Engine.Simulation.MapPos corner, Sadk.Engine.Simulation.MapPos opposite, System.String? deposit = null)
 System.Void Core.Game.MapScript.MapScript.RemoveDoodads(System.String doodad, Sadk.Engine.Simulation.MapPos around, System.Int32 radius)
 System.Void Core.Game.MapScript.MapScript.RemoveShip(Core.Game.Navy.Ship ship)
@@ -1787,6 +1792,7 @@ System.Void Core.Game.MapScript.MapScript.SetProduction(Core.Game.Village.Buildi
 System.Void Core.Game.MapScript.MapScript.SetTeam(System.Int32 player, System.Int32 team)
 System.Void Core.Game.MapScript.MapScript.ShowBook(params System.String[] pages)
 System.Void Core.Game.MapScript.MapScript.ShowBookWith(System.String picture, params System.String[] pages)
+System.Void Core.Game.MapScript.MapScript.ShowEffect(System.String effect, Sadk.Engine.Simulation.MapPos at)
 System.Void Core.Game.MapScript.MapScript.ShowTutorial(System.Int32 player, System.String key)
 System.Void Core.Game.MapScript.MapScript.SinkShip(Core.Game.Navy.Ship ship)
 System.Void Core.Game.MapScript.MapScript.Tell(System.Int32 player, System.String text, Sadk.Engine.Simulation.MapPos? at = null, System.String about = "")
@@ -1798,6 +1804,7 @@ protected Core.Game.MapScript.MapScript.ctor()
 protected virtual System.Void Core.Game.MapScript.MapScript.OnCinematicDone()
 protected virtual System.Void Core.Game.MapScript.MapScript.OnInterface(System.String callback)
 protected virtual System.Void Core.Game.MapScript.MapScript.OnLoaded()
+protected virtual System.Void Core.Game.MapScript.MapScript.OnSacrifice(Core.Game.Sacrifices.RunningSacrifice sacrifice)
 protected virtual System.Void Core.Game.MapScript.MapScript.OnSacrifice(Sadk.Engine.Content.SacrificeDef sacrifice)
 protected virtual System.Void Core.Game.MapScript.MapScript.OnStarted()
 protected virtual System.Void Core.Game.MapScript.MapScript.OnTick()
@@ -1818,6 +1825,7 @@ static Sadk.Engine.Simulation.World Core.Game.MapScript.MapScriptLibrary.World {
 Core.Game.MapScript.PlayerLocks Core.Game.MapScript.MapScriptSystem.Locks { get; }
 System.Void Core.Game.MapScript.MapScriptSystem.Load(Sadk.Engine.Simulation.SaveReader r, Sadk.Engine.Simulation.SaveLoad load)
 System.Void Core.Game.MapScript.MapScriptSystem.PostLoad(Sadk.Engine.Simulation.SaveLoad load)
+System.Void Core.Game.MapScript.MapScriptSystem.SacrificeExecute(Core.Game.Sacrifices.RunningSacrifice sacrifice)
 System.Void Core.Game.MapScript.MapScriptSystem.SacrificeExecute(System.Int32 definitionId)
 System.Void Core.Game.MapScript.MapScriptSystem.Save(Sadk.Engine.Simulation.SaveWriter w)
 override System.Void Core.Game.MapScript.MapScriptSystem.Build(Sadk.Engine.Simulation.WorldBuildPhase phase, Sadk.Engine.Simulation.WorldBuild build)
@@ -6886,6 +6894,7 @@ System.Int32 Core.Game.Sacrifices.ISacrificeResearchRule.ResearchState(in Core.G
 default System.String? Core.Game.Sacrifices.ISacrificeResearchRule.RefusalText(System.Int32 code)
 type interface Core.Game.Sacrifices.ISacrificeScript [Service("sacrifice.script")]
 System.Void Core.Game.Sacrifices.ISacrificeScript.SacrificeExecute(System.Int32 definitionId)
+default System.Void Core.Game.Sacrifices.ISacrificeScript.SacrificeExecute(Core.Game.Sacrifices.RunningSacrifice sacrifice)
 type interface Core.Game.Sacrifices.ISacrificeStartRule [Slot("sacrifice.start")]
 System.Int32 Core.Game.Sacrifices.ISacrificeStartRule.CanStart(in Core.Game.Sacrifices.SacrificeStartQuery q)
 default System.String? Core.Game.Sacrifices.ISacrificeStartRule.RefusalText(System.Int32 code)
@@ -6939,6 +6948,7 @@ override System.Void Core.Game.Sacrifices.RaisedValueModifier.Own(ref Core.Game.
 protected Core.Game.Sacrifices.RaisedValueModifier.ctor()
 type class Core.Game.Sacrifices.RunScriptEffect : Core.Game.Sacrifices.NamedSacrificeEffect, Core.Game.Sacrifices.ISacrificeEffect, Sadk.Engine.Simulation.ISlotUseCheck [SlotImplementation("sacrifice.functionRunScript")]
 Core.Game.Sacrifices.RunScriptEffect.ctor()
+const System.String Core.Game.Sacrifices.RunScriptEffect.Name = "sacrifice.functionRunScript"
 override System.Void Core.Game.Sacrifices.RunScriptEffect.Fire(in Core.Game.Sacrifices.SacrificeEffectContext c)
 type sealed class Core.Game.Sacrifices.RunningSacrifice
 Sadk.Engine.Content.SacrificeDef Core.Game.Sacrifices.RunningSacrifice.Def { get; }
@@ -12769,16 +12779,20 @@ static System.Xml.Linq.XElement Core.MapEditor.SacrificePresets.Write(Sadk.Engin
 type static class Core.MapEditor.ScriptChecks
 const System.String Core.MapEditor.ScriptChecks.CheckId = "core.mapeditor.check.scripts"
 static System.Collections.Generic.IEnumerable<Core.MapEditor.MapProblem> Core.MapEditor.ScriptChecks.Run(Core.MapEditor.MapCheckInput input)
+static System.Collections.Generic.IReadOnlyList<Sadk.Engine.Diagnostic> Core.MapEditor.ScriptChecks.Problems(System.String map, System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapScriptFile> files, Sadk.Engine.Mods.MapScriptBuild? build)
 type static class Core.MapEditor.ScriptFiles
 const System.String Core.MapEditor.ScriptFiles.Api = "csharp-1"
 const System.String Core.MapEditor.ScriptFiles.PackageFolder = "script/"
 static System.Boolean Core.MapEditor.ScriptFiles.ComesFrom(System.String folder, System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapScriptFile> package)
 static System.Boolean Core.MapEditor.ScriptFiles.IsCode(System.String path)
+static System.Collections.Generic.IReadOnlyList<System.String> Core.MapEditor.ScriptFiles.Strays(System.String folder)
 static System.Collections.Generic.List<Sadk.Engine.Simulation.MapScriptFile>? Core.MapEditor.ScriptFiles.Read(System.String folder)
+static System.String Core.MapEditor.ScriptFiles.Definitions()
 static System.String Core.MapEditor.ScriptFiles.Empty(System.String name)
 static System.String Core.MapEditor.ScriptFiles.FolderOf(System.String map)
 static System.String Core.MapEditor.ScriptFiles.Template(System.String map, System.Collections.Generic.IReadOnlyList<System.String> points)
 static System.String? Core.MapEditor.ScriptFiles.NameOf(System.String text)
+static System.String? Core.MapEditor.ScriptFiles.PlaceOf(System.String name)
 type sealed class Core.MapEditor.ScriptsDialog : Core.MapEditor.Dialogs.EditDialog, System.IDisposable
 Core.MapEditor.ScriptsDialog.ctor(Core.MapEditor.EditorContext c)
 System.Void Core.MapEditor.ScriptsDialog.Check()
@@ -13101,6 +13115,7 @@ System.Void Core.MapEditor.TribeSetup.Apply(Sadk.Formats.Map.MapInfo info, Sadk.
 const System.Int32 Core.MapEditor.TribeSetup.ShownPerRow = 8
 const System.String Core.MapEditor.TribeSetup.File = "mapeditor/newmap.xml"
 static Core.MapEditor.TribeSetup Core.MapEditor.TribeSetup.Read(Sadk.Engine.Assets.VirtualFileSystem vfs, System.Action<System.String> warn)
+static System.Collections.Generic.IReadOnlyList<Sadk.Engine.Registry.RegistryEntry> Core.MapEditor.TribeSetup.AlwaysOffered(Sadk.Engine.Registry.RegistryEntry tribe)
 static System.Collections.Generic.IReadOnlyList<Sadk.Engine.Registry.RegistryEntry> Core.MapEditor.TribeSetup.Sacrifices(Sadk.Engine.Registry.Registry registry, Sadk.Engine.Registry.RegistryEntry tribe, System.Collections.Generic.IEnumerable<System.Int32> onMap)
 static System.Collections.Generic.IReadOnlyList<Sadk.Engine.Registry.RegistryEntry> Core.MapEditor.TribeSetup.Tribes(Sadk.Engine.Registry.Registry registry)
 static System.Collections.Generic.List<System.Int32> Core.MapEditor.TribeSetup.DefaultSacrifices(Sadk.Engine.Registry.RegistryEntry tribe)
@@ -13851,6 +13866,7 @@ System.Collections.Generic.List<Sadk.Engine.Content.GoodAmount> Sadk.Engine.Cont
 System.Int32 Sadk.Engine.Content.GoodAmountList.AmountOf(Sadk.Engine.Content.GoodDef good)
 System.Int32 Sadk.Engine.Content.GoodAmountList.AmountOf(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.GoodDef> good)
 System.Int32 Sadk.Engine.Content.GoodAmountList.Count { get; }
+System.Void Sadk.Engine.Content.GoodAmountList.Add(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.GoodDef> good, System.Int32 amount)
 System.Void Sadk.Engine.Content.GoodAmountList.AddAmount(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.GoodDef>? good, System.Int32 amount)
 System.Void Sadk.Engine.Content.GoodAmountList.Clear()
 System.Void Sadk.Engine.Content.GoodAmountList.Set(Sadk.Engine.Registry.Ref<Sadk.Engine.Content.GoodDef> good, System.Int32 amount)
@@ -14002,6 +14018,7 @@ System.Int32 Sadk.Engine.Content.SacrificeDef.Duration { get; set; }
 System.Int32 Sadk.Engine.Content.SacrificeDef.RegenerationDelay { get; set; }
 System.Int32 Sadk.Engine.Content.SacrificeDef.ResearchDuration { get; set; }
 System.String Sadk.Engine.Content.SacrificeDef.BuffGfxName { get; set; } [Presentation()]
+System.String Sadk.Engine.Content.SacrificeDef.Description { get; set; } [OmitWhenEmpty(), Presentation()]
 System.String Sadk.Engine.Content.SacrificeDef.GfxName { get; set; } [Presentation()]
 System.String Sadk.Engine.Content.SacrificeDef.IconRegion { get; set; } [OmitWhenEmpty(), Presentation()]
 System.String Sadk.Engine.Content.SacrificeDef.IconTexture { get; set; } [OmitWhenEmpty(), Presentation()]
@@ -14350,6 +14367,8 @@ type sealed record Sadk.Engine.Intents.MapUse : System.IEquatable<Sadk.Engine.In
 Sadk.Engine.Intents.MapUse.ctor(System.String Map, System.Boolean RunsScript, System.Boolean CodeRequired = false)
 Sadk.Engine.Mods.RoomMods? Sadk.Engine.Intents.MapUse.Room { get; init; }
 System.Boolean Sadk.Engine.Intents.MapUse.CodeRequired { get; init; }
+System.Boolean Sadk.Engine.Intents.MapUse.FallsBack { get; init; }
+System.Boolean Sadk.Engine.Intents.MapUse.KeepsSet { get; init; }
 System.Boolean Sadk.Engine.Intents.MapUse.RunsScript { get; init; }
 System.String Sadk.Engine.Intents.MapUse.Map { get; init; }
 type abstract class Sadk.Engine.Intents.Mode : Sadk.Engine.Intents.IntentView
@@ -14483,6 +14502,8 @@ Sadk.Engine.Mods.MapAdmission.ctor()
 System.Boolean Sadk.Engine.Mods.MapAdmission.CodeDeclined { get; }
 System.Boolean Sadk.Engine.Mods.MapAdmission.ScriptAllowed { get; }
 System.String Sadk.Engine.Mods.MapAdmission.Map { get; }
+Sadk.Engine.Mods.ModSource? Sadk.Engine.Mods.MapBrings.Own { get; }
+System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.MapScriptFile> Sadk.Engine.Mods.MapBrings.OwnFiles { get; }
 type sealed class Sadk.Engine.Mods.MapGate
 Sadk.Engine.Mods.AssetShareHome? Sadk.Engine.Mods.MapGate.Share { get; set; }
 Sadk.Engine.Mods.MapAdmission Sadk.Engine.Mods.MapGate.Admission { get; }
@@ -14496,6 +14517,7 @@ Sadk.Engine.Mods.SetHandover Sadk.Engine.Mods.MapGate.Handover { get; }
 System.Boolean Sadk.Engine.Mods.MapGate.AllowOwn(Sadk.Engine.Mods.MapBrings map)
 System.Boolean Sadk.Engine.Mods.MapGate.Allowed(Sadk.Engine.Mods.MapBrings map)
 System.Boolean Sadk.Engine.Mods.MapGate.Answer(Sadk.Engine.Mods.MapDecision asked, Sadk.Engine.Mods.MapAnswer answer)
+System.Boolean Sadk.Engine.Mods.MapGate.DidNotLoad(Sadk.Engine.Mods.MapModSet set, System.Collections.Generic.IEnumerable<Sadk.Engine.Diagnostic> errors, Sadk.Engine.Mods.MapModSet? before = null)
 System.Func<Sadk.Engine.Mods.InstalledMods> Sadk.Engine.Mods.MapGate.Installed { get; set; }
 type sealed record Sadk.Engine.Mods.MapOutlook : System.IEquatable<Sadk.Engine.Mods.MapOutlook>
 Sadk.Engine.Mods.MapBrings Sadk.Engine.Mods.MapOutlook.Map { get; init; }
@@ -14506,16 +14528,24 @@ System.Boolean Sadk.Engine.Mods.MapOutlook.Refused { get; }
 System.Collections.Generic.IReadOnlyList<System.String> Sadk.Engine.Mods.MapOutlook.Reasons { get; }
 System.String Sadk.Engine.Mods.MapOutlook.Full { get; }
 System.String Sadk.Engine.Mods.MapOutlook.Line { get; }
+type static class Sadk.Engine.Mods.MapOwnMod
+const System.String Sadk.Engine.Mods.MapOwnMod.ClientFolder = "script/client/"
+const System.String Sadk.Engine.Mods.MapOwnMod.Folder = "script/"
+const System.String Sadk.Engine.Mods.MapOwnMod.Id = "thismap"
+static System.Boolean Sadk.Engine.Mods.MapOwnMod.IsClientCode(System.String path)
+static System.Boolean Sadk.Engine.Mods.MapOwnMod.IsCode(System.String path)
+static System.Boolean Sadk.Engine.Mods.MapOwnMod.IsFile(System.String path)
 type sealed class Sadk.Engine.Mods.MapScriptSurface
 Sadk.Engine.Mods.MapScriptSurface.ctor()
 System.Collections.Generic.IReadOnlyList<System.String> Sadk.Engine.Mods.MapScriptSurface.Usings { get; }
 System.Collections.Generic.IReadOnlyList<System.String>? Sadk.Engine.Mods.MapScriptSurface.TriggersOf(System.String type)
 System.Collections.Generic.IReadOnlyList<System.ValueTuple<System.String, System.Collections.Generic.IReadOnlyList<System.String>>> Sadk.Engine.Mods.MapScriptSurface.BaseClasses { get; }
-System.Collections.Generic.IReadOnlyList<System.ValueTuple<System.String, System.String>> Sadk.Engine.Mods.MapScriptSurface.ModsOwn { get; }
+System.Collections.Generic.IReadOnlyList<System.ValueTuple<System.String, System.String>> Sadk.Engine.Mods.MapScriptSurface.ModsOwn { get; } [obsolete SADK0009]
 System.String Sadk.Engine.Mods.MapScriptSurface.Fingerprint { get; }
 System.Void Sadk.Engine.Mods.MapScriptSurface.AddBaseClass(System.Type type, params System.String[] triggers)
-System.Void Sadk.Engine.Mods.MapScriptSurface.AddModsOwn(System.Type type, System.String what)
+System.Void Sadk.Engine.Mods.MapScriptSurface.AddModsOwn(System.Type type, System.String what) [obsolete SADK0009]
 System.Void Sadk.Engine.Mods.MapScriptSurface.AddUsing(System.String space)
+const System.String Sadk.Engine.Mods.MapScriptSurface.ModsOwnDiagnosticId = "SADK0009"
 type sealed record Sadk.Engine.Mods.ModContentKind : System.IEquatable<Sadk.Engine.Mods.ModContentKind>
 Sadk.Engine.Mods.ModContentKind.ctor(System.String Name, System.Func<System.String, System.Boolean> Matches, System.Boolean AffectsSimulation, System.Boolean InHash)
 System.Boolean Sadk.Engine.Mods.ModContentKind.AffectsSimulation { get; init; }
@@ -15386,6 +15416,11 @@ Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.DepositSown.By { get; ini
 Sadk.Engine.Simulation.EntityId Sadk.Engine.Simulation.DepositSown.Deposit { get; init; }
 Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.DepositSown.Cell { get; init; }
 override System.Type Sadk.Engine.Simulation.DepositSown.EqualityContract { protected get; }
+type sealed record Sadk.Engine.Simulation.EffectShown : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.EffectShown>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
+Sadk.Engine.Simulation.EffectShown.ctor(System.String Effect, Sadk.Engine.Simulation.MapPos Cell)
+Sadk.Engine.Simulation.MapPos Sadk.Engine.Simulation.EffectShown.Cell { get; init; }
+System.String Sadk.Engine.Simulation.EffectShown.Effect { get; init; }
+override System.Type Sadk.Engine.Simulation.EffectShown.EqualityContract { protected get; }
 type record Sadk.Engine.Simulation.EntityAdded : Sadk.Engine.Simulation.SimEvent, System.IEquatable<Sadk.Engine.Simulation.EntityAdded>, System.IEquatable<Sadk.Engine.Simulation.SimEvent>
 Sadk.Engine.Registry.RegistryEntry? Sadk.Engine.Simulation.EntityAdded.Type { get; init; }
 Sadk.Engine.Simulation.AddReason Sadk.Engine.Simulation.EntityAdded.Reason { get; init; }
@@ -18432,6 +18467,7 @@ const System.String Sadk.Presentation.Ui.UiBuilder.FocusMeta = "ui_focus"
 const System.String Sadk.Presentation.Ui.UiBuilder.KeyActionMeta = "ui_key_action"
 const System.String Sadk.Presentation.Ui.UiBuilder.LayoutMeta = "ui_element"
 static Godot.AtlasTexture Sadk.Presentation.Ui.UiBuilder.Atlas(Godot.Texture2D atlas, Godot.Rect2 mapping)
+static Godot.AtlasTexture Sadk.Presentation.Ui.UiBuilder.Atlas(Godot.Texture2D atlas, Sadk.Presentation.Ui.UiPicture picture)
 static Godot.Color Sadk.Presentation.Ui.UiBuilder.Clamped(Godot.Color c)
 static Godot.Control? Sadk.Presentation.Ui.UiBuilder.TipFor(Godot.Control owner, System.String text)
 static Godot.Label Sadk.Presentation.Ui.UiBuilder.Text(Godot.Control c, Sadk.Presentation.Ui.UiText text, System.Boolean centred)
@@ -18703,6 +18739,7 @@ Godot.Rect2 Sadk.Presentation.Ui.UiPicture.Region { get; init; }
 Sadk.Presentation.Ui.UiPicture.ctor(System.String Texture, Godot.Rect2 Region, System.Int32 Border = 0)
 System.Int32 Sadk.Presentation.Ui.UiPicture.Border { get; init; }
 System.String Sadk.Presentation.Ui.UiPicture.Texture { get; init; }
+static Godot.Rect2 Sadk.Presentation.Ui.UiPicture.Whole { get; }
 type class Sadk.Presentation.Ui.UiProgress : Godot.Control, Sadk.Presentation.Ui.IUiWidget, System.IDisposable
 Sadk.Presentation.Ui.UiProgress.ctor()
 System.Single Sadk.Presentation.Ui.UiProgress.Value { get; set; }

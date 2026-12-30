@@ -50,6 +50,16 @@ public sealed class ModSource
     public Func<VfsLayer>? Files { get; init; }
 
     /// <summary>
+    /// The mod is the map's own (<see cref="MapOwnMod"/>): it comes after every other mod of the set and may use them all.
+    /// </summary>
+    public bool OfMap { get; init; }
+
+    /// <summary>
+    /// The hash of the C# files of a map's own mod (<see cref="Sadk.Engine.Simulation.MatchMaps.HashOf(IEnumerable{Sadk.Engine.Simulation.MapScriptFile})"/>), by which a match knows its script.
+    /// </summary>
+    internal string CodeHash { get; init; } = "";
+
+    /// <summary>
     /// Whether loading the mod runs C# code of its author's: assemblies or source parts of either side. A mod without any is data
     /// (Lua is sandboxed), which a map may bring without a question (docs/remake/mods.md §7.4).
     /// </summary>
@@ -293,6 +303,11 @@ public sealed class ModCatalog
     {
         // received mods are kept apart: several versions may be present, a match picks its own (mods.md §4)
         if (source.Origin == ModOrigin.Received) { mods.Add(source); return; }
+        if (source.Id == MapOwnMod.Id)
+        {
+            Problems.Error(source.Id, $"\"{source.Id}\" is the id of the mod a map has of its own; ignored", source.Location);
+            return;
+        }
         int i = mods.FindIndex(m => m.Id == source.Id && m.Origin != ModOrigin.Received);
         if (i < 0) { mods.Add(source); return; }
         var existing = mods[i];

@@ -74,7 +74,7 @@ static partial class Program
                 foreach (var p in decision.Problems) Console.WriteLine($"error: {p}");
                 return null;
             case MapStep.Ask:
-                var code = decision.Set.Code.Select(m => $"the mod {m.Manifest}").Concat(decision.Map.Scripts.Select(s => $"the script {s.Name}"));
+                var code = decision.Set.Code.Where(m => !m.OfMap).Select(m => $"the mod {m.Manifest}").Concat(decision.Map.Scripts.Select(s => $"the script {s.Name}"));
                 Console.WriteLine($"error: the map {decision.Map.Name} brings code of its author's: {string.Join(", ", code)}. " +
                                   "--map-code=allow runs it, --map-code=without goes on without it");
                 return null;
@@ -82,6 +82,8 @@ static partial class Program
         foreach (var m in decision.Map.Mods)
             Console.WriteLine($"map: carries the mod {m.Source.Manifest}" + (decision.Set.Declined.Contains(m.Source) ? ", left out (--map-code=without)"
                 : decision.Set.Catalog.Find(m.Source.Id) is { Origin: not ModOrigin.Map } own ? $"; the installed {own.Manifest} is used" : ""));
+        if (decision.Map.Own is { } ofMap)
+            Console.WriteLine($"map: has a mod of its own, {decision.Map.OwnFiles.Count} files" + (decision.Set.Declined.Contains(ofMap) ? ", left out (--map-code=without)" : ""));
         foreach (var r in decision.Map.Required) Console.WriteLine($"map: requires the mod {r.Id} {r.Range}");
         var order = Order(opts, decision.Set.Catalog, decision.Set.Enabled);
         if (order is null || LoadModSet(opts, output, order, QuietLog, gate.Admission) is not { } set) return null;
@@ -116,10 +118,10 @@ static partial class Program
         try
         {
             var (read, setup) = BuildMatch(set, vfs, map, opts);
-            using var script = set.MatchScripts is { } support ? read.ScriptSource(vfs, support, line => Console.WriteLine($"  script: {line}"), AllowsMapCode(opts)) : null;
+            var script = set.MatchScripts is { } support ? read.ScriptSource(vfs, support, line => Console.WriteLine($"  script: {line}"), AllowsMapCode(opts)) : null;
             var world = new World(set.Simulation!, setup, new WorldInputs(set.Registry, read.Map, script));
             Console.WriteLine($"map {read.Ref.Path}: {read.Map.Info.Name}, {read.Map.Width} × {read.Map.Height} cells, content {read.Ref.ContentHash[..16]}…, " +
-                              $"{read.Map.Sections.Count} sections, {read.CodeFiles.Count} C# scripts");
+                              $"{read.Map.Sections.Count} sections, {read.CodeFiles.Count} C# files");
             foreach (var w in world.BuildWarnings) Console.WriteLine($"  warning: {w}");
             world.Drop();   // built to be checked, never driven: dropped here, its maker (World.Drop)
             return 0;

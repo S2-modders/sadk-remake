@@ -18,15 +18,20 @@ public sealed record MapScriptFile(string Name, byte[] Code);
 public sealed record MatchScriptSupport(LuaLibraries Libraries, IReadOnlyList<CreateCall> Vocabulary)
 {
     /// <summary>
-    /// The compiler of the maps' C# scripts (docs/remake/map-editor.md §6.2), against the simulation code of every mod of the
-    /// set; null where a host runs none.
+    /// The C# code of the map's own mod in the set (<see cref="MapOwnMod"/>), whose script a match of that map runs; null when there is none.
+    /// </summary>
+    public MapScriptCode? OfMap { get; init; }
+
+    /// <summary>
+    /// The compiler that looks at the C# files of a map for the map editor (docs/remake/map-editor.md §6.2), against the code of every
+    /// mod of the set; null where a host has none.
     /// </summary>
     public MapScriptBuild? Code { get; init; }
 }
 
 /// <summary>
-/// What a map's C# script is to the engine, which compiles and loads it: core.game's base class <c>MapScript</c> implements it, and a
-/// map's script has exactly one class that does (<see cref="MapScriptBuild"/>).
+/// What a map's script in C# is to the engine, which loads it: core.game's base class <c>MapScript</c> implements it, and a map's own mod
+/// has at most one class that does (<see cref="MapOwnMod"/>), of which a match makes one object.
 /// </summary>
 public interface IMapScript
 {
@@ -38,24 +43,18 @@ public interface IMapScript
 /// resolution over every file, lua-runtime.md §3.2), and the mod set's match libraries and create recording. Like the map
 /// it is simulation input: every machine and every replay must run the same bytes.
 /// <para>
-/// A map whose script is C# has it compiled in <see cref="Code"/> and no Lua script here. The source's maker disposes it when the
-/// match is over, which unloads the script's assembly.
+/// A map whose script is C# has it in <see cref="Code"/> and no Lua script here.
 /// </para>
 /// </summary>
 /// <param name="Script">The Lua map script; null for a C# script.</param>
 /// <param name="Files">The game's file system (the converted installation and the mods' layers).</param>
 /// <param name="Support">The mod set's match libraries and create recording.</param>
-public sealed record MapScriptSource(MapScriptFile? Script, VirtualFileSystem Files, MatchScriptSupport Support) : IDisposable
+public sealed record MapScriptSource(MapScriptFile? Script, VirtualFileSystem Files, MatchScriptSupport Support)
 {
     /// <summary>
-    /// The map's C# script, compiled and loaded; null for a Lua script.
+    /// The map's own mod with its script class; null for a Lua script.
     /// </summary>
     public MapScriptCode? Code { get; init; }
-
-    /// <summary>
-    /// Unloads the C# script's assembly (<see cref="MapScriptCode.Dispose"/>); the world it ran in must be out of use.
-    /// </summary>
-    public void Dispose() => Code?.Dispose();
 
     /// <summary>
     /// The package's other script files (the cutscene paths, <c>script/&lt;name&gt;_&lt;n&gt;&lt;cutscene&gt;.lua</c>): a

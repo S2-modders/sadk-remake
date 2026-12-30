@@ -267,3 +267,12 @@ public interface ISacrificesView
     /// </summary>
     RunningSacrificeInfo? ActiveAt(EntityId building) => null;
 }
+
+/// <summary>
+/// A particle effect shows once on a cell, to the players who have explored it: for a map's script or a mod that wants something
+/// seen where it acts. It changes nothing in the simulation.
+/// </summary>
+/// <param name="Effect">the effect's file in <c>game/scripts/effects/</c> without its extension, whatever the case</param>
+/// <param name="Cell">where</param>
+[ModApi(Since = "0.5")]
+public sealed record EffectShown(string Effect, MapPos Cell) : SimEvent;

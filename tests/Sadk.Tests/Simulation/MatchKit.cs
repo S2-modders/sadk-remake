@@ -96,6 +96,13 @@ static class MatchKit
     }
 
     /// <summary>
+    /// <see cref="ScriptSupport"/> with the code of a map's own mod in it, as the set loaded for the map has it: the script's class by itself,
+    /// without a mod set.
+    /// </summary>
+    public static MatchScriptSupport SupportFor(LoadedMap map) =>
+        map.CodeFiles.Count == 0 ? ScriptSupport : ScriptSupport with { OfMap = MapCode.Load(Path.GetFileNameWithoutExtension(map.Ref.Path), map.OwnFiles) };
+
+    /// <summary>
     /// The compiler of maps' C# scripts against core.game alone, its cache shared by the test run.
     /// </summary>
     public static Sadk.Engine.Mods.MapScriptBuild MapCode { get; } =

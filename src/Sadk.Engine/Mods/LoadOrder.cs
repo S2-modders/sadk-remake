@@ -154,12 +154,14 @@ public static class LoadOrder
                 yield return LeftOutMod.Of(m, LeftOutReason.Order, $"cannot load before {id}: the built-in mods load before every other mod") with { OtherTitle = LeftOutMod.TitleOf(named) };
     }
 
+    static int Rank(ModSource m) => m.OfMap ? 2 : m.Origin == ModOrigin.Map ? 1 : 0;
+
     // the load order of a set without problems, and the mods of a cycle, which has none
     static (List<ModSource> Order, List<string> Cycle) Sort(Dictionary<string, ModSource> set)
     {
         // topological order: required and present optional dependencies first; ties by ordinal id so every machine
         // computes the same order from the same set, a map's mods after the player's, so the map's content wins in it
-        // (assets.md §7.1). No mod is ordered by its id: a mod that must come after another (to wrap
+        // (assets.md §7.1), and the map's own mod after them all. No mod is ordered by its id: a mod that must come after another (to wrap
         // its game rules, say) names it as a dependency, one that must come before another names it in <LoadBefore>
         // (mods.md §5, §14)
         var before = set.Keys.ToDictionary(id => id, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
@@ -177,7 +179,7 @@ public static class LoadOrder
         var order = new List<ModSource>();
         var done = new HashSet<string>(StringComparer.Ordinal);
         var ready = new SortedSet<string>(before.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key), Comparer<string>.Create((a, b) =>
-            (set[a].Origin == ModOrigin.Map).CompareTo(set[b].Origin == ModOrigin.Map) is var byMap and not 0 ? byMap : string.CompareOrdinal(a, b)));
+            Rank(set[a]).CompareTo(Rank(set[b])) is var byMap and not 0 ? byMap : string.CompareOrdinal(a, b)));
         while (ready.Count > 0)
         {
             var id = ready.Min!;

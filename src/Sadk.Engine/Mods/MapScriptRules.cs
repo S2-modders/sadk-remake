@@ -5,14 +5,11 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Sadk.Engine.Mods;
 
 /// <summary>
-/// What a map's C# script may be (docs/remake/map-editor.md §6.2), looked up in the compiled sources against the mod set's
-/// <see cref="MapScriptSurface"/> and said with file and line:
+/// What the C# files of a map's own mod are told beyond the compiler's word (<see cref="MapOwnMod"/>, docs/remake/map-editor.md §6.2),
+/// looked up in the compiled sources against the mod set's <see cref="MapScriptSurface"/> and said with file and line:
 /// <list type="bullet">
-/// <item><description>the files have exactly one class that implements <c>IMapScript</c> (derived from a base class of the
-/// surface: core.game's <c>MapScript</c>);</description></item>
-/// <item><description>what a match fixes before it starts is a mod's and refused (the surface's <see cref="MapScriptSurface.ModsOwn"/>:
-/// systems, game commands, rules, named implementations, component types, mod entry points, Lua functions) and so are Harmony
-/// patches;</description></item>
+/// <item><description>they have at most one class that implements <c>IMapScript</c> (derived from a base class of the surface:
+/// core.game's <c>MapScript</c>), the one the match runs;</description></item>
 /// <item><description>a trigger of a base class takes a method of the script by its name, never a lambda: a save names it;</description></item>
 /// <item><description>the cheap mistakes that would part two machines of a match, or a match from its save, are warnings: the
 /// machine's clock and random numbers, threads, files, static and unsaved fields, the order of a dictionary.</description></item>
@@ -65,11 +62,17 @@ public static class MapScriptRules
     // the script's methods in which a field need not be saved: what they set is set again after a load
     static readonly HashSet<string> SetsAnew = new(StringComparer.Ordinal) { "OnLoaded" };
 
-    // a map's name comes with the map: of it only what any folder name may have is in the cache's; the surface the script is
-    // compiled with is in the rules' name, so a set that registers more compiles again
-    internal static SourceRules ForCompiler(string map, MapScriptSurface surface) =>
-        new($"map script 2; {surface.Fingerprint}", "map-" + string.Concat(map.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_')), surface.Usings.ToList(),
-            c => Check(map, c, surface));
+    /// <summary>
+    /// The rules of a map's simulation code; the client side has the usings alone.
+    /// </summary>
+    /// <param name="owner">whose the diagnostics are</param>
+    /// <param name="map">the map's name, the folder of the cache</param>
+    /// <param name="surface">what the set's mods registered: it is in the rules' name, so a set that registers more compiles again</param>
+    /// <param name="client">the files are the client side's</param>
+    internal static SourceRules ForCompiler(string owner, string map, MapScriptSurface surface, bool client) =>
+        // a map's name comes with the map: of it only what any folder name may have is in the cache's
+        new($"map script 3; {surface.Fingerprint}", "map-" + string.Concat(map.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_')), surface.Usings.ToList(),
+            client ? _ => Array.Empty<Diagnostic>() : c => Check(owner, c, surface));
 
     static List<Diagnostic> Check(string map, Compilation compilation, MapScriptSurface surface)
     {
@@ -85,35 +88,12 @@ public static class MapScriptRules
                     if (marker is not null && type is { TypeKind: TypeKind.Class, IsAbstract: false } && type.AllInterfaces.Contains(marker, SymbolEqualityComparer.Default)
                         && !classes.Contains(type, SymbolEqualityComparer.Default))
                         classes.Add(type);
-                    if (DeclaresForAMod(type, compilation, surface) is { } what)
-                        found.Add(Error(map, declared.Identifier, $"{type.Name} is {what}, which is fixed before a match starts: put it into a mod the map carries (map editor: Edit, Mods)"));
                 }
             new Walker(map, model, found, surface).Visit(tree.GetRoot());
         }
-        if (classes.Count == 0)
-            found.Add(new Diagnostic(map, DiagnosticSeverity.Error, null,
-                "error: the script has no class that derives from MapScript; the game runs \"public sealed class MyScript : MapScript { }\""));
         foreach (var more in classes.Skip(1))
             found.Add(At(map, DiagnosticSeverity.Error, more.Locations[0], $"error: {more.Name} derives from MapScript, and so does {classes[0].Name}: a map has one script class"));
         return found;
-    }
-
-    static string? DeclaresForAMod(INamedTypeSymbol type, Compilation compilation, MapScriptSurface surface)
-    {
-        foreach (var (name, what) in surface.ModsOwn)
-        {
-            if (compilation.GetTypeByMetadataName(name) is not { } forbidden) continue;
-            if (type.GetAttributes().Any(a => Is(a.AttributeClass, forbidden)) || Is(type, forbidden) || type.AllInterfaces.Contains(forbidden, SymbolEqualityComparer.Default))
-                return what;
-        }
-        return null;
-    }
-
-    static bool Is(INamedTypeSymbol? type, INamedTypeSymbol other)
-    {
-        for (; type is not null; type = type.BaseType)
-            if (SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, other)) return true;
-        return false;
     }
 
     static Diagnostic Error(string map, SyntaxToken at, string message) => At(map, DiagnosticSeverity.Error, at.GetLocation(), $"error: {message}");
@@ -147,11 +127,6 @@ public static class MapScriptRules
 
         void Look(SimpleNameSyntax node, ISymbol symbol)
         {
-            if (symbol.ContainingNamespace is { } space && InHarmony(space))
-            {
-                found.Add(At(map, DiagnosticSeverity.Error, node.GetLocation(), "error: a Harmony patch changes the game for every match: put it into a mod the map carries (map editor: Edit, Mods)"));
-                return;
-            }
             if (symbol is INamedTypeSymbol type)
             {
                 string name = type.OriginalDefinition.ToDisplayString();
@@ -174,13 +149,6 @@ public static class MapScriptRules
                 if (name is "System.Math" or "System.MathF" && symbol.Name is "Sin" or "Cos" or "Tan" or "Asin" or "Acos" or "Atan" or "Atan2" or "Exp" or "Log" or "Pow")
                     Warn(node, $"{owner.Name}.{symbol.Name} may round otherwise on another machine: use whole numbers, or Distance(…) for places");
             }
-        }
-
-        static bool InHarmony(INamespaceSymbol space)
-        {
-            for (; space is { IsGlobalNamespace: false }; space = space.ContainingNamespace)
-                if (space.Name == "HarmonyLib" && space.ContainingNamespace.IsGlobalNamespace) return true;
-            return false;
         }
 
         public override void VisitFieldDeclaration(FieldDeclarationSyntax node)

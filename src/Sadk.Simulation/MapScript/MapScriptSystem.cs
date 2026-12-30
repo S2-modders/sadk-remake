@@ -144,6 +144,15 @@ public sealed partial class MapScriptSystem : SimSystem, ISacrificeScript, IMapS
     public void SacrificeExecute(int definitionId) => CallIfDefined("sacrifice_execute", definitionId);
 
     /// <summary>
+    /// The same for a running sacrifice: a script in C# gets the sacrifice itself (<see cref="MapScript.OnSacrifice(Sacrifices.RunningSacrifice)"/>).
+    /// </summary>
+    public void SacrificeExecute(Sacrifices.RunningSacrifice sacrifice)
+    {
+        if (code is { } script) Guard(nameof(MapScript.OnSacrifice), () => script.OnSacrifice(sacrifice));
+        else SacrificeExecute(sacrifice.DefinitionId);
+    }
+
+    /// <summary>
     /// Calls a global function of the map script with numbers, strings or booleans as arguments, as the original's
     /// <c>CallGlobal</c> does, when a script runs and the function exists (the original's protected call of a missing
     /// function fails silently, lua-runtime.md §3.4). False when nothing was called or the call raised an error.

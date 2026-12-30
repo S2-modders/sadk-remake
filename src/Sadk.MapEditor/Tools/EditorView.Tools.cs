@@ -318,7 +318,9 @@ public sealed partial class EditorView
     /// Test play (F5; map-editor.md §8): the map as it stands written as a package in memory (as Save writes it, without the preview)
     /// and started as a free game at once (<see cref="TestPlayMaps"/>), the session put aside with the mode, the overlays, the
     /// sidecar parts' state and the camera, and taken up again when the match is left (<c>core.mapeditor.resume</c>). Nothing is
-    /// saved; the history stays whole.
+    /// saved. The history stays whole, unless the map's own mod was changed since it was loaded (<see cref="OwnModChanged"/>): then the
+    /// mods are loaded again for the match, and the editor comes back with the map as it stood and without the undo steps
+    /// (<see cref="KeptSession"/>).
     /// </summary>
     public void TestPlay()
     {
@@ -377,10 +379,16 @@ public sealed partial class EditorView
         c.BeginEdit("!core.mapeditor.file.refresh");
         s.Edit.RefreshForSave();
         c.EndEdit();
-        if (!ScriptsCompile(c)) return null;
+        return ScriptsCompile(c) ? ServeMap(c) : null;
+    }
+
+    // the map as it stands written and served as a package in memory (TestPlayMaps.Mount)
+    (string Path, System.Xml.Linq.XElement? Editor)? ServeMap(EditorContext c)
+    {
+        var s = c.Session;
         var editor = MapPackages.EditorXml(c);
         byte[] bytes;
-        try { bytes = PackageBytes(c, s.Name, null, editor); }
+        try { bytes = PackageBytes(c, s, s.Name, null, editor); }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
             c.Say(string.Format(Locale.Fetch("!core.mapeditor.file.savefailed"), s.Name, e.Message));
@@ -391,6 +399,54 @@ public sealed partial class EditorView
         return (path, editor);
     }
 
-    void StashForTestPlay(EditorContext c, System.Xml.Linq.XElement? editor) =>
-        mod.Stash(new EditorStash(c.Session, c.ModeId, OverlaysShown.ToList(), editor, back, (camera.Focus, camera.Yaw, camera.Pitch, camera.Distance)));
+    // put aside twice: the session itself, which goes on when the mods stay loaded, and what makes it again when they are not
+    void StashForTestPlay(EditorContext c, System.Xml.Linq.XElement? editor)
+    {
+        var put = StashNow(c, editor);
+        TestPlayMaps.Keep(c.Render.Vfs, put, Locale.Fetch("!core.mapeditor.scripts.reloaded"));
+        mod.Stash(put);
+    }
+
+    EditorStash StashNow(EditorContext c, System.Xml.Linq.XElement? editor) =>
+        new(c.Session, c.ModeId, OverlaysShown.ToList(), editor, back, (camera.Focus, camera.Yaw, camera.Pitch, camera.Distance));
+
+    /// <summary>
+    /// Whether the files of the map's own mod (or the mods it carries) are others than the ones loaded, so that the mods have to be loaded
+    /// again before the editor and a match see them.
+    /// </summary>
+    internal static bool OwnModChanged(EditorContext c)
+    {
+        if (c.Mod.Maps?.Installed() is not { } mods) return false;
+        var s = c.Session;
+        var brings = s.Mods.With(s.Format.Scripts ? s.Scripts : []);
+        return Sadk.Engine.Mods.MapModSet.For(brings, mods.Catalog, mods.Enabled, withCode: true).Key != mods.MapSet;
+    }
+
+    /// <summary>
+    /// Loads the map's own mod as its files are now (docs/remake/map-editor.md §6.2), so the editor shows and places what it adds: the
+    /// mods are loaded again and the map is opened again as it stands, with its unsaved changes and without the undo steps.
+    /// </summary>
+    internal void LoadOwnMod()
+    {
+        if (Context is not { } c) return;
+        if (!c.Session.Format.Scripts)
+        {
+            c.Say("!core.mapeditor.remakeonly");
+            return;
+        }
+        c.Session.ReadScriptFolder();
+        if (c.Session.Edit.Open is not null)
+        {
+            c.Say("!core.mapeditor.file.editopen");
+            return;
+        }
+        if (!OwnModChanged(c))
+        {
+            c.Say("!core.mapeditor.scripts.loaded");
+            return;
+        }
+        if (!ScriptsCompile(c) || ServeMap(c) is not { } served) return;
+        TestPlayMaps.Keep(c.Render.Vfs, StashNow(c, served.Editor), Locale.Fetch("!core.mapeditor.scripts.reloaded"));
+        intents.Emit(Intent.Parse(TestPlayMaps.Back));
+    }
 }

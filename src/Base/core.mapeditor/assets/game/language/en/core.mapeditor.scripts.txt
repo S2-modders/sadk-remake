@@ -1,9 +1,9 @@
 // core.mapeditor's texts of Edit, Scripts (key TAB text)
-!core.mapeditor.item.edit.scripts	Scripts…
-!core.mapeditor.scripts.title	Scripts
-!core.mapeditor.scripts.about	The script of this map is written in C#: quests, messages, what happens when. Its files are part of the map. To edit them, they are put into a folder of their own.
+!core.mapeditor.item.edit.scripts	Script mod…
+!core.mapeditor.scripts.title	The map's script mod
+!core.mapeditor.scripts.about	A mod that only this map has: a script in C#, and whatever else a mod can bring (sacrifices, buildings, goods, rules, pictures, sounds, texts). Its files are part of the map. To edit them, they are put into a folder of their own.
 !core.mapeditor.scripts.infolder	The files are edited in {0}. Save and test play take them from there.
-!core.mapeditor.scripts.none	This map has no script.
+!core.mapeditor.scripts.none	This map has no script and no content of its own.
 !core.mapeditor.scripts.new	New script…
 !core.mapeditor.scripts.add	Add a file…
 !core.mapeditor.scripts.project	Open the project
@@ -12,20 +12,27 @@
 !core.mapeditor.scripts.remove	Remove
 !core.mapeditor.scripts.check	Check
 !core.mapeditor.scripts.name	The file's name:
-!core.mapeditor.scripts.noname	A script needs a file name.
+!core.mapeditor.scripts.noname	This needs a file name the game can use.
 !core.mapeditor.scripts.exists	{0} is there already.
 !core.mapeditor.scripts.made	Written: {0}
-!core.mapeditor.scripts.added	{0} is part of the map's script now.
-!core.mapeditor.scripts.removed	{0} is out of the map's script. Undo brings it back.
-!core.mapeditor.scripts.savefirst	Save the map first: the folder of its scripts has its name.
-!core.mapeditor.scripts.newer	The map's scripts are the newer ones in {0}.
-!core.mapeditor.scripts.moved	The map has another name: its scripts are edited in {0} from now on.
+!core.mapeditor.scripts.added	{0} is part of the map's mod now.
+!core.mapeditor.scripts.removed	{0} is out of the map's mod. Undo brings it back.
+!core.mapeditor.scripts.savefirst	Save the map first: the folder of its mod has its name.
+!core.mapeditor.scripts.newer	The files of the map's mod are the newer ones in {0}.
+!core.mapeditor.scripts.moved	The map has another name: the files of its mod are edited in {0} from now on.
 !core.mapeditor.scripts.other	In {0} there are other files than in the map.
 !core.mapeditor.scripts.takefolder	Use those files
 !core.mapeditor.scripts.overwrite	The map's files replace the other ones in the folder. Go on?
 !core.mapeditor.scripts.noprogram	This computer has no program for it: {0}
-!core.mapeditor.scripts.good	The script has no errors.
+!core.mapeditor.scripts.good	No errors.
 !core.mapeditor.scripts.found	Errors: {0}, warnings: {1}
-!core.mapeditor.scripts.notest	The script has errors: the test play starts once they are gone.
+!core.mapeditor.scripts.notest	The map's mod has errors: this goes on once they are gone.
 !core.mapeditor.scripts.luatoo	The map has a Lua script too: only the C# one runs.
-!core.mapeditor.scripts.remakeonly	The C# script {0} is only in maps of the Remake format: the original runs none.
+!core.mapeditor.scripts.remakeonly	{0}, a file of the map's own mod, is only in maps of the Remake format: the original has no such mods.
+!core.mapeditor.scripts.newdefs	New definitions…
+!core.mapeditor.scripts.changed	The files have changed since the game loaded them. A test play loads them again, and so does this button, which shows here in the editor what they add. The undo steps are lost either way.
+!core.mapeditor.scripts.load	Load now
+!core.mapeditor.scripts.loaded	The map's mod is loaded as its files are.
+!core.mapeditor.scripts.reloaded	The map's mod was loaded again. Undo starts anew from here.
+!core.mapeditor.scripts.stray	This file is not part of the map: definitions belong into defs, pictures, sounds and texts into assets.
+!core.mapeditor.scripts.nomodxml	The map's mod needs no mod.xml: the game takes its name from the map, and all mods of the map can be used.

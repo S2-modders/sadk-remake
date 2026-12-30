@@ -67,6 +67,11 @@ public sealed class MapMods
     /// </summary>
     public MapBrings Brings { get; }
 
+    /// <summary>
+    /// <see cref="Brings"/> with the files of the map's own mod (<see cref="MapOwnMod"/>), which the editor keeps beside these.
+    /// </summary>
+    internal MapBrings With(IReadOnlyList<Sadk.Engine.Simulation.MapScriptFile> own) => own.Count == 0 ? Brings : MapBrings.Read("", "", Files, RequiredXml(), own);
+
     public bool IsEmpty => Files.Count == 0 && Rows.Count == 0;
 
     /// <summary>

@@ -57,7 +57,8 @@ public sealed partial class MapEditorMod
         var forgotten = stash;
         stash = null;
         if (forgotten is not null) Worlds.Forget(forgotten.Session);
-        TestPlayMaps.Unmount(ctx.Vfs);
+        // the set goes for a test play's map: its package and the session kept with it stay for the match and the way back
+        if (TestPlayMaps.Kept(ctx.Vfs) is null) TestPlayMaps.Unmount(ctx.Vfs);
         EditorMaps.Unmount(ctx.Vfs);
     }
 
@@ -74,9 +75,13 @@ public sealed partial class MapEditorMod
     EditorWorldDrops? worlds;
 
     /// <summary>
-    /// The package of the session put aside; null when none is, or when its map was never saved.
+    /// The map of the session put aside, for the gate: the session itself lives in the loaded set, so that set stays; one kept over a
+    /// switch of the set (<see cref="KeptSession"/>) is made again with the mods of its package. Null when there is neither.
     /// </summary>
-    internal string? StashedMap => stash?.Session.PackagePath;
+    internal MapUse? StashedMap(VirtualFileSystem files) =>
+        stash is { } live ? new MapUse(live.Session.PackagePath ?? "", RunsScript: false) { KeepsSet = true }
+        : TestPlayMaps.Kept(files) is { } kept ? new MapUse(kept.Map, RunsScript: false) { FallsBack = true }
+        : null;
 
     /// <summary>
     /// The session put aside, taken (null when there is none).

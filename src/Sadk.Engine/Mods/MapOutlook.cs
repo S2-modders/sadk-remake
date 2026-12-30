@@ -35,7 +35,8 @@ public sealed record MapOutlook(MapBrings Map, MapModSet Set, ModCatalog Catalog
             if (Set.Missing.Count > 0) return Locale.Format("!engine.map.line.missing", string.Join(", ", Set.Missing.Select(m => TitleOf(m.Need.Id))));
             if (Map.Problems.HasErrors) return Locale.Fetch("!engine.map.line.broken");
             var mods = string.Join(", ", Map.Mods.Select(m => m.Source.Manifest.Title).Concat(Map.Required.Select(r => TitleOf(r.Id))));
-            return mods.Length == 0 ? Locale.Fetch("!engine.map.line.script")
+            // the map's own mod is its script to the player, or its content when there is no code in it
+            return mods.Length == 0 ? Locale.Fetch(Map.Scripts.Count > 0 ? "!engine.map.line.script" : "!engine.map.line.own")
                 : Locale.Format(Map.Scripts.Count > 0 ? "!engine.map.line.modsandscript" : "!engine.map.line.mods", mods);
         }
     }

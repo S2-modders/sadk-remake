@@ -18,7 +18,9 @@ public sealed partial class EditorView
     // their objects do not
     void SayKeptSections(EditorContext c)
     {
-        if (p.Resume || Ui is not { } ui) return;
+        // a session made again after its map's mod was loaded anew: what that mod no longer has is new to the author, the rest was told
+        bool again = p.Resume && remade is not null;
+        if (p.Resume && !again || Ui is not { } ui) return;
         var world = c.Session.World;
         var kept = world.KeptSections.Select(s => "· " + string.Format(
             Locale.Fetch(world.SectionOwner(s.Id) is null ? "!core.mapeditor.sections.opened.missing" : "!core.mapeditor.sections.opened.newer"),
@@ -26,6 +28,7 @@ public sealed partial class EditorView
         var left = c.Session.Loaded.Content.LeftOut(world).Where(r => r.Kind != MapContent.SectionKind).ToLookup(r => Lost.Contains(r.Kind));
         kept.AddRange(left[false].Select(r => "· " + r.Text));
         var lost = left[true].Select(r => "· " + r.Text).ToList();
+        if (again) kept.Clear();
         if (kept.Count + lost.Count == 0) return;
         foreach (var line in kept.Concat(lost)) GD.Print($"core.mapeditor: {line}");
         var text = new List<string>();

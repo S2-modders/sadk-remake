@@ -148,6 +148,11 @@ public sealed class LoadedMod
     public List<Diagnostic> SourceWarnings { get; } = new();
 
     /// <summary>
+    /// The map script among the code of a map's own mod (<see cref="MapOwnMod"/>), which a match of the map runs; null for every other mod.
+    /// </summary>
+    internal MapScriptCode? MapScript { get; set; }
+
+    /// <summary>
     /// True when the mod has client code that this run did not load (headless).
     /// </summary>
     public bool ClientCodeMissing { get; set; }
@@ -391,8 +396,19 @@ public sealed partial class ModSet : IModObjects
             mods.Add(loaded);
             if (loaded.AssetsLayer is not null) host.Vfs.Mount(loaded.AssetsLayer);
         }
-        // step 3: assemblies and entry points, simulation side first, client side after (mods.md §7.2)
-        foreach (var m in mods) LoadCode(m, diagnostics);
+        // step 3: assemblies and entry points, simulation side first, client side after (mods.md §7.2); the map's own mod is
+        // compiled with what the others register in their OnLoad (MapScriptSurface), so its code comes after that
+        foreach (var m in mods.Where(m => !m.Source.OfMap)) LoadCode(m, diagnostics);
+        if (diagnostics.HasErrors) return;
+        void Load(LoadedMod m) => Call(m, diagnostics, () => { foreach (var e in m.Entries) e.OnLoad(m.Context); }, "OnLoad");
+        foreach (var m in mods.Where(m => !m.Source.OfMap)) Load(m);
+        if (diagnostics.HasErrors) return;
+        foreach (var m in mods.Where(m => m.Source.OfMap))
+        {
+            LoadCode(m, diagnostics);
+            if (diagnostics.HasErrors) return;
+            Load(m);
+        }
         if (diagnostics.HasErrors) return;
         // the mods that still write the slots' deprecated attribute names (decision 1 of the mod API review): they load and
         // run; the log names them here, the game's start once
@@ -400,8 +416,6 @@ public sealed partial class ModSet : IModObjects
             .Select(m => (Mod: m, Names: DeprecatedNames.UsedBy(m.Code))).Where(u => u.Names.Count > 0)
             .Select(u => new DeprecatedMod(u.Mod.Id, u.Mod.Source.Manifest.Title is { Length: > 0 } title ? title : u.Mod.Id, u.Names)).ToList());
         foreach (var line in Deprecations.LogLines()) host.Log($"mods: warning: {line}");
-        foreach (var m in mods) Call(m, diagnostics, () => { foreach (var e in m.Entries) e.OnLoad(m.Context); }, "OnLoad");
-        if (diagnostics.HasErrors) return;
         foreach (var m in mods) Call(m, diagnostics, () => { foreach (var e in m.ClientEntries) e.OnLoad(m.Context); }, "client OnLoad");
         if (diagnostics.HasErrors) return;
         // the registry entries the client code declares by attribute (mods.md §14.5), each its mod's
@@ -453,7 +467,7 @@ public sealed partial class ModSet : IModObjects
         // step 8: intents — every mod's attributes and intents.xml, merged in load order, patched, checked, bound to
         // the code (mods.md §11a)
         var sources = mods.Select(m => new IntentSource(m.Id, m.Code, ReadIntents(m, diagnostics),
-            m.Source.Manifest.Dependencies.Where(d => d.Kind != DependencyKind.Incompatible).Select(d => d.Id).ToList(), m.ClientCodeMissing)).ToList();
+            m.Source.OfMap ? DependencyIds(m) : Dependencies(m.Source.Manifest).ToList(), m.ClientCodeMissing)).ToList();
         if (diagnostics.HasErrors) return;
         var documents = Documents;
         Intents = IntentTable.Build(sources, doc => documents.Patch(IntentTable.FileName, doc));
@@ -504,11 +518,13 @@ public sealed partial class ModSet : IModObjects
         Services.Provide(catalog);
         MatchScripts = new MatchScriptSupport(LuaLibraries, Properties?.Creates ?? Array.Empty<CreateCall>())
         {
-            // a map's C# script compiles against what the set's source mods do, and the simulation code of them all; both are
-            // asked when it is compiled and loaded, and answer nothing once the set is gone
+            OfMap = mods.Find(m => m.Source.OfMap)?.MapScript,
+            // the map editor looks at a map's C# files with it, which are not loaded as they are by then: against what the set's
+            // source mods are compiled with and the code of them all but the map's own; it is asked anew each time, and there is
+            // none once the set is gone
             Code = new MapScriptBuild(host.Sources, MapScripts,
-                () => mods.SelectMany(m => m.SimulationCode.Select(asm => ReferenceTo(m, asm))).ToList(),
-                name => mods.SelectMany(m => m.SimulationCode).FirstOrDefault(a => a.GetName().Name == name.Name), host.Log),
+                client => mods.Where(m => !m.Source.OfMap).SelectMany(m => (client ? m.Code : m.SimulationCode).Select(asm => ReferenceTo(m, asm))).ToList(),
+                name => mods.Where(m => !m.Source.OfMap).SelectMany(m => m.Code).FirstOrDefault(a => a.GetName().Name == name.Name)),
         };
         foreach (var m in mods)
         {
@@ -587,7 +603,7 @@ public sealed partial class ModSet : IModObjects
             {
                 // the resolver lives in the mod's load context: it must hold nothing of the mod (only ids), or the context
                 // would keep the mod's own objects reachable and never be collected
-                dependencies = DependencyIds(m.Source.Manifest);
+                dependencies = DependencyIds(m);
                 var context = m.Assemblies = new ModAssemblyContext(m.Id, m.Files, fromDependencies: name => DependencyAssembly(dependencies, name));
                 // a built assembly's references into the game and into the mods it depends on are looked up before any of
                 // its code runs (ModReferenceCheck, mod-surface.md §3.1 P6)
@@ -601,6 +617,7 @@ public sealed partial class ModSet : IModObjects
                 if (!AddSimulationCode(m, load(simPath) ?? throw new FileNotFoundException($"{simPath} not found in the mod"), simPath, diagnostics)) return;
             foreach (var part in manifest.SimulationSources)
                 if (LoadSources(m, part, client: false, dependencies, diagnostics) is not { } asm || !AddSimulationCode(m, asm, part.Folder, diagnostics)) return;
+            if (m.Source.OfMap) m.MapScript = new MapScriptCode(manifest.Title, m.Source.CodeHash, m.SimulationCode);
             if (!host.LoadClientCode) return;
             foreach (var clientPath in manifest.ClientAssemblies)
                 AddClientCode(m, load(clientPath) ?? throw new FileNotFoundException($"{clientPath} not found in the mod"));
@@ -609,6 +626,7 @@ public sealed partial class ModSet : IModObjects
                 else return;
         }
         catch (ReferencesMissingException) { }
+        catch (MapScriptException e) { AddAs(m.Id, e.Diagnostics, diagnostics); }
         catch (Exception e) when (e is FileNotFoundException or BadImageFormatException or FileLoadException or ReflectionTypeLoadException or MissingMethodException or TargetInvocationException or InvalidOperationException)
         {
             diagnostics.Error(m.Id, $"cannot load its code: {e.Message}");
@@ -716,7 +734,8 @@ public sealed partial class ModSet : IModObjects
             references.Add(SourceReference.OfImage(name, m.Files.ReadAllBytes(lib)));
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var build = host.Sources.Build(m.Id, part, files.Select(f => (f.Path, m.Files.ReadAllBytes(f))).ToList(), references, client);
+        var build = host.Sources.Build(m.Id, part, files.Select(f => (f.Path, m.Files.ReadAllBytes(f))).ToList(), references, client,
+            m.Source.OfMap ? MapScriptRules.ForCompiler(m.Id, manifest.Title, MapScripts, client) : null);
         foreach (var w in build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
         {
             m.SourceWarnings.Add(w);
@@ -742,13 +761,24 @@ public sealed partial class ModSet : IModObjects
     static SourceReference ReferenceTo(LoadedMod owner, Assembly asm) =>
         owner.Assemblies?.ImageOf(asm.GetName().Name!) is { } image ? SourceReference.OfImage(asm.GetName().Name!, image) : SourceReference.OfAssembly(asm);
 
+    // apart from LoadCode, whose closure the mod's load context holds: a lambda there that names the mod would keep it loaded
+    static void AddAs(string owner, IEnumerable<Diagnostic> found, Diagnostics diagnostics) =>
+        diagnostics.AddRange(found.Select(d => d with { Owner = owner }));
+
     /// <summary>
-    /// The ids of the mods a mod depends on (required or optional, and their dependencies in turn) that are in the set.
+    /// The ids of the mods a mod depends on (required or optional, and their dependencies in turn) that are in the set; the map's
+    /// own mod depends on them all.
     /// </summary>
-    List<string> DependencyIds(ModManifest manifest)
+    List<string> DependencyIds(LoadedMod mod)
     {
         var ids = new List<string>();
-        var todo = new Queue<string>(Dependencies(manifest));
+        if (mod.Source.OfMap)
+        {
+            foreach (var m in mods)
+                if (m != mod) ids.Add(m.Id);
+            return ids;
+        }
+        var todo = new Queue<string>(Dependencies(mod.Source.Manifest));
         while (todo.Count > 0)
         {
             var id = todo.Dequeue();
@@ -933,6 +963,7 @@ public sealed partial class ModSet : IModObjects
             }
             m.Context.Simulation = null;
             m.Context.MatchScripts = null;
+            m.MapScript = null;
             m.Entries.Clear();
             m.ClientEntries.Clear();
             host.AssetLoaders.RemoveOwner(m.Id);

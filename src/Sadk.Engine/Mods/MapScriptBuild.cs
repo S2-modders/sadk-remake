@@ -1,17 +1,14 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Xml.Linq;
 using System.Text;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Engine.Mods;
 
 /// <summary>
-/// A map's C# script that does not compile, or is not what a map's script may be: <see cref="Diagnostics"/> name each file and line,
-/// and the message lists the errors, so the player and the map's author read why the match does not start. An
-/// <see cref="IOException"/>: to everyone who enters a map it is a map that does not read.
+/// The C# files of a map do not compile, or their script is not what one may be: <see cref="Diagnostics"/> name each file and line, and
+/// the message lists the errors.
 /// </summary>
 public sealed class MapScriptException : IOException
 {
@@ -51,92 +48,98 @@ public sealed class MapScriptException : IOException
 }
 
 /// <summary>
-/// Compiles and loads the C# scripts of maps (docs/remake/map-editor.md §6.2): the <c>.cs</c> files under <c>script/</c> as one
-/// simulation part, with the compiler, the cache and the references of a source mod (mods.md §7.5), against the simulation code of
-/// every mod of the loaded set, with what the set's mods registered for map scripts (<see cref="MapScriptSurface"/>: the usings,
-/// the base classes, the mods' own types). What a map's script may be is <see cref="MapScriptRules"/>.
-/// <para>
-/// The assembly has a collectible load context of its own beside the mods': it comes with a match and goes with it, while the mod
-/// set stays loaded (the map editor keeps its session through a test play).
-/// </para>
+/// Compiles the C# files of a map's own mod outside a mod set (<see cref="MapOwnMod"/>, docs/remake/map-editor.md §6.2), for the map
+/// editor: what the compiler and <see cref="MapScriptRules"/> say of files as they are now, and the project beside them for an editor
+/// for C#. The compiler, the cache, the references and what the set's mods registered (<see cref="MapScriptSurface"/>) are those the
+/// mod is loaded with, so what was checked here comes from the cache there.
 /// </summary>
 public sealed class MapScriptBuild
 {
     readonly SourceCompiler compiler;
     readonly MapScriptSurface surface;
-    readonly Func<IReadOnlyList<SourceReference>> modCode;
+    readonly Func<bool, IReadOnlyList<SourceReference>> modCode;
     readonly Func<AssemblyName, Assembly?> resolve;
-    readonly Action<string> log;
 
     /// <param name="compiler">the source mods' compiler</param>
     /// <param name="surface">what the loaded mods registered for map scripts</param>
-    /// <param name="modCode">the simulation code of the loaded mods, to compile against</param>
-    /// <param name="resolve">the loaded mods' simulation assembly of a name, the copy its mod loaded</param>
-    /// <param name="log">where the builds and their warnings are noted</param>
-    public MapScriptBuild(SourceCompiler compiler, MapScriptSurface surface, Func<IReadOnlyList<SourceReference>> modCode, Func<AssemblyName, Assembly?> resolve,
-        Action<string> log)
+    /// <param name="modCode">the code of the loaded mods to compile against: for the simulation (false) their simulation code, for the
+    /// client side (true) all of it</param>
+    /// <param name="resolve">the loaded mods' assembly of a name, the copy its mod loaded</param>
+    public MapScriptBuild(SourceCompiler compiler, MapScriptSurface surface, Func<bool, IReadOnlyList<SourceReference>> modCode, Func<AssemblyName, Assembly?> resolve)
     {
         this.compiler = compiler;
         this.surface = surface;
         this.modCode = modCode;
         this.resolve = resolve;
-        this.log = log;
     }
 
     /// <summary>
     /// A compiler for the engine's assemblies alone (the base game among them), without mods' code, with what
     /// <paramref name="surface"/> registers (core.game's: <c>CoreGameMod.RegisterMapScripts</c>).
     /// </summary>
-    public MapScriptBuild(SourceCompiler compiler, MapScriptSurface surface, Action<string>? log = null)
-        : this(compiler, surface, () => Array.Empty<SourceReference>(), _ => null, log ?? (_ => { })) { }
+    public MapScriptBuild(SourceCompiler compiler, MapScriptSurface surface)
+        : this(compiler, surface, _ => Array.Empty<SourceReference>(), _ => null) { }
 
     /// <summary>
-    /// The errors and warnings of a map's script, for its author.
+    /// The errors and warnings of the C# files of a map, for its author: the simulation's, then the client side's.
     /// </summary>
     /// <param name="map">the map's name, the owner of the diagnostics</param>
-    /// <param name="files">the script's files by their paths in the package</param>
+    /// <param name="files">the files of the map's own mod by their paths in the package</param>
     public IReadOnlyList<Diagnostic> Check(string map, IReadOnlyList<MapScriptFile> files)
     {
-        var build = Compile(map, files);
-        if (!build.Succeeded) return build.Diagnostics;
-        // what only the loaded class shows: a [Saved] member that no save can hold
-        try { new MapScriptCode(map, "", build.Image, build.Pdb, resolve).Dispose(); }
-        catch (MapScriptException e) { return build.Diagnostics.Concat(e.Diagnostics).ToList(); }
-        return build.Diagnostics;
+        var (simulation, client) = Parts(files);
+        var found = new List<Diagnostic>();
+        var own = new List<SourceReference>();
+        if (simulation.Count > 0)
+        {
+            var build = Compile(map, simulation, client: false, own);
+            found.AddRange(build.Diagnostics);
+            if (!build.Succeeded) return found;
+            // what only the loaded class shows: a [Saved] member that no save can hold
+            try { MapScriptCode.Load(map, "", build.Image, build.Pdb, resolve).Dispose(); }
+            catch (MapScriptException e) { found.AddRange(e.Diagnostics); }
+            own.Add(SourceReference.OfImage(MapOwnMod.Assembly, build.Image));
+        }
+        if (client.Count > 0) found.AddRange(Compile(map, client, client: true, own).Diagnostics);
+        return found;
     }
 
     /// <summary>
-    /// Compiles a map's script (or takes it from the cache) and loads it; a <see cref="MapScriptException"/> when it has errors.
+    /// Compiles the simulation's files of a map (or takes them from the cache) and loads them by themselves, for a tool that runs a map's
+    /// script without a mod set; a <see cref="MapScriptException"/> when they have errors.
     /// </summary>
     public MapScriptCode Load(string map, IReadOnlyList<MapScriptFile> files)
     {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var build = Compile(map, files);
-        foreach (var w in build.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning)) log($"map script of {map}: {Line(w)}");
+        var build = Compile(map, Parts(files).Simulation, client: false, []);
         if (!build.Succeeded) throw new MapScriptException(map, build.Diagnostics);
-        log($"map script of {map}: {files.Count} source file{(files.Count == 1 ? "" : "s")}, {(build.FromCache ? "built earlier (cache)" : "compiled")} in {watch.ElapsedMilliseconds} ms");
-        return new MapScriptCode(map, MatchMaps.HashOf(files), build.Image, build.Pdb, resolve);
+        return MapScriptCode.Load(map, MatchMaps.HashOf(files.Where(f => MapOwnMod.IsCode(f.Name))), build.Image, build.Pdb, resolve);
     }
 
-    // the base game's simulation is one of the engine's assemblies and a mod's code
-    IEnumerable<SourceReference> References() => compiler.EngineReferences(client: false).Concat(modCode()).DistinctBy(r => r.Name);
+    static (List<MapScriptFile> Simulation, List<MapScriptFile> Client) Parts(IReadOnlyList<MapScriptFile> files)
+    {
+        var code = files.Where(f => MapOwnMod.IsCode(f.Name)).ToList();
+        return (code.Where(f => !MapOwnMod.IsClientCode(f.Name)).ToList(), code.Where(f => MapOwnMod.IsClientCode(f.Name)).ToList());
+    }
 
-    SourceBuild Compile(string map, IReadOnlyList<MapScriptFile> files) =>
-        compiler.Build(map, new SourcePart(AssemblyName, "script/"), files.Select(f => (f.Name, f.Code)).ToList(),
-            References().ToList(), client: false, MapScriptRules.ForCompiler(map, surface));
+    // the base game's code is among the engine's assemblies and a mod's code
+    IEnumerable<SourceReference> References(bool client) => compiler.EngineReferences(client).Concat(modCode(client)).DistinctBy(r => r.Name);
+
+    SourceBuild Compile(string map, IReadOnlyList<MapScriptFile> files, bool client, IReadOnlyList<SourceReference> own) =>
+        compiler.Build(map, client ? new SourcePart(MapOwnMod.ClientAssembly, MapOwnMod.ClientFolder) : new SourcePart(MapOwnMod.Assembly, MapOwnMod.Folder),
+            files.Select(f => (f.Name, f.Code)).ToList(), References(client).Concat(own).ToList(), client, MapScriptRules.ForCompiler(map, map, surface, client));
 
     /// <summary>
-    /// Writes a C# project beside a map's script files, so that an editor for C# completes and explains what a script can call: the
-    /// references and usings the game compiles them with. What this game calls from memory (a mod's code) is written beside it, into
-    /// <c>.game/</c>. The game does not read the project.
+    /// Writes a C# project beside the files of a map's own mod, so that an editor for C# completes and explains what they can call: the
+    /// references and usings the game compiles them with, Godot and the client side's among them once there is a <c>client/</c> folder.
+    /// What this game calls from memory (a mod's code) is written beside it, into <c>.game/</c>. The game does not read the project.
     /// </summary>
-    /// <param name="folder">the folder; its <c>.cs</c> files are the script</param>
+    /// <param name="folder">the folder; it is laid out as the package's <c>script/</c></param>
     /// <param name="name">the project's file name without its extension</param>
     /// <returns>the project's file</returns>
     public string WriteProject(string folder, string name)
     {
         var references = new List<XElement>();
-        foreach (var r in References())
+        foreach (var r in References(client: Directory.Exists(Path.Combine(folder, MapOwnMod.ClientFolder[MapOwnMod.Folder.Length..]))))
         {
             // the running .NET is what the project's own SDK has
             if (r.Identity.StartsWith("runtime ", StringComparison.Ordinal)) continue;
@@ -152,7 +155,7 @@ public sealed class MapScriptBuild
         var project = new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
             new XComment(" written by the map editor each time the scripts are opened from it: the game compiles the .cs files itself "),
             new XElement("PropertyGroup", new XElement("TargetFramework", $"net{Environment.Version.Major}.0"), new XElement("Nullable", "enable"),
-                new XElement("ImplicitUsings", "enable"), new XElement("AssemblyName", AssemblyName), new XElement("EnableDefaultCompileItems", "true")),
+                new XElement("ImplicitUsings", "enable"), new XElement("AssemblyName", MapOwnMod.Assembly), new XElement("EnableDefaultCompileItems", "true")),
             new XElement("ItemGroup", surface.Usings.Select(u => new XElement("Using", new XAttribute("Include", u)))),
             new XElement("ItemGroup", references));
         string path = Path.Combine(folder, name + ".csproj");
@@ -161,25 +164,20 @@ public sealed class MapScriptBuild
     }
 
     /// <summary>
-    /// The name of a map script's assembly, the same for every map: each is alone in its context.
-    /// </summary>
-    const string AssemblyName = "MapScript";
-
-    /// <summary>
     /// A diagnostic as its author reads it, without the owner: <c>script/Start.cs(12,9): error CS0103: …</c>.
     /// </summary>
     public static string Line(Diagnostic d) => d.Source is { } at ? $"{at}: {d.Message}" : d.Message;
 }
 
 /// <summary>
-/// A map's C# script, compiled and loaded for one match: makes the script's object, and unloads the assembly when the match is over.
+/// The C# code of a map's own mod as a match runs it (<see cref="MapOwnMod"/>): its script's class when it has one, and the hash by which
+/// saves and logs know the code. The mod set loaded the code and unloads it.
 /// </summary>
 public sealed class MapScriptCode : IDisposable
 {
-    static readonly List<(string Map, WeakReference Context)> Ended = new();
-
-    Context? context;
-    Type? type;
+    readonly IReadOnlyList<Assembly> code;
+    readonly Type? type;
+    AssemblyLoadContext? alone;
 
     /// <summary>
     /// The map's name.
@@ -187,79 +185,69 @@ public sealed class MapScriptCode : IDisposable
     public string Map { get; }
 
     /// <summary>
-    /// The hash of the script's files (<see cref="MatchMaps.HashOf(IEnumerable{MapScriptFile})"/>), by which a save and a log know it.
+    /// The hash of the map's C# files (<see cref="MatchMaps.HashOf(IEnumerable{MapScriptFile})"/>).
     /// </summary>
     public string Hash { get; }
 
-    internal MapScriptCode(string map, string hash, byte[] image, byte[]? pdb, Func<AssemblyName, Assembly?> resolve)
+    /// <summary>
+    /// The code has a map script, a class that implements <see cref="IMapScript"/>.
+    /// </summary>
+    public bool HasScript => type is not null;
+
+    internal MapScriptCode(string map, string hash, IReadOnlyList<Assembly> code)
     {
         Map = map;
         Hash = hash;
-        context = new Context(map, resolve);
-        var asm = pdb is null ? context.LoadFromStream(new MemoryStream(image)) : context.LoadFromStream(new MemoryStream(image), new MemoryStream(pdb));
-        type = asm.GetTypes().Single(t => t is { IsClass: true, IsAbstract: false } && typeof(IMapScript).IsAssignableFrom(t));
+        this.code = code.ToList();
+        type = code.SelectMany(a => AssemblyTypes.LoadableTypes(a)).SingleOrDefault(t => t is { IsClass: true, IsAbstract: false } && typeof(IMapScript).IsAssignableFrom(t));
+        if (type is null) return;
         // a [Saved] member of a type no save can hold is the author's mistake and said like one
         try { SavedFields.Has(type); }
-        catch (InvalidOperationException e)
+        catch (InvalidOperationException e) { throw new MapScriptException(map, new[] { new Diagnostic(map, DiagnosticSeverity.Error, null, $"error: {e.Message}") }); }
+    }
+
+    /// <summary>
+    /// A build loaded by itself, beside every mod set (<see cref="MapScriptBuild"/>).
+    /// </summary>
+    internal static MapScriptCode Load(string map, string hash, byte[] image, byte[]? pdb, Func<AssemblyName, Assembly?> resolve)
+    {
+        var context = new Context(map, resolve);
+        try
         {
-            string message = e.Message;
-            Dispose();
-            throw new MapScriptException(map, new[] { new Diagnostic(map, DiagnosticSeverity.Error, null, $"error: {message}") });
+            var asm = pdb is null ? context.LoadFromStream(new MemoryStream(image)) : context.LoadFromStream(new MemoryStream(image), new MemoryStream(pdb));
+            return new MapScriptCode(map, hash, [asm]) { alone = context };
+        }
+        catch
+        {
+            context.Unload();
+            throw;
         }
     }
 
     /// <summary>
-    /// Whether an assembly is this script's (where an error happened).
+    /// Whether an assembly is this map's (where an error happened).
     /// </summary>
-    public bool Owns(Assembly? asm) => asm is not null && type?.Assembly == asm;
+    public bool Owns(Assembly? asm) => asm is not null && code.Contains(asm);
 
     /// <summary>
     /// A new object of the script's class. What its constructor throws comes out as it was thrown.
     /// </summary>
-    public IMapScript Create()
-    {
-        var t = type ?? throw new ObjectDisposedException(nameof(MapScriptCode));
-        return (IMapScript)Activator.CreateInstance(t, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DoNotWrapExceptions,
-            null, null, null)!;
-    }
+    public IMapScript Create() =>
+        (IMapScript)Activator.CreateInstance(type ?? throw new InvalidOperationException($"the map {Map} has no script class"),
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DoNotWrapExceptions, null, null, null)!;
 
     /// <summary>
-    /// Unloads the assembly. The runtime takes it away once nothing refers to it: <see cref="StillLoaded"/> checks that it did.
+    /// Unloads code that was loaded by itself; a mod set's goes with the set.
     /// </summary>
     public void Dispose()
     {
-        if (context is null) return;
-        lock (Ended) Ended.Add((Map, new WeakReference(context)));
-        type = null;
-        context.Unload();
-        context = null;
+        alone?.Unload();
+        alone = null;
     }
 
     /// <summary>
-    /// The maps whose ended matches' scripts are still in the process although the collector ran, each named once: something holds
-    /// an object or a type of theirs (the mods' check after an unload, <see cref="UnloadResult"/>). To be called from a frame that
-    /// holds nothing of the match.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public static IReadOnlyList<string> StillLoaded()
-    {
-        (string Map, WeakReference Context)[] ended;
-        lock (Ended)
-        {
-            ended = Ended.ToArray();
-            Ended.Clear();
-        }
-        for (int i = 0; i < 20 && ended.Any(e => e.Context.IsAlive); i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-        }
-        return ended.Where(e => e.Context.IsAlive).Select(e => e.Map).ToList();
-    }
-
-    /// <summary>
-    /// The script's load context: the engine's and the base game's assemblies are the engine's own, another mod's the copy that mod
-    /// loaded.
+    /// The load context of code loaded by itself: the engine's and the base game's assemblies are the engine's own, another mod's the copy
+    /// that mod loaded.
     /// </summary>
     sealed class Context(string map, Func<AssemblyName, Assembly?> resolve) : AssemblyLoadContext($"map:{map}", isCollectible: true)
     {

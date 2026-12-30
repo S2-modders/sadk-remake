@@ -4,7 +4,8 @@ namespace Sadk.Engine.Intents;
 /// The map a mode enters (<see cref="IMapMode"/>).
 /// </summary>
 /// <param name="Map">the package's logical path or name</param>
-/// <param name="RunsScript">the mode runs the map's script (a match), so the player is asked about its C# scripts first</param>
+/// <param name="RunsScript">the mode runs the map's script (a match): the map is not entered when its own mod does not load
+/// (<see cref="Sadk.Engine.Mods.MapOwnMod"/>), while a mode that only shows the map gets it without that mod</param>
 /// <param name="CodeRequired">the map is not entered without its code (a match with other players, who all run it): the question
 /// offers no "without", and an earlier one does not count</param>
 [ModApi(Since = "0.3")]
@@ -15,6 +16,21 @@ public sealed record MapUse(string Map, bool RunsScript, bool CodeRequired = fal
     /// mods of the match set; null for the player's own set.
     /// </summary>
     public Sadk.Engine.Mods.RoomMods? Room { get; init; }
+
+    /// <summary>
+    /// The mode takes up something made with the loaded mod set (the map editor's session, put aside): the set stays as it is,
+    /// whatever the map's package says by now.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool KeepsSet { get; init; }
+
+    /// <summary>
+    /// When the map's own mod as the package has it does not load (<see cref="Sadk.Engine.Mods.MapOwnMod"/>), the set loaded before it
+    /// comes back instead of the map without that mod: the editor's map, whose mod its author just changed, keeps the earlier version
+    /// and with it what the map uses of it.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool FallsBack { get; init; }
 }
 
 /// <summary>

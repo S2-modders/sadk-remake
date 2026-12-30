@@ -339,6 +339,7 @@
 !engine.map.line.missing	Fehlende Mods: {0}
 !engine.map.line.broken	Die Mods der Karte sind nicht lesbar
 !engine.map.line.script	Mit eigenem Skript
+!engine.map.line.own	Mit eigenen Inhalten
 !engine.map.line.mods	Mit Mods: {0}
 !engine.map.line.modsandscript	Mit Mods: {0}, und eigenem Skript
 !engine.map.full.carried	{0} {1}: ist in der Karte

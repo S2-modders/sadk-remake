@@ -143,9 +143,11 @@ public sealed class RoomEntry
                 };
             if (MatchMaps.FindByGuid(vfs, needs.MapGuid.Value) is { } other)
                 return new(RoomStep.Refuse, other.Path, Locale.Format("!core.game.room.othermap", other.Name));
-            return new(RoomStep.Refuse, "", needs.Mods.Count == 0
+            // the map's own mod comes with the map
+            var others = needs.Mods.Where(m => m.Id != MapOwnMod.Id).ToList();
+            return new(RoomStep.Refuse, "", others.Count == 0
                 ? Locale.Format("!core.game.room.nomap", needs.MapName)
-                : Locale.Format("!core.game.room.nomapmods", needs.MapName, string.Join(", ", needs.Mods.Select(m => $"{m.Id} {m.Version}"))));
+                : Locale.Format("!core.game.room.nomapmods", needs.MapName, string.Join(", ", others.Select(m => $"{m.Id} {m.Version}"))));
         }
         if (Look(map.Path) is not { } look) return Compare(needs, map.Path, "");
         var decision = gate!.Peek(UseOf(map.Path, share is null ? null : needs));

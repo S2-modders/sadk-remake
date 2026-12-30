@@ -226,7 +226,15 @@ public sealed class UiBuilder
         return Atlas(atlas, p.Region);
     }
 
-    public AtlasTexture? Picture(UiPicture? p) => p is not null && texture(p.Texture) is { } atlas ? Atlas(atlas, p.Region) : null;
+    public AtlasTexture? Picture(UiPicture? p) => p is not null && texture(p.Texture) is { } atlas ? Atlas(atlas, p) : null;
+
+    /// <summary>
+    /// A layout's picture on its texture: its region (<see cref="Atlas(Texture2D, Rect2)"/>), or the whole file
+    /// (<see cref="UiPicture.Whole"/>).
+    /// </summary>
+    [Sadk.Engine.ModApi(Since = "0.5")]
+    public static AtlasTexture Atlas(Texture2D atlas, UiPicture picture) => picture.Region == UiPicture.Whole
+        ? new() { Atlas = atlas, Region = new Rect2(Vector2.Zero, atlas.GetSize()), FilterClip = true } : Atlas(atlas, picture.Region);
 
     /// <summary>
     /// A whole texture of <c>game/gfx/</c> by its layout name (a curve's line texture, which its own texture coordinates
@@ -248,7 +256,7 @@ public sealed class UiBuilder
 
     /// <summary>
     /// A mapping on the texture the original created (each side rounded up to a power of two) in the pixels of the file of
-    /// size <paramref name="fileSize"/> (<see cref="Atlas"/>).
+    /// size <paramref name="fileSize"/> (<see cref="Atlas(Texture2D, Rect2)"/>).
     /// </summary>
     public static Rect2 FileRegion(Vector2 fileSize, Rect2 mapping)
     {

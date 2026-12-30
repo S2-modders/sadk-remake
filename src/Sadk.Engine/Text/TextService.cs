@@ -22,8 +22,9 @@ namespace Sadk.Engine.Text;
 /// (<c>map.txt</c> first), while a map is entered.
 /// </para>
 /// <para>
-/// <b>Fallback</b> per key: the chosen language, then the installation's language (<see cref="BaseLanguage"/>), then the key
-/// itself, as the original shows a missing key. Map-scope lookups try the map's table before the game's in each
+/// <b>Fallback</b> per key: the chosen language, then the installation's language (<see cref="BaseLanguage"/>), then [the remake's own,
+/// for a mod or a map written in one language] English or whatever language has it, then the key itself, as the original shows a
+/// missing key. Map-scope lookups try the map's table before the game's in each
 /// language, so a text in the chosen language always wins over one in the base language.
 /// </para>
 /// <para>
@@ -153,7 +154,7 @@ public sealed class TextService
     }
 
     /// <summary>
-    /// A game-scope text: the key's value in the player's language, else in the base language, else the key itself;
+    /// A game-scope text: the key's value in the player's language, else in the base language, else in any that has it, else the key itself;
     /// an empty key gives an empty text (<c>Localization::GetText</c> S 00496070).
     /// </summary>
     public string Fetch(string key) => TryFetch(key, out var v) ? v : key;
@@ -167,12 +168,12 @@ public sealed class TextService
         if (string.IsNullOrEmpty(key)) return key is not null;
         var g = game;
         var lang = language;
-        return g.TryGet(lang, key, out value) || (lang != BaseLanguage && g.TryGet(BaseLanguage, key, out value));
+        return g.TryGet(lang, key, out value) || (lang != BaseLanguage && g.TryGet(BaseLanguage, key, out value)) || g.TryGetAny(key, out value);
     }
 
     /// <summary>
     /// A text for a map's script or briefing: map scope, then game scope, per language (the player's, then the base
-    /// language), else the key itself.
+    /// language, then any that has it), else the key itself.
     /// </summary>
     public string FetchMap(string key) => TryFetchMap(key, out var v) ? v : key;
 
@@ -188,8 +189,8 @@ public sealed class TextService
         var lang = language;
         if (m is not null && m.TryGet(lang, key, out value)) return true;
         if (g.TryGet(lang, key, out value)) return true;
-        if (lang == BaseLanguage) return false;
-        return (m is not null && m.TryGet(BaseLanguage, key, out value)) || g.TryGet(BaseLanguage, key, out value);
+        if (lang != BaseLanguage && ((m is not null && m.TryGet(BaseLanguage, key, out value)) || g.TryGet(BaseLanguage, key, out value))) return true;
+        return (m is not null && m.TryGetAny(key, out value)) || g.TryGetAny(key, out value);
     }
 
     /// <summary>
@@ -328,6 +329,17 @@ public sealed class TextService
         {
             value = "";
             return byLanguage.TryGetValue(language, out var t) && t.TryGetValue(key, out value!);
+        }
+
+        /// <summary>
+        /// The text of whatever language has the key, English before the others.
+        /// </summary>
+        public bool TryGetAny(string key, out string value)
+        {
+            if (TryGet("en", key, out value)) return true;
+            foreach (var language in Languages)
+                if (TryGet(language, key, out value)) return true;
+            return false;
         }
 
         public IReadOnlyDictionary<string, string> Of(string language) => byLanguage.TryGetValue(language, out var t) ? t : None;

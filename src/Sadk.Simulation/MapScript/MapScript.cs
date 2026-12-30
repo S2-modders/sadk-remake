@@ -95,6 +95,19 @@ public abstract partial class MapScript : IMapScript
     protected internal virtual void OnSacrifice(SacrificeDef sacrifice) { }
 
     /// <summary>
+    /// The same with who made the sacrifice, against whom and where (<see cref="PlaceOf"/>); override this one or
+    /// <see cref="OnSacrifice(SacrificeDef)"/>, which this one calls.
+    /// <code><![CDATA[
+    /// protected override void OnSacrifice(RunningSacrifice sacrifice)
+    /// {
+    ///     if (sacrifice.Definition.Key == "thismap.blast") RemoveDeposits(PlaceOf(sacrifice), 6, "bigStone");
+    /// }
+    /// ]]></code>
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    protected internal virtual void OnSacrifice(Sacrifices.RunningSacrifice sacrifice) => OnSacrifice(sacrifice.Def);
+
+    /// <summary>
     /// A button of the interface that names a script function was used, or the quest panel opened or closed: the original's names,
     /// <c>createQuestUi</c>, <c>destroyQuestUi</c>, <c>&lt;button&gt;_isClicked</c>, <c>&lt;button&gt;_isPressed</c>.
     /// </summary>

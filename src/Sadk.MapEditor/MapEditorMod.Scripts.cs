@@ -4,7 +4,7 @@ using Sadk.Engine.Intents;
 namespace Core.MapEditor;
 
 /// <summary>
-/// The C# script of a map (docs/remake/map-editor.md §6.2): Edit, Scripts (<see cref="ScriptsDialog"/>), Check map's rule of it
+/// The own mod of a map (docs/remake/map-editor.md §6.2): Edit, Script mod (<see cref="ScriptsDialog"/>), Check map's rule of it
 /// (<see cref="ScriptChecks"/>) and the dialog's changes as intents, for script flows and mods.
 /// </summary>
 public sealed partial class MapEditorMod
@@ -16,7 +16,8 @@ public sealed partial class MapEditorMod
     }
 
     /// <summary>
-    /// <c>core.mapeditor.scripts.new {name?}</c>: a new script file in the map's script folder, the first from the template.
+    /// <c>core.mapeditor.scripts.new {name?}</c>: a new C# file in the folder of the map's mod, the first from the template, or with a name
+    /// that ends in <c>.xml</c> a new file of definitions.
     /// </summary>
     [Handler("core.mapeditor.scripts.new")]
     void NewScript(ScriptParams p)
@@ -25,7 +26,8 @@ public sealed partial class MapEditorMod
     }
 
     /// <summary>
-    /// <c>core.mapeditor.scripts.add {file, name?}</c>: a C# file from this computer into the map's script, over one of the same name.
+    /// <c>core.mapeditor.scripts.add {file, name?}</c>: a file from this computer into the map's mod, where files of its kind lie
+    /// (<see cref="ScriptFiles.PlaceOf"/>), over one of the same name.
     /// </summary>
     [Handler("core.mapeditor.scripts.add")]
     void AddScript(ScriptFileParams p)
@@ -34,17 +36,24 @@ public sealed partial class MapEditorMod
     }
 
     /// <summary>
-    /// <c>core.mapeditor.scripts.remove {name}</c>: takes a file out of the map's script.
+    /// <c>core.mapeditor.scripts.remove {name}</c>: takes a file out of the map's mod.
     /// </summary>
     [Handler("core.mapeditor.scripts.remove")]
     void RemoveScript(ScriptParams p)
     {
-        if (View?.Context is { } c && ScriptFiles.NameOf(p.Name ?? "") is { } file) EditorView.RemoveScript(c, file);
+        if (View?.Context is { } c && ScriptFiles.PlaceOf(p.Name ?? "") is { } file) EditorView.RemoveScript(c, file);
     }
+
+    /// <summary>
+    /// <c>core.mapeditor.scripts.load</c>: loads the map's mod as its files are now (<see cref="EditorView.LoadOwnMod"/>).
+    /// </summary>
+    [Handler("core.mapeditor.scripts.load")]
+    void LoadOwnMod() => View?.LoadOwnMod();
 }
 
 /// <summary>
-/// The parameters of <c>core.mapeditor.scripts.new</c> and <c>core.mapeditor.scripts.remove</c>: the file's name, with or without <c>.cs</c>.
+/// The parameters of <c>core.mapeditor.scripts.new</c> and <c>core.mapeditor.scripts.remove</c>: the file's name, a C# file's with or without
+/// <c>.cs</c>, or its path in the mod (<c>client/Panel.cs</c>).
 /// </summary>
 public sealed record ScriptParams(string? Name = null);
 

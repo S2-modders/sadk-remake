@@ -141,6 +141,48 @@ public abstract partial class MapScript
         System<ResourceSystem>()?.KillDepositsIn(OnMap(corner), OnMap(opposite), deposit is null ? -1 : Entry(BaseKinds.Deposit, "deposit", deposit).Id);
 
     /// <summary>
+    /// Takes the deposits around a cell away; those of one type when <paramref name="deposit"/> names it.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void RemoveDeposits(MapPos around, int radius, string? deposit = null)
+    {
+        int type = deposit is null ? -1 : Entry(BaseKinds.Deposit, "deposit", deposit).Id;
+        foreach (var c in FindDepositCells(OnMap(around), Radius(radius), type)) System<ResourceSystem>()!.KillDepositAt(c);
+    }
+
+    /// <summary>
+    /// The cells around one that have a deposit, the nearest first; those of one type when <paramref name="deposit"/> names it.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public IReadOnlyList<MapPos> FindDeposits(MapPos around, int radius, string? deposit = null) =>
+        FindDepositCells(OnMap(around), Radius(radius), deposit is null ? -1 : Entry(BaseKinds.Deposit, "deposit", deposit).Id);
+
+    List<MapPos> FindDepositCells(MapPos around, int radius, int type)
+    {
+        if (System<ResourceSystem>() is not { } resources) return new();
+        var map = World.System<MapSystem>();
+        return HexGrid.Spiral(around, radius)
+            .Where(c => map.InMap(c) && resources.DepositAt(c) is { DepletedTicks: 0 } d && (type == -1 || d.TypeId == type)).ToList();
+    }
+
+    /// <summary>
+    /// Raises the land around a cell to a hill, or lowers it with a negative <paramref name="by"/>: by the whole amount in the middle,
+    /// by nothing <paramref name="radius"/> cells away. A hill of 3000 is a good lookout; more than 2400 from one cell to the next is
+    /// a cliff nobody crosses. Out of the sea it makes an island. Buildings stand level on it, harbours and sea routes stay as they
+    /// are, and lowered land never comes under water (<see cref="MapSystem.RaiseLand"/>).
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void RaiseLand(MapPos around, int radius, int by) =>
+        World.System<MapSystem>().RaiseLand(OnMap(around), radius >= 1 ? radius : throw new ArgumentException($"a hill of the radius {radius} is none"), by);
+
+    /// <summary>
+    /// Shows a particle effect once on a cell, to the players who have uncovered it: <c>"DemolitionDust"</c>, <c>"StoneDust"</c>, any
+    /// effect file of <c>game/scripts/effects/</c>, the map's own ones included. It changes nothing in the match.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public void ShowEffect(string effect, MapPos at) => World.Emit(new EffectShown(effect, OnMap(at)));
+
+    /// <summary>
     /// Sets a chest with goods on a cell, for the first player whose land it comes to lie on.
     /// </summary>
     public void AddChest(MapPos at, string good, int amount)

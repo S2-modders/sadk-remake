@@ -37,6 +37,11 @@ public static class SacrificeTipRules
     public static string DescriptionKey(string name) => name + "_desc";
 
     /// <summary>
+    /// The description's text key, or the text: the definition's own (<see cref="SacrificeDef.Description"/>), else by its name.
+    /// </summary>
+    public static string DescriptionKey(SacrificeDef def) => def.Description.Length > 0 ? def.Description : DescriptionKey(def.Name);
+
+    /// <summary>
     /// A running or research time (<c>nMenu_Tooltip_SetDurationText</c> S 00647590), in the property's tenths of a second:
     /// <c>!immediate</c> below 100, <c>-</c> from 100000, else minutes and seconds as <c>%02d:%02d</c> of the whole seconds.
     /// </summary>
@@ -77,16 +82,17 @@ public static class SacrificeIcons
 
     /// <summary>
     /// The definition's own icon: its texture (a name of <c>game/gfx/</c> as the layouts write one, <see cref="UiLayout.TexturePath"/>;
-    /// a name with an extension other than <c>.dds</c> the file of <c>game/gfx/</c> itself) at its region; null when either is
-    /// empty or the region is not four numbers with a size.
+    /// a name with an extension other than <c>.dds</c> the file of <c>game/gfx/</c> itself) at its region, or such a file whole when it
+    /// has none; null without a texture or when the region is not four numbers with a size.
     /// </summary>
     public static UiPicture? Own(SacrificeDef def)
     {
-        if (string.IsNullOrWhiteSpace(def.IconTexture) || UiLayout.Numbers(def.IconRegion) is not { Length: 4 } r || r[2] <= 0 || r[3] <= 0)
-            return null;
+        if (string.IsNullOrWhiteSpace(def.IconTexture)) return null;
         string texture = def.IconTexture.Trim();
-        string path = System.IO.Path.HasExtension(texture) && !texture.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)
-            ? $"game/gfx/{texture}" : UiLayout.TexturePath(texture);
+        bool file = System.IO.Path.HasExtension(texture) && !texture.EndsWith(".dds", StringComparison.OrdinalIgnoreCase);
+        string path = file ? $"game/gfx/{texture}" : UiLayout.TexturePath(texture);
+        if (file && string.IsNullOrWhiteSpace(def.IconRegion)) return new UiPicture(path, UiPicture.Whole);
+        if (UiLayout.Numbers(def.IconRegion) is not { Length: 4 } r || r[2] <= 0 || r[3] <= 0) return null;
         return new UiPicture(path, new Rect2(r[0], r[1], r[2], r[3]));
     }
 }
@@ -115,7 +121,7 @@ public sealed partial class SacrificeTip : UiRichTip
         Name = "SacrificeTip";
         if (Root is null) return;
         SetText("lbSacrificeName", Locale.Fetch(def.Name));
-        var description = LabelValue("description", Locale.Fetch(SacrificeTipRules.DescriptionLabel), Locale.Fetch(SacrificeTipRules.DescriptionKey(def.Name)));
+        var description = LabelValue("description", Locale.Fetch(SacrificeTipRules.DescriptionLabel), Locale.Fetch(SacrificeTipRules.DescriptionKey(def)));
         if (refusal is not null && description is not null)
         {
             refusalText = Locale.Fetch(refusal);

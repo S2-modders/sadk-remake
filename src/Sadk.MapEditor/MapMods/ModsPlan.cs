@@ -84,7 +84,7 @@ public sealed class ModsPlan
     /// (<see cref="Content.OwnContent"/>) are no row: they are made and removed in the object list.
     /// </summary>
     public IReadOnlyList<ModRow> Rows =>
-        Result.Brings.Mods.Select(m => m.Source.Id).Concat(Result.Rows.Select(r => r.Id)).Concat(uses.Select(u => u.Mod))
+        Result.Brings.Mods.Select(m => m.Source.Id).Concat(Result.Rows.Select(r => r.Id)).Concat(uses.Select(u => u.Mod).Where(m => m != MapOwnMod.Id))
             .Concat(installed.Enabled.Where(id => Own(id) is not null)).Distinct(StringComparer.Ordinal).Where(id => !Content.OwnContent.IsOwnId(id)).Select(Row)
             .OrderBy(r => r.Use == MapModUse.None).ThenBy(r => !r.Offered).ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(r => r.Id, StringComparer.Ordinal).ToList();

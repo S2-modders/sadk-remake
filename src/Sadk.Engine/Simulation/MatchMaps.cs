@@ -31,9 +31,14 @@ public sealed record LoadedMap(MapRef Ref, S2mMap Map, bool HasScript)
     public IReadOnlyList<MapScriptFile> ScriptFiles { get; init; } = Array.Empty<MapScriptFile>();
 
     /// <summary>
-    /// The package's C# script (<c>script/**/*.cs</c>, docs/remake/map-editor.md §6.2) as the files' bytes, in path order.
+    /// The files of the map's own mod (<see cref="MapOwnMod"/>, docs/remake/map-editor.md §6.2), in path order.
     /// </summary>
-    public IReadOnlyList<MapScriptFile> CodeFiles { get; init; } = Array.Empty<MapScriptFile>();
+    public IReadOnlyList<MapScriptFile> OwnFiles { get; init; } = Array.Empty<MapScriptFile>();
+
+    /// <summary>
+    /// The C# files among them.
+    /// </summary>
+    public IReadOnlyList<MapScriptFile> CodeFiles => OwnFiles.Where(f => MapOwnMod.IsCode(f.Name)).ToList();
 
     /// <summary>
     /// What the map uses of its mods' content (<c>ModContent</c> in <c>map.xml</c>).
@@ -57,9 +62,9 @@ public sealed record LoadedMap(MapRef Ref, S2mMap Map, bool HasScript)
     public bool IsCampaign => string.Equals(Type, "campaign", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// What a world needs to run the map's script (<see cref="WorldInputs.Script"/>): null for a map without one. A map with a C# script
-    /// runs that and never a Lua script beside it; it is compiled and loaded here, so a script that does not compile is a
-    /// <see cref="MapScriptException"/>.
+    /// What a world needs to run the map's script (<see cref="WorldInputs.Script"/>): null for a map without one. The <c>MapScript</c>
+    /// class of the map's own mod runs, and never a Lua script beside it; a mod of the map's without such a class leaves the Lua script to
+    /// run. A map whose code was declined runs neither, since only the code says which.
     /// </summary>
     /// <param name="files">the game's file system</param>
     /// <param name="support">what the mod set gives a match's script</param>
@@ -68,11 +73,13 @@ public sealed record LoadedMap(MapRef Ref, S2mMap Map, bool HasScript)
     /// does not run, and the map has no script</param>
     public MapScriptSource? ScriptSource(VirtualFileSystem files, MatchScriptSupport support, Action<string>? log = null, bool runCode = false)
     {
-        if (CodeFiles.Count == 0)
-            return Script is null ? null : new MapScriptSource(Script, files, support) { PackageFiles = ScriptFiles, Log = log };
+        MapScriptSource? Lua() => Script is null ? null : new MapScriptSource(Script, files, support) { PackageFiles = ScriptFiles, Log = log };
+        var code = CodeFiles;
+        if (code.Count == 0) return Lua();
         if (!runCode) return null;
-        var compiler = support.Code ?? throw new InvalidOperationException("this mod set compiles no map scripts");
-        return new MapScriptSource(null, files, support) { PackageFiles = ScriptFiles, Log = log, Code = compiler.Load(Name, CodeFiles) };
+        if (support.OfMap is not { } own || own.Hash != MatchMaps.HashOf(code))
+            throw new InvalidDataException($"{Ref.Path}: the loaded mods are not the ones for this map: its own mod is {(support.OfMap is null ? "not among them" : "another version")}");
+        return own.HasScript ? new MapScriptSource(null, files, support) { PackageFiles = ScriptFiles, Log = log, Code = own } : Lua();
     }
 }
 
@@ -109,7 +116,7 @@ public sealed record InstalledMap(string Path, string Name);
 /// Finds and reads the world part of a map package for a world (docs/remake/assets.md §7): the <c>world/&lt;name&gt;.s2m</c> of a
 /// <c>.sadkmap</c> in the file system, with the overlays mods lay over the package, and the sections beside it
 /// (<see cref="S2mMap.Sections"/>). The hash in the <see cref="MapRef"/> is the SHA-256 of exactly those bytes (the world part's
-/// alone for a map without sections or C# scripts), so a mod's overlay that changes the world part changes the reference, and a replay
+/// alone for a map without sections or a mod of its own), so a mod's overlay that changes the world part changes the reference, and a replay
 /// refuses a map whose bytes differ from the ones it was recorded with.
 /// </summary>
 public static class MatchMaps
@@ -124,16 +131,16 @@ public static class MatchMaps
         using var package = MapPackage.Open(vfs, entry);
         var bytes = WorldPart(package);
         var (script, others) = Scripts(package);
-        var code = CodeFiles(package);
+        var own = OwnFiles(package);
         var content = MapContent.Read(package.Manifest.Root);
         var parsed = Parse(bytes, registry, content);
         parsed.Sections.PutAll(Sections(package));
-        return new LoadedMap(new MapRef(entry.Path, Hash(bytes, parsed.Sections, code)), parsed, script is not null)
+        return new LoadedMap(new MapRef(entry.Path, Hash(bytes, parsed.Sections, own)), parsed, script is not null)
         {
             Type = (string?)package.Manifest.Root?.Attribute("type") ?? "",
             Script = script,
             ScriptFiles = others,
-            CodeFiles = code,
+            OwnFiles = own,
             Content = content,
         };
     }
@@ -165,8 +172,8 @@ public static class MatchMaps
         // named points)
         save.Map.Sections.Clear();
         save.Map.Sections.PutAll(Sections(package));
-        var code = CodeFiles(package);
-        var now = map.ContentHash.Length > 0 && FindWorldPart(package) is { } part ? Hash(package.Files.ReadAllBytes(part), save.Map.Sections, code) : "";
+        var own = OwnFiles(package);
+        var now = map.ContentHash.Length > 0 && FindWorldPart(package) is { } part ? Hash(package.Files.ReadAllBytes(part), save.Map.Sections, own) : "";
         return new LoadedMap(map, save.Map, script is not null)
         {
             Content = MapContent.Read(package.Manifest.Root),
@@ -174,7 +181,7 @@ public static class MatchMaps
             Type = (string?)package.Manifest.Root?.Attribute("type") ?? "",
             Script = script,
             ScriptFiles = others,
-            CodeFiles = code,
+            OwnFiles = own,
         };
     }
 
@@ -182,13 +189,10 @@ public static class MatchMaps
     static IEnumerable<MapSection> Sections(MapPackage package) =>
         package.Files.EnumerateFiles().Select(e => MapSection.Read(e.Path, () => package.Files.ReadAllBytes(e))).OfType<MapSection>();
 
-    // a C# script's path in a package, as a layer's key
-    internal static bool IsCodeFile(string key) => key.StartsWith("script/", StringComparison.Ordinal) && key.EndsWith(".cs", StringComparison.Ordinal);
-
-    // the package's C# scripts (script/**/*.cs) in path order, as bytes
-    internal static List<MapScriptFile> CodeFiles(MapPackage package) =>
+    // the files of the map's own mod in path order, as bytes
+    internal static List<MapScriptFile> OwnFiles(MapPackage package) =>
         package.Files.EnumerateFiles()
-            .Where(e => IsCodeFile(e.Key))
+            .Where(e => MapOwnMod.IsFile(e.Key))
             .OrderBy(e => e.Path, StringComparer.Ordinal)
             .Select(e => new MapScriptFile(e.Path, package.Files.ReadAllBytes(e)))
             .ToList();
@@ -200,6 +204,7 @@ public static class MatchMaps
         var script = scriptEntry is null ? null : new MapScriptFile(scriptEntry.Path, package.Files.ReadAllBytes(scriptEntry));
         var others = package.Files.EnumerateFiles()
             .Where(e => e.Path.StartsWith("script/", StringComparison.OrdinalIgnoreCase) && e.Path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)
+                        && !MapOwnMod.IsFile(e.Path)
                         && !string.Equals(e.Path, scriptEntry?.Path, StringComparison.Ordinal))
             .OrderBy(e => e.Path, StringComparer.Ordinal)
             .Select(e => new MapScriptFile(e.Path, package.Files.ReadAllBytes(e)))
@@ -282,7 +287,7 @@ public static class MatchMaps
         if (FindWorldPart(package) is not { } part) return null;
         var sections = new MapSectionList();
         sections.PutAll(Sections(package));
-        return Hash(package.Files.ReadAllBytes(part), sections, CodeFiles(package));
+        return Hash(package.Files.ReadAllBytes(part), sections, OwnFiles(package));
     }
 
     /// <summary>
@@ -313,11 +318,11 @@ public static class MatchMaps
         ?? package.Files.EnumerateFiles().FirstOrDefault(e => e.Path.StartsWith("world/", StringComparison.OrdinalIgnoreCase)
                                                              && e.Path.EndsWith(".s2m", StringComparison.OrdinalIgnoreCase));
 
-    // the world part's hash; a map with sections or C# scripts hashes them too, the sections in the order of their ids and the
-    // scripts in that of their paths, each as its path, length and bytes
-    static string Hash(byte[] bytes, MapSectionList sections, List<MapScriptFile> code)
+    // the world part's hash; a map with sections or a mod of its own hashes them too, the sections in the order of their ids and
+    // the mod's files in that of their paths, each as its path, length and bytes
+    static string Hash(byte[] bytes, MapSectionList sections, List<MapScriptFile> own)
     {
-        if (sections.Count == 0 && code.Count == 0) return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        if (sections.Count == 0 && own.Count == 0) return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         sha.AppendData(bytes);
         foreach (var s in sections)
@@ -325,13 +330,13 @@ public static class MatchMaps
             sha.AppendData(System.Text.Encoding.UTF8.GetBytes($"{s.Path}\n{s.Bytes.Length}\n"));
             sha.AppendData(s.Bytes);
         }
-        Append(sha, code);
+        Append(sha, own);
         return Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
     }
 
-    static void Append(IncrementalHash sha, IEnumerable<MapScriptFile> code)
+    static void Append(IncrementalHash sha, IEnumerable<MapScriptFile> files)
     {
-        foreach (var f in code)
+        foreach (var f in files)
         {
             sha.AppendData(System.Text.Encoding.UTF8.GetBytes($"{f.Name}\n{f.Code.Length}\n"));
             sha.AppendData(f.Code);
@@ -339,12 +344,13 @@ public static class MatchMaps
     }
 
     /// <summary>
-    /// The hash of a map's C# script alone (<see cref="MatchIdentity.MapScript"/>), over each file's path, length and bytes.
+    /// The hash of files of a map's own mod alone, over each file's path, length and bytes: of its C# files it is
+    /// <see cref="MatchIdentity.MapScript"/>.
     /// </summary>
-    public static string HashOf(IEnumerable<MapScriptFile> code)
+    public static string HashOf(IEnumerable<MapScriptFile> files)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        Append(sha, code);
+        Append(sha, files);
         return Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
     }
 }

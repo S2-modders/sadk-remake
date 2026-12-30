@@ -8,17 +8,15 @@ namespace Sadk.Engine.Mods;
 /// <item><description>the <b>usings</b>: the namespaces every file of a script sees without a <c>using</c>, besides the SDK's
 /// implicit ones (the project file the map editor writes beside the files names them too);</description></item>
 /// <item><description>the <b>base classes</b> a script's class derives from, each with its <b>triggers</b>: the methods that take
-/// a method of the script by its name, never a lambda, since a save names it;</description></item>
-/// <item><description>the <b>mods' own</b>: types a script may not declare, derive from or carry, since a match fixes them
-/// before it starts (systems, game commands, slots and their implementations, entry points, Lua tables; the engine's own are in
-/// every surface, a mod adds its own).</description></item>
+/// a method of the script by its name, never a lambda, since a save names it.</description></item>
 /// </list>
+/// Everything else a mod declares (systems, game commands, slots and their implementations, entry points) the C# files of a map
+/// declare as any mod's do: they are the map's own mod (<see cref="MapOwnMod"/>).
 /// A surface belongs to its mod set and goes with it; what is registered twice is kept once.
 /// <code><![CDATA[
 /// // OnLoad of a mod that offers maps a base class of its own
 /// ctx.MapScripts.AddUsing("Vikings.Scripting");
 /// ctx.MapScripts.AddBaseClass(typeof(VikingMapScript), "AfterRaid", "EveryRaid");
-/// ctx.MapScripts.AddModsOwn(typeof(RaidPlanAttribute), "a raid plan");
 /// ]]></code>
 /// </summary>
 [ModApi(Since = "0.4")]
@@ -26,24 +24,6 @@ public sealed class MapScriptSurface
 {
     readonly List<string> usings = new();
     readonly List<(string Type, IReadOnlyList<string> Triggers)> baseClasses = new();
-    readonly List<(string Type, string What)> modsOwn = new()
-    {
-        // the engine's own: what a match fixes before it starts
-        ("Sadk.Engine.Simulation.SimSystemAttribute", "a system of the tick"),
-        ("Sadk.Engine.Simulation.SimSystem", "a system of the tick"),
-        ("Sadk.Engine.Simulation.GameCommandAttribute", "a game command"),
-        ("Sadk.Engine.Simulation.IGameCommand", "a game command"),
-        ("Sadk.Engine.Simulation.SlotAttribute", "a slot"),
-        ("Sadk.Engine.Simulation.SlotImplementationAttribute", "a slot's implementation"),
-        ("Sadk.Engine.Simulation.GameRuleAttribute", "a game rule"),
-        ("Sadk.Engine.Simulation.RuleAttribute", "a game rule's layer"),
-        ("Sadk.Engine.Simulation.NamedAttribute", "a named implementation"),
-        ("Sadk.Engine.Simulation.ComponentTypeAttribute", "a component type"),
-        ("Sadk.Engine.Simulation.PlacementRuleAttribute", "a placement rule"),
-        (typeof(IMod).FullName!, "a mod's entry point"),
-        (typeof(IClientMod).FullName!, "a mod's entry point"),
-        (typeof(Lua.LuaLibrary).FullName!, "a table of Lua functions"),
-    };
 
     /// <summary>
     /// The namespaces every file of a script sees, in the order they were added.
@@ -56,9 +36,17 @@ public sealed class MapScriptSurface
     public IReadOnlyList<(string Type, IReadOnlyList<string> Triggers)> BaseClasses => baseClasses;
 
     /// <summary>
-    /// The types a script may not declare, derive from or carry as an attribute, by full name, with what each declares.
+    /// The compiler diagnostic of <see cref="ModsOwn"/> and <see cref="AddModsOwn"/>.
     /// </summary>
-    public IReadOnlyList<(string Type, string What)> ModsOwn => modsOwn;
+    public const string ModsOwnDiagnosticId = "SADK0009";
+
+    const string ModsOwnMessage = "the C# files of a map are a mod of their own and declare whatever a mod does: nothing is kept from them";
+
+    /// <summary>
+    /// Empty: the C# files of a map declare whatever a mod does.
+    /// </summary>
+    [Obsolete(ModsOwnMessage, DiagnosticId = ModsOwnDiagnosticId)]
+    public IReadOnlyList<(string Type, string What)> ModsOwn => Array.Empty<(string, string)>();
 
     /// <summary>
     /// A namespace every file of a script sees without a <c>using</c>.
@@ -85,14 +73,10 @@ public sealed class MapScriptSurface
     }
 
     /// <summary>
-    /// A type a script may not declare, derive from or carry as an attribute (<paramref name="what"/> says what it declares, as in
-    /// "a raid plan"): a mod's own extension point that a match fixes before it starts.
+    /// Does nothing: the C# files of a map declare whatever a mod does, another mod's extension points among it.
     /// </summary>
-    public void AddModsOwn(Type type, string what)
-    {
-        var name = type.FullName!;
-        if (!modsOwn.Exists(m => m.Type == name)) modsOwn.Add((name, what));
-    }
+    [Obsolete(ModsOwnMessage, DiagnosticId = ModsOwnDiagnosticId)]
+    public void AddModsOwn(Type type, string what) { }
 
     /// <summary>
     /// The triggers of the base class of that full name, or null when it is none.
@@ -103,6 +87,5 @@ public sealed class MapScriptSurface
     /// What the surface is, as one line: a compiled script depends on it, so the build cache keys on it.
     /// </summary>
     public string Fingerprint =>
-        $"usings {string.Join(",", usings)}; bases {string.Join(",", baseClasses.Select(b => $"{b.Type}({string.Join(" ", b.Triggers)})"))}; "
-        + $"mods' own {string.Join(",", modsOwn.Select(m => m.Type))}";
+        $"usings {string.Join(",", usings)}; bases {string.Join(",", baseClasses.Select(b => $"{b.Type}({string.Join(" ", b.Triggers)})"))}";
 }

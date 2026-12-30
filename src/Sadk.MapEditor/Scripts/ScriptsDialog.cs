@@ -7,10 +7,11 @@ using Sadk.Engine.Text;
 namespace Core.MapEditor;
 
 /// <summary>
-/// Edit, Scripts (<c>core.mapeditor.scripts</c>, docs/remake/map-editor.md §6.2): the map's C# files, new ones and others added, each
-/// opened with the program the system has for it, the project for an editor that completes the API, and what the compiler says. The files
-/// are edited in a folder of the map's own (<see cref="ScriptFiles.FolderOf"/>); a save and a test play take them from there. The
-/// remake's own: the original's editor has no scripts.
+/// Edit, Script mod (<c>core.mapeditor.scripts</c>, docs/remake/map-editor.md §6.2): the files of the map's own mod (C#, definitions,
+/// pictures, sounds, texts), new ones and others added, each opened with the program the system has for it, the project for an editor that
+/// completes the API, what the check says, and loading the mod again as its files are now. The files are edited in a folder of the map's
+/// own (<see cref="ScriptFiles.FolderOf"/>); a save and a test play take them from there. The remake's own: the original's editor has no
+/// scripts.
 /// </summary>
 [ModApi(Since = "0.3")]
 public sealed class ScriptsDialog : EditDialog
@@ -18,6 +19,8 @@ public sealed class ScriptsDialog : EditDialog
     public const string DialogId = "core.mapeditor.scripts";
 
     readonly VBoxContainer rows = new(), found = new();
+    // the line that the files are others than the loaded mod's, with the button that loads it again
+    readonly HBoxContainer changed = new();
     Label? about;
     // the files the compiler's lines are about
     IReadOnlyList<MapScriptFile>? compiled;
@@ -39,6 +42,7 @@ public sealed class ScriptsDialog : EditDialog
         box.AddChild(rows);
         var buttons = new HFlowContainer();
         buttons.AddChild(Button("!core.mapeditor.scripts.new", AskNew));
+        buttons.AddChild(Button("!core.mapeditor.scripts.newdefs", AskDefinitions));
         buttons.AddChild(Button("!core.mapeditor.scripts.add", AskFile));
         buttons.AddChild(Button("!core.mapeditor.scripts.project", () => Open(folder => Path.Combine(folder, Context.Session.Name + ".csproj"))));
         buttons.AddChild(Button("!core.mapeditor.scripts.folder", () =>
@@ -47,6 +51,9 @@ public sealed class ScriptsDialog : EditDialog
             Fill();
         }));
         box.AddChild(buttons);
+        box.AddChild(changed);
+        changed.AddChild(Line(Locale.Fetch("!core.mapeditor.scripts.changed")));
+        changed.AddChild(Button("!core.mapeditor.scripts.load", () => Context.Intents.Emit(Sadk.Engine.Intents.Intent.Of("core.mapeditor.scripts.load"))));
         box.AddChild(new HSeparator());
         box.AddChild(found);
         Context.Session.History.Changed += Fill;
@@ -95,6 +102,7 @@ public sealed class ScriptsDialog : EditDialog
             row.AddChild(Button("!core.mapeditor.scripts.remove", () => EditorView.RemoveScript(Context, f.Name)));
             rows.AddChild(row);
         }
+        changed.Visible = EditorView.OwnModChanged(Context);
         if (s.Scripts.Count == 0) rows.AddChild(Line(Locale.Fetch("!core.mapeditor.scripts.none")));
         // files of this map's name that are not its own: the player says which count
         if (s.ScriptFolder is null && !s.IsNew && ScriptFiles.Read(other) is { Count: > 0 } there && !ScriptFiles.Same(there, s.Scripts))
@@ -129,9 +137,20 @@ public sealed class ScriptsDialog : EditDialog
     void AskNew()
     {
         if (Window is not { } w) return;
-        EditorDialogs.AskText(w, "!core.mapeditor.scripts.new", "!core.mapeditor.scripts.name", Context.Session.Scripts.Count == 0 ? "Start" : "", name =>
+        EditorDialogs.AskText(w, "!core.mapeditor.scripts.new", "!core.mapeditor.scripts.name", Context.Session.Scripts.Any(f => ScriptFiles.IsCode(f.Name)) ? "" : "Start", name =>
         {
             EditorView.NewScript(Context, name);
+            Fill();
+        });
+    }
+
+    void AskDefinitions()
+    {
+        if (Window is not { } w) return;
+        EditorDialogs.AskText(w, "!core.mapeditor.scripts.newdefs", "!core.mapeditor.scripts.name", "content", name =>
+        {
+            if (name.Trim() is not { Length: > 0 } given) return;
+            EditorView.NewScript(Context, given.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? given : given + ".xml");
             Fill();
         });
     }
@@ -139,22 +158,22 @@ public sealed class ScriptsDialog : EditDialog
     void AskFile()
     {
         if (Window is not { } w) return;
-        var d = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, FileMode = FileDialog.FileModeEnum.OpenFile, Filters = ["*.cs"], UseNativeDialog = false };
-        d.FileSelected += file =>
+        var d = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, FileMode = FileDialog.FileModeEnum.OpenFiles, UseNativeDialog = false };
+        d.FilesSelected += files =>
         {
-            EditorView.AddScript(Context, file, null);
+            foreach (var file in files) EditorView.AddScript(Context, file, null);
             Fill();
         };
         EditorDialogs.Show(w, d, new Vector2I(720, 480));
     }
 
     /// <summary>
-    /// Compiles the files and lists what the compiler says.
+    /// Checks the files (<see cref="ScriptChecks.Problems"/>) and lists what is wrong.
     /// </summary>
     public void Check()
     {
         Clear(found);
-        var problems = EditorView.CompileScripts(Context) ?? [];
+        var problems = EditorView.CheckScripts(Context) ?? [];
         compiled = Context.Session.Scripts;
         Fill();
         foreach (var d in problems.OrderBy(d => d.Severity == DiagnosticSeverity.Error ? 0 : 1))

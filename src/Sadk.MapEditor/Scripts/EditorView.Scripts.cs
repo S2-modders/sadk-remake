@@ -7,8 +7,8 @@ using Sadk.Engine.Text;
 namespace Core.MapEditor;
 
 /// <summary>
-/// The C# script of the open map (docs/remake/map-editor.md §6.2): its files in a folder of the map's own, compiled for their author, and
-/// what follows from a map being opened, saved and test played.
+/// The own mod of the open map (<see cref="MapOwnMod"/>, docs/remake/map-editor.md §6.2): its script and content, the files in a folder of
+/// the map's own, checked for their author, and what follows from a map being opened, saved and test played.
 /// </summary>
 public sealed partial class EditorView
 {
@@ -36,22 +36,27 @@ public sealed partial class EditorView
         c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.moved"), folder));
     }
 
-    // a test play of a script that does not compile would end on the loading screen: the errors are shown here
+    // a mod with errors would end a test play on a message once the mods are gone: the errors are shown here
     bool ScriptsCompile(EditorContext c)
     {
-        if (!c.Session.Format.Scripts || CompileScripts(c) is not { } found || found.All(d => d.Severity != DiagnosticSeverity.Error)) return true;
+        if (!c.Session.Format.Scripts || CheckScripts(c) is not { } found || found.All(d => d.Severity != DiagnosticSeverity.Error)) return true;
         OpenDialog(ScriptsDialog.DialogId);
         c.Say("!core.mapeditor.scripts.notest");
         return false;
     }
 
     /// <summary>
-    /// The errors and warnings of the open map's script; null when it has none or there is no compiler.
+    /// The errors and warnings of the open map's own mod (<see cref="ScriptChecks.Problems"/>), and the files of its folder that are no part
+    /// of it; null when it has none.
     /// </summary>
-    internal static IReadOnlyList<Diagnostic>? CompileScripts(EditorContext c)
+    internal static IReadOnlyList<Diagnostic>? CheckScripts(EditorContext c)
     {
-        var files = c.Session.ReadScriptFolder();
-        return files.Count == 0 || c.Mod.MatchScripts?.Code is not { } build ? null : build.Check(c.Session.Name, files);
+        var s = c.Session;
+        var files = s.ReadScriptFolder();
+        var strays = s.ScriptFolder is { } folder ? ScriptFiles.Strays(folder) : [];
+        if (files.Count + strays.Count == 0) return null;
+        return [.. ScriptChecks.Problems(s.Name, files, c.Mod.MatchScripts?.Code), .. strays.Select(f =>
+            new Diagnostic(MapOwnMod.Id, DiagnosticSeverity.Warning, f, Locale.Fetch(f == "mod.xml" ? "!core.mapeditor.scripts.nomodxml" : "!core.mapeditor.scripts.stray")))];
     }
 
     /// <summary>
@@ -85,13 +90,15 @@ public sealed partial class EditorView
     }
 
     /// <summary>
-    /// A new script file: the first is the template (<see cref="ScriptFiles.Template"/>), a further one an empty class. Says what it did.
+    /// A new file of the map's mod: C# (the first is the template, <see cref="ScriptFiles.Template"/>, a further one an empty class), or
+    /// definitions when the name ends in <c>.xml</c> (<see cref="ScriptFiles.Definitions"/>). Says what it did.
     /// </summary>
     internal static void NewScript(EditorContext c, string? name)
     {
         var s = c.Session;
-        bool first = s.ReadScriptFolder().Count == 0;
-        if (ScriptFiles.NameOf(name is { Length: > 0 } ? name : first ? "Start" : "Helper") is not { } file)
+        bool first = !s.ReadScriptFolder().Any(f => ScriptFiles.IsCode(f.Name));
+        if (ScriptFiles.PlaceOf(name is { Length: > 0 } ? name : first ? "Start" : "Helper") is not { } file
+            || !file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
         {
             c.Say("!core.mapeditor.scripts.noname");
             return;
@@ -103,17 +110,23 @@ public sealed partial class EditorView
         }
         if (ScriptFolder(c) is not { } folder) return;
         var points = s.World.System<Core.Game.Map.MapPoints>().All.Select(p => p.Name).ToList();
-        var text = first ? ScriptFiles.Template(s.Name, points) : ScriptFiles.Empty(Path.GetFileNameWithoutExtension(file));
+        var text = !ScriptFiles.IsCode(file) ? ScriptFiles.Definitions() : first ? ScriptFiles.Template(s.Name, points)
+            : ScriptFiles.Empty(Path.GetFileNameWithoutExtension(file));
         s.PutScript(new MapScriptFile(file, System.Text.Encoding.UTF8.GetBytes(text)));
         c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.made"), ScriptFiles.PathIn(folder, file)));
     }
 
     /// <summary>
-    /// Adds a file from anywhere under its own name, or another; one of that name is written over.
+    /// Adds a file from anywhere under its own name, or another, where files of its kind lie (<see cref="ScriptFiles.PlaceOf"/>); one of
+    /// that name is written over.
     /// </summary>
     internal static void AddScript(EditorContext c, string source, string? name)
     {
-        if (ScriptFiles.NameOf(name is { Length: > 0 } ? name : Path.GetFileName(source)) is not { } file) return;
+        if (ScriptFiles.PlaceOf(name is { Length: > 0 } ? name : Path.GetFileName(source)) is not { } file)
+        {
+            c.Say("!core.mapeditor.scripts.noname");
+            return;
+        }
         byte[] code;
         try { code = File.ReadAllBytes(source); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -123,13 +136,13 @@ public sealed partial class EditorView
         }
         if (ScriptFolder(c) is null) return;
         c.Session.PutScript(new MapScriptFile(file, code));
-        c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.added"), file));
+        c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.added"), file[ScriptFiles.PackageFolder.Length..]));
     }
 
     internal static void RemoveScript(EditorContext c, string name)
     {
         if (c.Session.ReadScriptFolder().All(f => f.Name != name)) return;
         c.Session.RemoveScript(name);
-        c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.removed"), name));
+        c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.removed"), name[ScriptFiles.PackageFolder.Length..]));
     }
 }

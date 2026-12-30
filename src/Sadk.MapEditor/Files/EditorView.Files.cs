@@ -90,7 +90,24 @@ public sealed partial class EditorView
             c.Say(e.Message);
             return;
         }
-        mod.Stash(new EditorStash(session, c.ModeId, OverlaysShown.ToList(), null, back, null));
+        OpenNew(c, session);
+    }
+
+    /// <summary>
+    /// Opens the editor on a new map's session (File, New; an import; a generated map), with the mode and the overlays kept. A map that
+    /// was open with mods of its own keeps them for itself: the new one gets the player's set, and its session is made again there.
+    /// </summary>
+    void OpenNew(EditorContext c, EditorSession session, (string Title, string Text)? report = null)
+    {
+        var put = new EditorStash(session, c.ModeId, OverlaysShown.ToList(), null, back, null);
+        if (modContext?.Maps?.Installed().MapSet is { Length: > 0 })
+        {
+            mod.PendingImport = null;
+            TestPlayMaps.Mount(c.Render.Vfs, session.Name, PackageBytes(c, session, session.Name, null, null));
+            TestPlayMaps.Keep(c.Render.Vfs, put, report: report);
+            mod.Worlds.Forget(session);
+        }
+        else mod.Stash(put);
         intents.Emit(Intent.Parse("core.mapeditor.open?resume=true"));
     }
 
@@ -290,7 +307,7 @@ public sealed partial class EditorView
         var s = c.Session;
         try
         {
-            var bytes = PackageBytes(c, name, preview, editor, identity);
+            var bytes = PackageBytes(c, s, name, preview, editor, identity);
             // what the format writes beside the package (the Original format: the original's files, map-editor.md §6.4), made
             // before anything is written and written with the package as one operation
             var beside = s.Format.Write?.Invoke(new FormatSave(s, name, bytes, picture, c.Say));
@@ -301,6 +318,7 @@ public sealed partial class EditorView
             s.Name = name;
             s.PackagePath = EditorMaps.LogicalPath(name);
             s.IsNew = false;
+            s.Unwritten = null;
             s.History.MarkSaved();
             EditorSettings.Remember(c.Mod.Settings, s.PackagePath);
             PutRecent();
@@ -321,9 +339,8 @@ public sealed partial class EditorView
     /// The package of the map as it stands, under a name (Save, test play): the world's map part with the session's identity,
     /// what the package it was read from carries beside the map, the editor's file and the preview.
     /// </summary>
-    internal static byte[] PackageBytes(EditorContext c, string name, byte[]? preview, XElement? editor, byte[]? identity = null)
+    internal static byte[] PackageBytes(EditorContext c, EditorSession s, string name, byte[]? preview, XElement? editor, byte[]? identity = null)
     {
-        var s = c.Session;
         var map = EditorWorlds.ExportMap(s.World, s.Opened);
         if ((identity ?? s.Identity) is { } id)
         {
@@ -336,7 +353,7 @@ public sealed partial class EditorView
         if (s.PackagePath is { } path && c.Render.Vfs.Find(path) is { } entry)
         {
             var old = c.Render.Vfs.ReadAllBytes(entry);
-            foreach (var (file, held) in MapPackages.Companions(old, Path.GetFileNameWithoutExtension(path), name)) carried[file] = held;
+            foreach (var (file, held) in MapPackages.Companions(s.Unwritten ?? old, Path.GetFileNameWithoutExtension(path), name)) carried[file] = held;
             using var zip = new ZipArchive(new MemoryStream(old), ZipArchiveMode.Read);
             if (zip.GetEntry("map.xml") is { } manifest)
             {
@@ -344,6 +361,8 @@ public sealed partial class EditorView
                 previous = XDocument.Load(stream).Root;
             }
         }
+        else if (s.Unwritten is { } unwritten)
+            foreach (var (file, held) in MapPackages.Companions(unwritten, s.Name, name)) carried[file] = held;
         // the package's own assets a save in a format without them left out of the file on disk: still the map's
         foreach (var (file, held) in s.LeftOut) carried.TryAdd(file, held);
         if (!s.Format.OwnContent)

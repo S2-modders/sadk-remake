@@ -575,7 +575,7 @@ public sealed class LeagueMapTool(ITestOutputHelper output)
         Assert.Empty(found);
 
         var world = new World(MatchKit.Catalog(), MatchKit.Setup(loaded),
-            new WorldInputs(registry.Value, loaded.Map, loaded.ScriptSource(MatchKit.Vfs, MatchKit.ScriptSupport, line => output.WriteLine("  script: " + line), runCode: true)));
+            new WorldInputs(registry.Value, loaded.Map, loaded.ScriptSource(MatchKit.Vfs, MatchKit.SupportFor(loaded), line => output.WriteLine("  script: " + line), runCode: true)));
         Assert.Empty(world.BuildWarnings);
         var named = world.System<MapPoints>();
         MapPos Point(string name) => named.Find(name)?.Cell ?? throw new InvalidDataException($"no point {name}");
