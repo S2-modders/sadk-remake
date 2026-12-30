@@ -59,7 +59,7 @@ public static class ReceivedAssets
         folder ??= MapsFolder;
         Directory.CreateDirectory(folder);
         var file = $"{SafeName(name)}-{Short(contentHash)}{AssetKinds.Map.Extensions[0]}";
-        var path = Path.Combine(folder, file);
+        var path = ChildOf(folder, file);
         File.WriteAllBytes(path + ".tmp", package);
         File.Move(path + ".tmp", path, overwrite: true);
         return MapsPrefix + file;
@@ -69,11 +69,12 @@ public static class ReceivedAssets
     /// Keeps a mod a host sent as the zip <see cref="ModPack.Pack"/> makes, unpacked into its own folder below
     /// <paramref name="receivedFolder"/>; returns the folder. The zip's manifest must name the id and version asked for.
     /// </summary>
-    /// <exception cref="InvalidDataException">the zip is no mod of that id and version, or names a file outside its folder</exception>
+    /// <exception cref="InvalidDataException">the zip is no mod of that id and version, names a file outside its folder, or the
+    /// hash is no hash (<see cref="IsHash"/>)</exception>
     public static string StoreMod(byte[] zip, string id, string version, string contentHash, string receivedFolder)
     {
         if (!ModManifest.IsValidId(id)) throw new InvalidDataException($"\"{id}\" is no mod id");
-        var target = Path.Combine(receivedFolder, $"{id}-{SafeName(version)}-{Short(contentHash)}");
+        var target = ChildOf(receivedFolder, $"{id}-{SafeName(version)}-{Short(contentHash)}");
         var temp = target + ".part-" + Environment.ProcessId;
         if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
         Directory.CreateDirectory(temp);
@@ -106,7 +107,25 @@ public static class ReceivedAssets
         }
     }
 
-    static string Short(string hash) => hash.Length > HashDigits ? hash[..HashDigits] : hash;
+    /// <summary>
+    /// Whether a text from another machine can be a content hash: letters and digits only (the hashes are hexadecimal; a save's
+    /// map may have none). A host names the hash of what it sends, and the hash becomes part of a file or folder name.
+    /// </summary>
+    public static bool IsHash(string? hash) => hash is not null && hash.Length <= 128 && hash.All(char.IsAsciiLetterOrDigit);
+
+    static string Short(string hash) =>
+        !IsHash(hash) ? throw new InvalidDataException("the content hash is no hash")
+        : hash.Length > HashDigits ? hash[..HashDigits] : hash;
+
+    // the path of a file or folder directly inside a folder: a name that leads anywhere else is refused
+    static string ChildOf(string folder, string name)
+    {
+        var root = Path.GetFullPath(folder);
+        var path = Path.GetFullPath(Path.Combine(root, name));
+        if (Path.GetDirectoryName(path) != root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) || Path.GetFileName(path) != name)
+            throw new InvalidDataException($"\"{name}\" is no name inside {folder}");
+        return path;
+    }
 
     // a name as a file name: what no file system takes becomes _
     static string SafeName(string name)

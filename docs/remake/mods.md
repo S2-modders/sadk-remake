@@ -655,6 +655,11 @@ anything the game process can. Therefore:
 - source mods (§7.5) have the same full trust as built ones: the compiler gives no sandbox, and the compiled code runs
   like any mod's;
 - data-only mods (no assemblies, no source parts) can be accepted automatically, as today's `AcceptServerMods=true`;
+- data is data: Godot runs a script that a resource carries when it loads the resource, so a `.tres` or `.tscn` of a layer
+  that reached the game without the question (a map package's own assets, a data-only mod a map or a host brings:
+  `VfsLayer.Scripts` false) is refused when it holds or names a script or a file outside `vfs://` and `res://`
+  (`TextResourceScripts`), and every binary `.res` or `.scn` there is refused, since it cannot be inspected. A mod the
+  player installed, and a mod with code they accepted, may carry scripts in its resources;
 - Lua is sandboxed: no `io`, `os`, `debug`, `loadlib` ([lua.md](lua.md) §2.4).
 
 ### 7.5 Source mods [implemented 2026-10-27]

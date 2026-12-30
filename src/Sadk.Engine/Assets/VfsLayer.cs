@@ -43,6 +43,16 @@ public abstract class VfsLayer : IDisposable
     [ModApi(Since = "0.4")]
     public bool Imports { get; init; }
 
+    /// <summary>
+    /// Whether the layer's Godot resources (<c>.tres</c>, <c>.res</c>, <c>.tscn</c>, <c>.scn</c>) may carry scripts, which Godot
+    /// runs when it loads them: the layer of a mod the player installed themselves or was asked about (a mod with code). False,
+    /// the default, for everything that reaches the game without that question: a map package's own assets and the data-only
+    /// mods a map or a host brings (docs/remake/mods.md §7.4). The resource loader refuses a script there, and with it every
+    /// binary resource, which it cannot inspect.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public bool Scripts { get; init; }
+
     public IEnumerable<VfsEntry> Entries => entries.Values;
     public int Count => entries.Count;
 

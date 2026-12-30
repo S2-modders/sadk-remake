@@ -96,6 +96,9 @@ public sealed partial class SimHost
     volatile bool stopping;
     int mainThread;
     volatile Exception? simFailure;
+    // the simulation thread threw and ended: the world may stand in the middle of a tick or a command, for good, and is never
+    // saved (CaptureSave)
+    volatile bool failed;
     // wakes the simulation thread from its sleep between two ticks: a request, a question, a frame taken, the stop
     readonly AutoResetEvent wake = new(false);
     readonly Func<long> timestamp;
@@ -200,6 +203,7 @@ public sealed partial class SimHost
         }
         catch (Exception e)
         {
+            failed = true;
             simFailure = e;
         }
     }

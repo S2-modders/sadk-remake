@@ -78,6 +78,7 @@
 !core.game.save	Schnellspeichern
 !core.game.quickload	Schnellladen
 !core.game.quicksave.saved	Spiel gespeichert (Schnellspeichern)
+!core.game.save.failed	Das Spiel wurde NICHT gespeichert
 !core.game.quickload.none	Noch kein Schnellspeicherstand zum Laden
 !core.game.load.title	Dieser Spielstand
 !core.game.load.modsdropped	Was diese Mods in diesem Spiel gespeichert hatten, können ihre jetzigen Versionen nicht lesen; es ist verloren, der Rest des Spiels ist vollständig:\n{0}

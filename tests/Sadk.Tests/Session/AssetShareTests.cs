@@ -181,6 +181,32 @@ public sealed class AssetShareTests : IDisposable
     }
 
     [Fact]
+    public void AHashThatIsNoHashLeadsNowhereOutsideTheReceivedFolder()
+    {
+        var (catalog, _) = Mods();
+        var zip = ModPack.Pack(catalog.Find("herbs")!);
+        var received = Path.Combine(kit.Root, "mods", "received");
+        // a folder a host's hash would otherwise replace: mods/received/herbs-1.2.0-/../../victim = mods/victim
+        var victim = Path.Combine(kit.Root, "mods", "victim");
+        Directory.CreateDirectory(victim);
+        File.WriteAllText(Path.Combine(victim, "keep.txt"), "x");
+        foreach (var hash in new[] { "/../../victim", "..", "a/b", "a\\b", "a b" })
+        {
+            Assert.Throws<InvalidDataException>(() => ReceivedAssets.StoreMod(zip, "herbs", "1.2.0", hash, received));
+            Assert.Throws<InvalidDataException>(() => ReceivedAssets.StoreMap(new byte[] { 1 }, "valley", hash, Path.Combine(kit.Root, "maps-received")));
+        }
+        Assert.True(File.Exists(Path.Combine(victim, "keep.txt")));
+        Assert.False(File.Exists(Path.Combine(victim, "mod.xml")));
+        Assert.Empty(Directory.Exists(received) ? Directory.GetFileSystemEntries(received) : []);
+        // and a room's entry with such a hash, or with a version that is none, is a damaged entry
+        var needs = new RoomNeeds { MapHash = "00ff", Mods = new[] { ("herbs", "1.2.0", "00112233445566aa") } };
+        Assert.NotNull(RoomNeeds.Parse(needs.ToText()));
+        Assert.Null(RoomNeeds.Parse(needs.ToText().Replace("00112233445566aa", "/../../victim")));
+        Assert.Null(RoomNeeds.Parse(needs.ToText().Replace("1.2.0", "abc")));
+        Assert.Null(RoomNeeds.Parse(needs.ToText().Replace("00ff", "../x")));
+    }
+
+    [Fact]
     public void ARoomsSetIsTheHostsWithWhatWasReceivedAndWithoutThePlayersOwnSimulationMods()
     {
         var (catalog, needs) = Mods();

@@ -620,6 +620,49 @@ public sealed class SimThreadTests
         host.StopThread();
     }
 
+    /// <summary>
+    /// After the simulation thread has thrown, its world is never saved: a save asked for is told its failure at once, and the
+    /// match's teardown writes nothing over the player's good save (before, <see cref="SimHost.StopThread"/> served the waiting
+    /// save against the world as the failure left it).
+    /// </summary>
+    [Fact]
+    public void AFailedSimulationIsNeverSaved()
+    {
+        var (_, host, clock) = SimKit.Clocked();
+        string folder = Path.Combine(Path.GetTempPath(), "sadk-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "good.aav");
+            File.WriteAllText(path, "the good save");
+            host.StartThread();
+            SimKit.Frame(host, clock, SimKit.Interval);
+            host.Ask(Sadk.Engine.Simulation.ReadModel.WorldQuery.Of<int>(_ => throw new FormatException("a question that throws")));
+            Assert.ThrowsAny<Exception>(() =>
+            {
+                for (int i = 0; i < 1000; i++)
+                {
+                    host.Advance(0, 0);
+                    Thread.Sleep(1);
+                }
+            });
+            SaveTicket? told = null;
+            var ticket = host.RequestSave(path, null, t => told = t);
+            Assert.Same(ticket, told);
+            Assert.True(ticket.IsDone);
+            Assert.IsType<InvalidOperationException>(ticket.Error);
+            host.StopThread();
+            // and none after the teardown, when the host runs its ticks itself again
+            var late = host.RequestSave(path, null);
+            Assert.NotNull(late.Error);
+            Assert.Equal("the good save", File.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     // ── whole matches on the free-running thread ─────────────────────────
 
     static World Build(string map, bool scripted) => scripted ? MatchKit.BuildScripted(MatchKit.Map(map)) : MatchKit.Build(MatchKit.Map(map));

@@ -135,14 +135,18 @@ public sealed record RoomNeeds
     {
         var parts = (text ?? "").Split(',');
         if (parts.Length < 6 || parts[0] != Form || !Guid.TryParseExact(parts[1], "N", out var guid)
-            || !int.TryParse(parts[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hash)) return null;
+            || !int.TryParse(parts[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hash)
+            || !Sadk.Engine.Assets.ReceivedAssets.IsHash(parts[2])) return null;
         var mods = new List<(string, string, string)>();
         bool cut = false;
         foreach (var part in parts.Skip(6))
         {
             if (part == "+") { cut = true; continue; }
             var words = part.Split(' ');
-            if (words.Length != 3 || !Sadk.Engine.Mods.ModManifest.IsValidId(words[0])) return null;
+            // the words of another machine: an id, a version and a hash, or the entry is damaged (the hash becomes part of a
+            // folder name, ReceivedAssets.StoreMod)
+            if (words.Length != 3 || !Sadk.Engine.Mods.ModManifest.IsValidId(words[0]) || !Sadk.Engine.Mods.SemVer.TryParse(words[1], out _)
+                || !Sadk.Engine.Assets.ReceivedAssets.IsHash(words[2])) return null;
             mods.Add((words[0], words[1], words[2]));
         }
         return new RoomNeeds

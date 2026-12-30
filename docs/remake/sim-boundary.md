@@ -1461,7 +1461,10 @@ since program start); the better look gives every peer, every load and every ses
   capture*: the thread that holds the world writes the world into memory between two ticks, with the driver's timing, the
   tick and the net tick state (`World.Save`; the only part a tick waits for, growing with the world [not measured]). *Phase two, the file*: a worker thread encrypts and writes it (`SaveGame.WriteFile`, a temporary file moved
   into place); neither a tick nor a frame waits for the disk. Then the main thread is told, by its next `Advance`
-  (`SaveTicket.Error` on a failure): the save panel's list, the last save's name, the autosave's pruning. F5, the save
+  (`SaveTicket.Error` on a failure, which the match shows the player as a letter, `CurrentMatch.SaveFailed`): the save
+  panel's list, the last save's name, the autosave's pruning. A simulation thread that threw has ended, and its world may
+  stand in the middle of a tick: it is never saved, a request is told its failure at once, and the match's teardown
+  writes nothing over an earlier save. F5, the save
   panel, the autosave, a network match's common save and the save a resync sends ([multiplayer.md](multiplayer.md) §9)
   all take this path; a common save's request carries its tick as the gate, and the capture lets the ticks go on
   (`SimHost.SaveTaken`), so the machines stand for the capture only. A save that is only captured (a resync's) has no

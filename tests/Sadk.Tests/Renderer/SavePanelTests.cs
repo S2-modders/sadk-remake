@@ -68,6 +68,8 @@ public sealed class SavePanelTests
         Assert.Equal("2026-03-04 05-06-07 a_b", CurrentMatch.DefaultSaveName("a:b", now));
         Assert.Equal("a_b_c_d_e_f_g_h", CurrentMatch.SafeSaveName("a*b/c:d<e>f?g\\h"));
         Assert.Equal("Mein Spiel - 1", CurrentMatch.SafeSaveName("Mein Spiel - 1"));
+        // what Windows takes in no file name (the original left these in, and the save was never written)
+        Assert.Equal("a_b_c_d", CurrentMatch.SafeSaveName("a\"b|c\td"));
     }
 
     [Fact]

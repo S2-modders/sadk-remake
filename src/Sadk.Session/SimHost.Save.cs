@@ -146,6 +146,13 @@ public sealed partial class SimHost
     public SaveTicket RequestSave(string? path, IMessageArchive? messages = null, Action<SaveTicket>? then = null, int? gate = null)
     {
         var ticket = new SaveTicket(path, threaded && messages is not null ? new MessageSnapshot(messages) : messages, gate, then);
+        if (failed && threaded)
+        {
+            // the simulation thread ended in a tick and serves nothing more: whoever asked is told now, not at the match's end
+            ticket.Serve(this);
+            then?.Invoke(ticket);
+            return ticket;
+        }
         if (threaded) savesAsked.Add(ticket);
         PostRequest(ticket);
         if (!threaded) then?.Invoke(ticket);
@@ -171,6 +178,9 @@ public sealed partial class SimHost
     internal (int Tick, NetTickState Net, byte[] Bytes) CaptureSave(IMessageArchive? messages)
     {
         if (advancing) throw new InvalidOperationException("a save is written between two ticks, not while the driver advances");
+        // StopThread clears `advancing`, and the thread that failed serves nothing: without this the match's teardown would
+        // write the half-run world over the player's good save
+        if (failed) throw new InvalidOperationException("the simulation failed: this match cannot be saved");
         return (world.Tick, State, world.Save(CurrentLogicClock, messages));
     }
 

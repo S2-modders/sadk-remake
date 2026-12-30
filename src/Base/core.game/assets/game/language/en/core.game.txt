@@ -78,6 +78,7 @@
 !core.game.save	Quick save
 !core.game.quickload	Quick load
 !core.game.quicksave.saved	Game saved (quick save)
+!core.game.save.failed	The game was NOT saved
 !core.game.quickload.none	No quick save to load yet
 !core.game.load.title	This saved game
 !core.game.load.modsdropped	What these mods had saved in this game cannot be read by their present versions and is lost; the rest of the game is complete:\n{0}

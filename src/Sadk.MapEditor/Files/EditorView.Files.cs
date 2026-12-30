@@ -235,7 +235,9 @@ public sealed partial class EditorView
             {
                 var clean = EditorMaps.Sanitize(text);
                 if (clean.Length == 0) return;
-                if (File.Exists(EditorMaps.FileOf(clean)) && clean != c.Session.Name)
+                // a map that was never saved owns no file yet: one of its name is another map's (a new map's default name, an
+                // imported map's file name)
+                if (File.Exists(EditorMaps.FileOf(clean)) && (c.Session.IsNew || clean != c.Session.Name))
                     EditorDialogs.Confirm(Ui, string.Format(Locale.Fetch("!core.mapeditor.file.replace"), clean), () => Write(clean, after));
                 else Write(clean, after);
             });

@@ -97,10 +97,13 @@ public sealed class ModHost
     internal VfsLayer? AssetsLayerOf(ModSource source, VfsLayer files)
     {
         if (!files.Entries.Any(e => e.Key.StartsWith("assets/", StringComparison.Ordinal))) return null;
-        // a mod's files may be in the original's formats: the asset cache imports them (VfsLayer.Imports)
-        if (source.Files is not null) return new FolderLayer($"mod:{source.Id}", files.Entries, "assets") { Imports = true };
-        return source.IsZip ? new ZipLayer($"mod:{source.Id}", source.Location, "assets/") { Imports = true }
-                            : new DirectoryLayer($"mod:{source.Id}", Path.Combine(source.Location, "assets")) { Imports = true };
+        // a mod's files may be in the original's formats: the asset cache imports them (VfsLayer.Imports). Its Godot resources
+        // may carry scripts when the player put the mod there or answered the question about its code (VfsLayer.Scripts): a
+        // data-only mod of a map or a host loads without that question, so a script in its theme would run unasked
+        bool scripts = source.HasCode || source.Origin is not (ModOrigin.Received or ModOrigin.Map);
+        if (source.Files is not null) return new FolderLayer($"mod:{source.Id}", files.Entries, "assets") { Imports = true, Scripts = scripts };
+        return source.IsZip ? new ZipLayer($"mod:{source.Id}", source.Location, "assets/") { Imports = true, Scripts = scripts }
+                            : new DirectoryLayer($"mod:{source.Id}", Path.Combine(source.Location, "assets")) { Imports = true, Scripts = scripts };
     }
 }
 

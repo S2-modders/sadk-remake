@@ -256,7 +256,19 @@ public partial class VfsResourceLoader : ResourceFormatLoader
         if (TextResourceExtensions.Contains(ext))
         {
             var text = TextResourcePaths.MakeAbsolute(ReadText(entry), PathOf(LogicalPath.Directory(entry.Path)), out var changed);
+            // Godot runs a script a resource carries as it loads it: only from a layer whose code the player accepted
+            if (!entry.Layer.Scripts && TextResourceScripts.Find(text) is { } why)
+            {
+                GD.PrintErr($"{entry}: not loaded, {why}; the layer {entry.Layer.Name} brings data only");
+                return (int)Error.Unauthorized;
+            }
             file = changed == 0 && entry.Layer is DirectoryLayer dir ? dir.FullPath(entry) : Copy(entry, System.Text.Encoding.UTF8.GetBytes(text));
+        }
+        else if (!entry.Layer.Scripts)
+        {
+            // a binary resource cannot be inspected for a script
+            GD.PrintErr($"{entry}: not loaded, a binary resource; the layer {entry.Layer.Name} brings data only (use .tres or .tscn)");
+            return (int)Error.Unauthorized;
         }
         else file = entry.Layer is DirectoryLayer dir ? dir.FullPath(entry) : Copy(entry, cache.Vfs.ReadAllBytes(entry));
         // the file itself stays out of Godot's cache (the resource is cached under its vfs:// path when the load is done);

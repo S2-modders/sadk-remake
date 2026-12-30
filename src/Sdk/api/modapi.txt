@@ -13469,6 +13469,7 @@ System.String Sadk.Engine.Assets.VfsEntry.Key { get; }
 System.String Sadk.Engine.Assets.VfsEntry.Path { get; init; }
 override System.String Sadk.Engine.Assets.VfsEntry.ToString()
 System.Boolean Sadk.Engine.Assets.VfsLayer.Imports { get; init; }
+System.Boolean Sadk.Engine.Assets.VfsLayer.Scripts { get; init; }
 Sadk.Engine.Assets.VfsEntry? Sadk.Engine.Assets.VirtualFileSystem.Find(System.String path)
 Sadk.Engine.Assets.VfsEntry? Sadk.Engine.Assets.VirtualFileSystem.Resolve(System.String reference, Sadk.Engine.Assets.AssetKind kind)
 System.Byte[] Sadk.Engine.Assets.VirtualFileSystem.ReadAllBytes(Sadk.Engine.Assets.VfsEntry entry)

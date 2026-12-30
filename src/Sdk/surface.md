@@ -1498,7 +1498,7 @@ not marked); the signatures are `api/modapi.txt`.
   `ImportedFile` (since 0.4), `LuaImporter` (since 0.4), `LuaSource` (since 0.4), `MapPackage` (since 0.4),
   `ModelImporter` (since 0.4), `NpcImporter` (since 0.4), `PictureImporter` (since 0.4), `SoundImporter` (since 0.4),
   `TextTableAsset` (since 0.4), `TextTableImporter` (since 0.4), `TextureImporter` (since 0.4),
-  `TextureRules` (since 0.4), `VfsEntry` (since 0.4), `VfsLayer.Imports` (since 0.4),
+  `TextureRules` (since 0.4), `VfsEntry` (since 0.4), `VfsLayer.Imports` (since 0.4), `VfsLayer.Scripts` (since 0.5),
   `VirtualFileSystem.Enumerate` (since 0.4), `VirtualFileSystem.EnumerateFiles` (since 0.4),
   `VirtualFileSystem.Find` (since 0.4), `VirtualFileSystem.Open` (since 0.4),
   `VirtualFileSystem.ReadAllBytes` (since 0.4), `VirtualFileSystem.Resolve` (since 0.4)

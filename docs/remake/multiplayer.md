@@ -191,7 +191,10 @@ A player who lacks the room's map or a mod of its match set gets it from the hos
    the packing, checked by SHA-256 when complete. The host sends only the room's map and the room's mods (`RoomAssets`).
 3. Received maps go to `<user folder>/maps-received/<name>-<hash>.sadkmap`, mounted as `maps/received/`; received mods to
    `<game folder>/mods/received/<id>-<version>-<hash>/` (mods.md §4). The room's set is the host's: a received copy is the one
-   loaded for the match, and the player's own simulation mods the host does not play with are left out.
+   loaded for the match, and the player's own simulation mods the host does not play with are left out. What a room
+   announces is another machine's text: a hash is letters and digits only and a mod's version a version, or the entry counts
+   as damaged (`RoomNeeds.Parse`), and what is kept lies directly inside its received folder or is refused
+   (`ReceivedAssets`).
 4. A mod whose manifest says `Transfer="forbidden"` is not sent: the player is told the mod's name. A mod with code, and a map with
    a C# script, asks the player first (`MapGate`'s question, map-editor.md §6.3); who declines does not join.
 5. Then the player joins again by itself (up to three rounds), and the gates compare once more.

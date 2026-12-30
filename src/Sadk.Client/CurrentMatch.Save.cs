@@ -34,6 +34,17 @@ public sealed partial class CurrentMatch
     public event Action<string>? Saved;
 
     /// <summary>
+    /// A save could not be written (a full disk, a folder that takes no files, a simulation that failed in a tick): its name and
+    /// the reason. The original has no such message; the player is told so that they do not leave believing the game saved.
+    /// </summary>
+    public event Action<string, string>? SaveFailed;
+
+    /// <summary>
+    /// The text key of the message of a save that failed; its arguments are the save's name and the reason.
+    /// </summary>
+    public const string SaveFailedKey = "!core.game.save.failed";
+
+    /// <summary>
     /// The folder the game's saves go into: <c>saves</c> in the user's data folder (<see cref="UserData.Root"/>, where the
     /// settings and the logs are), as the original's <c>&lt;My Documents&gt;\SAdK\saves\</c> (save-format.md §2.6).
     /// </summary>
@@ -53,12 +64,14 @@ public sealed partial class CurrentMatch
     public static string DefaultSaveName(string mapName, DateTime now) => SafeSaveName(DefaultSaveText(mapName, now));
 
     /// <summary>
-    /// A save's name as <c>GameFile_Save</c> S 005aa260 writes it: each of <c>* / : &lt; &gt; ? \</c> replaced by <c>_</c>.
+    /// A save's name as <c>GameFile_Save</c> S 005aa260 writes it: each of <c>* / : &lt; &gt; ? \</c> replaced by <c>_</c>. The
+    /// original leaves <c>"</c>, <c>|</c> and control characters in the name, which Windows takes in no file name, so such a save
+    /// was never written; here they become <c>_</c> too.
     /// </summary>
     public static string SafeSaveName(string name)
     {
-        foreach (char c in "*/:<>?\\") name = name.Replace(c, '_');
-        return name;
+        foreach (char c in "*/:<>?\\\"|") name = name.Replace(c, '_');
+        return name.Any(char.IsControl) ? new string(name.Select(c => char.IsControl(c) ? '_' : c).ToArray()) : name;
     }
 
     /// <summary>
@@ -133,6 +146,7 @@ public sealed partial class CurrentMatch
         if (ticket.Error is { } error)
         {
             GD.PrintErr($"core.game.save: {error.Message}");
+            SaveFailed?.Invoke(name, error.Message);
             return;
         }
         try

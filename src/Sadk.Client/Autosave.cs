@@ -127,13 +127,24 @@ public sealed partial class Autosave : Node
 
     public override void _EnterTree()
     {
-        if (match is not null) match.Saved += Written;
+        if (match is null) return;
+        match.Saved += Written;
+        match.SaveFailed += Failed;
     }
 
     public override void _ExitTree()
     {
-        if (match is not null) match.Saved -= Written;
+        if (match is null) return;
+        match.Saved -= Written;
+        match.SaveFailed -= Failed;
     }
+
+    // any save of the match that was not written (the panel's, the quick save, the autosave): the player is told as a letter
+    void Failed(string name, string reason) =>
+        messages.Post(new MessagePosted(local, CurrentMatch.SaveFailedKey, ScriptUiPresenter.LetterMessageType, MapPos.None)
+        {
+            TextFormat = "{0} ({1}): {2}", Args = [name, reason],
+        });
 
     // a network autosave stands: the older ones beyond the newest few go
     void Written(string name)
