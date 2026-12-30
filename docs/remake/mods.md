@@ -54,7 +54,7 @@ What a part changes, and therefore whether the mod is a simulation mod:
 | client assemblies | no | render kinds, UI parts, input, audio; may reference Godot. Must not change simulation state (§7.6) |
 | simulation / client sources | as the assemblies | compiled into one assembly per declared folder (§7.5) |
 | `data/*.lua` | yes | registry changes. `settings.lua` only declares settings |
-| `assets/` | no | presentation only; the simulation never reads an asset (§8.3) |
+| `assets/` | no | presentation only; the simulation never reads an asset (§8.3); a folder mod's folder is found in whatever case it is spelled (`Assets/`) |
 | `patches/` | no | patch presentation documents only |
 | `scripts/` | yes | run inside the simulation when a map script requires them |
 | `assets/maps/` | per map | a map is compared and transferred as a map, not as part of the mod set; an overlay folder that changes a map's `world/` or `script/` changes that map (assets.md §5.6) |
@@ -869,7 +869,7 @@ Simulation mods turn a match into a modded match (§9.1).
 
 - A save records the match set (identities and order), the registry checksum, the `startup` and `match` settings and
   the engine version, and the content hash of every mod that is not built in [implemented: `MatchIdentity`].
-- Loading needs the same simulation set; otherwise the game offers to restart into it (§9.3). A newer version of a
+- Loading needs the same simulation set; otherwise the game offers to load that set, in the process and without a restart (§9.3). A newer version of a
   mod loads the saves of an older one, and says so. With `<SaveCompatible from="…"/>` in its manifest it loads a save only from that
   version on [implemented: `OutdatedSaveException`]: an older one is refused with a box that names the mod and both versions, and the
   player is back where he came from, instead of in a match with half of the mod's state.

@@ -46,9 +46,22 @@ public sealed class MapEditorMode : Mode<MapEditorParams>, IMapMode
     public MapUse? MapOf(Intent args)
     {
         var p = IntentParams.Create<MapEditorParams>(args);
-        var map = p.Resume ? mod.StashedMap : p.Map ?? ctx.Vfs.Enumerate(Sadk.Engine.Assets.AssetKinds.Map).FirstOrDefault()?.Path;
+        // the same map the view opens (EditorView): the gate prepares that map's mods, not another's
+        var map = p.Resume ? mod.StashedMap : p.Map ?? RecentMap(ctx.Settings, ctx.Vfs) ?? FirstMap(ctx.Vfs);
         return map is null ? null : new MapUse(map, RunsScript: false);
     }
+
+    /// <summary>
+    /// The map opened last that is still there (File's first entry), which the editor opens when none is asked for; null without one.
+    /// </summary>
+    internal static string? RecentMap(ModSettings settings, Sadk.Engine.Assets.VirtualFileSystem vfs) =>
+        EditorSettings.RecentMaps(settings).FirstOrDefault(m => vfs.Find(m) is not null);
+
+    /// <summary>
+    /// The first map package, opened when no map was asked for or opened before.
+    /// </summary>
+    internal static string? FirstMap(Sadk.Engine.Assets.VirtualFileSystem vfs) =>
+        vfs.Enumerate(Sadk.Engine.Assets.AssetKinds.Map).FirstOrDefault()?.Path;
 
     protected override object? Enter(MapEditorParams p)
     {
@@ -128,9 +141,9 @@ public sealed partial class EditorView : Node3D
         if (!p.Resume) mod.DropStash(rc.Vfs);
         // without a map asked for: the map opened last that is still there (File's first entry), else the first map package, which
         // is not remembered as opened (it would stand first in File's list after every start)
-        var path = stash?.Session.PackagePath ?? p.Map ?? EditorSettings.RecentMaps(ctx.Settings).FirstOrDefault(m => rc.Vfs.Find(m) is not null);
+        var path = stash?.Session.PackagePath ?? p.Map ?? MapEditorMode.RecentMap(ctx.Settings, rc.Vfs);
         bool remember = path is not null;
-        path ??= rc.Vfs.Enumerate(Sadk.Engine.Assets.AssetKinds.Map).FirstOrDefault()?.Path;
+        path ??= MapEditorMode.FirstMap(rc.Vfs);
         EditorSession session;
         try
         {
@@ -169,7 +182,7 @@ public sealed partial class EditorView : Node3D
         float tickSeconds = 0.1f;
         // the editor's world stands still: what a running world's drawing follows from tick to tick is left out
         feeds.Install(new FeedTarget(rc, renderer, shown, () => world.Map, Clock, tickSeconds) { Standing = true });
-        session.Journal.AddRange(world.TakeEvents());
+        session.Record(world.TakeEvents());
         var announced = session.Replay();
         if (announced.Length > 0) feeds.Apply(new TickRecord(-1, true, announced, null, 0));
 
@@ -407,7 +420,7 @@ public sealed partial class EditorView : Node3D
         c.Session.World.AnnounceRenderInputs();
         var events = c.Session.World.TakeEvents();
         if (events.Length == 0) return;
-        c.Session.Journal.AddRange(events);
+        c.Session.Record(events);
         HearAmbients(events);
         var record = new TickRecord(0, true, events, null, 0);
         feeds.NoteMapChanges(record);

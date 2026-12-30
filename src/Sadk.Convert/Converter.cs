@@ -91,7 +91,6 @@ public static class Converter
         var report = new ConversionReport();
         var jobs = Plan(install, report, registry);
         var record = ConversionRecord.Load(outputRoot) ?? new ConversionRecord();
-        if (only is null) record.Jobs.RemoveAll(j => registry.Plans(j.OwnerOrEngine));
         var ctx = new ConversionContext(install, outputRoot, report);
 
         // Outputs of jobs that are gone, and the old outputs of every job about to run.
@@ -106,6 +105,14 @@ public static class Converter
         }
         foreach (var j in toRun)
             if (record.Jobs.Find(r => r.Name == j.Name) is { } old) DeleteOutputs(outputRoot, old);
+        // the record as the run begins: without the jobs about to run (their outputs are gone), with the sources as they are
+        // read now, so a run that is broken off goes on from its journal with only the jobs it did not finish, and a file
+        // that changes while the jobs run is seen as changed at the next start (its hash here is the older content's)
+        var running = toRun.Select(j => j.Name).ToHashSet(StringComparer.Ordinal);
+        record.Jobs.RemoveAll(j => running.Contains(j.Name));
+        record.InstallRoot = install.Root;
+        record.Sources = HashSources(install, record.Sources);
+        record.Save(outputRoot);
 
         int done = 0, failed = 0;
         using (var journal = new ConversionRecord.Journal(outputRoot))
@@ -150,7 +157,6 @@ public static class Converter
         record.PatchLevel = install.Identity.PatchLevel;
         record.Language = install.Identity.Language;
         record.KindVersions = KindVersions(record, registry);
-        record.Sources = HashSources(install, record.Sources);
         var verification = InstallVerification.Run(install, record.Sources.ToDictionary(s => s.Path, s => s.Sha256, StringComparer.Ordinal));
         record.Verification = verification;
         ReportDifferences(record, verification, report);

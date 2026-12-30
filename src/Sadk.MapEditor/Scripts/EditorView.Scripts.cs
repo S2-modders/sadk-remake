@@ -55,9 +55,11 @@ public sealed partial class EditorView
     }
 
     /// <summary>
-    /// Makes sure the scripts have their folder, with the project beside them; the folder, or null with the reason said.
+    /// Makes sure the scripts have their folder, with the project beside them; the folder, or null with the reason said. A
+    /// folder of the map's name that holds other files than the map's is not taken: the map's files would be written over
+    /// them and the rest deleted, so only <paramref name="overwrite"/> (the dialog's question, answered yes) does that.
     /// </summary>
-    internal static string? ScriptFolder(EditorContext c)
+    internal static string? ScriptFolder(EditorContext c, bool overwrite = false)
     {
         var s = c.Session;
         if (!s.Format.Scripts)
@@ -71,6 +73,11 @@ public sealed partial class EditorView
             return null;
         }
         var folder = s.ScriptFolder ?? ScriptFiles.FolderOf(s.Name);
+        if (s.ScriptFolder is null && !overwrite && ScriptFiles.Read(folder) is { Count: > 0 } there && !ScriptFiles.Same(there, s.Scripts))
+        {
+            c.Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.other"), folder));
+            return null;
+        }
         if (s.ScriptFolder is null) s.UseScriptFolder(folder, keep: false);
         Directory.CreateDirectory(folder);
         c.Mod.MatchScripts?.Code?.WriteProject(folder, s.Name);

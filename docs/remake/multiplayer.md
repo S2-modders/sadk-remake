@@ -194,7 +194,11 @@ A player who lacks the room's map or a mod of its match set gets it from the hos
    loaded for the match, and the player's own simulation mods the host does not play with are left out. What a room
    announces is another machine's text: a hash is letters and digits only and a mod's version a version, or the entry counts
    as damaged (`RoomNeeds.Parse`), and what is kept lies directly inside its received folder or is refused
-   (`ReceivedAssets`).
+   (`ReceivedAssets`). Before it is kept, what came is hashed as the room's check hashes it (the map's content hash, the
+   mod's `ModSource.ContentHash`) and compared with the announced hash: a host's bytes that are not what it announced are
+   refused, not stored under the announced name. The server holds one transfer per connection, takes an acknowledgement
+   only between what it acknowledged and what it sent, and keeps a bounded log; a fetcher whose part file cannot be
+   written gives up with the reason instead of throwing in the frame.
 4. A mod whose manifest says `Transfer="forbidden"` is not sent: the player is told the mod's name. A mod with code, and a map with
    a C# script, asks the player first (`MapGate`'s question, map-editor.md §6.3); who declines does not join.
 5. Then the player joins again by itself (up to three rounds), and the gates compare once more.
@@ -229,7 +233,10 @@ capture of another net tick is not handed over, and the save is asked for again.
   they sent), and sends its world; the host's world
   wins, the match waits for everyone while they load, the report of the systems that differed goes to the log. The original's
   letters stay: `!DESYNC DETECTED` (naming what differed, §6), then `!RESYNC DETECTED` when the checks agree again. After three resyncs in one match
-  (`NetSessionOptions.Resyncs`) the match goes on as the original's does, with the letter and without a resync. A resynced
+  (`NetSessionOptions.Resyncs`) the match goes on as the original's does, with the letter and without a resync. On a map
+  with a Lua script the host then loads its own world into the match for everyone (§9, `MatchMode.RequestScriptReload`): a
+  load runs the script anew (lua.md §4), so the player that took the world would run another script state than those
+  that ran on; after the load every machine runs the same. A map's C# script saves its state and needs none. A resynced
   player's view is built again from the host's world, which holds only the host's message list (a save keeps the saving machine's):
   the player keeps its own list, letters included (`ActiveNetworkMatch.Messages`, the loaded world's record of it set aside). The
   host and the player get the desync's letter with the part once each: a player the host holds before its own check of that net

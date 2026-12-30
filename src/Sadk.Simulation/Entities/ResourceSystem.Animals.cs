@@ -273,7 +273,13 @@ public sealed partial class ResourceSystem
     {
         int key = CellKey(cell);
         if (!animalsByCell.TryGetValue(key, out var list)) animalsByCell[key] = list = new();
-        list.Add(a);
+        // in id order, not in the order of arrival (the original's list, as its first-of-the-cell readers show [inferred]):
+        // the order is not saved, a load registers the
+        // animals in id order, and the hunter takes the first of the cell, so a loaded game (a resynced player) took another
+        // animal than the running one
+        int at = list.Count;
+        while (at > 0 && list[at - 1].Id.CompareTo(a.Id) > 0) at--;
+        list.Insert(at, a);
         a.Registered = cell;
     }
 
@@ -301,7 +307,6 @@ public sealed partial class ResourceSystem
         var a = new Animal { Type = type, TypeId = type.Id, Home = cell, Cell = cell, Target = cell, Next = MapPos.None, Registered = cell, Resources = this };
         a.FinePos = cell.SampleVertex;
         var def = DefOf(a);
-        if (Map.InMap(cell)) Register(a, cell);
         a.State = AnimalStates.Idle;
         int rnd = (int)World.Random.Next();
         int n = (int)((float)def.MoveDistance / def.MovementSpeed * def.IdleTimeFactor);
@@ -310,6 +315,8 @@ public sealed partial class ResourceSystem
         a.Counter = n > 0 ? rnd % n : 0;
         a.StackIndex = 0;
         a.Id = World.Ids.NewId();
+        // registered once it has its id: a cell's animals stand in id order (Register)
+        if (Map.InMap(cell)) Register(a, cell);
         World.Emit(a.Added(reason));
         animals.Put(a);
         AreaAdd(a);

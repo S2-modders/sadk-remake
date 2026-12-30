@@ -70,10 +70,15 @@ public sealed partial class ResourceSystem
     /// deposit destroyed, out of the id index, the construction flags around its cell invalidated.
     /// </summary>
     [ModApi(Since = "0.4")]
-    public void RemoveDeposit(Deposit d, RemoveReason reason)
+    public void RemoveDeposit(Deposit d, RemoveReason reason) => RemoveDeposit(d, reason, -1);
+
+    // (index: the deposit's place in the vector when the caller knows it, so the vector is not searched from its start: the
+    // editor's undo of a fill takes its deposits off last first, each one a scan of the whole vector otherwise)
+    void RemoveDeposit(Deposit d, RemoveReason reason, int index)
     {
         active.Remove(d);
-        deposits.Remove(d);
+        if (index >= 0 && index < deposits.Count && ReferenceEquals(deposits[index], d)) deposits.RemoveAt(index);
+        else deposits.Remove(d);
         Destroy(d, reason);
         depositById.Remove(d.Id);
         var map = Map;

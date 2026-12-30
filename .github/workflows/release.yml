@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.look.outputs.build }}
+      commit: ${{ steps.look.outputs.commit }}
     steps:
       - id: look
         name: Marked BUILD?
@@ -39,6 +40,8 @@ jobs:
           jq -r '.commits[].message' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/messages"
           if grep -qw BUILD "$RUNNER_TEMP/messages"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
+            # the newest marked commit of the push: its message is the release's notes (the head may be a later small commit)
+            jq -r '[.commits[] | select(.message | test("(^|[^A-Za-z0-9_])BUILD([^A-Za-z0-9_]|$)"))] | last | "commit=" + .id' "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
           else
             echo "No commit of this push is marked BUILD (in capitals, as a word of its own)."
           fi
@@ -65,8 +68,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'src/**/*.csproj', 'src/**/*.props', 'src/**/*.targets', 'tests/TestMods/**/*.csproj') }}
-          restore-keys: nuget-${{ runner.os }}-
+          # the release's own cache, shared with no other workflow (claude.yml builds what others wrote)
+          key: nuget-release-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'src/**/*.csproj', 'src/**/*.props', 'src/**/*.targets', 'tests/TestMods/**/*.csproj') }}
+          restore-keys: nuget-release-${{ runner.os }}-
 
       - name: Cache Godot
         id: godot
@@ -119,6 +123,7 @@ jobs:
       - name: Package and release
         env:
           GH_TOKEN: ${{ github.token }}
+          MARKED: ${{ needs.marked.outputs.commit || github.sha }}
         run: |
           version=$(sed -n 's:.*<SadkVersion>\(.*\)</SadkVersion>.*:\1:p' Directory.Build.props)
           title="SAdK Remake $version"
@@ -152,7 +157,10 @@ jobs:
 
           notes="$RUNNER_TEMP/notes.md"
           {
-            git log -1 --format=%B "$GITHUB_SHA" | grep -v -E '^(Co-Authored-By|Claude-Session):'
+            # the marked commit's message; the head's when that commit is not in the checkout
+            git fetch --quiet --depth=1 origin "$MARKED" 2> /dev/null || true
+            git log -1 --format=%B "$MARKED" 2> /dev/null > "$RUNNER_TEMP/message" || git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/message"
+            grep -v -E '^(Co-Authored-By|Claude-Session):' "$RUNNER_TEMP/message"
             cat <<'EOF'
 
           ---

@@ -76,7 +76,12 @@ public abstract class VfsLayer : IDisposable
 
     protected void Add(string path, long size, DateTime modifiedUtc)
     {
-        var e = new VfsEntry(this, LogicalPath.Normalize(path), size, modifiedUtc);
+        string logical;
+        // a path that leaves the layer (an archive's "../x") is a broken layer, as every reader of packages expects it, not an
+        // argument error that ends a whole list of maps
+        try { logical = LogicalPath.Normalize(path); }
+        catch (ArgumentException ex) { throw new InvalidDataException($"{Name}: the entry \"{path}\" is no path inside it ({ex.Message})", ex); }
+        var e = new VfsEntry(this, logical, size, modifiedUtc);
         if (!entries.TryAdd(e.Key, e)) caseCollisions.Add(e.Path);
     }
 

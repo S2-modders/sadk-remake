@@ -140,7 +140,7 @@ public sealed class SessionDriver : IMatchDriver
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             host.FinishLog().Write(path, host.Commands);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             LogFailed?.Invoke(path, e);
             return false;

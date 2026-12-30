@@ -65,7 +65,17 @@ public sealed partial class VictorySystem : ISaveSection
     /// </summary>
     public void PostLoad(SaveLoad load)
     {
-        // the victory quest (slot 0) is the map script's quest table now, restored and announced by its section
+        // the victory quest (slot 0) is the map script's quest table now, restored and announced by its section. Its
+        // finished and failed flags are those of the machine that saved: a player that takes another's world in a network
+        // match (a resync, a reconnect) and still plays gets its own quest back
+        if (World.Setup.Network && Condition is VictoryCondition { LocalOutcome: LocalOutcomeWrites.VictoryQuest }
+            && World.TryGetSystem<Core.Game.MapScript.MapScriptSystem>(out var script) && script.Quests is { } quests)
+        {
+            int local = script.LocalPlayer;
+            if (Conditions.State[local] == VictoryConditions.Playing && !Conditions.Won[local] && !IsVictoryReached(local)
+                && (quests[0].Finished || quests[0].Failed))
+                quests.Set(0, World, finished: false, failed: false, visible: true);
+        }
         if (!Condition.ShowsProgress(Context)) return;
         var table = World.System<PlayerTable>();
         for (int i = 0; i < PlayerTable.SlotCount; i++)

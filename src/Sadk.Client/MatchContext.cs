@@ -351,7 +351,9 @@ public sealed class MatchInstalls : IDisposable
         {
             var (undo, name) = installed.Pop();
             undone.Add(name);
-            undo.Dispose();
+            // one part's undo that throws does not keep the others from being undone (the host, the world, the services)
+            try { undo.Dispose(); }
+            catch (Exception e) when (e is not OutOfMemoryException) { Sadk.Engine.Problems.Report($"the match's part {name} threw while it was undone", e); }
         }
     }
 }

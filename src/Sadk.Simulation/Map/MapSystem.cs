@@ -462,6 +462,10 @@ public sealed partial class MapSystem : SimSystem, IMapView, IMapBatchHandler
         VertexWidth = m.VertexWidth;
         VertexHeight = m.VertexHeight;
         int cells = checked(Width * Height);
+        // a grid too small for the cells, or one that is not the size it says, is read past its end by the first height
+        // question: such a map is damaged and refused; one that is merely larger is warned about
+        if (VertexWidth < 4 * Width + 1 || VertexHeight < 4 * Height + 1 || (long)VertexWidth * VertexHeight != m.Heights.Length)
+            throw new InvalidDataException($"the map's height grid is {VertexWidth} × {VertexHeight} ({m.Heights.Length} values) for {Width} × {Height} cells; it needs {4 * Width + 1} × {4 * Height + 1}");
         if (VertexWidth != 4 * Width + 1 || VertexHeight != 4 * Height + 1)
             build.Warn($"the height grid is {VertexWidth} × {VertexHeight}, not (4W+1) × (4H+1) for {Width} × {Height} cells");
         WaterLevel = m.MinHeight;

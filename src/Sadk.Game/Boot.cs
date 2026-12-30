@@ -87,6 +87,8 @@ public partial class Boot : Node
         // the host, the interface and the overlays keep working while the game is paused (SceneTree.Paused); the world
         // pauses, apart from what keeps itself running (the renderer, the free camera)
         ProcessMode = ProcessModeEnum.Always;
+        // what engine code without a log of its own went on past (a part that threw and was left out), from any thread
+        Sadk.Engine.Problems.Sink = line => GD.PrintErr(line);
         Sadk.Presentation.Rendering.ClockDriver.Ensure(this);
         foreach (var a in OS.GetCmdlineUserArgs())
         {

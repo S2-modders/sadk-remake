@@ -44,3 +44,4 @@
 !core.mapeditor.check.original.mpname	{0} has several start positions but its name does not start with MP_: the original's multiplayer lobby offers only MP_ maps of data\maps\freeGameMaps, so it is a map for the free game alone.
 !core.mapeditor.check.original.environment	The map has an environment of its own: the original finds {0}.bin only below its data folder, so copy the map into data\maps\freeGameMaps (not the documents folder's SAdK\maps).
 !core.mapeditor.check.original.resources	{0} on {1} cells, {2} on {3}: DnG-AdK-Mapedit wants more {0} than {2} (its reason is not given).
+!core.mapeditor.format.scriptnames	These script files do not start with the map's name and were written as they are: {0}. The original finds a cutscene path only as {1}_<name>.lua.

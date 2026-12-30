@@ -282,7 +282,9 @@ public sealed partial class LoadSavePanel : Control
     void ConfirmSave()
     {
         var name = edit?.Text ?? "";
-        if (files.Any(f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase)))
+        // the file is written under the name made safe (CurrentMatch.SafeSaveName): that is the one an existing save has
+        var written = CurrentMatch.SafeSaveName(name);
+        if (files.Any(f => string.Equals(f, written, StringComparison.OrdinalIgnoreCase)))
         {
             if (box is null) return;
             // a deviation (Confirm S 0060d000 leaves the box's action as the last question set it): the question sets its own

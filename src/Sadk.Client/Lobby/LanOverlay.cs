@@ -844,6 +844,10 @@ public sealed partial class LanOverlayView : Control
 
     void CloseActiveSession()
     {
+        // a download for a room the player has left behind (they host now, join another room, lost the lobby) must not end
+        // in a join of that room, which would close the one they are in
+        fetching?.Dispose();
+        fetching = null;
         announcement?.Dispose();
         announcement = null;
         assets = null;

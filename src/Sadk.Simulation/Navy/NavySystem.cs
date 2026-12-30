@@ -360,6 +360,9 @@ public sealed partial class NavySystem : SimSystem, IEntityProvider, IMotionSour
     /// <inheritdoc cref="Shipyards.ShipMovieForLoad"/>
     internal ConstructShip ShipMovieForLoad(Constructor builder) => Shipyards.ShipMovieForLoad(builder);
 
+    /// <inheritdoc cref="Shipyards.Forget"/>
+    internal void ForgetShipMovie(EntityId builder) => Shipyards.Forget(builder);
+
     // ── The mission's calls into the parts (NavySystem.Mission.cs: the NavyLink_*Military* functions and S 005b9f30) ─────
 
     // [decision: closed — the mission's door to SeaRoutes.AddRouteShip, which is open]

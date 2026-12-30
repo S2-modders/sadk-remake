@@ -513,6 +513,13 @@ buffer (`TickRecord.Grids`, `GridPatch`), returned to the pool two advances late
   shown frame from then on; a one-shot query is answered at the simulation thread's next service point and its
   continuation runs with the frame that takes the answer. Until an answer is there the interface shows what it showed
   ("The interface's reads" names each).
+- *A question that throws is that question's failure*: the exception of a query's answer (a mod's question, a panel's)
+  is kept on its ticket (`QueryTicket.Error`, `StandingQuery.Error`) and reported once (`Sadk.Engine.Problems`); its
+  continuation does not run, a failed standing query is skipped by later publications, and the simulation thread, the
+  other questions and the saves go on. A continuation that throws ends neither the frame's other continuations nor the
+  queue. A request that throws on the simulation thread outside a question (a command's, a save's capture) fails the host:
+  the match's next frame throws it, a failed host is never saved (`SimHost.CaptureSave`), saves still asked for are told
+  at once, and the log is still written from what was run.
 
 **The settlers from the change stream** [implemented, P3-1a]. The settlers' drawing (`SettlerFeed` and what it drives:
 `CharacterEvasion`, `EntrancePasses`, `CarrierBoats`, `CharacterLayer`) reads nothing of the world; each figure keeps what the
@@ -1468,7 +1475,8 @@ since program start); the better look gives every peer, every load and every ses
   panel, the autosave, a network match's common save and the save a resync sends ([multiplayer.md](multiplayer.md) §9)
   all take this path; a common save's request carries its tick as the gate, and the capture lets the ticks go on
   (`SimHost.SaveTaken`), so the machines stand for the capture only. A save that is only captured (a resync's) has no
-  phase two. `StopThread` waits for the files still being written. Without the simulation thread both phases run inside
+  phase two. The files are written one after another in the order the saves were asked for (`SimHost.QueueWrite`), so
+  two saves under one name leave the later one. `StopThread` waits for the files still being written. Without the simulation thread both phases run inside
   the call. A save asked for in a free-running match loads to the state the synchronous run's save at that tick loads to
   (`SimThreadTests.ASaveAskedForMidRunIsTheSynchronousRunsSave`).
 - Saves in the original's format carry the original's presentation-flavoured fields (messages with

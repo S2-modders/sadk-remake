@@ -104,6 +104,9 @@ public sealed class BmFont
     /// <param name="margin">the border (<see cref="PageOverhang"/>)</param>
     public static uint[] WrapBorder(ReadOnlySpan<uint> page, int width, int height, int margin)
     {
+        // the margin comes from the font file's own numbers (its padding): never more than the page it borders
+        if (width <= 0 || height <= 0 || margin < 0 || margin > Math.Max(width, height))
+            throw new InvalidDataException($"a font page of {width} x {height} with a border of {margin}");
         int w = width + 2 * margin, h = height + 2 * margin;
         var r = new uint[w * h];
         for (int y = 0; y < h; y++)

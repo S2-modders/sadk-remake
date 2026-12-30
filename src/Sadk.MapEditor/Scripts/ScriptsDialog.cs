@@ -113,7 +113,7 @@ public sealed class ScriptsDialog : EditDialog
     {
         void Go()
         {
-            if (EditorView.ScriptFolder(Context) is not { } folder) return;
+            if (EditorView.ScriptFolder(Context, overwrite: true) is not { } folder) return;
             Fill();
             var path = file(folder);
             if (OS.ShellOpen(path) != Error.Ok) Say(string.Format(Locale.Fetch("!core.mapeditor.scripts.noprogram"), path));

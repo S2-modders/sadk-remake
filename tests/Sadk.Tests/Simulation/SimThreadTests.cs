@@ -50,6 +50,51 @@ public sealed class SimThreadTests
         public string? Hang => inner.Hang;
     }
 
+    /// <summary>
+    /// The offline transport that throws when it is pumped once <see cref="Armed"/>: a simulation thread that fails.
+    /// </summary>
+    sealed class FailingTransport(ICommandTransport inner) : ICommandTransport
+    {
+        public volatile bool Armed;
+        public void Start(NetTickState state, NetTickCheck checksum) => inner.Start(state, checksum);
+        public void Pump(NetTickState state)
+        {
+            if (Armed) throw new FormatException("a transport that throws");
+            inner.Pump(state);
+        }
+        public SubmitResult Submit(int sender, IGameCommand command) => inner.Submit(sender, command);
+        public void TakeGapCommands(NetTickState state, ICollection<ScheduledCommand> into) => inner.TakeGapCommands(state, into);
+        public bool CanAdvance(NetTickState state) => inner.CanAdvance(state);
+        public void TakeBoundaryCommands(NetTickState state, ICollection<ScheduledCommand> into) => inner.TakeBoundaryCommands(state, into);
+        public void EndNetTick(NetTickState state, NetTickCheck checksum) => inner.EndNetTick(state, checksum);
+        public bool Local => inner.Local;
+        public string? Waiting => inner.Waiting;
+        public string? Hang => inner.Hang;
+    }
+
+    static (SimHost Host, ManualClock Clock, FailingTransport Transport) Failing()
+    {
+        var catalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
+        var world = new World(catalog, new MatchSetup { Players = new[] { 0, 1 } });
+        var clock = new ManualClock();
+        var transport = new FailingTransport(new OfflineTransport(catalog.Commands));
+        return (new SimHost(world, transport, SimKit.Options(clock)), clock, transport);
+    }
+
+    // arms the transport and takes frames until the main thread is thrown what the simulation thread threw
+    static Exception FailNow(SimHost host, ManualClock clock, FailingTransport transport)
+    {
+        transport.Armed = true;
+        return Assert.ThrowsAny<Exception>(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                SimKit.Frame(host, clock, SimKit.Interval);
+                Thread.Sleep(1);
+            }
+        });
+    }
+
     static (World World, SimHost Host, ManualClock Clock) Slow(int milliseconds)
     {
         var catalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
@@ -604,20 +649,46 @@ public sealed class SimThreadTests
     [Fact]
     public void WhatTheSimulationThreadThrowsTheNextFrameThrows()
     {
-        var (_, host, clock) = SimKit.Clocked();
+        var (host, clock, transport) = Failing();
         host.StartThread();
         SimKit.Frame(host, clock, SimKit.Interval);
-        host.Ask(Sadk.Engine.Simulation.ReadModel.WorldQuery.Of<int>(_ => throw new FormatException("a question that throws")));
-        var thrown = Assert.ThrowsAny<Exception>(() =>
-        {
-            for (int i = 0; i < 1000; i++)
-            {
-                host.Advance(0, 0);
-                Thread.Sleep(1);
-            }
-        });
-        Assert.IsType<FormatException>(thrown);
+        Assert.IsType<FormatException>(FailNow(host, clock, transport));
         host.StopThread();
+    }
+
+    /// <summary>
+    /// A question that throws costs its own answer, not the match: the thread goes on, the ticket carries the error, and the
+    /// questions asked after it are answered.
+    /// </summary>
+    [Fact]
+    public void AQuestionThatThrowsDoesNotEndTheThread()
+    {
+        var reported = new List<string>();
+        var before = Sadk.Engine.Problems.Sink;
+        Sadk.Engine.Problems.Sink = line => { lock (reported) reported.Add(line); };
+        try
+        {
+            var (_, host, clock) = SimKit.Clocked();
+            host.StartThread();
+            SimKit.Frame(host, clock, SimKit.Interval);
+            var bad = host.Ask(Sadk.Engine.Simulation.ReadModel.WorldQuery.Of<int>(_ => throw new FormatException("a question that throws")));
+            var good = host.Ask(Sadk.Engine.Simulation.ReadModel.WorldQuery.Of(w => w.Tick));
+            Until(() => { host.Advance(0, 0); return good.IsAnswered; }, "the answers");
+            Assert.IsType<FormatException>(bad.Error);
+            Assert.Null(good.Error);
+            // and the ticks go on
+            int tick = good.Result;
+            SimKit.Frame(host, clock, SimKit.Interval * 3);
+            host.AwaitIdle();
+            host.Advance(0, 0);
+            Assert.True(host.Clock.Tick > tick);
+            host.StopThread();
+            lock (reported) Assert.Contains(reported, l => l.Contains("a question that throws"));
+        }
+        finally
+        {
+            Sadk.Engine.Problems.Sink = before;
+        }
     }
 
     /// <summary>
@@ -628,7 +699,7 @@ public sealed class SimThreadTests
     [Fact]
     public void AFailedSimulationIsNeverSaved()
     {
-        var (_, host, clock) = SimKit.Clocked();
+        var (host, clock, transport) = Failing();
         string folder = Path.Combine(Path.GetTempPath(), "sadk-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
@@ -637,15 +708,7 @@ public sealed class SimThreadTests
             File.WriteAllText(path, "the good save");
             host.StartThread();
             SimKit.Frame(host, clock, SimKit.Interval);
-            host.Ask(Sadk.Engine.Simulation.ReadModel.WorldQuery.Of<int>(_ => throw new FormatException("a question that throws")));
-            Assert.ThrowsAny<Exception>(() =>
-            {
-                for (int i = 0; i < 1000; i++)
-                {
-                    host.Advance(0, 0);
-                    Thread.Sleep(1);
-                }
-            });
+            FailNow(host, clock, transport);
             SaveTicket? told = null;
             var ticket = host.RequestSave(path, null, t => told = t);
             Assert.Same(ticket, told);

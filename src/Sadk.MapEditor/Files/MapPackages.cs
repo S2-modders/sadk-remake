@@ -35,6 +35,8 @@ public static class MapPackages
     /// sections (the world exports them, the ones it does not read too), the preview and the editor's file, which the save writes anew. A map saved under another name takes its main script along
     /// as <c>script/&lt;new name&gt;.lua</c> (and its <c>.orig</c>), since the game finds a map's script by the map's name
     /// (<see cref="Sadk.Engine.Simulation.MatchMaps"/>); the cutscene paths keep their names, which the script names them by.
+    /// The map's name in the package is its world part's (<c>world/&lt;name&gt;.s2m</c>) as well as <paramref name="oldName"/>:
+    /// a package copied under another file name keeps the inner one.
     /// </summary>
     /// <param name="zip">the opened package's bytes</param>
     /// <param name="oldName">the map's name in that package</param>
@@ -43,6 +45,9 @@ public static class MapPackages
     {
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
+        var oldNames = archive.Entries.Select(e => e.FullName.Replace('\\', '/'))
+            .Where(p => p.StartsWith("world/", StringComparison.OrdinalIgnoreCase) && p.EndsWith(".s2m", StringComparison.OrdinalIgnoreCase))
+            .Select(p => Path.GetFileNameWithoutExtension(p)).Append(oldName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var e in archive.Entries)
         {
             if (e.FullName.EndsWith('/')) continue;
@@ -50,8 +55,9 @@ public static class MapPackages
             if (path is "map.xml" or "preview.png" or EditorFile) continue;
             if (path.StartsWith("world/", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".s2m", StringComparison.OrdinalIgnoreCase)) continue;
             if (path.StartsWith(MapSection.Folder, StringComparison.OrdinalIgnoreCase)) continue;
-            foreach (var ext in new[] { ".lua", ".lua.orig" })
-                if (string.Equals(path, $"script/{oldName}{ext}", StringComparison.OrdinalIgnoreCase)) path = $"script/{newName}{ext}";
+            foreach (var old in oldNames)
+                foreach (var ext in new[] { ".lua", ".lua.orig" })
+                    if (string.Equals(path, $"script/{old}{ext}", StringComparison.OrdinalIgnoreCase)) path = $"script/{newName}{ext}";
             using var s = e.Open();
             using var ms = new MemoryStream();
             s.CopyTo(ms);

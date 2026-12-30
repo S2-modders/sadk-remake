@@ -25,6 +25,23 @@ public static class GameInstall
     public const string FailureFile = "failed.txt";
 
     /// <summary>
+    /// The file <see cref="Install"/> leaves in the staging folder when every new entry is in place: from then on the
+    /// folder's <c>previous/</c> is no longer the only copy of the old game.
+    /// </summary>
+    public const string InstalledFile = "installed";
+
+    /// <summary>
+    /// Whether the staging folder still holds the only copy of game files: an install that runs or broke off before its end
+    /// (<c>previous/</c> with entries and no <see cref="InstalledFile"/>). Such a folder is not removed.
+    /// </summary>
+    public static bool HoldsOldGame(string staging)
+    {
+        var previous = Path.Combine(staging, "previous");
+        if (!Directory.Exists(previous) || File.Exists(Path.Combine(staging, InstalledFile))) return false;
+        return Directory.EnumerateFiles(previous, "*", SearchOption.AllDirectories).Any();
+    }
+
+    /// <summary>
     /// The mods an older build shipped that are gone or part of the engine now: the export plugin's <c>RETIRED_MODS</c>
     /// (<c>src/Sadk.Game/addons/sadk_export/game_folders.gd</c>; <c>Updates/UpdateTests</c> keeps the two equal).
     /// </summary>
@@ -106,6 +123,7 @@ public static class GameInstall
         copy ??= CopyEntry;
         var previous = Path.Combine(target, StagingFolder, "previous");
         if (Directory.Exists(previous)) Directory.Delete(previous, true);
+        File.Delete(Path.Combine(target, StagingFolder, InstalledFile));
         Directory.CreateDirectory(Path.Combine(previous, "mods"));
 
         var top = Names(staged).Where(n => !PlayerEntries.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -133,10 +151,17 @@ public static class GameInstall
         }
         catch
         {
-            foreach (var path in placed) Delete(path);
-            for (int i = moved.Count - 1; i >= 0; i--) Move(moved[i].To, moved[i].From);
+            // each entry by itself: one that cannot be removed or moved back (a file another program holds) must not keep
+            // the others from coming back; what stays in previous/ is kept for the player (HoldsOldGame)
+            foreach (var path in placed)
+                try { Delete(path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            for (int i = moved.Count - 1; i >= 0; i--)
+                try { Move(moved[i].To, moved[i].From); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             throw;
         }
+        File.WriteAllText(Path.Combine(target, StagingFolder, InstalledFile), "");
         try { Directory.Delete(previous, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // the next start removes the staging folder
     }

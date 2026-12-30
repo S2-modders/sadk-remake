@@ -102,8 +102,19 @@ public sealed class ConversionContext
             }
     }
 
+    // who wrote each output of this run
+    readonly ConcurrentDictionary<string, ConversionJob> writers = new(StringComparer.OrdinalIgnoreCase);
+
     void WriteFile(ConversionJob job, string recordPath, string fullPath, ReadOnlySpan<byte> data)
     {
+        // a path made of a source's own text (a map's internal name) stays inside the output folder, and belongs to one job:
+        // two jobs writing one file would lose one output, and the later delete of either would remove the other's
+        var root = Path.GetFullPath(OutputRoot) + Path.DirectorySeparatorChar;
+        fullPath = Path.GetFullPath(fullPath);
+        if (!fullPath.StartsWith(root, StringComparison.Ordinal))
+            throw new InvalidDataException($"the output {recordPath} lies outside the conversion folder");
+        if (writers.GetOrAdd(fullPath, job) is var first && !ReferenceEquals(first, job))
+            throw new InvalidDataException($"the output {recordPath} is written by {first.Name} already");
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var tmp = fullPath + ".tmp";
         using (var f = File.Create(tmp)) f.Write(data);

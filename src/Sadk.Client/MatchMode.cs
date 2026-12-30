@@ -99,10 +99,13 @@ public sealed class MatchMode : Mode<MatchParams>, IMapMode
         if (map is null) return null;
         // a match with other players: everyone runs the map's code. A joined player's set holds the host's mods too, as
         // the room was entered with (RoomEntry.UseOf): without them here the gate takes the set for another map's and
-        // gives the player's own back, and the match starts without the room's mods and without its session
-        return p.Load is { Length: > 0 } || networkMatch.Map is null
-            ? new MapUse(map, RunsScript: true, CodeRequired: networkMatch.Map is not null)
-            : Lobby.RoomEntry.UseOf(map, networkMatch.JoinedNeeds);
+        // gives the player's own back, and the match starts without the room's mods and without its session. The same holds
+        // for the match entered again from a save with its session staged (a resync, a reconnect, a host change, the host's
+        // load into the match): the save names the host's path of the map, so one this machine does not have under that path
+        // is the room's
+        if (networkMatch.Map is not { } room) return new MapUse(map, RunsScript: true, CodeRequired: false);
+        if (p.Load is { Length: > 0 } && ctx.Vfs.Find(map) is null) map = room;
+        return Lobby.RoomEntry.UseOf(map, networkMatch.JoinedNeeds);
     }
 
     protected override object? Enter(MatchParams p)
@@ -396,6 +399,7 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
         IWorldView shown = world;
 #pragma warning restore CA1859
         var setup = runningSetup = world.Setup;
+        luaScripted = world.TryGetSystem<Core.Game.MapScript.MapScriptSystem>(out var mapScript) && mapScript is { Lua: not null, Code: null, HasScript: true };
         seat = MatchSeat.Of(setup, p.Watch);
         int local = seat.Slot;
         ICommandTransport transport;
@@ -970,6 +974,9 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
     ActiveNetworkMatch? network;
     SimHost? driver;
     bool resyncAsked, resyncSaveAsked, matchLoadAsked;
+
+    // the map runs a Lua script; the host owes every machine a load of its world after a resync, and has asked for that save
+    bool luaScripted, scriptReloadDue, scriptReloadAsked;
     // the tick driver's node (the pause of a minimised window is told to it every frame, from the setting)
     Sadk.Presentation.Simulation.SimDriver? simDriver;
 
@@ -993,11 +1000,13 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
             }
         }
         if (netSession.ResyncSaveWanted is { } at && !resyncSaveAsked && driver.Net == at) RequestResyncSave(driver, netSession, at);
-        if (netSession.ResyncWanted is { } load && !resyncAsked && network is not null && network.Resync?.Round != load.Round)
+        if (netSession.ResyncWanted is { } load && !resyncAsked && network is not null && !ReferenceEquals(network.Resync, load))
         {
             resyncAsked = true;
             ResyncRequested?.Invoke(network, load);
         }
+        if (scriptReloadDue && !hosts) scriptReloadDue = false;
+        if (scriptReloadDue && !scriptReloadAsked && !resyncSaveAsked && !netSession.WorldTransferUnderWay) RequestScriptReload(driver, netSession);
         // the host's load into the match, once every player is held and this driver stands at the boundary
         if (netSession.MatchLoadWanted is { } wanted && !matchLoadAsked && network is not null && driver.Net == wanted.At)
         {
@@ -1015,7 +1024,39 @@ public sealed partial class MatchView : Node3D, Sadk.Presentation.Ui.IPreparingV
         {
             resyncSaveAsked = false;
             if (ticket.Error is { } error) GD.PrintErr($"core.game.match: the resync's save failed: {error.Message}");
-            else if (ticket.Net == at) session.ProvideResyncSave(at, ticket.Bytes!);
+            else if (ticket.Net == at)
+            {
+                session.ProvideResyncSave(at, ticket.Bytes!);
+                scriptReloadDue = luaScripted;
+            }
+        });
+    }
+
+    /// <summary>
+    /// After a resync on a map with a Lua script, the host loads its own world into the match for everyone
+    /// (<see cref="NetSession.LoadIntoMatch"/>). A load runs the script anew (its globals and its random numbers begin again; what
+    /// lasts is the script data the save carries), so the player that took the resync's world would run another script state than
+    /// those that ran on, and the match would part at the script's next event: after the load every machine runs the same.
+    /// </summary>
+    void RequestScriptReload(SimHost driver, NetSession session)
+    {
+        scriptReloadAsked = true;
+        driver.RequestSave(null, null, ticket =>
+        {
+            scriptReloadAsked = false;
+            if (!scriptReloadDue) return;
+            if (ticket.Error is { } error)
+            {
+                scriptReloadDue = false;
+                GD.PrintErr($"core.game.match: the save for the script's reload failed: {error.Message}");
+            }
+            else if (session.WorldTransferUnderWay) return;   // another resync came first: asked again after it
+            else
+            {
+                scriptReloadDue = false;
+                bool taken = runningSetup is not null && session.LoadIntoMatch(ticket.Bytes!, runningSetup);
+                GD.Print($"core.game.match: the map's Lua script runs anew on every machine after the resync: {(taken ? "the host's world loads into the match" : "the session refused the load")}");
+            }
         });
     }
 

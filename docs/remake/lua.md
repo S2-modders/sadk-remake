@@ -383,7 +383,7 @@ function without calls is implemented with the same guards and results, but test
 | `getTick()` → int | Q | the tick counter; −1 before tick 0 | 4 |
 | `getSpeed()` → number | LOCAL | the session's speed, set by the speed command; 1.0 while the simulation's cinematic runs (the original's frame-dependent blend over the fades is not simulation state) | 1 |
 | `getRandom(max)` → int | RNG | §2.6 | 1 (inert) |
-| `pl_getUser()` → int | LOCAL | offline: the local human's slot (first active slot with a human controller, else 0), as the original; multiplayer: the human player who raised the current UI callback, otherwise the lowest-index human slot, with a warning once per map | 37 |
+| `pl_getUser()` → int | LOCAL | offline: the local human's slot (first active slot with a human controller, else 0), as the original; multiplayer: the lowest-index human slot on every machine (`MapScriptSystem.ScriptUser`), reported once per map | 37 |
 | `victory_setupQuests()` | SIM | victory mode 5 (the main quests decide the match); in multiplayer evaluated per player instead of for the local player only | 1 |
 
 **Players** (`pl_`; service `IPlayers`, `IStatistics`, `IFights`, `ISacrifices`, `IVillage`, `IPlayerAssets`)

@@ -24,6 +24,11 @@ public sealed class MapCodeTrust
     public void Add(MapScriptFile script) => parts.Add(PartOf(script));
 
     /// <summary>
+    /// Whether this script is known as the author's or allowed.
+    /// </summary>
+    public bool Knows(MapScriptFile script) => parts.Contains(PartOf(script));
+
+    /// <summary>
     /// Everything the map brings, which the player allowed.
     /// </summary>
     public void AddAll(MapBrings map)

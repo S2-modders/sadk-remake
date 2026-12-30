@@ -23,7 +23,8 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 game=$(cd "${1:?usage: check-sdk.sh <game folder>}" && pwd)
 [ -f "$game/sdk/Mod.props" ] || { echo "no sdk/Mod.props in $game" >&2; exit 2; }
-work=${SCRATCH:-${XDG_CACHE_HOME:-$HOME/.cache}/sadk-remake/sdk-check}
+# a folder of its own inside $SCRATCH when that is given: only that folder is emptied and removed
+if [ -n "${SCRATCH:-}" ]; then work=$SCRATCH/sadk-sdk-check; else work=${XDG_CACHE_HOME:-$HOME/.cache}/sadk-remake/sdk-check; fi
 rm -rf "$work"
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT

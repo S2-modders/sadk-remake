@@ -132,10 +132,10 @@ for lang in $LANGS; do
         fresh_user
         export XDG_DATA_HOME=$WORK/user
         echo "== $lang/$name"
-        run_game --install="$INSTALL" --no-border-scroll --language="$lang" --script="$flow" --shot-after=$((last + 6)) --shot="$png" --quit \
+        # a settings file of the run's own: the pictures do not depend on the developer's settings, and their file is not touched
+        rm -f "$WORK/settings.xml"
+        run_game --settings="$WORK/settings.xml" --install="$INSTALL" --no-border-scroll --language="$lang" --script="$flow" --shot-after=$((last + 6)) --shot="$png" --quit \
             > "$WORK/$name.log" 2>&1 || true
-        # the game's own folder may have got a settings.xml from the run; it is the player's, not a picture's
-        rm -f "$ROOT/src/Sadk.Game/settings.xml"
         if [ -s "$png" ]; then scale "$png" "$dir/$name.jpg"; taken=$((taken + 1))
         else echo "   no picture (see the last lines of the run):"; tail -n 5 "$WORK/$name.log" | sed 's/^/   /'; failed=$((failed + 1)); fi
     done <<< "$TABLE"

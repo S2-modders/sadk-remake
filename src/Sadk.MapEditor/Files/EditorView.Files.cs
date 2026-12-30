@@ -331,11 +331,12 @@ public sealed partial class EditorView
             map.Info.GuidValid = true;
         }
         IReadOnlyDictionary<string, byte[]> companions = new Dictionary<string, byte[]>();
+        var carried = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         XElement? previous = null;
         if (s.PackagePath is { } path && c.Render.Vfs.Find(path) is { } entry)
         {
             var old = c.Render.Vfs.ReadAllBytes(entry);
-            companions = MapPackages.Companions(old, Path.GetFileNameWithoutExtension(path), name);
+            foreach (var (file, held) in MapPackages.Companions(old, Path.GetFileNameWithoutExtension(path), name)) carried[file] = held;
             using var zip = new ZipArchive(new MemoryStream(old), ZipArchiveMode.Read);
             if (zip.GetEntry("map.xml") is { } manifest)
             {
@@ -343,7 +344,12 @@ public sealed partial class EditorView
                 previous = XDocument.Load(stream).Root;
             }
         }
-        companions = s.WithScripts(s.WithReplacedFiles(companions));
+        // the package's own assets a save in a format without them left out of the file on disk: still the map's
+        foreach (var (file, held) in s.LeftOut) carried.TryAdd(file, held);
+        if (!s.Format.OwnContent)
+            foreach (var (file, held) in carried)
+                if (file.StartsWith("assets/", StringComparison.Ordinal)) s.LeftOut[file] = held;
+        companions = s.WithScripts(s.WithReplacedFiles(carried));
         // the map's mods are the session's (Edit, Mods of this map), not those of the file it was read from
         var files = companions.Where(f => !f.Key.StartsWith(Sadk.Engine.Mods.MapBrings.ModsFolder, StringComparison.OrdinalIgnoreCase))
             .Concat(s.Mods.Files).ToDictionary(f => f.Key, f => f.Value);

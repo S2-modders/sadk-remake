@@ -233,7 +233,14 @@ public static class MatchMaps
     /// </summary>
     public static InstalledMap? FindByGuid(VirtualFileSystem vfs, Guid guid, string hash) =>
         hash.Length == 0 ? FindByGuid(vfs, guid)
-        : AllByGuid(vfs, guid).FirstOrDefault(m => HashOf(vfs, m.Path) is { } h && h.StartsWith(hash, StringComparison.OrdinalIgnoreCase));
+        : AllByGuid(vfs, guid).FirstOrDefault(m => TryHashOf(vfs, m.Path) is { } h && h.StartsWith(hash, StringComparison.OrdinalIgnoreCase));
+
+    // a package whose content does not read (a damaged section file) is no map of the room, as a package that does not open
+    static string? TryHashOf(VirtualFileSystem vfs, string map)
+    {
+        try { return HashOf(vfs, map); }
+        catch (Exception e) when (e is IOException or InvalidDataException or System.Xml.XmlException or FormatException or OverflowException) { return null; }
+    }
 
     // every package of the GUID in the order of FindByGuid: type free, then campaign, then the others; each in the file system's order
     static List<InstalledMap> AllByGuid(VirtualFileSystem vfs, Guid guid)

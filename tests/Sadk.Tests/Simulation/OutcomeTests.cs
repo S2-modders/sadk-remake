@@ -436,15 +436,17 @@ public sealed class OutcomeTests
     }
 
     [Fact]
-    public void ModeFivesLocalWinnerDiffersPerMachineAndStaysOutOfTheStateHash()
+    public void ModeFivesWinnerIsTheSameOnEveryMachineOfANetworkMatch()
     {
-        // mode 5 without main quests: each machine declares its own player the winner at the first tick (S 00535990)
+        // mode 5 without main quests: the original declares each machine's own player the winner at the first tick
+        // (S 00535990), so two machines hold different winners; here both decide for the human slots in slot order
         var (a, b) = TwoMachines(win: 5);
         Assert.Equal(LocalOutcomeWrites.Conditions | LocalOutcomeWrites.QuestVisibility, a.Victory.LocalOutcome);
         a.Tick();
         b.Tick();
         Assert.Equal((true, false), (a.Victory.Conditions.Won[0], a.Victory.Conditions.Won[1]));
-        Assert.Equal((false, true), (b.Victory.Conditions.Won[0], b.Victory.Conditions.Won[1]));
+        Assert.Equal((true, false), (b.Victory.Conditions.Won[0], b.Victory.Conditions.Won[1]));
+        Assert.Equal(a.Victory.Conditions.State, b.Victory.Conditions.State);
         Assert.Equal(a.World.ComputeStateHash(), b.World.ComputeStateHash());
     }
 

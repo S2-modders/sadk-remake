@@ -97,6 +97,18 @@ public sealed partial class ModManifest
         if (!IsValidId(id)) throw new InvalidDataException($"{source}: id \"{id}\" may only use a-z, 0-9, '.', '-', '_'");
         if (!SemVer.TryParse((string?)root.Attribute("version"), out var version))
             throw new InvalidDataException($"{source}: <Mod> needs a version like 1.0.0");
+        // a version that is none is a broken manifest (the catalog leaves that mod out), not a game that does not start
+        static VersionRange EngineRange(XElement engine, string source)
+        {
+            try
+            {
+                return VersionRange.Parse(string.Join(' ', new[] { (string?)engine.Attribute("min") is { } min ? ">=" + min : null,
+                                                                  (string?)engine.Attribute("max") is { } max ? (max.Contains('*') || max.Contains('x') ? max : "<=" + max) : null }
+                                                         .OfType<string>().DefaultIfEmpty("*")));
+            }
+            catch (FormatException ex) { throw new InvalidDataException($"{source}: <Engine>: {ex.Message}", ex); }
+        }
+
         VersionRange Range(XElement e, string attr)
         {
             var t = (string?)e.Attribute(attr);
@@ -151,10 +163,7 @@ public sealed partial class ModManifest
             Title = (string?)root.Element("Title") ?? id,
             Description = (string?)root.Element("Description") ?? "",
             Authors = root.Element("Authors")?.Elements("Author").Select(a => a.Value).ToList() ?? new List<string>(),
-            Engine = engine is null ? VersionRange.Any
-                : VersionRange.Parse(string.Join(' ', new[] { (string?)engine.Attribute("min") is { } min ? ">=" + min : null,
-                                                             (string?)engine.Attribute("max") is { } max ? (max.Contains('*') || max.Contains('x') ? max : "<=" + max) : null }
-                                                    .OfType<string>().DefaultIfEmpty("*"))),
+            Engine = engine is null ? VersionRange.Any : EngineRange(engine, source),
             EnabledByDefault = bool.TryParse((string?)root.Element("EnabledByDefault"), out var on) && on,
             Dependencies = deps,
             LoadBefore = loadBefore,

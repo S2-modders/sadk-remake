@@ -118,7 +118,15 @@ convert side by side. A conversion folder holds [implemented]:
   as it fails, and after the last job the comparison with the original; it shows over the original's loading picture,
   read from the installation at run time (`StartPage.Picture`), and with Godot's own look before that.
 - One job per source file and kind, run in parallel. Each job writes to a temporary file and renames it when done,
-  and the record is updated per finished job, so an interrupted conversion resumes.
+  and the record is updated per finished job, so an interrupted conversion resumes: the record is written when a run
+  begins, with the sources as they are then (size, time, hash) and without the jobs about to run, and the journal's
+  finished jobs are folded into it at the next start, so only the jobs not yet finished run again. A source that
+  changes while the jobs run differs from the recorded one at the next start and is converted again. A full run removes
+  the outputs of jobs whose sources are gone, as a start's run does. An output lies inside the conversion folder and
+  belongs to one job of a run (`ConversionContext`): a map's package is named after its internal name made a file name,
+  and a second map of the same internal name fails with that reason instead of replacing the first. The planning reads
+  of `graphics.xml` and `terrain_static_data.xml` take a file that does not parse as absent, so a damaged file fails its
+  jobs and not the start.
 - **Jobs** [implemented]: the kinds of jobs are a registry (`ConversionRegistry`, `Sadk.Convert`): each `ConversionKind`
   has a name, a converter version and a factory, and belongs to an owner. The engine's kinds hand the source files to
   jobs in a fixed order (map packages first, so they take their companions; then fonts with their pages; then one kind

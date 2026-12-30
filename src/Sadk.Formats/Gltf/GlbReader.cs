@@ -55,6 +55,10 @@ public static class GlbReader
 
     static readonly HashSet<string> KnownRequired = new(StringComparer.Ordinal) { GlbWriter.ExtensionName, "KHR_mesh_quantization", "KHR_texture_transform" };
 
+    // the most keys of one animation (a million: hours at 60 a second), so a file's key count or key times cannot ask for
+    // arrays that fill the memory
+    const int MaxKeys = 1 << 20;
+
     sealed class Reader
     {
         readonly JsonElement root;
@@ -536,7 +540,7 @@ public static class GlbReader
                 anim.KeyCount = Int(e, "keyCount") ?? 0;
             }
             else Grid(anim, all);
-            if (anim.KeyCount <= 0 || !(anim.Length > 0)) throw new InvalidDataException($"animation {anim.Name}: {anim.KeyCount} keys over {anim.Length} s");
+            if (anim.KeyCount <= 0 || anim.KeyCount > MaxKeys || !(anim.Length > 0)) throw new InvalidDataException($"animation {anim.Name}: {anim.KeyCount} keys over {anim.Length} s");
             var grid = Enumerable.Range(0, anim.KeyCount).Select(anim.KeyTime).ToArray();
 
             foreach (var (node, t, r) in byNode)
@@ -593,6 +597,7 @@ public static class GlbReader
                 for (int i = 1; i < c.Times.Length; i++)
                     if (c.Times[i] - c.Times[i - 1] > 1e-6f) min = MathF.Min(min, c.Times[i] - c.Times[i - 1]);
             float dt = min == float.MaxValue ? 1f / 30 : MathF.Max(min, 1f / 120);
+            if (!(end / dt < MaxKeys)) throw new InvalidDataException($"animation {anim.Name}: keys {dt} s apart over {end} s");
             anim.KeyCount = (int)MathF.Round(end / dt) + 1;
             anim.Length = anim.KeyCount * dt;
         }
@@ -659,6 +664,9 @@ public static class GlbReader
                 _ => throw new InvalidDataException($"component type {componentType}"),
             };
 
+            // the most values an accessor may hold (64 million: far above any model, far below what fills the memory)
+            const long MaxAccessorValues = 64L << 20;
+
             /// <summary>
             /// Every component as a double, element after element, sparse values applied.
             /// </summary>
@@ -671,6 +679,17 @@ public static class GlbReader
                 int count = a.GetProperty("count").GetInt32();
                 int size = Size(componentType);
                 if (components == 16 && size != 4) throw new NotSupportedException("matrices of other than floats");
+                // the count is the file's word: it is held against the data it names before anything is allocated
+                if (count < 0 || components <= 0 || (long)count * components > MaxAccessorValues)
+                    throw new InvalidDataException($"accessor {index}: {count} elements of {components}");
+                if (Int(a, "bufferView") is int checkView && count > 0)
+                {
+                    var (viewData, viewStart, viewStride) = View(checkView);
+                    viewStart += Int(a, "byteOffset") ?? 0;
+                    if (viewStride == 0) viewStride = size * components;
+                    if (viewStart < 0 || viewStride < 0 || viewStart + (long)(count - 1) * viewStride + (long)components * size > viewData.Length)
+                        throw new InvalidDataException($"accessor {index}: {count} elements reach past its buffer");
+                }
                 var o = new double[count * components];
                 if (Int(a, "bufferView") is int vi)
                 {

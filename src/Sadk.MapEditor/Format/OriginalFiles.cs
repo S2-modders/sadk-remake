@@ -48,6 +48,10 @@ public static class OriginalFiles
     /// </summary>
     static readonly string[] Owned = [".s2m", ".bin", ".bmp", ".lua"];
 
+    /// <inheritdoc cref="Of(string, byte[], Preview?, string?, ICollection{string}?)"/>
+    public static SortedDictionary<string, byte[]> Of(string name, byte[] package, Preview? preview, string? cutscenePrefix = null) =>
+        Of(name, package, preview, cutscenePrefix, null);
+
     /// <summary>
     /// The original files of a package, by file name.
     /// </summary>
@@ -56,7 +60,12 @@ public static class OriginalFiles
     /// <param name="preview">the preview's pixels (RGBA, row 0 at the top), or null for none</param>
     /// <param name="cutscenePrefix">the name the package's cutscene paths start with (the name the map was opened under, whose
     /// cutscene files a save under another name carries over unrenamed); null: <paramref name="name"/></param>
-    public static SortedDictionary<string, byte[]> Of(string name, byte[] package, Preview? preview, string? cutscenePrefix = null)
+    /// <param name="unmatched">receives the script files that start with neither name (a map saved under another name and
+    /// opened again keeps the first name's cutscene files): they are written under their own names, not left out, and the
+    /// caller tells the author, since the original looks for <c>&lt;name&gt;_*.lua</c></param>
+    [ModApi(Since = "0.5")]
+    public static SortedDictionary<string, byte[]> Of(string name, byte[] package, Preview? preview, string? cutscenePrefix,
+        ICollection<string>? unmatched)
     {
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         using var zip = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
@@ -76,8 +85,13 @@ public static class OriginalFiles
             string stem = Path.GetFileNameWithoutExtension(file);
             string? target = string.Equals(stem, name, StringComparison.OrdinalIgnoreCase) ? name + ".lua"
                 : stem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? name + "_" + stem[prefix.Length..] + ".lua"
+                : stem.StartsWith(name + "_", StringComparison.OrdinalIgnoreCase) ? name + "_" + stem[(name.Length + 1)..] + ".lua"
                 : null;
-            if (target is null) continue;
+            if (target is null)
+            {
+                target = file;
+                unmatched?.Add(file);
+            }
             files[target] = Read(zip.GetEntry(e.FullName + ".orig") ?? e);
         }
         return files;
@@ -114,7 +128,9 @@ public static class OriginalFiles
     {
         var preview = EditorView.PreviewOf(save.Picture);
         if (preview is null) save.Say("!core.mapeditor.format.nopreview");
-        var files = Of(save.Name, save.Package, preview, save.Session.Opened.Info.Name);
+        var unmatched = new List<string>();
+        var files = Of(save.Name, save.Package, preview, save.Session.Opened.Info.Name, unmatched);
+        if (unmatched.Count > 0) save.Say(string.Format(Sadk.Engine.Text.Locale.Fetch("!core.mapeditor.format.scriptnames"), string.Join(", ", unmatched), save.Name));
         return () =>
         {
             var folder = Write(save.Name, files);

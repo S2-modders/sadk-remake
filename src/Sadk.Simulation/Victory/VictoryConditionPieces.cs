@@ -667,13 +667,28 @@ public class ScenarioVictory : VictoryCondition
             return;
         }
         if (c.Quests is not { } quests) return;
-        if (c.Conditions.Won[local] || c.Conditions.State[local] != VictoryConditions.Playing) return;
+        if (!c.World.Setup.Network)
+        {
+            Decide(c, quests, local);
+            return;
+        }
+        // in a network match the original decides for each machine's own player, so two machines hold different winners and
+        // a script that asks who plays or has won parts the match: here every machine decides for every slot a person plays,
+        // in slot order (the first of them wins with its side when the main quests are done)
+        var players = c.Players;
+        for (int i = 0; i < PlayerTable.SlotCount; i++)
+            if (players[i].Active && players[i].Kind.Shared() == SlotKind.LocalHuman) Decide(c, quests, i);
+    }
+
+    static void Decide(in VictoryContext c, QuestSlots quests, int player)
+    {
+        if (c.Conditions.Won[player] || c.Conditions.State[player] != VictoryConditions.Playing) return;
         if (quests.AreAllMainQuestsFinished())
         {
-            c.Victory.DeclareWinner(local);
+            c.Victory.DeclareWinner(player);
             quests.HideAll(c.World);
         }
         else if (quests.IsAnyMainQuestFailed())
-            c.Conditions.State[local] = VictoryConditions.QuestFailed;
+            c.Conditions.State[player] = VictoryConditions.QuestFailed;
     }
 }

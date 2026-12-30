@@ -305,14 +305,27 @@ public sealed class AssetServer
                 {
                     uint id = r.U32();
                     long got = r.I64();
-                    foreach (var t in transfers) if (t.To == from && t.Id == id) t.Acked = Math.Max(t.Acked, got);
+                    // no further than what was sent: an acknowledgement beyond it would open the window for the whole rest
+                    foreach (var t in transfers) if (t.To == from && t.Id == id) t.Acked = Math.Clamp(got, t.Acked, t.Sent);
                     break;
                 }
             }
         }
-        catch (InvalidDataException) { Log.Add($"{from:x8}: a message that does not read"); }
+        catch (InvalidDataException) { Note($"{from:x8}: a message that does not read"); }
         return true;
     }
+
+    // a line of the log, which keeps the newest (anyone who reaches the room can ask)
+    void Note(string line)
+    {
+        if (Log.Count >= LogLines) Log.RemoveRange(0, Log.Count - LogLines + 1);
+        Log.Add(line);
+    }
+
+    /// <summary>
+    /// The lines <see cref="Log"/> keeps.
+    /// </summary>
+    public const int LogLines = 200;
 
     void Serve(uint to, uint id, AssetRequest request, long offset)
     {
@@ -323,7 +336,7 @@ public sealed class AssetServer
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { reply = AssetReply.Refuse(e.Message); }
             if (reply.Bytes is not { } raw)
             {
-                Log.Add($"{to:x8} asked for {request}: refused ({reply.Refusal})");
+                Note($"{to:x8} asked for {request}: refused ({reply.Refusal})");
                 files.Send(to, new AssetWire.Writer(AssetWire.Refused).U32(id).Text(reply.Refusal ?? "").Done());
                 return;
             }
@@ -331,8 +344,10 @@ public sealed class AssetServer
             packed[request] = p = (bytes, raw.Length, AssetWire.Sha256(raw), AssetWire.Sha256(bytes), reply.Name);
         }
         offset = Math.Clamp(offset, 0, p.Packed.Length);
-        Log.Add($"{to:x8} asked for {request}: {p.Name}, {p.Raw} bytes ({p.Packed.Length} packed){(offset > 0 ? $", from {offset}" : "")}");
-        transfers.RemoveAll(t => t.To == to && t.Id == id);
+        Note($"{to:x8} asked for {request}: {p.Name}, {p.Raw} bytes ({p.Packed.Length} packed){(offset > 0 ? $", from {offset}" : "")}");
+        // a player fetches one asset at a time: a connection's new request ends its earlier transfers, so requests without end
+        // do not pile packed files up in the send queue
+        transfers.RemoveAll(t => t.To == to);
         files.Send(to, new AssetWire.Writer(AssetWire.Header).U32(id).I64(p.Packed.Length).I64(p.Raw).Text(p.RawHash).Text(p.PackedHash).Text(p.Name).Done());
         transfers.Add(new Transfer(to, id, p.Packed, offset));
     }
@@ -403,14 +418,35 @@ public sealed class AssetFetcher
             if (from != NetIds.Host) continue;
             try { Handle(data); }
             catch (InvalidDataException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GiveUp(e); }
+        }
+    }
+
+    // the disk refused (full, not writable): the asset ends with that reason, told to the player, and not as a fetch that stands
+    void GiveUp(Exception e)
+    {
+        if (current is not { } c) return;
+        try { Finish(new AssetResult(c.Request, null, c.Name, e.Message), keepPart: false); }
+        catch (Exception again) when (again is IOException or UnauthorizedAccessException)
+        {
+            done.Add(new AssetResult(c.Request, null, c.Name, e.Message));
+            current = null;
         }
     }
 
     void Start(AssetRequest request, string partFile)
     {
         var c = current = new Current(nextId++, request, partFile);
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(partFile))!);
-        c.Asked = File.Exists(partFile) && File.Exists(partFile + ".hash") ? new FileInfo(partFile).Length : 0;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(partFile))!);
+            c.Asked = File.Exists(partFile) && File.Exists(partFile + ".hash") ? new FileInfo(partFile).Length : 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GiveUp(e);
+            return;
+        }
         Ask(c, c.Asked);
     }
 

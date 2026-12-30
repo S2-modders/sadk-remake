@@ -132,6 +132,11 @@ public sealed partial class MapEditing
             if (now != r.CellBefore[i]) changed++;
         }
         r.Changed = changed + r.Steps.Count;
+        // the sets only tell an open edit what it has captured already: the history keeps the record, not them
+        r.HeightSeen.Clear();
+        r.HeightSeen.TrimExcess();
+        r.CellSeen.Clear();
+        r.CellSeen.TrimExcess();
         return r;
     }
 

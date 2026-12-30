@@ -684,7 +684,16 @@ public sealed partial class NetSession : ICommandTransport, IDisposable
                 }
                 // the original trusts the sender id and slot in the body; the remake takes both from the link's peer (§9) and
                 // checks the event against who may send it
-                if (Admit(e, from)) HandleEvent(e, null);
+                // an event that reads but cannot be handled is the sender's fault, not a reason to end this machine's match
+                // (the simulation thread pumps the session: what is thrown here ends its loop)
+                try
+                {
+                    if (Admit(e, from)) HandleEvent(e, null);
+                }
+                catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidDataException or FormatException or KeyNotFoundException)
+                {
+                    Notice(SessionNoticeKind.Error, $"an event from {from:x8} ({e.GetType().Name}) was refused: {ex.Message}");
+                }
                 break;
             case NetChannel.ClientPackage:
                 if (IsHost) AddClientPackage(from, data);

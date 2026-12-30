@@ -162,6 +162,19 @@ public sealed partial class NetSession
     // ---- the host's resync ----
 
     /// <summary>
+    /// Whether the match is held or about to be for a world that goes from one machine to others: a resync, a reconnect, a
+    /// save loaded into the match, or a world this peer still has to load.
+    /// </summary>
+    public bool WorldTransferUnderWay
+    {
+        get
+        {
+            lock (sync)
+                return resyncHold || resyncing.Count > 0 || reconnectState != ReconnectState.None || pendingLoad is not null || matchLoad is not null;
+        }
+    }
+
+    /// <summary>
     /// The host's world is wanted as a save, at this tick (where the host holds): the driver saves its world between two ticks
     /// (<see cref="SimHost.Save"/>) and hands it to <see cref="ProvideResyncSave"/>. Null while nobody waits for one.
     /// </summary>
@@ -1114,7 +1127,7 @@ public sealed partial class NetSession
     /// </summary>
     void HandleHostRestart(SessionDescription d)
     {
-        for (int i = 0; i < description.Slots.Length; i++)
+        for (int i = 0; i < Math.Min(description.Slots.Length, d.Slots.Length); i++)
         {
             var s = d.Slots[i];
             if (s.Kind != SlotKindNet.Human || s.Owner.IsValid && s.State == SlotState.Occupied && s.PlayerId != NetIds.None) continue;

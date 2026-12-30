@@ -148,7 +148,7 @@ public sealed partial class ResourceSystem : SimSystem, IEntityProvider, IAnimal
     int CellKey(MapPos cell) => cell.Y * Map.Width + cell.X;
 
     /// <summary>
-    /// The animals registered on a cell, in registration order (<c>animalsByCell</c>, keyed <c>y·W + x</c> without a bounds
+    /// The animals registered on a cell, in id order (<c>animalsByCell</c>, keyed <c>y·W + x</c> without a bounds
     /// test, as the original's).
     /// </summary>
     [ModApi]

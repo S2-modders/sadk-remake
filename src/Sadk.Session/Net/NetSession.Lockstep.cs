@@ -528,9 +528,17 @@ public sealed partial class NetSession
         if (kind == StateHashKind.Desync) CompleteDesyncReports();
     }
 
+    // the ticks whose hashes of other machines are kept
+    const int RemoteHashTicks = 64;
+
     void HandleStateHashes(StateHashesEvent e)
     {
-        if (!remoteHashes.TryGetValue((e.Kind, e.Tick), out var peers)) remoteHashes[(e.Kind, e.Tick)] = peers = new();
+        if (!remoteHashes.TryGetValue((e.Kind, e.Tick), out var peers))
+        {
+            // a peer names the tick: the oldest go, so made-up ticks do not fill the memory
+            while (remoteHashes.Count >= RemoteHashTicks) remoteHashes.Remove(remoteHashes.Keys.MinBy(k => k.Tick));
+            remoteHashes[(e.Kind, e.Tick)] = peers = new();
+        }
         peers[e.SenderId] = e.Hashes;
         if (e.Kind == StateHashKind.Desync) CompleteDesyncReports();
     }
@@ -585,7 +593,9 @@ public sealed partial class NetSession
 
     static List<SystemDifference> Compare(IReadOnlyList<(string Id, uint Hash)> local, IReadOnlyList<(string Id, uint Hash)> remote)
     {
-        var theirs = remote.ToDictionary(h => h.Id, h => h.Hash);
+        // another machine's list: a repeated name counts once (ToDictionary would throw, and with it the simulation thread)
+        var theirs = new Dictionary<string, uint>(StringComparer.Ordinal);
+        foreach (var (id, hash) in remote) theirs.TryAdd(id, hash);
         var result = new List<SystemDifference>();
         foreach (var (id, hash) in local)
         {

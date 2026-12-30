@@ -577,6 +577,15 @@ public sealed partial class SimHost : ISimHost, IDisposable
     public CommandLog FinishLog()
     {
         if (!threaded) return EndLog();
+        // the thread that failed serves nothing and writes its log no more: the log as it stands, for the replay of the failure
+        // (ending at the tick last reported, without a state hash: the world is the dead thread's)
+        if (failed && simThread is not { IsAlive: true })
+        {
+            var copy = new CommandLog(Log.Setup) { Identity = Log.Identity, StartTick = Log.StartTick, EndTick = Net.Tick };
+            copy.Commands.AddRange(Log.Commands);
+            copy.Checksums.AddRange(Log.Checksums);
+            return copy;
+        }
         var ticket = RequestLog();
         AwaitService(() => ticket.IsDone);
         return ticket.Log!;

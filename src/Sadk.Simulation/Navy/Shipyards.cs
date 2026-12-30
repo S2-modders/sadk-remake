@@ -161,6 +161,11 @@ public sealed class Shipyards(NavySystem navy) : NavyPart(navy)
     internal ConstructShip? ExistingShipMovieOf(Constructor builder) => shipMovies.GetValueOrDefault(builder.Id);
 
     /// <summary>
+    /// The builder is gone: its ship movie with it.
+    /// </summary>
+    internal void Forget(EntityId builder) => shipMovies.Remove(builder);
+
+    /// <summary>
     /// The builder's ship movie for a load (made as at first use; the settler system reads its record into it).
     /// </summary>
     internal ConstructShip ShipMovieForLoad(Constructor builder) => MovieOf(builder);

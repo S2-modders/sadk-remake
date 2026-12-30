@@ -62,6 +62,22 @@ public static class ReceivedAssets
         var path = ChildOf(folder, file);
         File.WriteAllBytes(path + ".tmp", package);
         File.Move(path + ".tmp", path, overwrite: true);
+        // what the host sent is the map it announced, or it is not kept (the transfer's own hash is the host's word too)
+        if (contentHash.Length > 0)
+        {
+            string? real;
+            using (var vfs = new VirtualFileSystem())
+            {
+                MountMaps(vfs, folder);
+                try { real = Sadk.Engine.Simulation.MatchMaps.HashOf(vfs, MapsPrefix + file); }
+                catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or System.Xml.XmlException or FormatException or OverflowException) { real = null; }
+            }
+            if (real is null || !real.StartsWith(Short(contentHash), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(path);
+                throw new InvalidDataException($"the host sent another map than the one it announced for {name}");
+            }
+        }
         return MapsPrefix + file;
     }
 
@@ -97,6 +113,13 @@ public static class ReceivedAssets
             var manifest = ModManifest.Parse(File.ReadAllText(manifestFile), manifestFile);
             if (manifest.Id != id || manifest.Version.ToString() != version)
                 throw new InvalidDataException($"the host sent {manifest.Id} {manifest.Version} for {id} {version}");
+            // and the content it announced (the transfer's own hash is the host's word too)
+            if (contentHash.Length > 0)
+            {
+                var sent = new ModSource { Manifest = manifest, Origin = ModOrigin.Received, Location = temp };
+                if (!sent.ContentHash.StartsWith(Short(contentHash), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"the host sent other files than the ones it announced for {id} {version}");
+            }
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
             Directory.Move(temp, target);
             return target;

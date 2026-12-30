@@ -83,7 +83,12 @@ public sealed class WavFile
     short[] DecodeImaAdpcm()
     {
         int ch = Channels;
-        int perBlock = SamplesPerBlock > 0 ? SamplesPerBlock : (BlockAlign - 4 * ch) * 8 / (4 * ch) + 1;
+        // a block holds its headers and at least one group of nibbles, and no more samples than its bytes carry: the header's
+        // numbers are checked before they size anything
+        if (ch < 1 || BlockAlign <= 4 * ch) throw new InvalidDataException($"IMA ADPCM with {ch} channels in blocks of {BlockAlign} bytes");
+        int fits = (BlockAlign - 4 * ch) * 8 / (4 * ch) + 1;
+        if (SamplesPerBlock > fits) throw new InvalidDataException($"IMA ADPCM with {SamplesPerBlock} samples in blocks that hold {fits}");
+        int perBlock = SamplesPerBlock > 0 ? SamplesPerBlock : fits;
         int blocks = (Data.Length + BlockAlign - 1) / BlockAlign;
         var output = new List<short>(blocks * perBlock * ch);
         var pred = new int[ch];

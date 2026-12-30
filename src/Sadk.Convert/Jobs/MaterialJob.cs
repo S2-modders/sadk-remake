@@ -61,7 +61,7 @@ sealed class MaterialJob : ConversionJob
     {
         var settings = GameSettings.Load(name =>
             TextureJob.NormalMapSettings.Contains(name) && install.Get("game/settings/" + name) is { } f
-                ? GameSettings.ParseXml(install.Read(f.Path)) : null);
+                ? TextureJob.PlanXml(install, f.Path) : null);
         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Add(string? reference)
         {

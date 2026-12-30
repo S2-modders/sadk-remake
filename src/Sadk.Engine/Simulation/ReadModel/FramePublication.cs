@@ -100,7 +100,18 @@ public sealed class FramePublication
         frame.Fill(world);
         var watched = Volatile.Read(ref standing);
         answeredSet = watched;
-        foreach (var q in watched) q.AnswerInto(world, frame);
+        foreach (var q in watched)
+        {
+            if (q.Error is not null) continue;
+            // a reader that throws is left out from here on and reported; the fences below still end a match whose world a
+            // query changed
+            try { q.AnswerInto(world, frame); }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                q.Fail(e);
+                Problems.Report($"read model: a standing query ({q.GetType().Name}) threw at tick {world.Tick} and is no longer answered", e);
+            }
+        }
         CheckFences(draws, ids, "a publication");
         back = Interlocked.Exchange(ref ready, back | Fresh) & 3;
         Count++;
@@ -125,7 +136,11 @@ public sealed class FramePublication
         ulong ids = world.Ids.Next;
         try
         {
-            foreach (var t in serving) t.AnswerNow(world);
+            foreach (var t in serving)
+            {
+                t.AnswerNow(world);
+                if (t.Error is { } e) Problems.Report($"read model: a query ({t.GetType().Name}) threw at tick {world.Tick}; its continuation does not run", e);
+            }
             CheckFences(draws, ids, "a query");
         }
         finally

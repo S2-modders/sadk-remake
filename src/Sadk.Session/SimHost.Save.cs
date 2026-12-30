@@ -79,7 +79,7 @@ public sealed class SaveTicket : HostRequest
         captured = true;
         if (Path is null || error is not null) done = true;
         else if (inline) Write();
-        else Task.Run(Write);
+        else host.QueueWrite(Write);
     }
 
     void Write()
@@ -158,6 +158,12 @@ public sealed partial class SimHost
         if (!threaded) then?.Invoke(ticket);
         return ticket;
     }
+
+    // the files are written one after another, in the order of their captures: two saves under one name (F5 twice) would
+    // otherwise write the same temporary file at once, and the older could land over the newer
+    Task lastWrite = Task.CompletedTask;
+
+    internal void QueueWrite(Action write) => lastWrite = lastWrite.ContinueWith(_ => write(), TaskScheduler.Default);
 
     // the saves asked for whose end the main thread has not been told
     readonly List<SaveTicket> savesAsked = new();

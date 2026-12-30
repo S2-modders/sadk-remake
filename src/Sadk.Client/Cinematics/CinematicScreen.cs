@@ -513,6 +513,9 @@ public sealed partial class CinematicScreen : CanvasLayer, ICinematicView
             StopVoice();
             Music(false);
             StopCutscene();
+            // a match left while the cinematic is open (a lost session, a resync, a load into the match): the flag belongs
+            // to core.game's one match object and would stay set in the next match
+            match.Match.CinematicOpen = false;
         }
         hudHiding?.Dispose();
         hudHiding = null;

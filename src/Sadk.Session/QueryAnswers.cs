@@ -254,15 +254,21 @@ public sealed class Questions
 
     abstract class Pending
     {
+        // false while the answer has not come; else the continuation ran (or the question had thrown)
         public abstract bool TryRun();
+
+        public abstract bool Ready { get; }
     }
 
     sealed class Pending<TResult>(QueryTicket<TResult> ticket, Action<TResult> then) : Pending
     {
+        public override bool Ready => ticket.IsAnswered;
+
         public override bool TryRun()
         {
             if (!ticket.TryGet(out var answer)) return false;
-            then(answer);
+            // a question that threw has no answer to continue with (the read model reported it)
+            if (ticket.Error is null) then(answer);
             return true;
         }
     }
@@ -295,7 +301,7 @@ public sealed class Questions
         var ticket = h.Ask(query);
         if (pending.Count == 0 && ticket.TryGet(out var answer))
         {
-            then(answer);
+            if (ticket.Error is null) then(answer);
             return;
         }
         pending.Enqueue(new Pending<TResult>(ticket, then));
@@ -318,7 +324,14 @@ public sealed class Questions
         taking = true;
         try
         {
-            while (pending.Count > 0 && pending.Peek().TryRun()) pending.Dequeue();
+            // each question leaves the queue before its continuation runs, and a continuation that throws costs its own
+            // answer only: left at the head it would hold back every later answer of the match
+            while (pending.Count > 0 && pending.Peek().Ready)
+            {
+                var next = pending.Dequeue();
+                try { next.TryRun(); }
+                catch (Exception e) when (e is not OutOfMemoryException) { Sadk.Engine.Problems.Report("a question's continuation threw", e); }
+            }
         }
         finally
         {

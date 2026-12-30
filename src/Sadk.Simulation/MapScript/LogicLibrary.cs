@@ -63,10 +63,12 @@ public sealed partial class LogicLibrary : MapScriptLibrary
 
     /// <summary>
     /// <c>logic.pl_getUser()</c> S 005bdda0: the first active slot with a local human, slot 0 if none
-    /// (<see cref="MapScriptSystem.LocalPlayer"/>).
+    /// (<see cref="MapScriptSystem.LocalPlayer"/>). In a network match the original's answer differs from machine to machine,
+    /// and a script that acts on it (the quest tools explore an area for that player) parts the match: there it is the same
+    /// player on every machine (<see cref="MapScriptSystem.ScriptUser"/>).
     /// </summary>
     [LuaFunction("pl_getUser", Class = BindingClass.Local)]
-    public LuaResult GetUser(LuaArgs a) => LuaResult.Of(Script.LocalPlayer);
+    public LuaResult GetUser(LuaArgs a) => LuaResult.Of(Script.ScriptUser);
 
     // ---- script data (S 005b28b0, S 005b24d0)
 

@@ -39,10 +39,12 @@ public sealed partial class EditorSession
     }
 
     // what the author wrote here is code of the map they are not asked about (map-editor.md §6.3)
-    void Take(IReadOnlyList<MapScriptFile> files)
+    // (own false: a file an Undo or Redo brings back as it was, which is the author's only if it was before)
+    void Take(IReadOnlyList<MapScriptFile> files, bool own = true)
     {
-        foreach (var f in files)
-            if (!Scripts.Any(old => old.Name == f.Name && old.Code.AsSpan().SequenceEqual(f.Code))) CodeTrust.Add(f);
+        if (own)
+            foreach (var f in files)
+                if (!Scripts.Any(old => old.Name == f.Name && old.Code.AsSpan().SequenceEqual(f.Code))) CodeTrust.Add(f);
         scripts.Files = files;
     }
 
@@ -87,16 +89,17 @@ public sealed partial class EditorSession
 
     void Change(string name, MapScriptFile? to)
     {
-        var step = new ScriptStep(this, name, to);
+        var step = new ScriptStep(this, name, to, own: true);
         step.Redo();
         History.Add(step);
     }
 
-    // sets one file in the folder and the list, and gives back what was there
-    MapScriptFile? Set(string name, MapScriptFile? file)
+    // sets one file in the folder and the list, and gives back what was there and whether that was known as the author's
+    (MapScriptFile? File, bool Own) Set(string name, MapScriptFile? file, bool own)
     {
         var files = ReadScriptFolder().ToList();
         var old = files.Find(f => f.Name == name);
+        bool oldOwn = old is not null && CodeTrust.Knows(old);
         files.RemoveAll(f => f.Name == name);
         if (file is not null) files.Add(file);
         if (ScriptFolder is { } folder)
@@ -104,17 +107,19 @@ public sealed partial class EditorSession
             if (file is not null) ScriptFiles.Write(folder, file);
             else File.Delete(ScriptFiles.PathIn(folder, name));
         }
-        Take(files.OrderBy(f => f.Name, StringComparer.Ordinal).ToList());
-        return old;
+        Take(files.OrderBy(f => f.Name, StringComparer.Ordinal).ToList(), own);
+        return (old, oldOwn);
     }
 
     // each turn keeps the file as it stands at that moment, so what another program wrote in it in between comes back with a Redo
-    sealed class ScriptStep(EditorSession session, string name, MapScriptFile? other) : IHistoryStep
+    // (and whether it was the author's own: taking a stranger's file away and back does not make it the author's, which
+    // would let it run without the question, map-editor.md §6.3)
+    sealed class ScriptStep(EditorSession session, string name, MapScriptFile? other, bool own) : IHistoryStep
     {
         public string Name => "!core.mapeditor.scripts.title";
         public long Bytes => other?.Code.Length ?? 0;
-        public void Undo() => other = session.Set(name, other);
-        public void Redo() => other = session.Set(name, other);
+        public void Undo() => (other, own) = session.Set(name, other, own);
+        public void Redo() => (other, own) = session.Set(name, other, own);
     }
 
     /// <summary>

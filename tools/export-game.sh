@@ -13,7 +13,8 @@
 # (Boot.GameFolder); its SDK is checked only on a Mac (Mod.props finds the assemblies inside the bundle there).
 # Nothing else in the output folder is touched, so a game folder's settings.xml stays (the mod profiles live in the user folder).
 #
-# The export runs from a scratch copy of the files git tracks, with their uncommitted changes (in ~/.cache, or $SCRATCH), so an
+# The export runs from a scratch copy of the files git tracks, with their uncommitted changes (in ~/.cache, or in a folder
+# sadk-export of its own inside $SCRATCH: only that folder is emptied and removed, never $SCRATCH itself), so an
 # export made here holds what the release workflow makes of a clean checkout: nothing git ignores is in it. Needs the Godot 4.7.2 .NET editor ($GODOT) and its
 # export templates, and for macOS rcodesign (apple-codesign 0.29, github.com/indygreg/apple-platform-rs: $RCODESIGN, on the PATH
 # or ~/tools/rcodesign/rcodesign).
@@ -32,7 +33,7 @@ case " $* " in
 esac
 
 # the scratch copy outside the output (which may be a shared folder) and outside /tmp (the build is large)
-scratch=${SCRATCH:-${XDG_CACHE_HOME:-$HOME/.cache}/sadk-remake/export-scratch}
+if [ -n "${SCRATCH:-}" ]; then scratch=$SCRATCH/sadk-export; else scratch=${XDG_CACHE_HOME:-$HOME/.cache}/sadk-remake/export-scratch; fi
 rm -rf "$scratch"
 mkdir -p "$scratch"
 trap 'rm -rf "$scratch"' EXIT
@@ -55,7 +56,8 @@ if [ "${DEBUG_SYMBOLS:-0}" = 1 ]; then
   sed -i 's|^dotnet/include_debug_symbols=false$|dotnet/include_debug_symbols=true|' "$game/export_presets.cfg"
 fi
 # the first editor run imports the project and builds the C# solution (the mods come with it)
-"$godot" --headless --editor --path "$game" --quit > "$scratch/editor.log" 2>&1
+"$godot" --headless --editor --path "$game" --quit > "$scratch/editor.log" 2>&1 \
+  || { cat "$scratch/editor.log" >&2; echo "the editor run that imports the project failed ($godot)" >&2; exit 1; }
 
 for platform in "$@"; do
   case "$platform" in

@@ -9,7 +9,7 @@ namespace Core.Game.Military;
 /// </summary>
 public sealed partial class PathLengthCache
 {
-    readonly SortedDictionary<uint, int> lengths = new();
+    readonly SortedDictionary<ulong, int> lengths = new();
 
     /// <summary>
     /// The stamp: the tick of the last flush.
@@ -19,9 +19,14 @@ public sealed partial class PathLengthCache
     /// <summary>
     /// The entries in ascending key order.
     /// </summary>
-    public IReadOnlyDictionary<uint, int> Lengths => lengths;
+    public IReadOnlyDictionary<ulong, int> Lengths => lengths;
 
-    internal int Get(int tick, int lifetime, uint key, Func<int> compute)
+    /// <summary>
+    /// The key of a walk: the start cell's index in the upper 32 bits, the target cell's in the lower.
+    /// </summary>
+    public static ulong Key(int from, int to) => (ulong)(uint)from << 32 | (uint)to;
+
+    internal int Get(int tick, int lifetime, ulong key, Func<int> compute)
     {
         if ((uint)tick > Stamp + (uint)lifetime) Flush(tick);
         if (lengths.TryGetValue(key, out int n)) return n;

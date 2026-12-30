@@ -31,8 +31,11 @@ public sealed class BmpImage
         bool topDown = h < 0;
         h = Math.Abs(h);
         if (w < 1 || h < 1) throw new InvalidDataException($"BMP size {w} x {h}");
-        int bytes = bpp / 8, stride = (w * bytes + 3) & ~3;
-        if (offset < 0 || offset + (long)stride * (h - 1) + w * bytes > d.Length) throw new InvalidDataException("BMP truncated");
+        int bytes = bpp / 8;
+        // in 64 bits: a width that overflows the row's length would pass the test and ask for gigabytes
+        long rowBytes = (long)w * bytes, longStride = (rowBytes + 3) & ~3L;
+        if (offset < 0 || offset + longStride * (h - 1) + rowBytes > d.Length) throw new InvalidDataException("BMP truncated");
+        int stride = (int)longStride;
         var img = new BmpImage { Width = w, Height = h, BitsPerPixel = bpp, Argb = new uint[w * h] };
         for (int y = 0; y < h; y++)
         {

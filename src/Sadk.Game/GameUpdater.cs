@@ -105,8 +105,13 @@ public static class GameUpdater
                 bus.Emit(EngineIds.Message, IntentTable.Engine, ("title", "!engine.update.title"),
                     ("text", Locale.Format("!engine.update.installfailed", lines[0], lines.Length > 1 ? lines[1] : "")));
             }
-            try { Directory.Delete(Staging, true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print($"update: {Staging} stays until the next start ({e.Message})"); }
+            // an install that still runs (a start right after the game quit to update) or broke off keeps the only copy of
+            // the old game there: it stays
+            if (GameInstall.HoldsOldGame(Staging))
+                GD.PrintErr($"update: {Staging} holds files of the game as it was before an update that runs or did not finish; it is left alone (previous/ has the old files)");
+            else
+                try { Directory.Delete(Staging, true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print($"update: {Staging} stays until the next start ({e.Message})"); }
         }
         Build = GameBuild.Load(Boot.GameFolder);
         if (Build is null || UpdateSettings.Current.Mode == UpdateMode.Off) return;

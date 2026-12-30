@@ -1488,7 +1488,7 @@ not marked); the signatures are `api/modapi.txt`.
   `OutputRecord` (since 0.4), `PerFileFactory` (since 0.4), `RegisteredConversionKind` (since 0.4),
   `RegisteredIgnoreRule` (since 0.4), `SourceFile` (since 0.4)
 - `Sadk.Engine`: `Diagnostic`, `DiagnosticSeverity`, `Diagnostics` (since 0.5), `EngineIds`,
-  `HotPathAttribute` (since 0.4), `ModApiAttribute`
+  `HotPathAttribute` (since 0.4), `ModApiAttribute`, `Problems` (since 0.5)
 - `Sadk.Engine.Assets`: `AssetCache.ImportSourceOf` (since 0.4), `AssetCache.Imports` (since 0.4),
   `AssetCache.Load` (since 0.4), `AssetCache.Loaders` (since 0.4), `AssetCache.TryGet` (since 0.4),
   `AssetCache.Vfs` (since 0.4), `AssetExtension` (since 0.4), `AssetKind`, `AssetKinds` (since 0.4),

@@ -159,6 +159,7 @@ public sealed partial class SettlerSystem : SimSystem
         var cell = settler.Cell;
         var fine = settler.FinePos;
         settler.DestroyClass();
+        ForgetShipMovie(settler);
         Homes?.UnlinkHome(settler);
         Workplaces?.SettlerDestroyed(settler);
         FlagQueue?.SettlerDestroyed(settler.Movement);
@@ -249,6 +250,7 @@ public sealed partial class SettlerSystem : SimSystem
     void Destroy(Settler s, RemoveReason reason, EntityId into)
     {
         s.DestroyClass();
+        ForgetShipMovie(s);
         if (s.Package.IsValid) Transport?.DiscardPackage(s);
         Homes?.UnlinkHome(s);
         Workplaces?.SettlerDestroyed(s);
@@ -280,4 +282,11 @@ public sealed partial class SettlerSystem : SimSystem
         entered = EntityId.None;
     }
 
+
+    // a builder that is gone (or no builder any more) leaves no ship movie with the navy: the movie holds the settler's object,
+    // and one kept for every builder a match ever had grows without end
+    void ForgetShipMovie(Settler s)
+    {
+        if (s is Constructor && World.TryGetSystem<Core.Game.Navy.NavySystem>(out var navy)) navy.ForgetShipMovie(s.Id);
+    }
 }

@@ -29,6 +29,12 @@ public sealed class MapCapacity : GameSystem, ISaveSection
     public override void Build(WorldBuildPhase phase, WorldBuild build)
     {
         if (phase != WorldBuildPhase.NewGame) return;
+        Remember();
+    }
+
+    // what every cell holds now is what it can be filled up to
+    void Remember()
+    {
         var map = Map;
         capacity = new CellResource[map.Width * map.Height];
         for (int y = 0; y < map.Height; y++)
@@ -42,6 +48,9 @@ public sealed class MapCapacity : GameSystem, ISaveSection
     public void RestoreTerritoryOf(int player)
     {
         var map = Map;
+        // a save made before the mod was switched on has no capacities (and a map resized since has other cells): what the
+        // map holds from now on is taken as full, so this blessing finds nothing to restore yet
+        if (capacity.Length != map.Width * map.Height) Remember();
         var changes = new List<(MapPos, CellResource)>();
         for (int y = 0; y < map.Height; y++)
             for (int x = 0; x < map.Width; x++)

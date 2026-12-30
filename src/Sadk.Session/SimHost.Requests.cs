@@ -159,8 +159,30 @@ public sealed partial class SimHost
             posted.Clear();
             postedCount = 0;
         }
-        foreach (var r in serving) r.Serve(this);
-        serving.Clear();
+        // each request is served once: one that throws (a command's Execute) leaves the list with the others, and the saves
+        // behind it are told their failure, so nothing is served twice and nobody waits for a save that never comes
+        int next = 0;
+        try
+        {
+            for (; next < serving.Count; next++)
+            {
+                var r = serving[next];
+                // a world the thread failed on takes no more commands; its saves are refused (CaptureSave)
+                if (failed && r is not SaveTicket) continue;
+                r.Serve(this);
+            }
+        }
+        catch
+        {
+            failed = true;
+            for (int i = next + 1; i < serving.Count; i++)
+                if (serving[i] is SaveTicket save) save.Serve(this);
+            throw;
+        }
+        finally
+        {
+            serving.Clear();
+        }
     }
 
     // waits on the main thread for something the simulation thread does at its next service point (a save's capture, the

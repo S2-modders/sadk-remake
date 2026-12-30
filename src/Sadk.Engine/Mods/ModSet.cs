@@ -94,6 +94,15 @@ public sealed class ModHost
     /// The layer a mod's <c>assets/</c> folder becomes, or null when it has none (a built-in mod's folder is laid out as
     /// a mod's).
     /// </summary>
+    // the mod folder's assets folder as it is spelled on disk (a mod made on Windows may ship "Assets/", which a file system
+    // that tells cases apart does not find under "assets")
+    static string AssetsFolderOf(string location)
+    {
+        var plain = Path.Combine(location, "assets");
+        if (Directory.Exists(plain) || !Directory.Exists(location)) return plain;
+        return Directory.EnumerateDirectories(location).FirstOrDefault(d => string.Equals(Path.GetFileName(d), "assets", StringComparison.OrdinalIgnoreCase)) ?? plain;
+    }
+
     internal VfsLayer? AssetsLayerOf(ModSource source, VfsLayer files)
     {
         if (!files.Entries.Any(e => e.Key.StartsWith("assets/", StringComparison.Ordinal))) return null;
@@ -103,7 +112,7 @@ public sealed class ModHost
         bool scripts = source.HasCode || source.Origin is not (ModOrigin.Received or ModOrigin.Map);
         if (source.Files is not null) return new FolderLayer($"mod:{source.Id}", files.Entries, "assets") { Imports = true, Scripts = scripts };
         return source.IsZip ? new ZipLayer($"mod:{source.Id}", source.Location, "assets/") { Imports = true, Scripts = scripts }
-                            : new DirectoryLayer($"mod:{source.Id}", Path.Combine(source.Location, "assets")) { Imports = true, Scripts = scripts };
+                            : new DirectoryLayer($"mod:{source.Id}", AssetsFolderOf(source.Location)) { Imports = true, Scripts = scripts };
     }
 }
 

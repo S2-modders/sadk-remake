@@ -1838,7 +1838,8 @@ animals, harbours, spawn points, buildings with their flag and land, chests and 
 and the mods' own changes (`IEditChange`). Undo writes the
 values back exactly, derived bits included, and runs the steps backwards; redo forwards. A brush held down shows each
 application at once (`MapEditing.Show`, as the original flushes after each, S 00601a40) and stays one record. The
-history (`EditHistory`) holds 512 MiB of records at most. A resize (§3.5) builds the world anew, so its step (`ResizeStep`, an
+history (`EditHistory`) holds 512 MiB of records at most; when it drops its oldest record, undoing everything that is
+left no longer leads to the saved map, and the map counts as unsaved (`EditHistory.Standing`). A resize (§3.5) builds the world anew, so its step (`ResizeStep`, an
 `IHistoryStep`) holds the
 world before and the world after, which share one history: Undo hands the history back to the old world (`EditHistory.Rebind`,
 so the edits before the resize undo on the world they were made on) and shows it, Redo shows the new world again as it was
@@ -2043,7 +2044,11 @@ script" (`src/Sdk/README.md`); what each Lua function is in C# is [lua.md](lua.m
 
 **In the editor**, Edit, Scripts… (greyed in the Original format): New script writes a first one that works, with the map's named points; Add file, Remove,
 Edit, Open the project, Show the folder, Check. The files are edited in `<user data>/map-scripts/<map's name>/`, with a project
-beside them for a C# editor's completion, in whatever program the system opens them with. Save and test play take them from
+beside them for a C# editor's completion, in whatever program the system opens them with. A folder that already holds
+other files than the map's (another map of the same name was edited there) is not written over without the dialog's
+question. A map whose script the player has not allowed keeps its files through an edit: a script the session did not
+load is carried into the saved package as it was (`EditorSession.LeftOut`). The script's event triggers (`On<T>`) run
+in the order they were made, also after a load, whichever event type each asked for. Save and test play take them from
 there; what another program wrote makes the map unsaved. Adding and removing files are undo steps, what is written in them is not. The folder counts
 while it descends from the map's own files (a note `.saved` with the hash of the last ones saved); otherwise the dialog asks which to keep. Check, Check map and a test play compile; a test play
 does not start on errors, and lists them.
@@ -2183,7 +2188,7 @@ The Remake format holds everything above; an original map opened in the editor k
   `MapEnvData::LoadBin` S 006aea80; every shipped `.bin` written again gives its bytes back), `<name>.bmp` (Save's
   preview in the shipped previews' form: 128 × 128, 32 bits, bottom-up, 72 dpi, 65,592 bytes, `BmpWriter`), `<name>.lua`
   and `<name>_*.lua` (the script and its cutscene paths: the original's own text, `.lua.orig`, where the package keeps
-  it). A file of these kinds that a later save does not write is deleted. A saved map's original files convert back
+  it; a cutscene script whose name does not begin with the map's keeps its own name, and Save says which). A file of these kinds that a later save does not write is deleted. A saved map's original files convert back
   through the converter's map job to the same world part and environment (`FormatTests`).
 - **Check map's original rules** (`OriginalChecks`, run in the Original format only, `MapCheck.Format`): a name with a
   dot (the environment is asked for by the name cut at its last dot, S 00685580); no valid UUID, or another map's;

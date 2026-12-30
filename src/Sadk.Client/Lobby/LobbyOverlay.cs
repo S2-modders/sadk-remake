@@ -503,7 +503,7 @@ public sealed partial class LobbyOverlayView : Control
         }
         catch (Exception e) when (e is System.Net.Sockets.SocketException or FormatException)
         {
-            Refuse($"Join failed: {e.Message}");
+            Refuse(Locale.Format("!core.game.lan.joinfailed", e.Message));
             return;
         }
         fetchFor = (needs, game, password);
@@ -750,7 +750,7 @@ public sealed partial class LobbyOverlayView : Control
             var opts = LobbyRooms.JoinOptions(lobby.Username, lobby.AvatarId, entry.ContentHash, password, (guid, hash) => findMap(guid.Value, hash)?.Name) with { Tribe = SetupDialog.DefaultNation };
             AttachSession(NetSession.Join(link, commands, opts));
             joinedAt = (game, password);
-            OpenRoomView($"Connecting to '{game.Name}' ({game.Ip}:{game.Port})...");
+            OpenRoomView(Locale.Format("!core.game.lobby.connecting", game.Name, game.Ip, game.Port));
         }
         catch (Exception ex)
         {
@@ -769,9 +769,13 @@ public sealed partial class LobbyOverlayView : Control
     {
         var kept = reopens;
         reopens = null;
+        // the bound port until a session owns it: a step that throws before (a map package that does not load) must not
+        // leave it bound, or the next room opens on another port than the one the player forwarded
+        IDisposable? open = null;
         try
         {
             var link = ListenOnHostPort();
+            open = link;
             var opts = LobbyRooms.HostOptions(lobby.Username, lobby.AvatarId, entry.ContentHash) with
             {
                 Password = kept?.Password, Tribe = SetupDialog.DefaultNation,
@@ -787,6 +791,7 @@ public sealed partial class LobbyOverlayView : Control
                 matchSettings: settings is not null ? MatchSettings.From(settings).Record : null, needs: entry.NeedsOf(map.Path, map.Name, guid));
             // the network match's autosave after the same ticks on every game, from the host's setting (docs/remake/multiplayer.md §9)
             session.SetAutosaveSeconds(CoreGameSettings.AutosaveSeconds);
+            open = null;
             AttachSession(session);
             // assetshare: who lacks the room's map or a mod of its set gets it from here
             assets = entry.Serve(session);
@@ -805,11 +810,12 @@ public sealed partial class LobbyOverlayView : Control
                 aiPlayers: 0,
                 gameMode: 1,
                 hardcore: false);
-            OpenRoomView($"Hosting on port {link.Port} — registering with lobby...");
+            OpenRoomView(Locale.Format("!core.game.lobby.registering", link.Port));
             if (kept is { Password.Length: > 0 }) SetupDialog.ShowPassword(kept.Password);
         }
         catch (Exception ex)
         {
+            open?.Dispose();
             CloseActiveSession();
             BrowseDialog.SetStatus(Locale.Format("!core.game.lan.hostfailed", ex.Message), isError: true);
         }
@@ -855,6 +861,13 @@ public sealed partial class LobbyOverlayView : Control
 
     void OnGameCreated(uint gameId)
     {
+        // the lobby's answer for a room the host has left meanwhile: the game is taken out of the lobby's list again (no
+        // player could join it), and a room asked for meanwhile (hostNext) opens once the lobby confirmed that
+        if (activeSession is not { IsHost: true })
+        {
+            lobby.RemoveGameServer();
+            return;
+        }
         activeSession?.SetGameIdAndBroadcast(gameId);
         PushHostRoomUpdate();
         SetupDialog.SetStatus(Locale.Format("!core.game.lobby.roomopen", gameId), isError: false);
@@ -1082,6 +1095,10 @@ public sealed partial class LobbyOverlayView : Control
 
     void CloseActiveSession()
     {
+        // a download for a room the player has left behind (they host now, join another room, lost the lobby) must not end
+        // in a join of that room, which would close the one they are in
+        fetching?.Dispose();
+        fetching = null;
         assets = null;
         hostRendezvous?.Dispose();
         hostRendezvous = null;

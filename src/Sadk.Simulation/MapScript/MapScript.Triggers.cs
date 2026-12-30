@@ -77,7 +77,6 @@ public abstract partial class MapScript
     public void On<T>(Action<T> then) where T : SimEvent
     {
         Start(TriggerKind.Event, then, 0);
-        Script.Listen(typeof(T));
     }
 
     /// <summary>
@@ -150,12 +149,17 @@ public abstract partial class MapScript
     /// <summary>
     /// An event to the triggers that wait for its type.
     /// </summary>
-    internal void RunEvent(SimEvent e, Type asked)
+    internal void RunEvent(SimEvent e)
     {
-        // the world hands an event to the subscription of its own type and to those of its base types (EventDispatcher):
-        // each subscription runs the triggers that asked for its type, so a trigger runs once per event
+        if (triggers is null) return;
+        // every event of the world comes here: most meet no trigger, and those copy nothing
+        bool any = false;
+        foreach (var t in triggers)
+            if (t.Kind == TriggerKind.Event && t.EventType?.IsInstanceOfType(e) != false) { any = true; break; }
+        if (!any) return;
+        // in the order the triggers were made, whichever type each asked for (the event's own or one it derives from)
         foreach (var t in triggers.ToArray())
-            if (!t.Ended && t.Kind == TriggerKind.Event && Find(t) && t.EventType == asked) Script.Guard(t.Method, () => t.Call!(e));
+            if (!t.Ended && t.Kind == TriggerKind.Event && Find(t) && t.EventType?.IsInstanceOfType(e) == true) Script.Guard(t.Method, () => t.Call!(e));
     }
 
     /// <summary>
@@ -165,8 +169,7 @@ public abstract partial class MapScript
     internal void RestoreTriggers()
     {
         triggers ??= new();
-        foreach (var t in triggers.ToArray())
-            if (Find(t) && t.EventType is { } type) Script.Listen(type);
+        foreach (var t in triggers.ToArray()) Find(t);
     }
 
     // the trigger's methods, looked up by name the first time; a script that was changed since the save may lack them

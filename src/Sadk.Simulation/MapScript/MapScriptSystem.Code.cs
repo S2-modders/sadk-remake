@@ -23,7 +23,6 @@ public sealed partial class MapScriptSystem
 {
     const string CodeTail = "mapscript";
 
-    readonly HashSet<Type> listened = new();
     MapScriptCode? compiled;
     MapScript? code;
     int codeErrors;
@@ -52,6 +51,10 @@ public sealed partial class MapScriptSystem
         var made = compiled = script.Code!;
         Guard("the constructor", () => code = (MapScript)made.Create());
         code?.Attach(this);
+        // one subscription for every event, made where the script is made (a new match and a loaded one alike): a
+        // subscription per type, made when a trigger first asks, stands elsewhere in the world's order after a load than in
+        // the match that ran on, and two triggers of an event's type and its base type ran in another order there
+        World.On<SimEvent>(this, e => code?.RunEvent(e));
     }
 
     /// <summary>
@@ -142,16 +145,4 @@ public sealed partial class MapScriptSystem
                 return $"{file}({frame.GetFileLineNumber()})";
         return "";
     }
-
-    /// <summary>
-    /// The world tells this system of the events of a type from now on, once for all of the script's triggers.
-    /// </summary>
-    internal void Listen(Type type)
-    {
-        if (!listened.Add(type)) return;
-        typeof(MapScriptSystem).GetMethod(nameof(ListenTo), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .MakeGenericMethod(type).Invoke(this, null);
-    }
-
-    void ListenTo<T>() where T : SimEvent => World.On<T>(this, e => code?.RunEvent(e, typeof(T)));
 }

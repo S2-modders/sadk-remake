@@ -49,10 +49,21 @@ sealed class TextureJob : ConversionJob
     /// a pattern's map to Godot's <c>NORMAL_MAP</c> (z rebuilt), the street shader reads the stored z unless the map is
     /// BC5, the water shader reads its maps raw. A texture bound in several places takes the strictest use.
     /// </summary>
+    /// <summary>
+    /// A settings file read while the jobs are planned; null when it does not read. Planning runs at every start, before any
+    /// job: a damaged file must not end the start (the textures are then planned without its bindings, and the game's own
+    /// read of the file names what is wrong with it).
+    /// </summary>
+    internal static System.Xml.Linq.XDocument? PlanXml(Installation install, string path)
+    {
+        try { return GameSettings.ParseXml(install.Read(path)); }
+        catch (Exception e) when (e is System.Xml.XmlException or IOException or InvalidDataException or FormatException) { return null; }
+    }
+
     internal static Dictionary<string, NormalMapUse> NormalMaps(Installation install)
     {
         var settings = GameSettings.Load(name =>
-            NormalMapSettings.Contains(name) && install.Get("game/settings/" + name) is { } f ? GameSettings.ParseXml(install.Read(f.Path)) : null);
+            NormalMapSettings.Contains(name) && install.Get("game/settings/" + name) is { } f ? PlanXml(install, f.Path) : null);
         var uses = new Dictionary<string, NormalMapUse>(StringComparer.OrdinalIgnoreCase);
         void Add(string? reference, NormalMapUse use)
         {

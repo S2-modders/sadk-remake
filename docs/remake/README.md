@@ -70,9 +70,9 @@ Sadk.Game (the executable)          Sadk.Headless (conversion, validation, repla
 
 | Open point | Proposal | Where |
 |---|---|---|
-| file format of data-stage definitions | C# and Lua (the original's `properties.*` API plus a `registry` view); no XML or JSON definitions in the first version. Presentation data is XML, merged and patched | [mods.md](mods.md) §6.3, §6.6 |
+| file format of data-stage definitions | XML definitions (`defs/*.xml`), C# and Lua (the original's `properties.*` API plus a `registry` view). Presentation data is XML, merged and patched | [mods.md](mods.md) §6.3, §6.6 |
 | which C# Lua package | MoonSharp, used as source in a fork of our own (insertion-ordered tables, run-time constant evaluation, a clear place for the single-precision hook; formatter and escapes fixed) | [lua.md](lua.md) §2.1 |
-| manifest format, transfer of mods | `mod.xml`; identity = id, version, content hash of the simulation parts; the host's simulation set wins; received code needs the player's consent; a different set means a restart into it | [mods.md](mods.md) §3, §9 |
+| manifest format, transfer of mods | `mod.xml`; identity = id, version, content hash of the simulation parts; the host's simulation set wins; received code needs the player's consent; a different set is loaded in the process, without a restart | [mods.md](mods.md) §3, §9 |
 | the engine's asset formats after conversion | glTF 2.0 with a `SADK_kex` extension; DDS kept (BC1 with one-bit alpha re-encoded to BC7, some uncompressed normal maps to BC5; written with a DX10 header); PNG; OGG and WAV; BMFont with Unicode glyph ids; UTF-8 text tables; the original XML; `.pfx.json`; map packages `.sadkmap` | [assets.md](assets.md) §6, §7 |
 
 ## Decisions for the maintainer
@@ -90,7 +90,7 @@ The proposals that change direction or cost real work, bundled:
    `refined` mod. core.game's rules are the fixed rules, always on; the original's behaviour is noted as
    `[original-bug] S <address>`; a change of taste is a match setting, off by default ([mods.md](mods.md) §9.4, §14
    item 7). The base game itself is built into the engine (decided 2026-10-22, [mods.md](mods.md) §11a.1).
-6. **Data-stage formats**: C# and Lua only in the first version ([mods.md](mods.md) §6.3).
+6. **Data-stage formats**: XML definitions (`defs/*.xml`), C# and Lua ([mods.md](mods.md) §6.3, §14.1).
 7. **DXT1 textures with one-bit alpha** — decided 2026-10-15, BC7 since 2026-10-25: re-encoded to BC7 (twice the
    size of BC1, like BC3) instead of decoded to RGBA8 (eight times); BC7 holds a three-colour block's colours and the
    transparent black texels, which BC3's colour line cannot. The original's uncompressed normal maps become BC5 where the

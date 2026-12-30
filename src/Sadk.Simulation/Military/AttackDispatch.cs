@@ -78,7 +78,9 @@ public sealed class AttackDispatch : MilitaryPart
     public int CachedPathLength(MapPos from, MapPos to, bool persistent)
     {
         int w = Map.Width;
-        uint key = unchecked((uint)(from.Y * w - 1 + from.X) * 0x10000u + (uint)(to.Y * w - 1 + to.X));
+        // the original packs both cell indices into 32 bits (from * 0x10000 + to, S 00575b70), so on a map of more than 65,536
+        // cells two pairs of buildings share a key and one gets the other's length: here each index has its own 32 bits
+        ulong key = PathLengthCache.Key(from.Y * w + from.X, to.Y * w + to.X);
         return (persistent ? PersistentCache : TransientCache).Get(World.Tick, Config.Limits.PathLengthLifetime, key, () => PathStepCount(from, to));
     }
 

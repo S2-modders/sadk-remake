@@ -8,7 +8,7 @@ menuingame.xml	t_sacrificebutton/alphafan	partial
 menuingame.xml	t_sacrificebutton/questionmark	built
 menuingame.xml	chat	partial
 menuingame.xml	selectionPicBG	built
-menuingame.xml	selectionPicture	partial	selection3
+menuingame.xml	selectionPicture	partial
 menuingame.xml	selectionPicture/btTutorial	built
 menuingame.xml	selectionBorder	built
 menuingame.xml	btBack	partial
@@ -161,31 +161,31 @@ menuingame.xml	selection/infoboxSacrificeSelect/headline	built
 menuingame.xml	selection/infoboxSacrificeSelect/t_headline	built
 menuingame.xml	selection/infoboxSacrificeSelect/cont0	built
 menuingame.xml	selection/infoboxSacrificeSelect/cont0/head	built
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_0	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_1	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_2	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_3	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_4	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_5	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_6	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_7	partial	selection3
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_0	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_1	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_2	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_3	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_4	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_5	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_6	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont0/sacrifice_0_7	partial
 menuingame.xml	selection/infoboxSacrificeSelect/cont1	built
 menuingame.xml	selection/infoboxSacrificeSelect/cont1/head	built
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_0	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_1	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_2	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_3	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_4	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_5	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_6	partial	selection3
-menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_7	partial	selection3
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_0	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_1	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_2	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_3	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_4	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_5	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_6	partial
+menuingame.xml	selection/infoboxSacrificeSelect/cont1/sacrifice_1_7	partial
 menuingame.xml	selection/infoboxSacrificeSelect/separator0	built
 menuingame.xml	selection/infoboxSacrificeSelect/contBuffs	built
 menuingame.xml	selection/infoboxSacrificeRunning	built
 menuingame.xml	selection/infoboxSacrificeRunning/headline	built
 menuingame.xml	selection/infoboxSacrificeRunning/contSacrifice	built
 menuingame.xml	selection/infoboxSacrificeRunning/contSacrifice/label	built
-menuingame.xml	selection/infoboxSacrificeRunning/sacrifice	partial	selection3
+menuingame.xml	selection/infoboxSacrificeRunning/sacrifice	partial
 menuingame.xml	selection/infoboxSacrificeRunning/contGoods	built
 menuingame.xml	selection/infoboxSacrificeRunning/contGoods/label	built
 menuingame.xml	selection/infoboxSacrificeRunning/goods	partial

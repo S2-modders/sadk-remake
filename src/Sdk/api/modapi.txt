@@ -12593,6 +12593,7 @@ type static class Core.MapEditor.OriginalFiles
 static System.Action Core.MapEditor.OriginalFiles.Saving(Core.MapEditor.FormatSave save)
 static System.Byte[] Core.MapEditor.OriginalFiles.Environment(System.Byte[] xml)
 static System.Collections.Generic.SortedDictionary<System.String, System.Byte[]> Core.MapEditor.OriginalFiles.Of(System.String name, System.Byte[] package, Core.MapEditor.Preview? preview, System.String? cutscenePrefix = null)
+static System.Collections.Generic.SortedDictionary<System.String, System.Byte[]> Core.MapEditor.OriginalFiles.Of(System.String name, System.Byte[] package, Core.MapEditor.Preview? preview, System.String? cutscenePrefix, System.Collections.Generic.ICollection<System.String>? unmatched)
 static System.String Core.MapEditor.OriginalFiles.Folder(System.String name)
 static System.String Core.MapEditor.OriginalFiles.Write(System.String name, System.Collections.Generic.IReadOnlyDictionary<System.String, System.Byte[]> files)
 type sealed record Core.MapEditor.OriginalRules : System.IEquatable<Core.MapEditor.OriginalRules>
@@ -14746,6 +14747,10 @@ enum Sadk.Engine.Mods.SettingScope.User = 2
 type sealed class Sadk.Engine.Mods.UserSettingAttribute : Sadk.Engine.Mods.ModSettingAttribute
 Sadk.Engine.Mods.UserSettingAttribute.ctor(System.String name)
 override Sadk.Engine.Mods.SettingScope Sadk.Engine.Mods.UserSettingAttribute.Scope { get; }
+type static class Sadk.Engine.Problems
+static System.Action<System.String> Sadk.Engine.Problems.Sink { get; set; }
+static System.Void Sadk.Engine.Problems.Report(System.String line)
+static System.Void Sadk.Engine.Problems.Report(System.String what, System.Exception e)
 type abstract class Sadk.Engine.Registry.AttachedSection : Sadk.Engine.Registry.DefSection
 protected Sadk.Engine.Registry.AttachedSection.ctor()
 type sealed class Sadk.Engine.Registry.CanonicalNameAttribute : System.Attribute
@@ -16485,6 +16490,7 @@ Sadk.Engine.Simulation.ReadModel.PublishedOverAttribute.ctor(System.String count
 System.String Sadk.Engine.Simulation.ReadModel.PublishedOverAttribute.Count { get; }
 type abstract class Sadk.Engine.Simulation.ReadModel.QueryTicket
 System.Boolean Sadk.Engine.Simulation.ReadModel.QueryTicket.IsAnswered { get; }
+System.Exception? Sadk.Engine.Simulation.ReadModel.QueryTicket.Error { get; }
 System.Int32 Sadk.Engine.Simulation.ReadModel.QueryTicket.Tick { get; }
 protected Sadk.Engine.Simulation.ReadModel.QueryTicket.ctor()
 type sealed class Sadk.Engine.Simulation.ReadModel.QueryTicket<TResult> : Sadk.Engine.Simulation.ReadModel.QueryTicket
@@ -16522,6 +16528,7 @@ type sealed class Sadk.Engine.Simulation.ReadModel.SimulationOnlyAttribute : Sad
 Sadk.Engine.Simulation.ReadModel.SimulationOnlyAttribute.ctor()
 type abstract class Sadk.Engine.Simulation.ReadModel.StandingQuery : System.IDisposable
 System.Boolean Sadk.Engine.Simulation.ReadModel.StandingQuery.Disposed { get; }
+System.Exception? Sadk.Engine.Simulation.ReadModel.StandingQuery.Error { get; }
 System.Void Sadk.Engine.Simulation.ReadModel.StandingQuery.Dispose()
 protected Sadk.Engine.Simulation.ReadModel.StandingQuery.ctor()
 type sealed class Sadk.Engine.Simulation.ReadModel.StandingQuery<TResult> : Sadk.Engine.Simulation.ReadModel.StandingQuery, System.IDisposable

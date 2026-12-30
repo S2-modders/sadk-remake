@@ -274,7 +274,12 @@ public sealed class EditHistory
     /// <summary>
     /// Whether the map differs from the one last saved (or opened).
     /// </summary>
-    public bool Unsaved => (done.Count > 0 ? done[^1].Serial : 0) != saved;
+    public bool Unsaved => Standing != saved;
+
+    // where the map stands: the newest entry kept, else the newest of those dropped for the limit (their edits are still in
+    // the map and can no longer be undone), else 0 for the map as opened
+    long Standing => done.Count > 0 ? done[^1].Serial : dropped;
+    long dropped;
 
     /// <summary>
     /// The history changed: an entry added, undone or redone, the map saved.
@@ -356,6 +361,7 @@ public sealed class EditHistory
         {
             Bytes -= BytesOf(done[0].Entry);
             (left ??= new()).AddRange(Flat(done[0].Entry.Step));
+            dropped = done[0].Serial;
             done.RemoveAt(0);
         }
         if (left is { Count: > 0 }) Discarded?.Invoke(left);
@@ -420,7 +426,7 @@ public sealed class EditHistory
     /// </summary>
     public void MarkSaved()
     {
-        saved = done.Count > 0 ? done[^1].Serial : 0;
+        saved = Standing;
         Changed?.Invoke();
     }
 }

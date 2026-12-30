@@ -8,14 +8,12 @@ public sealed partial class EditorSession
 {
     /// <summary>
     /// Takes over another session's place in the editor (a resize: the world of the new size after the old one): its name,
-    /// package, identity, format, mods, script files, the code known as the author's and the editor's file read with it.
+    /// package and identity (shared from then on: a save under another name holds for the map before the resize too, which the
+    /// resize's Undo shows again), format, mods, script files, the code known as the author's and the editor's file read with it.
     /// </summary>
     internal void Follow(EditorSession before)
     {
-        Name = before.Name;
-        IsNew = before.IsNew;
-        PackagePath = before.PackagePath;
-        Identity = before.Identity;
+        ShareFile(before);
         SidecarRead = before.SidecarRead;
         Format = before.Format;
         Mods = before.Mods;

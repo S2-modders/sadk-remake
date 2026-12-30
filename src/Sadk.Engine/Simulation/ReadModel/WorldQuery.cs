@@ -87,6 +87,15 @@ public abstract class StandingQuery : IDisposable
     internal abstract void AnswerInto(IWorldView live, WorldFrame frame);
 
     /// <summary>
+    /// What the query threw when it was answered, null when it never did. A query that threw is not answered again (its
+    /// frames carry no answer of it): a reader of the world that fails costs its own answer, not the match
+    /// (docs/remake/sim-boundary.md §4.3).
+    /// </summary>
+    public Exception? Error { get; private set; }
+
+    internal void Fail(Exception e) => Error = e;
+
+    /// <summary>
     /// Whether the query was disposed and is no longer answered.
     /// </summary>
     public bool Disposed { get; private set; }
@@ -160,6 +169,13 @@ public abstract class QueryTicket
     private protected volatile int State;   // 0 asked, 1 answered (not yet handed over), 2 handed over
 
     /// <summary>
+    /// What the query threw when it was answered, null when it did not: the answer is then the type's default, and a
+    /// continuation asked for with it does not run (<c>Questions</c>). A reader of the world that fails costs its own answer,
+    /// not the match (docs/remake/sim-boundary.md §4.3).
+    /// </summary>
+    public Exception? Error { get; private protected set; }
+
+    /// <summary>
     /// Whether the answer has been handed over to the main thread.
     /// </summary>
     public bool IsAnswered => State == 2;
@@ -205,7 +221,8 @@ public sealed class QueryTicket<TResult> : QueryTicket
 
     internal override void AnswerNow(IWorldView live)
     {
-        result = Query.Answer(live);
+        try { result = Query.Answer(live); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Error = e; }
         Tick = live.Tick;
         State = 1;
     }

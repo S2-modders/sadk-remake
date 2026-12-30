@@ -20,6 +20,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # the runner has no game data: the integration tests check nothing here, and the test that says so stays quiet
+  SADK_NO_GAME_DATA: "1"
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
@@ -56,8 +58,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'src/**/*.csproj', 'src/**/*.props', 'src/**/*.targets', 'tests/TestMods/**/*.csproj') }}
-          restore-keys: nuget-${{ runner.os }}-
+          # a cache of this workflow's own: what a run here leaves in the packages folder never reaches a release build
+          key: nuget-claude-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'src/**/*.csproj', 'src/**/*.props', 'src/**/*.targets', 'tests/TestMods/**/*.csproj') }}
+          restore-keys: nuget-claude-${{ runner.os }}-
 
       # the original's specifications (sadk-resurrected docs/sim/, formats, protocols): the reference for every port
       - name: The original's specifications

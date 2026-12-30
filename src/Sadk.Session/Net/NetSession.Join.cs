@@ -126,6 +126,9 @@ public sealed partial class NetSession
         for (int i = 0; i < description.Slots.Length && index < 0; i++)
             if (description.Slots[i].Kind != SlotKindNet.Open && description.Slots[i].Kind != SlotKindNet.Closed && description.Slots[i].Owner == join.Guid && join.Guid.IsValid)
                 index = i;
+        // a connection holds one slot: a second join over it (another GUID) takes the slot it has, not a further open one (the
+        // original fills a slot per request, so one connection could fill the room, and only its first slot was freed again)
+        if (!local && index < 0 && description.FindSlotByNetId(join.SenderId) is >= 0 and var held) index = held;
         bool reused = index >= 0;
         // [original-bug] S 0040bb60: the original gives a joiner the slot its GUID owned, and every game information carries the
         // GUIDs, so anyone could take a player's slot by its GUID. The remake gives it only while nobody holds the slot, and before
@@ -249,13 +252,15 @@ public sealed partial class NetSession
         {
             if (!IsHost && !InGame)
             {
-                for (int i = 0; i < description.Slots.Length; i++)
+                // the host's list may be shorter or longer than the one held (a save with fewer seats picked in the room)
+                for (int i = 0; i < Math.Max(description.Slots.Length, d.Slots.Length); i++)
                 {
-                    var before = description.Slots[i];
-                    var after = d.Slots[i];
-                    if (before.Owner == after.Owner) continue;
-                    if (before.Owner.IsValid && !after.Owner.IsValid) Notice(SessionNoticeKind.Left, $"{before.Name} <!Player left game>", i, SessionMessage.PlayerNotice(before.Name, SessionMessage.PlayerLeftKey));
-                    else if (!before.Owner.IsValid && after.Owner.IsValid) Notice(SessionNoticeKind.Joined, $"{after.Name} <!Player joined game>", i, SessionMessage.PlayerNotice(after.Name, SessionMessage.PlayerJoinedKey));
+                    var before = i < description.Slots.Length ? description.Slots[i] : null;
+                    var after = i < d.Slots.Length ? d.Slots[i] : null;
+                    if (before is not null && after is not null && before.Owner == after.Owner) continue;
+                    bool was = before is { Owner.IsValid: true }, now = after is { Owner.IsValid: true };
+                    if (was && !now) Notice(SessionNoticeKind.Left, $"{before!.Name} <!Player left game>", i, SessionMessage.PlayerNotice(before.Name, SessionMessage.PlayerLeftKey));
+                    else if (!was && now) Notice(SessionNoticeKind.Joined, $"{after!.Name} <!Player joined game>", i, SessionMessage.PlayerNotice(after.Name, SessionMessage.PlayerJoinedKey));
                 }
             }
             if (!IsHost)

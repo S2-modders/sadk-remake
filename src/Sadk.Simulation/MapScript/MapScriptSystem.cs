@@ -179,6 +179,24 @@ public sealed partial class MapScriptSystem : SimSystem, ISacrificeScript, IMapS
     }
 
     /// <summary>
+    /// The player a script's <c>logic.pl_getUser()</c> names: offline <see cref="LocalPlayer"/>; in a network match the first
+    /// active slot a person plays, on whichever machine, so that every machine's script acts for the same player (reported
+    /// once per map: a script written for one player serves that one alone).
+    /// </summary>
+    public int ScriptUser
+    {
+        get
+        {
+            if (!World.Setup.Network) return LocalPlayer;
+            if (!World.TryGetSystem<PlayerTable>(out var table)) return 0;
+            ReportOnce("pl_getUser", "logic.pl_getUser() in a network match: the script's player is the first human slot on every machine");
+            for (int i = 0; i < PlayerTable.SlotCount; i++)
+                if (table[i].Active && table[i].Kind.Shared() == SlotKind.LocalHuman) return i;
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// Reports a line once (<see cref="Reports"/>, <see cref="ScriptReport"/>, the log).
     /// </summary>
     public void ReportOnce(string key, string message)

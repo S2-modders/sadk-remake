@@ -187,24 +187,55 @@ public sealed class UserProfile
     public static UserProfile InMemory() => new(null, NewDocument());
 
     /// <summary>
-    /// Reads the profile at <paramref name="path"/>; a missing or unreadable file gives an empty profile that is written there on
-    /// its first change.
+    /// Reads the profile at <paramref name="path"/>; a missing file gives an empty profile that is written there on its first
+    /// change. So does a file that does not read (held by another program for longer than a moment, or no XML), but that file
+    /// is never lost: it is kept as <c>profile.xml.bad</c> before the first write, and while it can be neither read nor copied
+    /// nothing is written over it.
     /// </summary>
     public static UserProfile Load(string path)
     {
-        XDocument doc;
-        try
+        XDocument? doc = null;
+        bool unread = false;
+        for (int attempt = 0; doc is null; attempt++)
         {
-            doc = File.Exists(path) ? XDocument.Load(path) : NewDocument();
+            try
+            {
+                doc = File.Exists(path) ? XDocument.Load(path) : NewDocument();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 3)
+            {
+                // a scanner or a sync tool holds it for a moment
+                System.Threading.Thread.Sleep(100);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)
+            {
+                Console.Error.WriteLine($"profile: {path}: {e.Message}; starting with an empty profile, the file is kept as {System.IO.Path.GetFileName(path)}.bad");
+                doc = NewDocument();
+                unread = true;
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)
-        {
-            Console.Error.WriteLine($"profile: {path}: {e.Message}; starting with an empty profile");
-            doc = NewDocument();
-        }
-        var profile = new UserProfile(path, doc);
+        var profile = new UserProfile(path, doc) { unread = unread };
         profile.Read();
         return profile;
+    }
+
+    // the file at Path was there and did not read: it is copied aside before anything is written over it
+    bool unread;
+
+    bool KeepUnread(string path)
+    {
+        if (!unread) return true;
+        try
+        {
+            if (File.Exists(path)) File.Copy(path, path + ".bad", overwrite: true);
+            unread = false;
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"profile: {path} cannot be copied aside ({e.Message}); the profile is not written");
+            return false;
+        }
     }
 
     /// <summary>
@@ -271,7 +302,7 @@ public sealed class UserProfile
     public void Save()
     {
         var xml = ToXml();
-        if (Path is { } path)
+        if (Path is { } path && KeepUnread(path))
         {
             try
             {

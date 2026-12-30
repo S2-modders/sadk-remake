@@ -93,7 +93,11 @@ sealed class MapJob : ConversionJob
         var s2m = ctx.Read(map);
         var info = S2mReader.ReadInfo(s2m);
 
-        var name = info.Name;
+        // the internal name names the package's file: what no file name has becomes _ (a name with path parts would write
+        // outside the maps folder)
+        var name = new string(info.Name.Trim().Select(c => c is '*' or '/' or ':' or '<' or '>' or '?' or '\\' or '"' or '|' || char.IsControl(c) ? '_' : c).ToArray()).TrimEnd('.', ' ');
+        if (name.Length == 0 || name is "." or "..") throw new InvalidDataException($"{map}: the map has no usable internal name (\"{info.Name}\")");
+        if (name != info.Name) ctx.Report.Add("map: internal name is no file name", $"{map}: {info.Name} → {name}");
         var stem = Path.GetFileNameWithoutExtension(map);
         if (!name.Equals(stem, StringComparison.OrdinalIgnoreCase))
             ctx.Report.Add("map: internal name differs from the file name", $"{map}: {name}");

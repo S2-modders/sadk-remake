@@ -13,7 +13,7 @@ namespace Core.Game.Entities;
 public sealed partial class ResourceSystem
 {
     /// <summary>
-    /// Takes a deposit off the map (<see cref="RemoveDeposit"/>: its cell's layer and bits cleared, "deposit removed") and
+    /// Takes a deposit off the map (<see cref="RemoveDeposit(Deposit, RemoveReason)"/>: its cell's layer and bits cleared, "deposit removed") and
     /// returns its place in the creation order, which <see cref="ReattachDeposit"/> puts it back at.
     /// </summary>
     [ModApi(Since = "0.3")]
@@ -21,7 +21,7 @@ public sealed partial class ResourceSystem
     {
         int index = PlaceOf(d);
         if (index < 0) throw new ArgumentException($"{d} is not on the map", nameof(d));
-        RemoveDeposit(d, RemoveReason.Removed);
+        RemoveDeposit(d, RemoveReason.Removed, index);
         return index;
     }
 
