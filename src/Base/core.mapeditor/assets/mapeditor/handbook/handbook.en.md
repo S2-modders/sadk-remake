@@ -37,7 +37,7 @@ The camera moves, turns, tilts and zooms freely:
 * Hold the **middle mouse button** and drag to move the view over the map.
 * Hold **Shift** and the middle button and drag to turn and tilt the view.
 * The **mouse wheel** zooms. **Ctrl** + wheel does not zoom: it changes the radius of the active tool.
-* The camera keys of the game (arrow keys, W A S D and the others bound in the game's settings) work too, as far as a mode does not use the key for itself.
+* The camera keys of the game (arrow keys, Insert and Delete and the others bound in the game's settings) work too, as far as a mode does not use the key for itself.
 * **Move to** (menu) jumps to the map's centre, to a player's start position or to a named point.
 
 The full list of keys is under **Help, Keys and mouse buttons**, and at the end of this handbook.

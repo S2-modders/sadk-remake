@@ -69,7 +69,7 @@ WindowSettings.Width at=<Window width> type=Int32 default=1600 min=320 max=16384
 WindowSettings.Height at=<Window height> type=Int32 default=900 min=240 max=16384 step=1 choices=- text=!engine.window.height
 WindowSettings.Screen at=<Window screen> type=Int32 default=-1 min=-1 max=15 step=1 choices=- text=!engine.window.screen
 WindowSettings.VSync at=<Window vsync> type=VSync default=On min=- max=- step=0.01 choices=- text=!engine.window.vsync
-WindowSettings.MaxFps at=<Window maxFps> type=Int32 default=0 min=0 max=1000 step=1 choices=0|30|60|90|120|144|165|240 text=!engine.window.maxFps
+WindowSettings.MaxFps at=<Window maxFps> type=Int32 default=0 min=0 max=1000 step=1 choices=0|30|48|60|72|75|90|100|120|144|165|240 text=!engine.window.maxFps
 AudioSettings.Master at=<Audio master> type=Single default=1 min=0 max=1 step=0.01 choices=- text=!engine.audio.master
 AudioSettings.Music at=<Audio music> type=Single default=0.3 min=0 max=1 step=0.01 choices=- text=!engine.audio.music
 AudioSettings.Effects at=<Audio effects> type=Single default=1 min=0 max=1 step=0.01 choices=- text=!engine.audio.effects

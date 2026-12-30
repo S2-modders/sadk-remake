@@ -372,19 +372,38 @@ public sealed class FreeGameTests
         if (!MatchKit.Available) return;
         var maps = FreeGameMaps.List(MatchKit.Vfs, "de", "de");
         Assert.Equal(MatchKit.FreeGameMaps.Order(StringComparer.Ordinal), maps.Select(m => m.Name).Order(StringComparer.Ordinal));
-        // names without MP_ first, then by title, ordinal (MapListEntry::Less S 00612ec0)
+        // names without MP_ first (MapListEntry::Less S 00612ec0), then by player count (the remake's own), then by title, ordinal
         Assert.Equal(5, maps.TakeWhile(m => !m.IsMp).Count());
         Assert.All(maps.Skip(5), m => Assert.True(m.IsMp));
         foreach (var part in new[] { maps.Take(5).ToList(), maps.Skip(5).ToList() })
-            Assert.Equal(part.Select(m => m.Title).Order(StringComparer.Ordinal), part.Select(m => m.Title));
+            Assert.Equal(part.OrderBy(m => m.Players).ThenBy(m => m.Title, StringComparer.Ordinal).Select(m => m.Name), part.Select(m => m.Name));
         var steinfjord = maps.Single(m => m.Name == "MP_2P_steinfjord");
         Assert.Equal("Der steinerne Fjord (2 Spieler)", steinfjord.Title);
         Assert.Equal("Der steinerne Fjord ", steinfjord.ShortTitle);
+        Assert.Equal("2 · Der steinerne Fjord", steinfjord.ListTitle);
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         Assert.Equal((loaded.Map.Info.StartPositions.Count, loaded.Map.Width, loaded.Map.Height), (steinfjord.Players, steinfjord.Width, steinfjord.Height));
         Assert.NotNull(FreeGameMaps.Preview(MatchKit.Vfs, steinfjord.Path));
         // a campaign map is not a free-game map
         Assert.DoesNotContain(maps, m => m.Name == "C01");
+    }
+
+    [Fact]
+    public void MapListSortsByPlayerCountThenTitleAndShowsTheCountFirst()
+    {
+        var maps = FreeGameMaps.Sort(new[]
+        {
+            new FreeGameMap("maps/MP_4P_b.sadkmap", "MP_4P_b", "Bastion", 4, 64, 64),
+            new FreeGameMap("maps/MP_2P_c.sadkmap", "MP_2P_c", "Catapult Duel", 2, 64, 64),
+            new FreeGameMap("maps/sp01.sadkmap", "sp01", "Valley (4 players)", 4, 64, 64),
+            new FreeGameMap("maps/MP_2P_a.sadkmap", "MP_2P_a", "Bridge", 2, 64, 64),
+            new FreeGameMap("maps/MP_6P_e.sadkmap", "MP_6P_e", "Elimination", 6, 64, 64),
+            new FreeGameMap("maps/sp02.sadkmap", "sp02", "Alpine (2 players)", 2, 64, 64),
+        });
+        Assert.Equal(new[] { "sp02", "sp01", "MP_2P_a", "MP_2P_c", "MP_4P_b", "MP_6P_e" }, maps.Select(m => m.Name));
+        Assert.Equal("4 · Valley", maps[1].ListTitle);
+        Assert.Equal("2 · Bridge", maps[2].ListTitle);
+        Assert.Equal("Untitled", new FreeGameMap("maps/x.sadkmap", "x", "Untitled", 0, 64, 64).ListTitle);
     }
 
     [Theory]

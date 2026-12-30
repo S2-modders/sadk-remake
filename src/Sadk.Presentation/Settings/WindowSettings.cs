@@ -127,7 +127,7 @@ public sealed class WindowSettings : SettingsSection
     /// <summary>
     /// The most frames per second (0 none).
     /// </summary>
-    [Setting("maxFps", Min = 0, Max = 1000, Choices = new[] { 0, 30, 60, 90, 120, 144, 165, 240 })]
+    [Setting("maxFps", Min = 0, Max = 1000, Choices = new[] { 0, 30, 48, 60, 72, 75, 90, 100, 120, 144, 165, 240 })]
     public int MaxFps { get; set; }
 
     // the window as the player left it for a full screen, and the settings it stood under: the way back restores it

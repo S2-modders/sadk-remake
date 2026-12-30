@@ -6,9 +6,9 @@ namespace Sadk.Presentation.Rendering;
 /// <summary>
 /// The free camera's input actions (Godot's <c>InputMap</c>), so the controls can be rebound like any other action. The
 /// engine declares them once when the game starts through <see cref="InputActions"/>: the player's bindings
-/// from <c>settings.xml &lt;Input&gt;</c> where it has them, else these defaults. The default bindings are the remake's own
-/// for its free orbit camera (<see cref="OrbitCamera"/>); the match camera's controls follow the original's
-/// (camera-input-cutscenes.md).
+/// from <c>settings.xml &lt;Input&gt;</c> where it has them, else these defaults. The free orbit camera's (<see cref="OrbitCamera"/>)
+/// keys for moving and turning are the original's match camera's (camera-input-cutscenes.md §3.9: the arrows, Insert and
+/// Delete), its mouse buttons and the zoom keys the remake's own; the match camera's controls follow the original's.
 /// </summary>
 public static class CameraActions
 {
@@ -43,17 +43,18 @@ public static class CameraActions
     static readonly List<string> declared = new();
 
     /// <summary>
-    /// The actions with their default events (the remake's own).
+    /// The actions with their default events: the original's keys for moving and turning, the remake's for the rest.
     /// </summary>
     public static IReadOnlyList<(string Action, InputEvent[] Events)> Defaults => new (string, InputEvent[])[]
     {
-        (Forward, new InputEvent[] { Key(Godot.Key.W), Key(Godot.Key.Up) }),
-        (Back, new InputEvent[] { Key(Godot.Key.S), Key(Godot.Key.Down) }),
-        (Left, new InputEvent[] { Key(Godot.Key.A), Key(Godot.Key.Left) }),
-        (Right, new InputEvent[] { Key(Godot.Key.D), Key(Godot.Key.Right) }),
-        // Q and E, and the original's Insert and Delete (its match camera's turn keys, HandleKeyDown S 00787790)
-        (TurnLeft, new InputEvent[] { Key(Godot.Key.Q), Key(Godot.Key.Insert) }),
-        (TurnRight, new InputEvent[] { Key(Godot.Key.E), Key(Godot.Key.Delete) }),
+        // the original's keys (its match camera's, HandleKeyDown S 00787790): the arrows move, Insert and Delete turn. No letters:
+        // they are the interface's (S the statistics) and the map editor's tool keys
+        (Forward, new InputEvent[] { Key(Godot.Key.Up) }),
+        (Back, new InputEvent[] { Key(Godot.Key.Down) }),
+        (Left, new InputEvent[] { Key(Godot.Key.Left) }),
+        (Right, new InputEvent[] { Key(Godot.Key.Right) }),
+        (TurnLeft, new InputEvent[] { Key(Godot.Key.Insert) }),
+        (TurnRight, new InputEvent[] { Key(Godot.Key.Delete) }),
         (ZoomIn, new InputEvent[] { Mouse(MouseButton.WheelUp), Key(Godot.Key.Plus), Key(Godot.Key.KpAdd) }),
         (ZoomOut, new InputEvent[] { Mouse(MouseButton.WheelDown), Key(Godot.Key.Minus), Key(Godot.Key.KpSubtract) }),
         (Drag, new InputEvent[] { Mouse(MouseButton.Left) }),

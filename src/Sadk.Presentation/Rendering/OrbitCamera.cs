@@ -7,8 +7,8 @@ namespace Sadk.Presentation.Rendering;
 /// A free camera for views outside a match (a map view, a map editor, a look at the lobby village): it orbits a ground
 /// focus point and moves a world renderer's <see cref="WorldRenderer.Camera"/>, keeping the focus inside the world's
 /// <see cref="WorldRenderer.Bounds"/> and the eye above its <see cref="WorldRenderer.GroundHeight"/>. Its controls are the
-/// input actions of <see cref="CameraActions"/> (by default: right mouse button turns and tilts, left button or W A S D
-/// pan, Q and E turn, the wheel zooms, R turns it back to the start orientation). Its speeds, limits and start pose are the remake's own. The match's camera with
+/// input actions of <see cref="CameraActions"/> (by default: right mouse button turns and tilts, left button or the arrow keys
+/// pan, Insert and Delete turn, the wheel zooms, R turns it back to the start orientation). Its speeds, limits and start pose are the remake's own. The match's camera with
 /// the original's zoom steps, tilt and border clamp is separate presentation code (renderer.md §8.1).
 /// <para>
 /// It only reacts to input nothing else took: a key or button counts as held once its press has reached

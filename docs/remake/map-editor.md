@@ -318,6 +318,8 @@ a dialog has the keyboard, unless one of its fields takes the key (a text field'
 | Logical grid | the grid of everything the cells carry: ground patterns (textures), resources, deposits, buildings, … |
 | Detailed grid | the grid of the heights and the doodads |
 | Deposits, Doodads, Blocking doodads, Caves, Animals | these objects on the map (to see the ground under them); doodads by whether they block, as the object list's sections |
+| Harbours and routes | the harbours with their exits and docks and the ship routes' cells, in every mode (`NavyOverlay`; on at first) |
+| Cliffs | the cliffs' edges, in every mode (`CliffOverlay`; on at first) |
 | Ghost object (add mode) | the object about to be placed, at the cursor, a little lighter (tinted light grey), red where it may not stand (§4.3) [implemented: `GhostObject`] |
 | Fog | the map's fog (`world/environment.xml`) |
 
@@ -2325,6 +2327,17 @@ there, what DnG-AdK-Mapedit's "water type" is) and the slots' colour palette: th
 - The original's copy and paste presets as data: `copypaste.lua` / `copypaste.dat` as kept copies of the Copy mode (§4.3)
   [implemented: read by running them against a recording `editor` table; the installation ships no `copypaste.dat`]. Its
   scatter presets (`scatter.lua`) are not offered (§4.2).
+
+- **The editor's keys as bindings** (a tester, issue #13) [TODO]: the modes' keys (`EditorModeType.Key`: A Add, S Starts, C
+  Copy, O Rotate, …) and the menus' shortcuts are fixed; they become input actions in the options' keys tab, as the camera's
+  are, so that a player who moves the camera with letters can give the tools other keys.
+
+- **Map data's layers update slowly** (a tester, issue #13) [TODO]: the grid-state layers of the Map data window (the grid
+  bits; the one that finds textures under water that are not sea ground) take long to follow an edit; they are to be drawn
+  again for the changed cells only, as the View menu's overlays are (`IEditorOverlay.MapChanged`).
+
+- **The anchor's snap to the logical grid as a switch of its own** (a tester, issue #13) [TODO]: the Add mode's anchor doodad
+  gets a check box "Snap to logical grid" in the tool settings, independent of the other objects' snapping.
 
 ## 9. Versions
 

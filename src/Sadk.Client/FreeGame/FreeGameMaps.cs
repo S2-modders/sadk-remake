@@ -26,6 +26,13 @@ public sealed record FreeGameMap(string Path, string Name, string Title, int Pla
     /// (<c>Fata Morgana (2 Spieler)</c> → <c>Fata Morgana </c>; <c>SetMap</c> S 005e8410).
     /// </summary>
     public string ShortTitle => Title.IndexOf('(') is > 0 and var at ? Title[..at] : Title;
+
+    /// <summary>
+    /// The map chooser's row (the remake's own; a tester, issue #13): the player count, then the title without the count that
+    /// the original's titles carry in parentheses (<see cref="ShortTitle"/>, trimmed): <c>2 · Der steinerne Fjord</c>. A map
+    /// whose manifest has no player count shows its title alone.
+    /// </summary>
+    public string ListTitle => Players > 0 ? $"{Players.ToString(CultureInfo.InvariantCulture)} · {ShortTitle.TrimEnd()}" : Title;
 }
 
 /// <summary>
@@ -33,9 +40,10 @@ public sealed record FreeGameMap(string Path, string Name, string Title, int Pla
 /// frontend-screens.md §3.5) from the converted map packages (docs/remake/assets.md §7): the packages whose manifest has
 /// <c>type="free"</c> (the original's map type 0, <c>maps\freeGameMaps\</c>), each titled by the translation of its title key
 /// (the package's own <c>locale/&lt;lang&gt;/map.txt</c> in the player's language, then the installation's, then the game's
-/// tables, then the name), sorted as <c>MapListEntry::Less</c> S 00612ec0 sorts: the names without <c>MP_</c> first, then by
-/// title, ordinal. The original sorts its user maps (type 3) apart and after these; the remake's packages from mods are one
-/// list with the installation's.
+/// tables, then the name), sorted as <c>MapListEntry::Less</c> S 00612ec0 sorts, the names without <c>MP_</c> first, and within
+/// each part by the player count before the title (the remake's own, a tester, issue #13: the original sorts by title alone,
+/// which serves its 20 maps but not the many of a map pack). The original sorts its user maps (type 3) apart and after these;
+/// the remake's packages from mods are one list with the installation's.
 /// </summary>
 public static class FreeGameMaps
 {
@@ -78,10 +86,12 @@ public static class FreeGameMaps
     }
 
     /// <summary>
-    /// <c>MapListEntry::Less</c>: <c>isMp</c> false first, then the title, ordinal.
+    /// <c>MapListEntry::Less</c>'s <c>isMp</c> false first, then the player count (the remake's own), then the title, ordinal;
+    /// the name last, so that two maps of one title keep one order.
     /// </summary>
     public static IReadOnlyList<FreeGameMap> Sort(IEnumerable<FreeGameMap> maps) =>
-        maps.OrderBy(m => m.IsMp).ThenBy(m => m.Title, StringComparer.Ordinal).ToList();
+        maps.OrderBy(m => m.IsMp).ThenBy(m => m.Players).ThenBy(m => m.Title, StringComparer.Ordinal)
+            .ThenBy(m => m.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
     /// The package's preview picture (PNG bytes), or null when it has none.

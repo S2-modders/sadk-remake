@@ -8,11 +8,11 @@ namespace Core.Game.Rendering.FreeGame;
 /// <summary>
 /// The map chooser (<c>menuselectmapdialog.xml</c>, <c>nMenu::SelectMapDialog</c>; frontend-screens.md §2.3, §3.5), a dialog
 /// inside the free-game panel: the list <c>MapList</c> of the free-game maps (<see cref="FreeGameMaps"/>), each row the map's
-/// title in its colour (the original's map type 0 rows (0.8, 1.0, 0.8), <c>MP_</c> rows (0.8, 0.8, 1.0); <c>RefreshMapList</c>
+/// player count and title in its colour (the original's map type 0 rows (0.8, 1.0, 0.8), <c>MP_</c> rows (0.8, 0.8, 1.0); <c>RefreshMapList</c>
 /// S 00615370, <c>MapSelect_FillMapList</c> S 00614ec0); <c>OkayButton</c> (enabled once a row is selected) and a double click
 /// choose the selected map, <c>AbortButton</c> and <c>closeButton</c> close without a choice (S 00612e70, S 00614ac0,
-/// S 00614b50). The dialog shows names only, as the original's, and after
-/// them the mods a map brings or needs (<see cref="MapOutlook.Line"/>, whole as the row's tip).
+/// S 00614b50). The dialog shows the player count before each title (<see cref="FreeGameMap.ListTitle"/>, the remake's own; the
+/// original shows the title alone) and after them the mods a map brings or needs (<see cref="MapOutlook.Line"/>, whole as the row's tip).
 /// </summary>
 public sealed partial class SelectMapDialog : Control
 {
@@ -108,7 +108,7 @@ public sealed partial class SelectMapDialog : Control
         {
             var mods = look?.Invoke(m.Path);
             bool said = mods is { Line.Length: > 0 };
-            var row = list.Add(said ? $"{m.Title} · {mods!.Line}" : m.Title,
+            var row = list.Add(said ? $"{m.ListTitle} · {mods!.Line}" : m.ListTitle,
                 said && mods!.Refused ? FreeGamePanel.MissingModColour : m.Name.StartsWith("MP_", StringComparison.OrdinalIgnoreCase) ? MpMapColour : FreeMapColour, fitted: said);
             if (said) row.TooltipText = mods!.Full;
         }

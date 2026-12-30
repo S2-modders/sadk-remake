@@ -9,7 +9,8 @@ namespace Core.Game.Rendering.Lobby;
 /// (<c>LobbyMenu::SelectMapDialog</c> S 00459cd0; <c>docs/sim/match-setup-room.md</c> §2.2, §3.4):
 /// lists all multiplayer (<c>MP_</c>) maps in colour <c>(0.8, 1.0, 0.8)</c>, confirms on OK or double click. The remake also lists
 /// the player's own maps and those of mods that have two or more start positions, whatever they are called, and says behind a map's
-/// title which mods it brings or needs (<see cref="Sadk.Engine.Mods.MapOutlook"/>), in red when one is missing.
+/// title which mods it brings or needs (<see cref="Sadk.Engine.Mods.MapOutlook"/>), in red when one is missing; it lists them all
+/// by player count, then title, each with its player count before the title (<see cref="FreeGameMap.ListTitle"/>).
 /// </summary>
 public sealed partial class LobbySelectMapDialog : Control
 {
@@ -34,6 +35,10 @@ public sealed partial class LobbySelectMapDialog : Control
 
         mpMaps.AddRange(maps.Where(Offered));
         if (mpMaps.Count == 0) mpMaps.AddRange(maps);
+        // one list by player count, then title (the remake's own, issue #13): the player's and the mods' maps among the shipped ones
+        var sorted = mpMaps.OrderBy(m => m.Players).ThenBy(m => m.Title, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal).ToList();
+        mpMaps.Clear();
+        mpMaps.AddRange(sorted);
 
         var (dialog, _) = LobbyDialogHelper.BuildNormalDialog(ui, this, layout, bodySize);
         if (dialog is null) return;
@@ -69,7 +74,7 @@ public sealed partial class LobbySelectMapDialog : Control
         {
             var mods = look?.Invoke(m.Path);
             bool said = mods is { Line.Length: > 0 };
-            var row = mapList.Add(said ? $"{m.Title} · {mods!.Line}" : m.Title, said && mods!.Refused ? FreeGamePanel.MissingModColour : RowColour, fitted: said);
+            var row = mapList.Add(said ? $"{m.ListTitle} · {mods!.Line}" : m.ListTitle, said && mods!.Refused ? FreeGamePanel.MissingModColour : RowColour, fitted: said);
             if (said) row.TooltipText = mods!.Full;
         }
         LobbyDialogHelper.SetButtonEnabled(okayButton, false);

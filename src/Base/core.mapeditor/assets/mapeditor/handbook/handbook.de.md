@@ -36,7 +36,7 @@ Die Kamera bewegt, dreht, neigt und zoomt frei:
 * Mit der **mittleren Maustaste** ziehen verschiebt die Ansicht über die Karte.
 * **Umschalt** und die mittlere Taste gedrückt halten und ziehen dreht und neigt die Ansicht.
 * Das **Mausrad** zoomt. **Strg** + Mausrad zoomt nicht: es ändert den Radius des aktiven Werkzeugs.
-* Auch die Kameratasten des Spiels (Pfeiltasten, W A S D und die anderen in den Einstellungen des Spiels belegten) funktionieren, soweit ein Modus die Taste nicht für sich selbst braucht.
+* Auch die Kameratasten des Spiels (Pfeiltasten, Einfg und Entf und die anderen in den Einstellungen des Spiels belegten) funktionieren, soweit ein Modus die Taste nicht für sich selbst braucht.
 * **Gehe zu** (Menü) springt zur Kartenmitte, zur Startposition eines Spielers oder zu einem benannten Punkt.
 
 Die vollständige Liste der Tasten steht unter **Hilfe, Tasten und Maustasten** und am Ende dieses Handbuchs.

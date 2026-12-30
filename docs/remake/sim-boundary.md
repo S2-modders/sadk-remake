@@ -1268,7 +1268,9 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
   S 005e7cc0.
 - **Maps** (FS §3.5): the converted packages whose manifest has `type="free"` (20: 15 `MP_*` and 5 `sp*`), titled
   from each package's `locale/<lang>/map.txt`, with its `preview.png`, in `MapListEntry::Less` order S 00612ec0
-  and the row colours of S 00614ec0.
+  (the names without `MP_` first) and within each part by player count, then title (the remake's own: the original sorts by
+  title alone), each row the player count before the title without its parenthesis (`2 · Der steinerne Fjord`), in the row
+  colours of S 00614ec0.
 - **Start**: emits `core.game.match` with the slots, start resources, win condition, reveal and `loading=true`;
   the match shows the loading panel of `menuLoading.xml` and loads in steps [implemented, sadk-remake 2026-10-25]: the
   bar moves by the original's stages and weights (`EmitTick` S 00683b50, 600 in all: scene 50, map renderer 50, config
