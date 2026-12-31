@@ -13,9 +13,10 @@ static partial class ShaderSources
     private static partial Regex Include();
 
     /// <summary>
-    /// The renderers a shader is checked for: Godot's <c>RENDERER_COMPATIBILITY</c> and <c>RENDERER_FORWARD_PLUS</c>.
+    /// The renderers a shader is checked for: Godot's <c>RENDERER_COMPATIBILITY</c>, <c>RENDERER_MOBILE</c>
+    /// (the game's own) and <c>RENDERER_FORWARD_PLUS</c>.
     /// </summary>
-    public static readonly string[] Renderers = { "compatibility", "forward_plus" };
+    public static readonly string[] Renderers = { "compatibility", "mobile", "forward_plus" };
 
     // the layers a shader's includes resolve through, top first: core.game's assets over the engine's
     static readonly string[] Layers =
@@ -70,7 +71,7 @@ static partial class ShaderSources
     }
 
     /// <summary>
-    /// The expanded text for one renderer (<see cref="Renderers"/>, or <c>mobile</c>), comments removed: the lines of a
+    /// The expanded text for one renderer (<see cref="Renderers"/>), comments removed: the lines of a
     /// <c>#if CURRENT_RENDERER == RENDERER_COMPATIBILITY</c> (or <c>!=</c>, or another renderer) block that the renderer does
     /// not compile are dropped, the directives too. Other preprocessor lines stay as they are.
     /// </summary>

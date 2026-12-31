@@ -131,7 +131,8 @@ public sealed partial class OptionsScreen : Control
             c.QueueFree();
         }
         shownTabs.Clear();
-        registry = EngineOptions.Build(GameMods.Current?.Settings, InputSettings.Current.Actions.Where(a => InputMap.HasAction(a)).ToList());
+        registry = EngineOptions.Build(GameMods.Current?.Settings, InputSettings.Current.Actions.Where(a => InputMap.HasAction(a)).ToList(),
+            RenderingServer.GetCurrentRenderingMethod());
         foreach (var problem in registry.Problems) GD.PrintErr($"{EngineIds.Options}: {problem}");
         advanced = InterfaceSettings.Current.AdvancedGraphics;
         foreach (var tab in registry.Shown(advanced))

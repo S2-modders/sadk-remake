@@ -14,7 +14,7 @@ config/name="SAdK Remake"
 run/main_scene="res://Main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="sadk-remake"
-config/features=PackedStringArray("4.7", "C#")
+config/features=PackedStringArray("4.7", "C#", "Mobile")
 
 [display]
 
@@ -37,4 +37,5 @@ theme/default_font_generate_mipmaps=true
 
 [rendering]
 
+renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true

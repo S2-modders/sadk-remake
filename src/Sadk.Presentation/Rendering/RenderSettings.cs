@@ -365,9 +365,10 @@ public enum Upscaler
 /// <see cref="SettingsSection.NotifyChanged"/> applies it at once: globals and node properties directly, what shapes
 /// meshes or batches (<see cref="RegionBlocks"/>, <see cref="BlendedFoliage"/>) by building the shown world's layers again.
 /// <para>
-/// Several of the quality settings exist only on the Forward+ renderer (screen-space reflections are the remake's own
-/// shader and run everywhere; SSAO, depth of field, TAA, SMAA, FSR, shadow softness are Godot's and do nothing on the
-/// Compatibility renderer).
+/// The game starts on Godot's Mobile renderer. Several of the quality settings are Godot's and exist only on the Forward+
+/// renderer: SSAO, TAA, both FSR upscalers and the shadow softness; the options leave them out elsewhere
+/// (<c>EngineOptions.HasEffect</c>). Depth of field and SMAA do nothing on the Compatibility renderer. Screen-space reflections
+/// are the remake's own shader and run everywhere.
 /// </para>
 /// </summary>
 [SettingsSection("Graphics", "!engine.graphics")]
@@ -792,7 +793,7 @@ public sealed class RenderSettings : SettingsSection
 
     /// <summary>
     /// Depth of field around the camera's focus, after the original's post processor (rendering.md §3.13), much gentler
-    /// (the maintainer found the original's too strong); Godot's blur, Forward+ only.
+    /// (the maintainer found the original's too strong); Godot's blur, not on the Compatibility renderer.
     /// </summary>
     [Setting("DepthOfField", "enabled")]
     public bool DepthOfField { get; set; }

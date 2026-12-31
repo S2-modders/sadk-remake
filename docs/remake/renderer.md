@@ -2997,7 +2997,11 @@ original's mappings (`ApplyOptionValue` S 005e5bd0, `LoadOptionValue` S 005e55b0
 | `AmbientOcclusion`, `DepthOfField` | `enabled`, `intensity`, `radius`, `lightAffect`; `enabled`, `strength` (follows the eye distance, easing at the original's focus speed 3, S 00696d20) |
 | `Particles` | `detail` (Off, Low, Faithful — the default; §16.1) |
 
-SSAO, depth of field, TAA, SMAA, FSR and shadow softness have no effect on the Compatibility renderer.
+**The renderer** (the maintainer, 2026-12-31): the game starts on Godot's Mobile renderer (`project.godot`
+`rendering/renderer/rendering_method`), which draws the same picture as Forward+ in about a third less time on integrated graphics
+(measured, docs/known-bugs.md). `--rendering-method forward_plus` on the command line starts it on Forward+. SSAO, TAA, both FSR
+upscalers and the shadow softness are Godot's Forward+ alone, depth of field and SMAA need Forward+ or Mobile. The options leave
+out the settings that do nothing on the running renderer (`EngineOptions.HasEffect`); a stored value stays in `settings.xml`.
 
 **Anti-aliasing defaults** (maintainer, 2026-10-25): `RenderSettings.Msaa` is Off and FXAA is on; MSAA is too expensive
 as a default (the integrated graphics target, principle 6). The cutouts' alpha to coverage (§12) only has an effect

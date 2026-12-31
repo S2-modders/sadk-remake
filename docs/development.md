@@ -378,12 +378,12 @@ xvfb-run -a godot --path src/Sadk.Game --rendering-driver opengl3 --rendering-me
 ```
 
 On a Linux machine with a graphics processor and no desktop the same runs go through a headless Weston, which gives Godot the
-processor and so the renderer the game uses (Vulkan, Forward+); the account needs access to the render node (the group `render`):
+processor and so the renderer the game uses (Vulkan, Godot's Mobile; `--rendering-method forward_plus` for Forward+); the account needs access to the render node (the group `render`):
 
 ```
 weston --backend=headless --renderer=gl --width=1600 --height=900 --socket=wayland-sadk --idle-time=0 &
 WAYLAND_DISPLAY=wayland-sadk godot --display-driver wayland --path src/Sadk.Game --rendering-driver vulkan \
-    --rendering-method forward_plus --audio-driver Dummy --resolution 1600x900 \
+    --rendering-method mobile --audio-driver Dummy --resolution 1600x900 \
     -- --install=$HOME/sadk_game --no-border-scroll --script=flow.txt
 ```
 

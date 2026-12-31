@@ -33,7 +33,8 @@ in 120 runs, against 4 in 40 on Redot 26.2 for requests sharing a sub-resource (
 
 ## 2. Renderers
 
-Godot has three renderers. The maintainer runs **Forward+** on Windows; unattended test shots on the Linux box use
+Godot has three renderers. The game starts on **Mobile** (the maintainer, 2026-12-31; [renderer.md](renderer.md) §19), with
+`--rendering-method forward_plus` on Forward+; unattended test shots on the Linux box use
 **Compatibility** (OpenGL 3.3) under a virtual display, because a software Vulkan device takes minutes per shot
 [viewer; maintainer, 2026-10-14].
 
@@ -45,9 +46,10 @@ Godot has three renderers. The maintainer runs **Forward+** on Windows; unattend
 | SSAO, SSR, SSIL, SDFGI, VoxelGI, volumetric fog | yes | no | no | [godot]; SSAO [viewer] Forward+ only |
 | Depth fog (`Environment`, fog mode depth) | yes | yes | yes | [source]: `smoothstep(begin, end, length(vertex))`, not linear and on radial distance (scene_forward_clustered.glsl:1141) |
 | `FOG` output of a spatial shader (the shader's own fog; Godot skips the environment's and blends this one) | yes | yes | yes | [source] scene_forward_clustered.glsl:1486, gles3 scene.glsl:2381 |
-| Depth of field (`CameraAttributesPractical`) | yes | partly | no | [viewer]: Forward+ only in its Quality tab |
+| Depth of field (`CameraAttributesPractical`) | yes | yes | no | [source] renderer_scene_render_rd.cpp:548 (4.7.2; a raster pass on Mobile); not in a transparent view |
 | MSAA | yes | yes | yes | [viewer] |
-| FXAA, SMAA, TAA, FSR 1, FSR 2.2 | yes | some | FXAA only [check] | [viewer] Quality tab; FSR 2.2 and TAA Forward+ [godot] |
+| FXAA, SMAA, TAA, FSR 1, FSR 2.2 | yes | FXAA, SMAA | FXAA only [check] | [source] renderer_viewport.cpp:1026, 1449 (4.7.2): Godot warns once and ignores TAA and both FSR off Forward+ |
+| The 3D picture's format | 16-bit float | 10-bit per colour and 2-bit alpha, 0 to 2 in linear light; 16-bit float in a viewport with `UseHdr2D` | 8-bit [check] | [source] render_forward_mobile.cpp:461, render_scene_buffers_rd.h:195 (4.7.2) |
 | `RenderingDevice`: compute shaders and GLSL (`RDShaderFile`, `RDShaderSource`, SPIR-V from source) | yes | yes | **no** | [api]; [godot] |
 | `CompositorEffect` (custom post passes in GLSL) | yes | yes | **no** | [api]; [godot] |
 | `Decal` nodes (projected textures) | yes | yes | no | [api]; renderer comparison table [godot]. Forward+ counts them among its clustered elements (512 by default with lights and probes), Mobile applies at most 8 per mesh; the remake draws its building plots as meshes on the terrain instead (renderer.md §13.1) |

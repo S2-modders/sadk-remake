@@ -135,6 +135,27 @@ public static class EngineOptions
     public static (Type Section, SettingInfo Setting)? SettingOf(string item) =>
         Sections.SettingOf(item) is var (entry, s) ? (entry.Type, s) : null;
 
+    // Godot has these in its Forward+ renderer alone; the others ignore them (docs/remake/renderer.md §19)
+    static readonly string[] ForwardPlusOnly =
+    {
+        nameof(RenderSettings.Upscaler), nameof(RenderSettings.FsrSharpness), nameof(RenderSettings.Taa), nameof(RenderSettings.Ssao),
+        nameof(RenderSettings.SsaoIntensity), nameof(RenderSettings.SsaoRadius), nameof(RenderSettings.SsaoLightAffect),
+        nameof(RenderSettings.ShadowSoftness),
+    };
+
+    // and these in Forward+ and Mobile
+    static readonly string[] NotOnCompatibility = { nameof(RenderSettings.DepthOfField), nameof(RenderSettings.DepthOfFieldStrength) };
+
+    /// <summary>
+    /// Whether a setting of <see cref="RenderSettings"/> does anything on one of Godot's renderers.
+    /// </summary>
+    /// <param name="setting">the setting's name</param>
+    /// <param name="renderer">Godot's name of the renderer (<c>RenderingServer.GetCurrentRenderingMethod</c>): <c>forward_plus</c>,
+    /// <c>mobile</c> or <c>gl_compatibility</c></param>
+    public static bool HasEffect(string setting, string renderer) =>
+        (renderer == "forward_plus" || !ForwardPlusOnly.Contains(setting))
+        && (renderer != "gl_compatibility" || !NotOnCompatibility.Contains(setting));
+
     /// <summary>
     /// The renderer's settings on the options, by section: its tab, id and title, then its settings in their order. Every
     /// setting of <see cref="RenderSettings"/> but <see cref="NotShownRender"/> stands in one of them, once. The section
@@ -194,7 +215,9 @@ public static class EngineOptions
     /// </summary>
     /// <param name="mods">the loaded mods' settings (null: none)</param>
     /// <param name="actions">the declared input actions in their order (<see cref="InputSettings.Actions"/>), for the keys tab</param>
-    public static OptionsRegistry Build(ModSettings? mods, IReadOnlyList<string> actions)
+    /// <param name="renderer">Godot's running renderer: the settings that do nothing on it are left out (<see cref="HasEffect"/>;
+    /// null: every setting stays)</param>
+    public static OptionsRegistry Build(ModSettings? mods, IReadOnlyList<string> actions, string? renderer = null)
     {
         var r = new OptionsRegistry();
         r.AddTab(DisplayTab, "!engine.options.tab.display");
@@ -213,7 +236,9 @@ public static class EngineOptions
         });
         foreach (var (tab, id, title, settings) in RenderSections)
         {
-            var advanced = settings.Except(SimpleRender).Select(Item<RenderSettings>).ToList();
+            var advanced = settings.Except(SimpleRender).Where(s => renderer is null || HasEffect(s, renderer)).Select(Item<RenderSettings>).ToList();
+            // a group whose every setting does nothing on the running renderer
+            if (advanced.Count == 0 && id != "video") continue;
             r.AddSection(tab, id, title, id == "video" ? [.. SimpleGraphics, .. advanced, AdvancedGraphics] : advanced);
             r.MarkAdvanced(advanced);
         }

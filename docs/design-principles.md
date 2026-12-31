@@ -760,8 +760,8 @@ it. Prefer a global shader parameter, which switches instantly, over shader vari
 - Shared behaviour lives in include files: one small shader per object kind, no `#ifdef` variant soup.
 - Run-time switches are global shader parameters.
 - Shaders are assets, so a mod replaces one by its logical path.
-- A shader change is seen on Forward+ on real hardware before it merges. The Compatibility renderer hides Forward+'s
-  limit on varyings.
+- A shader change is seen on the game's renderer, Mobile, and on Forward+ on real hardware before it merges. The
+  Compatibility renderer hides Forward+'s limit on varyings.
 
 ---
 

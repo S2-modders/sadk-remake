@@ -183,6 +183,19 @@ public sealed class OptionsRegistryTests
         Assert.Empty(r.Problems);
     }
 
+    [Theory]
+    [InlineData("forward_plus", new string[0])]
+    [InlineData("mobile", new[] { "Upscaler", "FsrSharpness", "Taa", "Ssao", "SsaoIntensity", "SsaoRadius", "SsaoLightAffect", "ShadowSoftness" })]
+    [InlineData("gl_compatibility", new[] { "Upscaler", "FsrSharpness", "Taa", "Ssao", "SsaoIntensity", "SsaoRadius", "SsaoLightAffect", "ShadowSoftness",
+                                            "DepthOfField", "DepthOfFieldStrength" })]
+    public void SettingsWithoutEffectOnTheRunningRendererAreLeftOut(string renderer, string[] left)
+    {
+        List<string> Items(string? r) => EngineOptions.Build(null, [], r).Sections.SelectMany(s => s.Items).ToList();
+        Assert.Equal(left.Select(EngineOptions.Item<RenderSettings>).Order(), Items(null).Except(Items(renderer)).Order());
+        // no group is left without a setting
+        Assert.All(EngineOptions.Build(null, [], renderer).Sections.Where(s => s.Id != "keys"), s => Assert.NotEmpty(s.Items));
+    }
+
     [Fact]
     public void TheEnginesSectionsNameEveryShownEngineSettingOnce()
     {

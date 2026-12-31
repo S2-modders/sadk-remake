@@ -147,6 +147,7 @@ public sealed partial class OptionsPanel : Control
         {
             Options = options, Settings = tabsLayout, Mods = mods, Actions = InputSettings.Current.Actions.Where(a => InputMap.HasAction(a)).ToList(),
             Languages = LanguageEntries(), Screens = ScreenEntries(), Advanced = targets.Interface.AdvancedGraphics,
+            Renderer = RenderingServer.GetCurrentRenderingMethod(),
         });
         foreach (var problem in p.Registry.Problems) GD.PrintErr($"core.game.options: {problem}");
         return p;

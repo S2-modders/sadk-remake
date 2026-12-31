@@ -50,6 +50,11 @@ public sealed class OptionsSources
     public IReadOnlyList<string> Actions { get; init; } = Array.Empty<string>();
 
     /// <summary>
+    /// Godot's running renderer, whose settings alone are shown (<see cref="EngineOptions.HasEffect"/>; null: every setting).
+    /// </summary>
+    public string? Renderer { get; init; }
+
+    /// <summary>
     /// The language combo box's entries (each language by its own name and code).
     /// </summary>
     public IReadOnlyList<string> Languages { get; init; } = Array.Empty<string>();
@@ -265,7 +270,7 @@ public static class OptionsLayout
         foreach (var b in originals) b.Remove();
         var controls = new List<OptionsControl>();
         var page = PageSize(src.Settings);
-        var registry = EngineOptions.Build(src.Mods, src.Actions);
+        var registry = EngineOptions.Build(src.Mods, src.Actions, src.Renderer);
 
         XElement? Original(string name) =>
             originals.SelectMany(b => b.Descendants(name)).FirstOrDefault() is { } e ? new XElement(e) : null;
