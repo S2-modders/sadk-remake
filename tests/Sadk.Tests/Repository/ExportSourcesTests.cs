@@ -11,13 +11,6 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public sealed class ExportSourcesTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     /// <summary>
     /// The folders the script copies: its list <c>sources</c>, of which it takes the files git tracks.
     /// </summary>
@@ -31,7 +24,7 @@ public sealed class ExportSourcesTests
     [Fact]
     public void TheExportCopiesEveryProjectTheGameReferences()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var copied = CopiedFolders(Path.Combine(root, "tools", "export-game.sh"));
         Assert.Contains("src/Sadk.Game", copied);
 

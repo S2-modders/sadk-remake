@@ -36,10 +36,9 @@ public sealed class AiLevelTests
             Assert.Empty(XmlDefinitions.Apply(r, "master", stage, new[] { ("defs/master.xml", Encoding.UTF8.GetBytes(xml)) }));
     };
 
-    [Fact]
+    [MatchFact]
     public void TheOriginalsLevelsPlayItsProfilesOneToThree()
     {
-        if (!MatchKit.Available) return;
         var levels = AiLevels.Of(MatchKit.Registry);
         Assert.Equal(
             [(0, "!core.game.ai.easy", "ai_weak", 1), (1, "!core.game.ai.medium", "ai_normal", 2), (2, "!core.game.ai.hard", "ai_strong", 3)],

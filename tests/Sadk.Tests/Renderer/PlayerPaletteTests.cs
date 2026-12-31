@@ -5,7 +5,6 @@ using Core.Game.Rendering.Panels;
 using Godot;
 using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -16,10 +15,8 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public class PlayerPaletteTests
 {
-    static string Repo() => TestPaths.Repository;
-
     static XDocument CoreGameDocument() =>
-        XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "assets", PlayerPalette.DocumentPath));
+        XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", PlayerPalette.DocumentPath));
 
     // the original's tables as the shipped menu.cfg and iconconfig.xml set them (the program image's where no file is read)
     static Color[] World() => SettlerColours.PlayerColours((string?)null).Select(c => new Color(c[0], c[1], c[2])).ToArray();

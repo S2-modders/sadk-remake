@@ -49,22 +49,17 @@ public sealed partial class MenuLibrary
     /// first finished depot (unit by unit; nothing for an amount ≤ 0). The player's stock cache follows at its next recount.
     /// </summary>
     [LuaFunction("addResource", Class = BindingClass.Sim)]
-    public LuaResult AddResource(LuaArgs a)
+    public void AddResource(LuaArgs a)
     {
         var depot = Depot(SlotPlayer(a));
         depot.OutputStock.AddEntry(Entry(BaseKinds.Good, a.Int(1), "good"), a.Int(2));
-        return LuaResult.None;
     }
 
     /// <summary>
     /// <c>menu.clearResources(p)</c> S 005d9c30: <c>Stock::Clear</c> of that depot's store stock.
     /// </summary>
     [LuaFunction("clearResources", Class = BindingClass.Sim)]
-    public LuaResult ClearResources(LuaArgs a)
-    {
-        Depot(SlotPlayer(a)).OutputStock.Clear();
-        return LuaResult.None;
-    }
+    public void ClearResources(LuaArgs a) => Depot(SlotPlayer(a)).OutputStock.Clear();
 
     /// <summary>
     /// The building type of the argument when the original's <c>NVillage::System::PlaceBuilding</c> finds it and the cell is in the
@@ -79,11 +74,10 @@ public sealed partial class MenuLibrary
     /// placement gave a building, completed at once (<c>Construction::Complete</c>). No worker and no garrison.
     /// </summary>
     [LuaFunction("createBuilding", Class = BindingClass.Sim)]
-    public LuaResult CreateBuilding(LuaArgs a)
+    public void CreateBuilding(LuaArgs a)
     {
         var owner = SlotPlayer(a);
         if (Placeable(a) is { } type) Sys<VillageSystem>()?.PlaceFinished(owner, type, Cell(a, 2));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -92,11 +86,10 @@ public sealed partial class MenuLibrary
     /// the registry lacks is a Lua error (the original constructs a soldier of an unknown property).
     /// </summary>
     [LuaFunction("createBuildingWithSettler", Class = BindingClass.Sim)]
-    public LuaResult CreateBuildingWithSettler(LuaArgs a)
+    public void CreateBuildingWithSettler(LuaArgs a)
     {
         var owner = SlotPlayer(a);
         if (Placeable(a) is { } type) Sys<VillageSystem>()?.PlaceManned(owner, type, Cell(a, 2), () => Entry(BaseKinds.Good, a.Int(4), "soldier good"));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -104,11 +97,10 @@ public sealed partial class MenuLibrary
     /// (<see cref="StreetNetSystem.BuildStreetTo"/>).
     /// </summary>
     [LuaFunction("createStreet", Class = BindingClass.Sim)]
-    public LuaResult CreateStreet(LuaArgs a)
+    public void CreateStreet(LuaArgs a)
     {
         var owner = SlotPlayer(a);
         Sys<StreetNetSystem>()?.BuildStreetTo(owner.Index, Cell(a, 1), Cell(a, 3));
-        return LuaResult.None;
     }
 
     // ---- lock maps 0 and 3 (MapScriptSystem.Locks) and the sacrifice system's 1 and 2
@@ -150,22 +142,20 @@ public sealed partial class MenuLibrary
     /// sacrifice start and order checks read it); the open sacrifice tab is refreshed (presentation, from the state).
     /// </summary>
     [LuaFunction("lockSacrifice", Class = BindingClass.Sim)]
-    public LuaResult LockSacrifice(LuaArgs a)
+    public void LockSacrifice(LuaArgs a)
     {
         var p = SlotPlayer(a);
         Sys<SacrificeSystem>()?.LockSacrifice(p.Index, a.Int(1));
-        return LuaResult.None;
     }
 
     /// <summary>
     /// <c>menu.unlockSacrifice(p, sacrifice)</c> S 005dabd0: lock map 1 entry erased.
     /// </summary>
     [LuaFunction("unlockSacrifice", Class = BindingClass.Sim)]
-    public LuaResult UnlockSacrifice(LuaArgs a)
+    public void UnlockSacrifice(LuaArgs a)
     {
         var p = SlotPlayer(a);
         Sys<SacrificeSystem>()?.UnlockSacrifice(p.Index, a.Int(1));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -173,10 +163,9 @@ public sealed partial class MenuLibrary
     /// with <c>notify</c> true, the type-4 message <c>!New Sacrifice available</c> with the definition's name to the player.
     /// </summary>
     [LuaFunction("addSacrifice", Class = BindingClass.Sim)]
-    public LuaResult AddSacrifice(LuaArgs a)
+    public void AddSacrifice(LuaArgs a)
     {
         var p = SlotPlayer(a);
         Sys<SacrificeSystem>()?.AddSacrificeOffer(p.Index, a.Int(1), a.Bool(2));
-        return LuaResult.None;
     }
 }

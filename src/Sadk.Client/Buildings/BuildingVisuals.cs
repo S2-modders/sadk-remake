@@ -217,13 +217,13 @@ public sealed class BuildingVisuals
     readonly Dictionary<int, ArrayMesh?> flagMeshes = new();
     readonly Dictionary<(int, float), Material?> flagMaterials = new();
     readonly Dictionary<(int, float, Color), Material?> flagColours = new();
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
+    readonly ProblemLog problems = new();
     readonly HashSet<float> unitScales = new();
 
     /// <summary>
     /// Problems, each once.
     /// </summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log => problems.Lines;
 
     /// <summary>
     /// The colour map (<c>&lt;Buildings colorMap&gt;</c>), or null when it does not load.
@@ -422,18 +422,9 @@ public sealed class BuildingVisuals
 
     SadkModel? LoadModel(string reference, string owner)
     {
-        if (rc.Find(reference, AssetKinds.Model) is not { } entry) { Report($"{owner}: model {reference} not found"); return null; }
-        try
-        {
-            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is ModelAsset m)
-            {
-                if (m.Data.Source is { } s) unitScales.Add(s.UnitScale);
-                return m.Data;
-            }
-            Report($"{owner}: {entry.Path} is not a model");
-        }
-        catch (AssetLoadException x) { Report($"{owner}: {entry.Path}: {x.Message}"); }
-        return null;
+        if (rc.Model(reference, Report, owner) is not { } m) return null;
+        if (m.Data.Source is { } s) unitScales.Add(s.UnitScale);
+        return m.Data;
     }
 
     /// <summary>
@@ -676,10 +667,7 @@ public sealed class BuildingVisuals
     {
         if (path.Length == 0) return null;
         if (shaders.TryGetValue(path, out var s)) return s;
-        try { s = rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException x) { Report($"{path}: {x.Message}"); s = null; }
-        shaders[path] = s;
-        return s;
+        return shaders[path] = rc.Shader(path, Report);
     }
 
     /// <summary>
@@ -778,16 +766,7 @@ public sealed class BuildingVisuals
         return new Aabb(V(min), V(max - min));
     }
 
-    void Report(string line)
-    {
-        if (Note(line)) rc.LogProblems(line);
-    }
+    void Report(string line) => problems.Report(line, rc);
 
-    // for the debug panel alone: a fact of the shipped data, which nobody can mend; false: known already
-    bool Note(string line)
-    {
-        if (!reported.Add(line)) return false;
-        Log.Add(line);
-        return true;
-    }
+    void Note(string line) => problems.Note(line);
 }

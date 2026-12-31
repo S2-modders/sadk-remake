@@ -2,7 +2,6 @@ using Core.Game;
 using Core.Game.AI;
 using Core.Game.Village;
 using Sadk.Engine.Simulation;
-using Sadk.Session;
 using Sadk.Session.Net;
 
 namespace Sadk.Tests.Simulation;
@@ -13,10 +12,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class SaveChainTests
 {
-    [Fact]
+    [MatchFact]
     public void ModContentHashDiffersBetweenBaseAndModdedCatalog()
     {
-        if (!MatchKit.Available) return;
         int baseHash = NetSession.ContentHash(MatchIdentity.Of(MatchKit.Catalog(), MatchKit.Registry));
         int moddedHash = NetSession.ContentHash(MatchIdentity.Of(MatchKit.RuleLayersCatalog(), MatchKit.Registry));
         Assert.NotEqual(baseHash, moddedHash);
@@ -27,14 +25,13 @@ public sealed class SaveChainTests
     /// and goes on with the uninterrupted run's state hash after every tick.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", new[] { 500, 1500, 2500 }, 3500)]
     [InlineData("MP_4P_quicksand", new[] { 500, 1500, 2500 }, 3500)]
     [InlineData("MP_6P_ship_ahoi", new[] { 500, 1500, 2500 }, 3500)]
     [InlineData("sp03_the_sun", new[] { 0, 200 }, 500)]
     public void AFreeGameMapRoundTripsWithoutComputersAtSeveralTicks(string mapName, int[] saveTicks, int endTick)
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var map = MatchKit.Map(mapName);
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), catalog);
@@ -67,10 +64,9 @@ public sealed class SaveChainTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ComputerPlayersRoundTripAndContinueBuildingOnIcicles()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(map, catalog: catalog);

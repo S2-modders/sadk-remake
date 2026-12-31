@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using Sadk.Engine;
 using Sadk.Engine.Mods;
 
 namespace Sadk.Tests.Repository;
@@ -12,25 +11,18 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public sealed class VersionTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     static readonly string[] BuiltIns = { "core.game", "core.mainmenu", "core.mapeditor" };
 
     [Fact]
     public void TheEngineAndTheBuiltInModsShareOneVersion()
     {
-        var props = XDocument.Load(Path.Combine(Repo(), "Directory.Build.props"));
+        var props = XDocument.Load(Path.Combine(TestPaths.Repository, "Directory.Build.props"));
         var version = Assert.Single(props.Descendants("SadkVersion")).Value.Trim();
         Assert.Equal(version, EngineInfo.Version.ToString());
         Assert.Equal(0, EngineInfo.Version.Major);                        // 0.x until 1.0 (decision 4)
         foreach (var id in BuiltIns)
         {
-            var path = Path.Combine(Repo(), "src", "Base", id, "mod.xml");
+            var path = Path.Combine(TestPaths.Repository, "src", "Base", id, "mod.xml");
             Assert.Equal(version, ModManifest.Parse(File.ReadAllText(path), path).Version.ToString());
         }
     }
@@ -42,7 +34,7 @@ public sealed class VersionTests
     [Fact]
     public void EveryRepositoryModRequiresTheBuiltInModsByARangeThatHoldsThisVersion()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var manifests = new[] { Path.Combine("src", "Mods"), Path.Combine("tests", "TestMods"), Path.Combine("src", "Sdk", "example") }
             .SelectMany(d => Directory.EnumerateFiles(Path.Combine(root, d), "mod.xml", SearchOption.AllDirectories))
             .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
@@ -73,7 +65,7 @@ public sealed class VersionTests
     [Fact]
     public void EveryProjectAndTheSdkTargetTheOneFramework()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var framework = Assert.Single(XDocument.Load(Path.Combine(root, "Directory.Build.props")).Descendants("SadkTargetFramework")).Value.Trim();
         var sdk = Assert.Single(XDocument.Load(Path.Combine(root, "src", "Sdk", "Mod.props")).Descendants("TargetFramework")).Value.Trim();
         Assert.Equal(framework, sdk);

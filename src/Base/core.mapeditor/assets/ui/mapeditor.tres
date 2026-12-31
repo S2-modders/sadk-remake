@@ -11,7 +11,7 @@
 ;   menu titles    ui_ingame 392 0 120 31       the combobox buttons of cbMessages and cbMenu (MESSAGES, MENU), lit: their cursorover
 ;   popup menus    ui_ingame 8 39 / 136 39      the combobox's items and their cursorover
 ;   panels, tips   ui_ingame5 308 24 126 118    tipDefault (borders 20 23 16 22)
-;   windows        ui_ingame 8 505 512 198      SelectionInfoDialog_Dialog (copper frame, orange title band)
+;   windows        ui_ingame 8 505 512 198      SelectionInfoDialog_Dialog (copper frame, orange title band); their ground its middle, 16 538 496 157
 ;   close          ui_ingame5 188 140, 216 140  the small close buttons
 ;   tabs           ui_menus 785 669, 888 669    menubutton_tabactive, menubutton_tabinactive; their page tabBackground 777 695
 ;   buttons        ui_menus 160 896, 160 920    NormalDialog_Button and its cursorover
@@ -47,11 +47,21 @@ content_margin_top = 2.0
 content_margin_right = 2.0
 content_margin_bottom = 2.0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_dialog"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dialogground"]
 content_margin_left = 8.0
 content_margin_top = 6.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
+texture = ExtResource("1_ingame")
+region_rect = Rect2(16, 538, 496, 157)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_windowground"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+texture = ExtResource("1_ingame")
+region_rect = Rect2(16, 538, 496, 157)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_menutitle"]
 content_margin_left = 10.0
@@ -491,7 +501,7 @@ region = Rect2(216, 140, 22, 22)
 default_font = SubResource("FontVariation_sans")
 default_font_size = 14
 AcceptDialog/constants/buttons_separation = 12
-AcceptDialog/styles/panel = SubResource("StyleBoxEmpty_dialog")
+AcceptDialog/styles/panel = SubResource("StyleBoxTexture_dialogground")
 Button/colors/font_color = Color(0.898, 0.82, 0.769, 1)
 Button/colors/font_disabled_color = Color(0.62, 0.57, 0.52, 0.7)
 Button/colors/font_focus_color = Color(0.898, 0.82, 0.769, 1)
@@ -572,6 +582,8 @@ MapEditorMinimap/base_type = &"PanelContainer"
 MapEditorMinimap/styles/panel = SubResource("StyleBoxEmpty_none")
 MapEditorPanel/base_type = &"PanelContainer"
 MapEditorPanel/styles/panel = SubResource("StyleBoxTexture_panel")
+MapEditorWindow/base_type = &"PanelContainer"
+MapEditorWindow/styles/panel = SubResource("StyleBoxTexture_windowground")
 MenuBar/colors/font_color = Color(0.93, 0.85, 0.58, 1)
 MenuBar/colors/font_disabled_color = Color(0.6, 0.55, 0.45, 0.7)
 MenuBar/colors/font_focus_color = Color(0.93, 0.85, 0.58, 1)

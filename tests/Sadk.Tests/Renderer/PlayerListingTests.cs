@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using Core.Game;
 using Core.Game.Rendering;
 using Core.Game.Rendering.Hud;
 using Core.Game.Rendering.Panels;
@@ -8,8 +7,6 @@ using Godot;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Ui;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -72,14 +69,12 @@ public class PlayerListingTests
         Assert.Equal([7], SacrificeTargetPanel.Eligible(roster, i => i == 7, false, 0));
     }
 
-    static string Repo() => TestPaths.Repository;
-
     // the converted layouts with core.game's patches, as a match reads them
     static (PresentationDocuments Docs, UiTemplates Templates)? Patched(VirtualFileSystem vfs)
     {
         if (TestPaths.Conversion() is not { } conversion) return null;
         vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var mod = new DirectoryLayer("mod:core.game", Path.Combine(Repo(), "src", "Base", "core.game"));
+        var mod = new DirectoryLayer("mod:core.game", Path.Combine(TestPaths.Repository, "src", "Base", "core.game"));
         var docs = new PresentationDocuments(vfs, [("core.game", (VfsLayer)mod)], _ => { });
         return (docs, new UiTemplates(docs.Get(UiLayout.TemplatesFile)));
     }

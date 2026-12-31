@@ -25,17 +25,7 @@ public sealed class SeaAttackTests(ITestOutputHelper output)
 
     sealed record Run(World World, NavySystem Navy, MilitarySystem Military, VillageSystem Village, MapSystem Map)
     {
-        public List<SimEvent> Step(int n = 1)
-        {
-            var events = new List<SimEvent>();
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                events.AddRange(World.TakeEvents());
-            }
-            return events;
-        }
+        public List<SimEvent> Step(int n = 1) => World.StepEvents(n);
     }
 
     // player 1 owns the far harbour and a castle within its range; player 0 has an idle anchored ship off its home harbour

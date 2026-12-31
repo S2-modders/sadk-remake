@@ -74,42 +74,21 @@ public sealed partial class NetInfoDialog : Control
         var root = ui.Templates.Element(rootXml);
         // the frame centred on the screen (Overlapped::CenterDialog); the rows, the line and the button stand in it
         var frameElement = root.Child("dialog");
-        var rect = frameElement.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
-        var frame = new UiNode { Name = "dialog", Size = rect.Size, MouseFilter = MouseFilterEnum.Stop };
-        AddChild(frame);
-        ui.Shape(frame, frameElement.Child("background"), frameElement);
-        Point(ui, root.Child("title"), frame, rect.Size, "!Game info", font: null, translate: true);
+        var frame = DialogParts.Frame(ui, this, frameElement);
+        DialogParts.Point(ui, root.Child("title"), frame, "!Game info", font: null, "left");
+        // the rows are localised as they are written (the names are no keys)
         for (int row = 0; row < Rows; row++)
             for (int column = 0; column < Columns.Length; column++)
-                cells[row, column] = Point(ui, root.Child(Columns[column] + row), frame, rect.Size, "", UiElement.LabelFont, translate: false);
-        sync = Point(ui, root.Child("sync"), frame, rect.Size, "", UiElement.LabelFont, translate: false);
+                cells[row, column] = DialogParts.Point(ui, root.Child(Columns[column] + row), frame, "", UiElement.LabelFont, "left", translate: false);
+        sync = DialogParts.Point(ui, root.Child("sync"), frame, "", UiElement.LabelFont, "left", translate: false);
         // the button made with !Cancel, then the layout's member, which gives it its text (!OK in the install)
         if (root.Child("exit") is { Exists: true } exitElement)
         {
-            var exit = (UiButton)ui.Build(exitElement, frame, rect.Size, "button");
+            var exit = (UiButton)ui.Build(exitElement, frame, frame.Size, "button");
             exit.Visible = true;
             if (exit.Label is { } label && string.IsNullOrEmpty(exitElement.Text()?.Content)) label.Text = "!Cancel";
             exit.Pressed += Close;
         }
-    }
-
-    // a label at the element's point in the frame, in its layout's font or the code's
-    static Label? Point(UiBuilder ui, UiElement e, Control frame, Vector2 size, string content, string? font, bool translate)
-    {
-        if (!e.Exists) return null;
-        var at = new Control { Name = e.Name, Position = e.Rect(size, ui.Screen).Position, MouseFilter = MouseFilterEnum.Ignore };
-        frame.AddChild(at);
-        var t = e.Text() ?? new UiText("", null, null, "left", Vector2.Zero, Vector2.Zero, false);
-        var label = UiBuilder.Text(at, t with { Content = content, Font = t.Font ?? font }, centred: false);
-        // the rows are localised as they are written (the names are no keys)
-        label.AutoTranslateMode = translate ? AutoTranslateModeEnum.Always : AutoTranslateModeEnum.Disabled;
-        return label;
     }
 
     /// <summary>

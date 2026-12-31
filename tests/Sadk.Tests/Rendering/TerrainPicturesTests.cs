@@ -25,10 +25,9 @@ public sealed class TerrainPicturesTests
         Assert.Equal(4, TerrainLayer.PictureSpareLayers(0));
     }
 
-    [Fact]
+    [MatchFact]
     public void ThePatternsTheDepositsSowAreLoadedAhead()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var later = MapData.LaterPatterns(registry);
         Assert.NotEmpty(later);

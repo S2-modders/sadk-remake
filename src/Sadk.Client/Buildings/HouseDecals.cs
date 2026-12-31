@@ -592,9 +592,7 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
         {
             shaderLoaded = true;
             string path = BuildingLooks.Of(rc).DecalShader;
-            if (path.Length > 0)
-                try { shader = rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-                catch (AssetLoadException x) { Report($"{path}: {x.Message}"); }
+            if (path.Length > 0) shader = rc.Shader(path, Report);
         }
         if (shader is null) return null;
         m = new ShaderMaterial { Shader = shader, RenderPriority = DrawOrder.Plots };
@@ -619,11 +617,7 @@ public sealed class HouseDecalSet<TKey> where TKey : notnull
 
     HouseDecalMesh? Load(string file)
     {
-        if (rc.Find(file, AssetKinds.Model) is not { } entry) { Report($"decal {file} not found: no ground decal"); return null; }
-        SadkModel? model = null;
-        try { model = (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) as ModelAsset)?.Data; }
-        catch (AssetLoadException x) { Report($"decal {file}: {x.Message}"); return null; }
-        if (model is null) { Report($"decal {file} is not a model: no ground decal"); return null; }
+        if (rc.Model(file, Report, "no ground decal")?.Data is not { } model) return null;
         if (DecalMeshes.Read(model) is not { } ground) { Report($"decal {file} has no {DecalMeshes.GroundMesh} mesh: no ground decal"); return null; }
         if (ground.Texture is null) { Report($"decal {file}: its {DecalMeshes.GroundMesh} mesh has no texture: no ground decal"); return null; }
         if (rc.Texture(ground.Texture) is not { } tex) { Report($"decal {file}: texture {ground.Texture} missing: no ground decal"); return null; }

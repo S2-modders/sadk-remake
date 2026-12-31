@@ -14,7 +14,7 @@ namespace Core.Game.Rendering.Terrain;
 /// The terrain drawn on the graphics processor (docs/remake/renderer.md §10.6): the map's heights (with the refined details'
 /// Hermite slopes) and normals per fine vertex, every cell triangle's layers and the patterns' values in textures, the patterns' pictures in texture
 /// arrays, one template mesh per level (a cell quad's two triangles) instanced over the quads of a chunk's blocks. Each cell triangle's layers are worked out here
-/// by the original's rule (<see cref="LayersOf"/>, <see cref="TerrainMesher.PatchesOf"/>) when its cells change; the vertex
+/// by the original's rule (<see cref="TerrainMesher.LayersOf"/>) when its cells change; the vertex
 /// shader (<c>shaders/terrain/gpu.gdshaderinc</c>) keeps the triangles whose run of layers at the material's position is of
 /// the material's terrain type, places them on the surface (the faithful look's flat triangles, the refined details' smooth
 /// surface), blends a refined level toward the next coarser one and stitches the edges toward coarser neighbours; the fragment
@@ -95,8 +95,6 @@ internal sealed class TerrainGpu : IDisposable
     const int CompressedMinTexels = 512 * 512;
     // the pattern table's texels per row (gpu.gdshaderinc tg_layer and tg_material, layers.gdshaderinc tg_mask and tg_ground_layer)
     const int RowTexels = 8;
-    // the most layers a cell triangle draws (a solid one, then a blend one for each of its three corners' patterns)
-    const int MaxLayers = 4;
     // the layer texture's texels per cell quad: per triangle its layers' patterns and their kind, corner, run and type
     const int QuadTexels = 4;
 
@@ -144,14 +142,11 @@ internal sealed class TerrainGpu : IDisposable
     /// </summary>
     public int PatternsAhead { get; }
 
-    // one layer of a cell triangle: its dense pattern, kind (0 the solid layer, 1 a blend layer held at one corner, 2 at two)
-    // and blend corner (0 to 2, the corner the transition mask is centred on)
-    readonly record struct Layer(int Pattern, int Kind, int Corner);
-
     readonly TerrainLodSelector selector;
     readonly TerrainBlockGrid grid;
     readonly TerrainLodChain chain;
     readonly TerrainMesher mesher;
+    readonly MapData data;
     readonly TerrainSurface surface;
     readonly TerrainLodScales? scales;
     readonly S2mMap map;
@@ -260,6 +255,7 @@ internal sealed class TerrainGpu : IDisposable
             throw new InvalidOperationException($"terrain on the graphics processor: {chain.Count} levels, the shader takes {MaxChain}");
         if (!OneWinding()) throw new InvalidOperationException("terrain on the graphics processor: the cell triangles turn different ways");
         this.mesher = mesher;
+        this.data = data;
         this.surface = surface;
         this.rc = rc;
         this.types = types;
@@ -390,7 +386,7 @@ internal sealed class TerrainGpu : IDisposable
                 low = Math.Min(low, rank[cellPattern[y * w + x]]);
         lowRank[b] = low;
         runs.Clear();
-        Span<Layer> found = stackalloc Layer[MaxLayers];
+        Span<TerrainMesher.Layer> found = stackalloc TerrainMesher.Layer[TerrainMesher.MaxLayers];
         Span<float> texels = stackalloc float[2 * QuadTexels * 4];
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++)
@@ -398,7 +394,7 @@ internal sealed class TerrainGpu : IDisposable
                 QuadLayers(x, y, low, found, texels);
                 int quad = 1 << ((y - y0) * 4 + x - x0);
                 for (int t = 0; t < 2; t++)
-                    for (int i = 0; i < MaxLayers; i++)
+                    for (int i = 0; i < TerrainMesher.MaxLayers; i++)
                     {
                         // a drawn layer: its run (terrain type, position) holds the quad
                         if (texels[t * 8 + i] < 0) continue;
@@ -415,7 +411,7 @@ internal sealed class TerrainGpu : IDisposable
     // a cell quad's two triangles' layer texels (four: per triangle its layers' dense patterns, -1 for none or not drawn, then
     // per layer kind + 4 corner + 16 run + 64 terrain type, exact in a float up to 2^24), the triangles' corners as
     // TerrainMesher.Triangle orders them (tables S 007fad68 / S 007fad80)
-    void QuadLayers(int x, int y, int low, Span<Layer> found, Span<float> texels)
+    void QuadLayers(int x, int y, int low, Span<TerrainMesher.Layer> found, Span<float> texels)
     {
         int c00 = cellPattern[y * w + x], c10 = cellPattern[y * w + x + 1];
         int c01 = cellPattern[(y + 1) * w + x], c11 = cellPattern[(y + 1) * w + x + 1];
@@ -432,10 +428,10 @@ internal sealed class TerrainGpu : IDisposable
     }
 
     // one cell triangle's two texels
-    void TriangleLayers(int a, int b, int c, int low, Span<Layer> found, Span<float> texels)
+    void TriangleLayers(int a, int b, int c, int low, Span<TerrainMesher.Layer> found, Span<float> texels)
     {
-        int count = LayersOf(a, b, c, low, found);
-        for (int i = 0; i < MaxLayers; i++) { texels[i] = -1; texels[4 + i] = 0; }
+        int count = TerrainMesher.LayersOf(a, b, c, low, rank, order, hasMask, found);
+        for (int i = 0; i < TerrainMesher.MaxLayers; i++) { texels[i] = -1; texels[4 + i] = 0; }
         int run = 0;
         for (int i = 0; i < count; i++)
         {
@@ -454,7 +450,7 @@ internal sealed class TerrainGpu : IDisposable
     void FillLayers(TileLayout l, int t, Span<byte> layer, int lx0, int ly0, int lx1, int ly1)
     {
         var f = MemoryMarshal.Cast<byte, float>(layer);
-        Span<Layer> found = stackalloc Layer[MaxLayers];
+        Span<TerrainMesher.Layer> found = stackalloc TerrainMesher.Layer[TerrainMesher.MaxLayers];
         int quads = l.TileWidth / QuadTexels, qx0 = t % l.Columns * quads, qy0 = t / l.Columns * l.TileHeight;
         for (int ly = ly0; ly <= ly1; ly++)
         {
@@ -711,8 +707,7 @@ internal sealed class TerrainGpu : IDisposable
             for (int x = x0; x <= x1; x++)
                 cellPattern[y * w + x] = dense[map.Patterns[y * w + x]];
         // the blocks whose cells (their 5 x 5, the next block's first row and column included: the lowest rank) hold a changed cell
-        int bx0 = Math.Max(0, (x0 - 1) / 4), by0 = Math.Max(0, (y0 - 1) / 4);
-        int bx1 = Math.Min(grid.Columns - 1, x1 / 4), by1 = Math.Min(grid.Rows - 1, y1 / 4);
+        var (bx0, by0, bx1, by1) = mesher.BlocksHolding(x0, y0, x1, y1);
         var runs = new List<(int Type, int Slot, int Quads)>();
         for (int by = by0; by <= by1; by++)
             for (int bx = bx0; bx <= bx1; bx++)
@@ -791,6 +786,8 @@ internal sealed class TerrainGpu : IDisposable
         Span<float> row = table.AsSpan(d * RowTexels * 4, RowTexels * 4);
         row.Fill(-1);
         row[16] = row[17] = row[18] = row[19] = 0;
+        // no record (S 006bb3a0 made none for the id): its cells draw nothing; a refused pattern is noted where the records are made
+        if (record is null) note($"pattern {(uint)ids[d]:x8} ({data.PatternDefOf(ids[d])?.GfxName ?? "not in the registry"}) has no pattern record: not drawn");
         if (record?.Pattern is not { } def || types.Get(def.Type) is not { } drawn) return;
         // a type the table lacks is drawn as its default (TerrainTypes.Default): the runs and the row carry the default's number
         type[d] = drawn.Id;
@@ -929,47 +926,6 @@ internal sealed class TerrainGpu : IDisposable
         img.Resize(key.W, key.H, Image.Interpolation.Bilinear);
         img.GenerateMipmaps();
         return img;
-    }
-
-    /// <summary>
-    /// The layers of a cell triangle with corner patterns <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>
-    /// (dense indices, in <see cref="TerrainMesher.Triangle"/>'s corner order) in drawing order (<see cref="TerrainMesher.PatchesOf"/>):
-    /// the solid one, the lowest rank, of equal ranks the last in record order; then a blend layer for each pattern at one or
-    /// two corners whose rank is not the block's lowest and that has a transition mask, in record order, centred on the corner
-    /// holding it (one corner) or the one without it (two corners). Returns their count.
-    /// </summary>
-    int LayersOf(int a, int b, int c, int blockLowest, Span<Layer> layers)
-    {
-        int solid = a;
-        if (rank[b] < rank[solid] || (rank[b] == rank[solid] && order[b] > order[solid])) solid = b;
-        if (rank[c] < rank[solid] || (rank[c] == rank[solid] && order[c] > order[solid])) solid = c;
-        layers[0] = new Layer(solid, 0, 0);
-        int count = 1;
-        Span<int> corners = stackalloc int[] { a, b, c };
-        Span<int> dp = stackalloc int[3];
-        Span<int> dn = stackalloc int[3];
-        int nd = 0;
-        foreach (int p in corners)
-        {
-            int at = dp[..nd].IndexOf(p);
-            if (at >= 0) { dn[at]++; continue; }
-            dp[nd] = p; dn[nd] = 1; nd++;
-        }
-        for (int i = 1; i < nd; i++)
-            for (int j = i; j > 0 && order[dp[j]] < order[dp[j - 1]]; j--)
-            {
-                (dp[j], dp[j - 1]) = (dp[j - 1], dp[j]);
-                (dn[j], dn[j - 1]) = (dn[j - 1], dn[j]);
-            }
-        for (int d = 0; d < nd; d++)
-        {
-            if (dn[d] == 3 || rank[dp[d]] == blockLowest || !hasMask[dp[d]]) continue;
-            int corner = 0;
-            for (int k = 0; k < 3; k++)
-                if ((corners[k] == dp[d]) == (dn[d] == 1)) corner = k;
-            layers[count++] = new Layer(dp[d], dn[d], corner);
-        }
-        return count;
     }
 
     /// <summary>

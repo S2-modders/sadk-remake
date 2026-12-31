@@ -8,6 +8,7 @@ using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Net;
 
@@ -19,17 +20,6 @@ namespace Sadk.Tests.Net;
 public sealed class RoomLockstepTests
 {
     static readonly SimulationCatalog TestCatalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
-
-    static void PumpUntil(Func<bool> done, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var s in sessions) s.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the sessions did not reach the expected state in time");
-    }
 
     [Fact]
     public void ARoomOverUdpRunsInLockstepWithCommandsOfBothForms()

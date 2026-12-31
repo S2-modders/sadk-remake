@@ -33,15 +33,7 @@ public sealed class SeaSoldierTests(ITestOutputHelper output)
         public MapSystem Map => World.System<MapSystem>();
         public StreetNetSystem Net => World.System<StreetNetSystem>();
 
-        public void Step(int n = 1)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                World.TakeEvents();
-            }
-        }
+        public void Step(int n = 1) => World.Step(n);
     }
 
     // the far harbour's side becomes `farOwner`'s (its flag is placed by the next navy tick)

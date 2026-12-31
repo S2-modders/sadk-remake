@@ -281,39 +281,25 @@ public sealed class CutsceneLibrary : LuaLibrary
     /// <c>cutscene.addPosition(dt, x, y, z)</c> S 0078a5b0: an eye position <c>dt</c> seconds after the track's last key.
     /// </summary>
     [LuaFunction("addPosition", Class = BindingClass.Ui)]
-    public LuaResult AddPosition(LuaArgs a)
-    {
+    public void AddPosition(LuaArgs a) =>
         path.Positions.Append(a.Float(0), new Vector3(a.Float(1), a.Float(2), a.Float(3)));
-        return LuaResult.None;
-    }
 
     /// <summary>
     /// <c>cutscene.addLookAt(dt, x, y, z)</c> S 0078a660: a view direction <c>dt</c> seconds after the track's last key.
     /// </summary>
     [LuaFunction("addLookAt", Class = BindingClass.Ui)]
-    public LuaResult AddLookAt(LuaArgs a)
-    {
+    public void AddLookAt(LuaArgs a) =>
         path.LookDirections.Append(a.Float(0), new Vector3(a.Float(1), a.Float(2), a.Float(3)));
-        return LuaResult.None;
-    }
 
     /// <summary>
     /// <c>cutscene.setRelative()</c> S 0078a640 (<see cref="CutscenePath.Relative"/>).
     /// </summary>
     [LuaFunction("setRelative", Class = BindingClass.Ui)]
-    public LuaResult SetRelative(LuaArgs a)
-    {
-        path.Relative = true;
-        return LuaResult.None;
-    }
+    public void SetRelative(LuaArgs a) => path.Relative = true;
 
     /// <summary>
     /// <c>cutscene.createLoopAtEnd()</c> S 0078a6f0 (<see cref="CutscenePath.SetLoop"/>).
     /// </summary>
     [LuaFunction("createLoopAtEnd", Class = BindingClass.Ui)]
-    public LuaResult CreateLoopAtEnd(LuaArgs a)
-    {
-        path.SetLoop();
-        return LuaResult.None;
-    }
+    public void CreateLoopAtEnd(LuaArgs a) => path.SetLoop();
 }

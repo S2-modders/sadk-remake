@@ -133,7 +133,7 @@
 !core.mapeditor.status.atfirst	Die anfangs gezeigten Felder
 !core.mapeditor.status.slopeis	Neigung {0:+0;-0;0} · Klasse {1:+0;-0;0}
 !core.mapeditor.status.noresource	kein Rohstoff
-!core.mapeditor.status.unlimited	unbegrenzt
+!core.mapeditor.status.unlimited	unendlich
 !core.mapeditor.status.noobjects	keine Objekte
 !core.mapeditor.status.spot.large	großes Gebäude
 !core.mapeditor.status.spot.medium	mittleres Gebäude
@@ -225,7 +225,7 @@
 !core.mapeditor.stats.share	Anteil
 !core.mapeditor.stats.none	keine
 !core.mapeditor.stats.bin	Höhen {0} bis {1}: {2} Punkte
-!core.mapeditor.stats.amount	Menge {0} (unbegrenzt zählt 1)
+!core.mapeditor.stats.amount	Menge {0} (unendlich zählt 1)
 !core.mapeditor.stats.group.textures	Texturen
 !core.mapeditor.stats.group.blockingdoodads	Blockierende Zierobjekte
 !core.mapeditor.stats.group.caves	Höhlen

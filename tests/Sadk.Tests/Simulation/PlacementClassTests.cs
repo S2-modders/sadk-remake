@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Core.Game;
 using Core.Game.Map;
 using Core.Game.Net;
@@ -7,7 +6,6 @@ using Core.Game.Rendering.Selection;
 using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Xunit.Abstractions;
 using static Sadk.Tests.Base.PropertiesHarness;
 
@@ -166,10 +164,9 @@ public sealed class PlacementClassTests(ITestOutputHelper output)
     /// without a conversion.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheEvaluatorAnswersAsTheOldCodeOnTheShippedMaps()
     {
-        if (!MatchKit.Available) return;
         var types = MatchKit.Registry.Entries(BaseKinds.Building).Select(e => (BuildingDef)e.Definition!).ToList();
         Assert.Equal(new[] { 0, 4, 6, 7, 8, 0x10, 0x44, 0x46, 0x47 }, types.Select(t => t.Size).Distinct().Order());
         foreach (var (name, ticks) in new[] { ("MP_6P_ship_ahoi", 6000), ("MP_4P_sudden_frost", 6000), ("sp04_hayfield", 3000) })
@@ -255,88 +252,6 @@ public sealed class PlacementClassTests(ITestOutputHelper output)
             foreach (var _ in map.PlacementClasses.Footprint(new MapPos(5, 5), 4)) cells++;
         })));
         Assert.Equal(4, cells);
-    }
-
-    /// <summary>
-    /// The old code against the evaluator over one shipped map after computer play: a full pass of the construction flags for
-    /// six slots, the placement test of every type on every owned cell, and of one type of each mask of the data four times
-    /// over the owned cells; three seconds of both first, then nine pairs, each code first in every other pair. Runs only with
-    /// <c>SADK_BENCH</c> set (in Release); prints the medians and the spread of each and asserts nothing (the timings of one
-    /// process differ from the next by more than the codes do).
-    /// </summary>
-    [Fact]
-    public void TheEvaluatorIsTimedAgainstTheOldCode()
-    {
-        if (Environment.GetEnvironmentVariable("SADK_BENCH") is null || !MatchKit.Available) return;
-        var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
-        MatchKit.Host(world).Step(6000);
-        var map = world.System<MapSystem>();
-        var old = new OriginalPlacement(map);
-        var q = map.Query;
-        var types = MatchKit.Registry.Entries(BaseKinds.Building).Select(e => (BuildingDef)e.Definition!).ToArray();
-        var owned = new List<(MapPos, int)>();
-        for (int y = 0; y < map.Height; y++)
-            for (int x = 0; x < map.Width; x++)
-                if (map.TerritoryAt(new MapPos(x, y)) is >= 0 and var o) owned.Add((new MapPos(x, y), o));
-        long FlagsPass(bool newCode)
-        {
-            var sw = Stopwatch.StartNew();
-            uint sum = 0;
-            for (int p = 0; p < 6; p++)
-                for (int y = 0; y < map.Height; y++)
-                    for (int x = 0; x < map.Width; x++)
-                        sum += newCode ? q.ComputeCellFlags(new MapPos(x, y), p) : old.ComputeCellFlags(new MapPos(x, y), p);
-            GC.KeepAlive(sum);
-            return sw.ElapsedTicks;
-        }
-        long TypesPass(bool newCode)
-        {
-            var sw = Stopwatch.StartNew();
-            int n = 0;
-            foreach (var (c, p) in owned)
-                foreach (var t in types)
-                    if (newCode ? q.CanPlaceBuildingTypeAt(t, c, p) : old.CanPlaceBuildingTypeAt(t, c, p)) n++;
-            GC.KeepAlive(n);
-            return sw.ElapsedTicks;
-        }
-        // one type of each mask of the data, over every owned cell
-        Func<bool, long> MaskPass(int size)
-        {
-            var t = types.First(d => d.Size == size);
-            return newCode =>
-            {
-                var sw = Stopwatch.StartNew();
-                int n = 0;
-                for (int k = 0; k < 4; k++)
-                    foreach (var (c, p) in owned)
-                        if (newCode ? q.CanPlaceBuildingTypeAt(t, c, p) : old.CanPlaceBuildingTypeAt(t, c, p)) n++;
-                GC.KeepAlive(n);
-                return sw.ElapsedTicks;
-            };
-        }
-        var passes = new List<(string, Func<bool, long>)> { ("construction flags", FlagsPass), ("type placement", TypesPass) };
-        foreach (int size in new[] { 7, 6, 4, 8, 0x10, 0x47, 0x44 }) passes.Add(($"mask {size:x}", MaskPass(size)));
-        foreach (var (what, pass) in passes)
-        {
-            // three seconds of both, so the tiered compiler has optimised the old code's copy here as it has the evaluator, which
-            // the stretch of play before ran hot
-            var warm = Stopwatch.StartNew();
-            while (warm.ElapsedMilliseconds < 3000)
-            {
-                pass(false);
-                pass(true);
-            }
-            var oldRuns = new List<double>();
-            var newRuns = new List<double>();
-            // alternating, and each code first in every other pair, so neither profits from the other's warm caches
-            for (int run = 0; run < 9; run++)
-                foreach (bool newCode in run % 2 == 0 ? new[] { false, true } : new[] { true, false })
-                    (newCode ? newRuns : oldRuns).Add(pass(newCode) * 1000.0 / Stopwatch.Frequency);
-            double Median(List<double> r) => r.Order().ElementAt(r.Count / 2);
-            output.WriteLine($"{what}: old {Median(oldRuns):F2} ms ({oldRuns.Min():F2}..{oldRuns.Max():F2}), new {Median(newRuns):F2} ms " +
-                $"({newRuns.Min():F2}..{newRuns.Max():F2}), new/old {Median(newRuns) / Median(oldRuns):F3}; runs old {string.Join(" ", oldRuns.Select(r => r.ToString("F2")))}, " +
-                $"new {string.Join(" ", newRuns.Select(r => r.ToString("F2")))}");
-        }
     }
 
     // ── A mod's class ─────────────────────────────────────────────────────────────────────────────────────────────────

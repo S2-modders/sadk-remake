@@ -1,4 +1,3 @@
-using Core.Game;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Simulation;
@@ -88,20 +87,14 @@ public sealed class SavedFieldsTests
         Assert.Equal(0, older.Gone);
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsSystemWithSavedMembersIsSavedLoadedAndChecksummedByTheWorld()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.SavedCounter)));
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), catalog);
         var counter = world.System<SimTestTypes.SavedCounter>();
-        for (int i = 0; i < 5; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
+        world.Step(5);
         counter.PerBuilding[new EntityId(77)] = 3;
         counter.Last = world.Registry!.Get("good", "plank");
         uint before = world.ComputeStateHash();

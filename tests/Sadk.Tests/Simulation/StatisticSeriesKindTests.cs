@@ -10,18 +10,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class StatisticSeriesKindTests
 {
-    static List<SimEvent> Run(World world, int ticks)
-    {
-        var events = new List<SimEvent>();
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            events.AddRange(world.TakeEvents());
-        }
-        return events;
-    }
-
     [Fact]
     public void TheBaseSeriesAreTheOriginalsEightOnTheirPhases()
     {
@@ -36,20 +24,19 @@ public sealed class StatisticSeriesKindTests
         // the samples in the original's order: phase 0 the territory of every player, then per player its kills after the
         // history commit; phase 1 per player the stored goods, then the coins; phase 3 the population, then the strength
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        var sampled = Run(world, 5).OfType<StatisticsSampled>().Select(e => (e.Player, e.Series)).ToList();
+        var sampled = world.StepEvents(5).OfType<StatisticsSampled>().Select(e => (e.Player, e.Series)).ToList();
         Assert.Equal(new[] { (0, 0), (1, 0), (0, 7), (1, 7), (0, 3), (0, 5), (1, 3), (1, 5), (0, 1), (1, 1), (0, 2), (0, 4), (1, 2), (1, 4),
             (0, 6), (1, 6) }, sampled);
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsSeriesIsSampledSavedLoadedAndHashed()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.TickSeries)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var stats = world.System<StatisticsSystem>();
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7, 9 }, stats.Series.Select(s => s.Id));
-        var events = Run(world, 605);
+        var events = world.StepEvents(605);
         IStatisticsView view = stats;
         Assert.Equal(new[] { 2, 602 }, view.Series(0, 9));
         Assert.Equal(new[] { 3, 603 }, view.Series(1, 9));
@@ -62,8 +49,8 @@ public sealed class StatisticSeriesKindTests
         Assert.Equal(save, loaded.Save(loaded.CurrentClock));
         Assert.Equal(new[] { 3, 603 }, ((IStatisticsView)loaded.System<StatisticsSystem>()).Series(1, 9));
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
-        Run(world, 600);
-        Run(loaded, 600);
+        world.StepEvents(600);
+        loaded.StepEvents(600);
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
         Assert.Equal(new[] { 3, 603, 1203 }, ((IStatisticsView)loaded.System<StatisticsSystem>()).Series(1, 9));
     }
@@ -75,10 +62,9 @@ public sealed class StatisticSeriesKindTests
     /// mod's id, titled <c>!</c> and its name. Without the mod the view lists none, the filter has the eight, and a graph that
     /// showed the mod's series shows series 0.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsSeriesReachesTheStatisticsScreen()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, catalog: MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.TickSeries))));
         IStatisticsView view = world.System<StatisticsSystem>();
@@ -94,7 +80,7 @@ public sealed class StatisticSeriesKindTests
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7, 9 }, ids);
         Assert.Equal("!test.tickSeries", Core.Game.Rendering.Hud.StatisticsSeriesFilter.TitleOf(shown.ModSeries[0].Name));
         Assert.Equal(9, Core.Game.Rendering.Hud.StatisticsSeriesFilter.Kept(9, ids));
-        Run(world, 605);
+        world.StepEvents(605);
         shown = question.Answer(world, shown);
         Assert.Equal(new[] { 2, 602 }, shown.Series[0]);
         Assert.Equal(new[] { 3, 603 }, shown.Series[1]);
@@ -112,14 +98,13 @@ public sealed class StatisticSeriesKindTests
         Assert.Equal(4, Core.Game.Rendering.Hud.StatisticsSeriesFilter.Kept(4, baseIds));
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsCodeFeedsAndReadsAPlayersStatisticsAndTheProductivityThroughTheMarkedSystem()
     {
-        if (!MatchKit.Available) return;
         // the marked StatisticsSystem, PlayerStatistics and ProductivityTable: a kill counted, a building's
         // productivity raised by an event (RegisterProductionEvent S 00538460) and read back
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        Run(world, 2);
+        world.StepEvents(2);
         var stats = world.System<StatisticsSystem>();
         PlayerStatistics p0 = stats[0];
         int kills = p0.KillCount;

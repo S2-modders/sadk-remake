@@ -1,11 +1,8 @@
 using Core.Game.Editing;
-using Core.Game.Entities;
-using Core.Game.Map;
 using Core.MapEditor;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -19,10 +16,9 @@ public sealed class EditorReviewTests
     /// A change that throws inside an open edit is taken back by <c>Undo(End())</c> as the guarded stroke does: the edit is closed,
     /// and the map is as it was.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AThrowingChangeInAnOpenEditIsTakenBackAndClosed()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var edit = s.Edit;
         var cell = new MapPos(20, 20);
@@ -60,13 +56,12 @@ public sealed class EditorReviewTests
     /// Check map's deposit and animal reasons are the placement's own (<c>MapEditing.WhyNotDeposit</c>, <c>WhyNotAnimal</c>): on
     /// three shipped maps the cells it lists are the cells the raw grid bits it used to read list.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord")]
     [InlineData("MP_4P_icicles")]
     [InlineData("MP_6P_ship_ahoi")]
     public void CheckMapListsWhatTheGridBitsListed(string name)
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map(name);
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, loaded);
         var map = s.Edit.Map;

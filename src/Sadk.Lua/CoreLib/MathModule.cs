@@ -2,7 +2,6 @@
 #pragma warning disable 1591
 
 using System;
-using MoonSharp.Interpreter.Interop;
 
 namespace MoonSharp.Interpreter.CoreLib
 {
@@ -17,23 +16,6 @@ namespace MoonSharp.Interpreter.CoreLib
 		[MoonSharpModuleConstant]
 		public const double huge = double.MaxValue;
 
-		private static Random GetRandom(Script s)
-		{
-			DynValue rr = s.Registry.Get("F61E3AA7247D4D1EB7A45430B0C8C9BB_MATH_RANDOM");
-			return (rr.UserData.Object as AnonWrapper<Random>).Value;
-		}
-
-		private static void SetRandom(Script s, Random random)
-		{
-			DynValue rr = UserData.Create(new AnonWrapper<Random>(random));
-			s.Registry.Set("F61E3AA7247D4D1EB7A45430B0C8C9BB_MATH_RANDOM", rr);
-		}
-
-
-		public static void MoonSharpInit(Table globalTable, Table ioTable)
-		{
-			SetRandom(globalTable.OwnerScript, new Random());
-		}
 
 
 
@@ -252,41 +234,6 @@ namespace MoonSharp.Interpreter.CoreLib
 		public static DynValue rad(ScriptExecutionContext executionContext, CallbackArguments args)
 		{
 			return exec1(args, "rad", d => d * Math.PI / 180.0);
-		}
-
-		[MoonSharpModuleMethod]
-		public static DynValue random(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue m = args.AsType(0, "random", DataType.Number, true);
-			DynValue n = args.AsType(1, "random", DataType.Number, true);
-			Random R = GetRandom(executionContext.GetScript());
-			double d;
-
-			if (m.IsNil() && n.IsNil())
-			{
-				d = R.NextDouble();
-			}
-			else
-			{
-				int a = n.IsNil() ? 1 : (int)n.Number;
-				int b = (int)m.Number;
-
-				if (a < b)
-					d = R.Next(a, b + 1);
-				else
-					d = R.Next(b, a + 1);
-			}
-
-			return DynValue.NewNumber(d);
-		}
-
-		[MoonSharpModuleMethod]
-		public static DynValue randomseed(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue arg = args.AsType(0, "randomseed", DataType.Number, false);
-			var script = executionContext.GetScript();
-			SetRandom(script, new Random((int)arg.Number));
-			return DynValue.Nil;
 		}
 
 		[MoonSharpModuleMethod]

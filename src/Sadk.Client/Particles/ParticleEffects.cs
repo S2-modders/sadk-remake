@@ -41,7 +41,7 @@ public sealed class ParticleEffects
     readonly Dictionary<string, Shader?> shaders = new(StringComparer.Ordinal);
     readonly Dictionary<int, ShaderMaterial?> displayMaterials = new();
     ParticleLooks? shipped;
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
+    readonly ProblemLog problems = new();
     readonly RenderContext rc;
     readonly Texture2D? atlas, sphereNormal;
 
@@ -55,7 +55,7 @@ public sealed class ParticleEffects
     /// <summary>
     /// What could not be loaded, each once, in the game's log too.
     /// </summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log => problems.Lines;
 
     /// <summary>
     /// The effect names the folder holds.
@@ -169,16 +169,8 @@ public sealed class ParticleEffects
     {
         if (string.IsNullOrEmpty(path)) return null;
         if (shaders.TryGetValue(path, out var s)) return s;
-        try { s = rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException e) { Report($"shader {path}: {e.Message}"); s = null; }
-        shaders[path] = s;
-        return s;
+        return shaders[path] = rc.Shader(path, Report);
     }
 
-    void Report(string line)
-    {
-        if (!reported.Add(line)) return;
-        Log.Add(line);
-        rc.LogProblems(line);
-    }
+    void Report(string line) => problems.Report(line, rc);
 }

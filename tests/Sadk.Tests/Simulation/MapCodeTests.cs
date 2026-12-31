@@ -1,10 +1,5 @@
 using System.Text;
-using Core.Game;
-using Core.Game.Map;
 using Core.Game.MapScript;
-using Core.Game.Victory;
-using Core.Game.Village;
-using Sadk.Engine;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
@@ -55,10 +50,9 @@ public sealed class MapCodeTests
 
     // ── Running ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    [Fact]
+    [MatchFact]
     public void AScriptRunsAtThePlacesOfTheTick()
     {
-        if (!MatchKit.Available) return;
         var run = Play(Scripted("""
             public sealed class Steps : MapScript
             {
@@ -90,9 +84,7 @@ public sealed class MapCodeTests
 
     static string GuidesScript()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !System.IO.File.Exists(Path.Combine(dir.FullName, "Sadk.sln"))) dir = dir.Parent;
-        var lines = System.IO.File.ReadAllLines(Path.Combine(dir!.FullName, "src", "Sdk", "README.md"));
+        var lines = System.IO.File.ReadAllLines(Path.Combine(TestPaths.Repository, "src", "Sdk", "README.md"));
         int start = Array.FindIndex(lines, l => l.StartsWith("<!-- map script: run by MapCodeTests", StringComparison.Ordinal));
         Assert.True(start >= 0, "src/Sdk/README.md has no map script marker");
         return string.Join('\n', lines.Skip(start + 2).TakeWhile(l => l != "```"));
@@ -100,10 +92,9 @@ public sealed class MapCodeTests
 
     static readonly (string, int, int) Bridge = ("bridge", 60, 60);
 
-    [Fact]
+    [MatchFact]
     public void AScriptWithEveryPartGivesTheSameMatchTwiceAndFromASave()
     {
-        if (!MatchKit.Available) return;
         Run a = Play(Scripted(Proof, Bridge)), b = Play(Scripted(Proof, Bridge));
         var events = a.Step(500);
         b.Step(500);
@@ -163,10 +154,9 @@ public sealed class MapCodeTests
         return new Run(world, MatchKit.GameSpeedHost(world), source, log);
     }
 
-    [Fact]
+    [MatchFact]
     public void ASaveWhoseScriptDoesNotRunSaysSoAndGoesOnWithoutIt()
     {
-        if (!MatchKit.Available) return;
         var run = Play(Scripted(Counter));
         run.Step(20);
         byte[] saved = run.Host.Save();
@@ -191,10 +181,9 @@ public sealed class MapCodeTests
         Assert.Null(Load(never.Host.Save(), Scripted(Counter), allowed: true).Script.Code);
     }
 
-    [Fact]
+    [MatchFact]
     public void AMatchStartedWithoutItsScriptIsAnotherMatch()
     {
-        if (!MatchKit.Available) return;
         var with = Play(Scripted(Counter));
         var without = Play(Scripted(Counter), allowed: false);
         Assert.True(with.World.Setup.RunsMapScript);
@@ -215,10 +204,9 @@ public sealed class MapCodeTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void ASaveOfAnotherScriptSaysWhatItCannotGoOnWith()
     {
-        if (!MatchKit.Available) return;
         var run = Play(Scripted(Counter));
         run.Step(10);
         var changed = Load(run.Host.Save(), Scripted(Counter.Replace("Up", "Forward", StringComparison.Ordinal)), allowed: true);
@@ -230,10 +218,9 @@ public sealed class MapCodeTests
 
     // ── Errors ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    [Fact]
+    [MatchFact]
     public void AnErrorEndsItsCallbackAndIsReportedOnceWithItsLine()
     {
-        if (!MatchKit.Available) return;
         var run = Play(Scripted("""
             public sealed class Wrong : MapScript
             {
@@ -258,10 +245,9 @@ public sealed class MapCodeTests
         Assert.Contains("script/Start.cs(11)", run.Script.Reports[1], StringComparison.Ordinal);
     }
 
-    [Fact]
+    [MatchFact]
     public void AScriptThatDoesNotCompileStartsNoMatch()
     {
-        if (!MatchKit.Available) return;
         var e = Assert.Throws<MapScriptException>(() => Play(Scripted("""
             public sealed class Wrong : MapScript
             {
@@ -272,32 +258,30 @@ public sealed class MapCodeTests
         Assert.Contains("CS1503", e.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
+    [MatchTheory]
     [InlineData("class A : MapScript { } class B : MapScript { }", "a map has one script class")]
     [InlineData("class A : MapScript { protected override void OnStarted() => After(5, () => Log(\"x\")); }", "takes a method of the script by its name")]
     [InlineData("class A : MapScript { [Saved] readonly List<int> x = new(); }", "take readonly away from x")]
     [InlineData("class A : MapScript { [Saved] System.Text.StringBuilder x = new(); }", "cannot hold a StringBuilder")]
     public void WhatAMapsScriptCannotBeIsSaid(string code, string said)
     {
-        if (!MatchKit.Available) return;
         Assert.Contains(Problems(code), p => p.Contains("error", StringComparison.Ordinal) && p.Contains(said, StringComparison.Ordinal));
     }
 
     /// <summary>
     /// A map's mod may hold what any mod does (docs/remake/map-editor.md §6.2), and needs no script.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("class A { }")]
     [InlineData("class A : MapScript { } [SimSystem(\"thismap.x\")] class S : SimSystem { }")]
     [InlineData("[GameCommand(\"thismap.b\")] record C : IGameCommand { public CommandResult Validate(CommandContext c) => default!; public void Execute(CommandContext c) { } }")]
     [InlineData("[HarmonyLib.HarmonyPatch(typeof(MapSystem), \"RaiseLand\")] static class P { static void Postfix() { } }")]
     public void WhatEveryModMayHaveAMapsModMayHave(string code)
     {
-        if (!MatchKit.Available) return;
         Assert.DoesNotContain(Problems(code), p => p.Contains("error", StringComparison.Ordinal));
     }
 
-    [Theory]
+    [MatchTheory]
     [InlineData("int x = new Random().Next(5);", "use RandomNumber")]
     [InlineData("var now = DateTime.Now;", "this machine's clock")]
     [InlineData("count = 5;", "write [Saved] before it")]
@@ -308,16 +292,14 @@ public sealed class MapCodeTests
     [InlineData("float f = MathF.Sin(3);", "may round otherwise")]
     public void WhatWouldPartTheMachinesIsWarnedOf(string statement, string said)
     {
-        if (!MatchKit.Available) return;
         var found = Problems($"class A : MapScript {{ static int fixedOne; int count; List<int> list = new(); protected override void OnStarted() {{ {statement} }} string All => $\"{{count}}{{fixedOne}}\"; }}");
         Assert.DoesNotContain(found, p => p.Contains("error", StringComparison.Ordinal));
         Assert.Contains(found, p => p.Contains("warning", StringComparison.Ordinal) && p.Contains(said, StringComparison.Ordinal));
     }
 
-    [Fact]
+    [MatchFact]
     public void AnAsyncMethodIsWarnedOf()
     {
-        if (!MatchKit.Available) return;
         Assert.Contains(Problems("class A : MapScript { protected override void OnStarted() => Later(); async void Later() { await Task.Delay(5); } }"),
             p => p.Contains("async method Later", StringComparison.Ordinal));
     }
@@ -326,10 +308,9 @@ public sealed class MapCodeTests
     /// What a script is compiled with is what the set's mods registered (<see cref="MapScriptSurface"/>): without core.game's
     /// registration a script does not see its namespaces.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AScriptIsCheckedAgainstWhatTheModsRegistered()
     {
-        if (!MatchKit.Available) return;
         var cache = Path.Combine(Path.GetTempPath(), $"sadk-map-surface-{Guid.NewGuid():N}");
         try
         {
@@ -345,10 +326,9 @@ public sealed class MapCodeTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void TheProofScriptHasNoWarnings()
     {
-        if (!MatchKit.Available) return;
         Assert.Empty(Problems(Proof));
     }
 
@@ -358,9 +338,7 @@ public sealed class MapCodeTests
     [Fact]
     public void TheDesignNamesEveryLuaFunctionsCSharpWay()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !System.IO.File.Exists(Path.Combine(dir.FullName, "Sadk.sln"))) dir = dir.Parent;
-        string text = System.IO.File.ReadAllText(Path.Combine(dir!.FullName, "docs", "remake", "lua.md"));
+        string text = System.IO.File.ReadAllText(Path.Combine(TestPaths.Repository, "docs", "remake", "lua.md"));
         text = text[text.IndexOf("### 5.4 ", StringComparison.Ordinal)..text.IndexOf("\n## 6. ", StringComparison.Ordinal)];
         var names = typeof(LogicLibrary).GetMethods().Concat(typeof(MenuLibrary).GetMethods().Where(m => m.Name is not null))
             .Select(m => (Attribute: m.GetCustomAttributes(false).OfType<Sadk.Engine.Lua.LuaFunctionAttribute>().FirstOrDefault(), m.DeclaringType))

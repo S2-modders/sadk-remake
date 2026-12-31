@@ -5,7 +5,6 @@ using Core.Game.Village;
 using Core.MapEditor;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -23,10 +22,9 @@ public sealed class OverlayTests(ITestOutputHelper output)
     /// (<c>cfg_setMaxWaterStreetWaterDepth</c>), and every such cell is marked; a height edit that lowers a marked cell below the
     /// maximum takes its mark away.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void WaterwayMarksAreTheGamesShallowWater()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var net = world.System<StreetNetSystem>();
@@ -60,10 +58,9 @@ public sealed class OverlayTests(ITestOutputHelper output)
     /// (sizes 7, 3, 1, mines 8) and none on the water, and only the cells the territory-bound question would give a player who
     /// owned them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BuildingSpotsAreTheGamesConstructionFlags()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var query = GameQuery.AllOwnedBy(map, EditorOverlays.AskedPlayer);

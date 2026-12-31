@@ -125,10 +125,9 @@ public sealed class MilitaryTests(ITestOutputHelper output)
         Assert.Equal(2, ProjectileList.BowFlightTicks(1, 2.9f));
     }
 
-    [Fact]
+    [MatchFact]
     public void AGuardHouseIsGarrisonedAndAnAttackOnTheEnemyCastleEndsInAFight()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         world.TakeEvents();
         var village = world.System<VillageSystem>();
@@ -193,15 +192,7 @@ public sealed class MilitaryTests(ITestOutputHelper output)
         Assert.True(world.Execute(new PlaceBuilding(guardHouse.OriginalId!.Value, 52, 56), 0).Accepted);
         Assert.True(world.Execute(new StartStreet(52, 55, false), 0).Accepted);
         Assert.True(world.Execute(new ExtendStreet(46, 55), 0).Accepted);
-        void Run(int ticks)
-        {
-            for (int i = 0; i < ticks; i++)
-            {
-                world.BeginTick();
-                world.UpdateSystems();
-                world.TakeEvents();
-            }
-        }
+        void Run(int ticks) => world.Step(ticks);
         Run(1500);
         var enemyCastle = village.Buildings.First(b => b.Owner == 1);
         Assert.True(world.Execute(new StartAttack(enemyCastle.Id.Value, 1f), 0).Accepted);

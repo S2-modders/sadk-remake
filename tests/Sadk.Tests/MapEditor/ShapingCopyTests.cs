@@ -7,9 +7,8 @@ using Core.MapEditor.Shaping;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -19,7 +18,6 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class ShapingCopyTests
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     /// <summary>
     /// A copy turned over lands on the mirror place of the lattice: from left to right a vertex's position on the plane (its column
@@ -62,10 +60,9 @@ public sealed class ShapingCopyTests
     /// is one edit, and undone it gives the map part back byte for byte, with the doodads the deposit's bracket rule took off
     /// anywhere on the map (<see cref="DoodadSystem.Obstructed"/>; steinfjord has nine) back in place.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyIsPutDownAndUndone()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -117,10 +114,9 @@ public sealed class ShapingCopyTests
     /// none and its deposits are the source's; a type switched off stays where it was; without the switch the paste only adds.
     /// Undone, the target is as before, to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ReplacingLeavesTheTargetAsTheSource()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -139,7 +135,7 @@ public sealed class ShapingCopyTests
         var deposits = copy.ObjectsOf(DepositSection.SectionId).ToDictionary(o => (o.X, o.Y), o => (string?)o.Key);
         var source = copy.Cells.ToDictionary(c => HexGrid.CellOfVertex(new FinePos(to.SampleVertex.X + c.X, to.SampleVertex.Y + c.Y)), c => deposits.GetValueOrDefault((c.X, c.Y)));
         string? DepositAt(MapPos c) => resources.DepositAt(c)?.Type?.Key;
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var kept = target.Select(DepositAt).OfType<string>().First();
 
         // only adding: every deposit the target had is still there
@@ -149,7 +145,7 @@ public sealed class ShapingCopyTests
         var added = edit.End();
         Assert.All(had.Where(kv => kv.Value is not null), kv => Assert.Equal(kv.Value, DepositAt(kv.Key)));
         edit.Undo(added);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
 
         // replacing: where the source has none, the target has none, except the type switched off
         o.Replace = true;
@@ -166,22 +162,21 @@ public sealed class ShapingCopyTests
         }
         Assert.Contains(target, c => source.GetValueOrDefault(c) is { } k && k != kept && DepositAt(c) == k);
         edit.Undo(replaced);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
     }
 
     /// <summary>
     /// Replace what is there at the map's last rows and columns: the vertex grid ends a row and a column beyond the cells, and a
     /// copy that reaches them is put down on the cells there are. Undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ReplacingReachesTheMapsEdge()
     {
-        if (!MatchKit.Available) return;
         using var kind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var copy = MapCopy.Capture(world, WholeDisc.Instance, new MapPos(map.Width / 2, map.Height / 2).SampleVertex, 12);
         foreach (var at in new[] { new MapPos(0, 0), new MapPos(map.Width - 1, 0), new MapPos(0, map.Height - 1),
                                    new MapPos(map.Width - 1, map.Height - 1), new MapPos(map.Width / 2, map.Height - 1) })
@@ -189,7 +184,7 @@ public sealed class ShapingCopyTests
             edit.Begin("edge");
             Assert.True(copy.Paste(edit, WholeDisc.Instance, at, new PasteOptions { Replace = true }) > 0);
             edit.Undo(edit.End());
-            Assert.Equal(before, LogicTests.Export(world));
+            Assert.Equal(before, EditorKit.Export(world));
         }
     }
 
@@ -197,10 +192,9 @@ public sealed class ShapingCopyTests
     /// The fine choice of what is copied (map-editor.md §4.3, Copy: "What is copied"): a copy lists its types by layer with how often
     /// they are there, and a type switched off is not put down while the others of its layer are; the switch outlives a clone.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATypeSwitchedOffIsNotPutDown()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -266,10 +260,9 @@ public sealed class ShapingCopyTests
     /// remake's), puts them down where the cell has no ambient (<c>MapEditor_PasteCell</c> S 00601300, <c>useAmbient</c>) and a
     /// spawn point may stand, undone to the byte; a kept copy's file keeps both; the original's presets start with both off.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyCarriesAmbientSoundsAndCaves()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
@@ -319,10 +312,9 @@ public sealed class ShapingCopyTests
     /// The installation's <c>copypaste.lua</c> gives the original's five paste presets, each with what its calls set and the rest
     /// off (<c>FindOrAddPasteSetting</c> S 00608f50).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalsPastePresetsAreRead()
     {
-        if (!MatchKit.Available) return;
         var log = new List<string>();
         var presets = PastePresets.Read(MatchKit.Vfs, log.Add);
         Assert.Empty(log);
@@ -338,10 +330,9 @@ public sealed class ShapingCopyTests
     /// The original's copy buffer file (<c>copypaste.dat</c>, S 00606050) is read into a copy: each vertex once with its height and
     /// doodad, each cell once with the first record's pattern, deposit and ambient sound.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalsCopyBufferIsRead()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var tree = registry.Entries(BaseKinds.Deposit)[0];
         var sound = registry.Entries(BaseKinds.Sound).First(e => e.Definition is SoundDef { Type: SoundType.Ambient });
@@ -367,10 +358,4 @@ public sealed class ShapingCopyTests
         Assert.Null(MapCopy.FromCopyPasteDat([1, 0, 0], registry, "short"));
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 }

@@ -1,6 +1,4 @@
 ﻿using System;
-using System.IO;
-using MoonSharp.Interpreter.Loaders;
 
 namespace MoonSharp.Interpreter
 {
@@ -15,16 +13,11 @@ namespace MoonSharp.Interpreter
 
 		internal ScriptOptions(ScriptOptions defaults)
 		{
-			this.DebugInput = defaults.DebugInput;
 			this.DebugPrint = defaults.DebugPrint;
 
 			this.UseLuaErrorLocations = defaults.UseLuaErrorLocations;
-			this.Stdin = defaults.Stdin;
-			this.Stdout = defaults.Stdout;
-			this.Stderr = defaults.Stderr;
 			this.TailCallOptimizationThreshold = defaults.TailCallOptimizationThreshold;
 
-			this.ScriptLoader = defaults.ScriptLoader;
 
 			this.CheckThreadAccess = defaults.CheckThreadAccess;
 
@@ -32,45 +25,15 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Gets or sets the current script-loader.
-		/// </summary>
-		public IScriptLoader ScriptLoader { get; set; }
-
-		/// <summary>
 		/// Gets or sets the debug print handler
 		/// </summary>
 		public Action<string> DebugPrint { get; set; }
-
-		/// <summary>
-		/// Gets or sets the debug input handler (takes a prompt as an input, for interactive interpreters, like debug.debug).
-		/// </summary>
-		public Func<string, string> DebugInput { get; set; }
 
 		/// <summary>
 		/// Gets or sets a value indicating whether error messages will use Lua error locations instead of MoonSharp 
 		/// improved ones. Use this for compatibility with legacy Lua code which parses error messages.
 		/// </summary>
 		public bool UseLuaErrorLocations { get; set; }
-
-		/// <summary>
-		/// Gets or sets a value which dictates the behaviour of the colon (':') operator in callbacks to CLR code.
-		/// </summary>
-		public ColonOperatorBehaviour ColonOperatorClrCallbackBehaviour { get; set; }
-
-		/// <summary>
-		/// Gets or sets the stream used as stdin. If null, a default stream is used.
-		/// </summary>
-		public Stream Stdin { get; set; }
-
-		/// <summary>
-		/// Gets or sets the stream used as stdout. If null, a default stream is used.
-		/// </summary>
-		public Stream Stdout { get; set; }
-
-		/// <summary>
-		/// Gets or sets the stream used as stderr. If null, a default stream is used.
-		/// </summary>
-		public Stream Stderr { get; set; }
 
 		/// <summary>
 		/// Gets or sets the stack depth threshold at which MoonSharp starts doing

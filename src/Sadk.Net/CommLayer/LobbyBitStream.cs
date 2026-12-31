@@ -24,41 +24,11 @@ public static class LobbyMessageEnvelope
     /// <summary>Unpacks a LobbyMessage type word into <c>(MessageId, Category, NamesMode)</c>.</summary>
     public static (ushort MessageId, byte Category, bool NamesMode) UnpackTypeWord(uint typeWord) =>
         ((ushort)(typeWord & 0xFFF), (byte)((typeWord >> 12) & 0x7), (typeWord & 0x8000) != 0);
-
-    /// <summary>
-    /// Encodes a <c>SendGameData (74)</c> PropertySet (<c>{u16 74, u32 msgType, u32 dataLen, data}</c>) ready for
-    /// <see cref="Transport.TinCatPeer.SendData"/> with <c>moduleId = 0x26B6, messageType = 74</c> [known][PROVEN].
-    /// </summary>
-    public static byte[] EncodeSendGameData(uint lobbyMsgTypeWord, ReadOnlySpan<byte> bitStreamData)
-    {
-        var buf = new byte[2 + 4 + 4 + bitStreamData.Length];
-        BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(0, 2), SendGameDataId);
-        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(2, 4), lobbyMsgTypeWord);
-        BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(6, 4), (uint)bitStreamData.Length);
-        bitStreamData.CopyTo(buf.AsSpan(10));
-        return buf;
-    }
-
-    /// <summary>
-    /// Decodes a <c>SendGameData (74)</c> PropertySet (<c>{u16 74, u32 msgType, MEMBLOCK data}</c>).
-    /// </summary>
-    public static (uint LobbyMsgTypeWord, byte[] Data) DecodeSendGameData(ReadOnlySpan<byte> propertySet)
-    {
-        if (propertySet.Length < 10)
-            throw new InvalidDataException("SendGameData PropertySet truncated.");
-        ushort type = BinaryPrimitives.ReadUInt16LittleEndian(propertySet[0..2]);
-        if (type != SendGameDataId)
-            throw new InvalidDataException($"Expected SendGameData (74), got NETMSG {type}.");
-        uint msgType = BinaryPrimitives.ReadUInt32LittleEndian(propertySet[2..6]);
-        int pos = 6;
-        var data = NetMsgCodec.ReadMemBlock(propertySet, ref pos, "data") ?? Array.Empty<byte>();
-        return (msgType, data);
-    }
 }
 
 /// <summary>
 /// MSB-first bit-packed writer for SAdK <c>LobbyMessage</c> bodies (village &amp; referee connections;
-/// <c>WriteBits</c> S 0048ef70, <c>WriteString</c> S 0048fe20, <c>WritePackedUInt</c> S 0048fb90,
+/// <c>WriteBits</c> S 0048ef70, <c>WriteString</c> S 0048fe20,
 /// <c>WriteLocationBlock</c> S 0048f7e0; <c>docs/message-catalog.md</c> "LobbyMessage bodies") [known][PROVEN].
 /// </summary>
 public sealed class LobbyBitWriter
@@ -124,30 +94,6 @@ public sealed class LobbyBitWriter
     }
 
     /// <summary>
-    /// Writes a packed unsigned integer (<c>WritePackedUInt</c> S 0048fb90) [known]:
-    /// <c>0</c> = 1 bit (<c>0</c>); non-zero = <c>1</c> bit, then 3-bit <c>(nibbles - 1)</c>, then <c>nibbles * 4</c> value bits.
-    /// </summary>
-    public LobbyBitWriter WritePackedUInt(uint value)
-    {
-        if (value == 0)
-        {
-            WriteBit(false);
-            return this;
-        }
-        int nibbles = 1;
-        uint tmp = value >> 4;
-        while (tmp != 0)
-        {
-            nibbles++;
-            tmp >>= 4;
-        }
-        WriteBit(true);
-        WriteBits((uint)(nibbles - 1), 3);
-        WriteBits(value, nibbles * 4);
-        return this;
-    }
-
-    /// <summary>
     /// Returns the packed bytes, zero-padding any final partial byte (<c>S 0048ef70</c>).
     /// </summary>
     public byte[] ToArray() => bytes.ToArray();
@@ -162,7 +108,7 @@ public sealed class LobbyBitWriter
 
 /// <summary>
 /// MSB-first bit-packed reader for SAdK <c>LobbyMessage</c> bodies (<c>ReadBits</c> S 0048f0d0,
-/// <c>ReadBool</c> S 0048f3c0, <c>ReadString</c> S 004900a0, <c>ReadPackedUInt</c> S 0048fcb0,
+/// <c>ReadBool</c> S 0048f3c0, <c>ReadString</c> S 004900a0,
 /// <c>ReadRaw32</c> S 0048ff50) [known][PROVEN].
 /// </summary>
 public sealed class LobbyBitReader
@@ -233,43 +179,4 @@ public sealed class LobbyBitReader
         for (int i = 0; i < count; i++) result[i] = ReadByte();
         return result;
     }
-
-    /// <summary>Reads a packed unsigned integer (<c>ReadPackedUInt</c> S 0048fcb0) [known].</summary>
-    public uint ReadPackedUInt()
-    {
-        if (!ReadBool()) return 0;
-        int nibbles = (int)ReadBits(3) + 1;
-        return (uint)ReadBits(nibbles * 4);
-    }
-}
-
-/// <summary>
-/// Quantisation helpers for 3D village avatar coordinates (<c>LobbyMessage_ReadLocationBlock</c> S 0048f670,
-/// <c>WriteLocationBlock</c> S 0048f7e0; world bounds S 0087b700..0087b714) [known][PROVEN].
-/// </summary>
-public static class LobbyWorldQuantisation
-{
-    public const float MinX = -150f, MaxX = 150f;
-    public const float MinY = -10f, MaxY = 30f;
-    public const float MinZ = -150f, MaxZ = 150f;
-    public const int PositionSteps = 2048; // 11 bits
-    public const int RotationSteps = 128;  // 7 bits
-
-    public static ushort QuantiseAxis(float value, float min, float max)
-    {
-        float frac = max == min ? 0f : (value - min) / (max - min);
-        return (ushort)Math.Clamp((int)MathF.Round(frac * PositionSteps), 0, PositionSteps - 1);
-    }
-
-    public static float DequantiseAxis(int raw, float min, float max) =>
-        raw / (float)PositionSteps * (max - min) + min;
-
-    public static byte QuantiseRotationDegrees(float degrees)
-    {
-        float wrapped = ((degrees % 360f) + 360f) % 360f;
-        return (byte)((int)MathF.Round(wrapped * RotationSteps / 360f) & (RotationSteps - 1));
-    }
-
-    public static float DequantiseRotationDegrees(int raw) =>
-        raw * 360f / RotationSteps;
 }

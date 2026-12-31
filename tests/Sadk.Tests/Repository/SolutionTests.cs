@@ -10,17 +10,10 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public sealed class SolutionTests
 {
-    static string Root()
-    {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Sadk.sln"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no Sadk.sln above the tests");
-        return root;
-    }
-
     [Fact]
     public void EveryProjectASolutionProjectReferencesIsInTheSolution()
     {
-        string root = Root();
+        string root = TestPaths.Repository;
         var listed = Regex.Matches(File.ReadAllText(Path.Combine(root, "Sadk.sln")), "\"([^\"]+\\.csproj)\"")
             .Select(m => Path.GetFullPath(Path.Combine(root, m.Groups[1].Value.Replace('\\', '/'))))
             .ToHashSet();

@@ -457,12 +457,7 @@ public sealed class WaterLayer : IMapLayer, IMapChangeListener
     Shader? Shader(RenderContext rc, string? path, string role)
     {
         if (path is null) { Note($"water: {TablePath} names no {role} shader"); return null; }
-        try { return rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException e)
-        {
-            Note($"water: {path}: {e.Message}");
-            return null;
-        }
+        return rc.Shader(path, Note, "water");
     }
 
     static MeshInstance3D Mesh(string name, List<WaterRect> rects, float y, Material material)

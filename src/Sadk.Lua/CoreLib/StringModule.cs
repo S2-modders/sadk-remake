@@ -2,7 +2,6 @@
 #pragma warning disable 1591
 
 using System;
-using System.IO;
 using System.Text;
 using MoonSharp.Interpreter.CoreLib.StringLib;
 
@@ -14,7 +13,6 @@ namespace MoonSharp.Interpreter.CoreLib
 	[MoonSharpModule(Namespace = "string")]
 	public class StringModule
 	{
-		public const string BASE64_DUMP_HEADER = "MoonSharp_dump_b64::";
 
 		public static void MoonSharpInit(Table globalTable, Table stringTable)
 		{
@@ -23,29 +21,6 @@ namespace MoonSharp.Interpreter.CoreLib
 			globalTable.OwnerScript.SetTypeMetatable(DataType.String, stringMetatable);
 		}
 
-
-		[MoonSharpModuleMethod]
-		public static DynValue dump(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue fn = args.AsType(0, "dump", DataType.Function, false);
-
-			try
-			{
-				byte[] bytes;
-				using (MemoryStream ms = new MemoryStream())
-				{
-					executionContext.GetScript().Dump(fn, ms);
-					ms.Seek(0, SeekOrigin.Begin);
-					bytes = ms.ToArray();
-				}
-				string base64 = Convert.ToBase64String(bytes);
-				return DynValue.NewString(BASE64_DUMP_HEADER + base64);
-			}
-			catch (Exception ex)
-			{
-				throw new ScriptRuntimeException(ex.Message);
-			}
-		}
 
 
 		[MoonSharpModuleMethod]
@@ -90,16 +65,6 @@ namespace MoonSharp.Interpreter.CoreLib
 				i => Unicode2Ascii(i));
 		}
 
-		[MoonSharpModuleMethod]
-		public static DynValue unicode(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue vs = args.AsType(0, "unicode", DataType.String, false);
-			DynValue vi = args.AsType(1, "unicode", DataType.Number, true);
-			DynValue vj = args.AsType(2, "unicode", DataType.Number, true);
-
-			return PerformByteLike(vs, vi, vj, i => i);
-		}
-
 		private static int Unicode2Ascii(int i)
 		{
 			if (i >= 0 && i < 255)
@@ -124,22 +89,6 @@ namespace MoonSharp.Interpreter.CoreLib
 			return DynValue.NewTuple(rets);
 		}
 
-
-		private static int? AdjustIndex(string s, DynValue vi, int defval)
-		{
-			if (vi.IsNil())
-				return defval;
-
-			int i = (int)Math.Round(vi.Number, 0);
-
-			if (i == 0)
-				return null;
-
-			if (i > 0)
-				return i - 1;
-
-			return s.Length - i;
-		}
 
 		[MoonSharpModuleMethod]
 		public static DynValue len(ScriptExecutionContext executionContext, CallbackArguments args)
@@ -255,42 +204,6 @@ namespace MoonSharp.Interpreter.CoreLib
 
             return DynValue.NewString(s);
         }
-
-		[MoonSharpModuleMethod]
-		public static DynValue startsWith(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue arg_s1 = args.AsType(0, "startsWith", DataType.String, true);
-			DynValue arg_s2 = args.AsType(1, "startsWith", DataType.String, true);
-
-			if (arg_s1.IsNil() || arg_s2.IsNil())
-				return DynValue.False;
-
-			return DynValue.NewBoolean(arg_s1.String.StartsWith(arg_s2.String));
-		}
-
-		[MoonSharpModuleMethod]
-		public static DynValue endsWith(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue arg_s1 = args.AsType(0, "endsWith", DataType.String, true);
-			DynValue arg_s2 = args.AsType(1, "endsWith", DataType.String, true);
-
-			if (arg_s1.IsNil() || arg_s2.IsNil())
-				return DynValue.False;
-
-			return DynValue.NewBoolean(arg_s1.String.EndsWith(arg_s2.String));
-		}
-
-		[MoonSharpModuleMethod]
-		public static DynValue contains(ScriptExecutionContext executionContext, CallbackArguments args)
-		{
-			DynValue arg_s1 = args.AsType(0, "contains", DataType.String, true);
-			DynValue arg_s2 = args.AsType(1, "contains", DataType.String, true);
-
-			if (arg_s1.IsNil() || arg_s2.IsNil())
-				return DynValue.False;
-
-			return DynValue.NewBoolean(arg_s1.String.Contains(arg_s2.String));
-		}
 
 	}
 

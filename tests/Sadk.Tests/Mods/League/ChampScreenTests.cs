@@ -5,7 +5,6 @@ using League.Client;
 using League.Client.Figures;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Session;
 using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Mods.League;
@@ -28,10 +27,9 @@ public sealed class ChampScreenTests
     /// Every mark is an ability's, its words are read, its particle effects are the game's, and an ability without one has the
     /// document's.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMarksAreTheAbilities()
     {
-        if (!HeroKit.Available) return;
         var document = Asset("league", "marks.xml");
         var table = new MarkTable(document);
         foreach (var e in document.Root!.Elements("Mark"))
@@ -56,10 +54,9 @@ public sealed class ChampScreenTests
     /// Every champ has a look: a settler good with a tool in its hand, drawn as the figure of its portrait, whose document the game has;
     /// a tool no soldier strikes with is held as a weapon. The heroes and soldiers of the lane wear a look whole.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EveryChampHasItsFigure()
     {
-        if (!HeroKit.Available) return;
         var looks = Looks;
         Assert.Empty(looks.Problems);
         foreach (var e in HeroKit.Registry.Entries(LeagueNames.ChampKind))
@@ -84,10 +81,9 @@ public sealed class ChampScreenTests
     /// <summary>
     /// The clip of a blow hits when the soldier's who strikes so does: a figure's by the weapon in its hand or the one it is held as.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABlowHitsWhenTheSoldiersWithTheWeaponDoes()
     {
-        if (!HeroKit.Available) return;
         var times = new BlowTimes(HeroKit.Registry, Looks);
         int Of(string look) => times.Of(HeroKit.Registry.Get(BaseKinds.Good, look));
         int Soldier(string tool) => HeroKit.Registry.Entries(BaseKinds.Good).Select(e => (GoodDef)e.Definition)
@@ -103,10 +99,9 @@ public sealed class ChampScreenTests
     /// <summary>
     /// The pick panel's cards stand in rows on a screen of the layout's measures.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheCardsOfElevenChampsFitTheScreen()
     {
-        if (!HeroKit.Available) return;
         var panel = Asset("game", "ui", "layout", "league.xml").Root!.Element("pickPanel")!;
         var card = panel.Element("card")!;
         float[] size = Numbers(panel.Element("deployment")!, "size"), step = Numbers(card, "step"), at = Numbers(card.Element("deployment")!, "pos"),
@@ -122,10 +117,9 @@ public sealed class ChampScreenTests
     /// <summary>
     /// Severin's bandits come in the pirate's look.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheBanditsArePirates()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Hero(0, "league.severin", HeroKit.Field);
         m.Forget();

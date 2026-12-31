@@ -54,10 +54,9 @@ public sealed class GridLayerTests
         Assert.Empty(SimulationCatalog.Build(new[] { Layers }).Diagnostics.Errors);
     }
 
-    [Fact]
+    [MatchFact]
     public void ABaseMatchDeclaresNoLayerAndWritesNothingOfThem()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = MatchKit.Build(map);
         Assert.False(world.GridLayers.Active);
@@ -72,10 +71,9 @@ public sealed class GridLayerTests
         Assert.False(save.Extensions.ContainsKey(GridLayerStore.SectionId));
     }
 
-    [Fact]
+    [MatchFact]
     public void DeclaredLayersAreSizedToTheMapAndReadByNameAsTheMapsOwn()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var grids = world.GridLayers;
@@ -128,10 +126,9 @@ public sealed class GridLayerTests
     /// <see cref="CellLayer"/>'s; a mod's kind's go to its declared layer, marked for the patches and kept by a save; a kind
     /// without a layer reads as empty and refuses a write.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMapsObjectsAreReadAndWrittenByKind()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var host = MatchKit.Host(world);
@@ -168,10 +165,9 @@ public sealed class GridLayerTests
     /// were (the planes not held still not held); both run on alike. A mod set without the layers loads the save with a warning
     /// per plane.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void DeclaredLayersGoThroughSaveAndLoad()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var host = MatchKit.GameSpeedHost(world);
@@ -209,10 +205,9 @@ public sealed class GridLayerTests
     /// The synchronous host's grid mirror holds the declared layers as the map's own grids: after every record its copy equals
     /// the live layers, read by name through the shown world's map; mirroring changes nothing of the game.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMirrorFollowsTheDeclaredLayersRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var host = MatchKit.Host(world);
@@ -249,10 +244,9 @@ public sealed class GridLayerTests
     /// records' patches, is the declared layers of the world at the last taken record (the replay's: the stop discards the
     /// records not taken).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheThreadedHostsMirrorIsTheLayersAtTheLastTakenRecord()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(world.System<VillageSystem>().GameConfig.GameSpeed) with
@@ -289,10 +283,9 @@ public sealed class GridLayerTests
     /// Two peers over the loopback, each with its world and driver on the map, the layers written in every tick: the same
     /// checks at every net tick, the declared layers' parts among them, and no desync.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ALockstepPairWithDeclaredLayersStaysEqual()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var catalog = Catalog();
         var setup = MatchKit.Setup(map, (i, s) => i switch
@@ -340,10 +333,9 @@ public sealed class GridLayerTests
     /// <summary>
     /// A difference in a declared layer is seen in its own part of the state hashes and of the check, and nowhere else.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ALayersDifferenceIsSeenInItsOwnPart()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var a = Build(map);
         var b = Build(map);
@@ -362,10 +354,9 @@ public sealed class GridLayerTests
     /// Writing, reading (by handle, by name, by entity kind), the dirty tracking's hand-over and the check's pieces allocate nothing
     /// once the planes are made and a kind's layer was looked up.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheLayersSteadyWritesAndHashesAllocateNothing()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var world = Build(map);
         var heat = world.GridLayers.Layer<int>(HeatLayer.Name);

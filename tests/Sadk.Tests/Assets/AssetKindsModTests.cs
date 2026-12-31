@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using Core.Game.Rendering;
 using Sadk.Convert;
-using Sadk.Engine;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Formats.Settings;
@@ -35,8 +34,7 @@ public sealed class AssetKindsModTests : IDisposable
         kit.File(dir, "assets/mods/assetkindsmod/tracks/one.rawtrk", "LA LA LA");
         using var scope = new RegistrySet("test");
         using var used = RegistrySet.Use(scope);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
+        var loaders = ModTestKit.CoreAssets();
         var before = loaders.Importers.Select(i => (i.Extension, i.Owner)).ToList();
 
         var set = LoadAndCheck(install, scope, loaders);
@@ -59,9 +57,7 @@ public sealed class AssetKindsModTests : IDisposable
     {
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { Id });
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, kit.Order(Id));
         Assert.DoesNotContain(kit.Log, l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
 
         // the kind, its loader and its importer: the raw file in the mod's assets is read as the .trk it makes

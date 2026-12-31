@@ -7,9 +7,7 @@ namespace MoonSharp.Interpreter
 	/// <summary>
 	/// Base type of all exceptions thrown in MoonSharp
 	/// </summary>
-#if !(PCL || ((!UNITY_EDITOR) && (ENABLE_DOTNET)) || NETFX_CORE)
 	[Serializable]
-#endif
 	public class InterpreterException : Exception
 	{
 		/// <summary>
@@ -54,16 +52,6 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Gets the instruction pointer of the execution (if it makes sense)
-		/// </summary>
-		public int InstructionPtr { get; internal set; }
-
-		/// <summary>
-		/// Gets the interpreter call stack.
-		/// </summary>
-		public IList<MoonSharp.Interpreter.Debugging.WatchItem> CallStack { get; internal set; }
-
-		/// <summary>
 		/// Gets the decorated message (error message plus error location in script) if possible.
 		/// </summary>
 		public string DecoratedMessage { get; internal set; }
@@ -95,14 +83,6 @@ namespace MoonSharp.Interpreter
 			}
 		}
 
-
-		/// <summary>
-		/// Rethrows this instance if 
-		/// </summary>
-		/// <returns></returns>
-		public virtual void Rethrow()
-		{
-		}
 
 
 

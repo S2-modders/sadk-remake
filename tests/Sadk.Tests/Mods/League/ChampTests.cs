@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Core.Game.Settlers;
 using League;
-using Sadk.Engine;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Mods.League;
@@ -46,10 +45,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// Eleven champs, the first three first, each with a figure and an ability whose piece is registered.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ThereAreElevenChamps()
     {
-        if (!HeroKit.Available) return;
         var champs = HeroKit.Registry.Entries(LeagueNames.ChampKind);
         Assert.Equal(["league.garibald", "league.olympus", "league.moppet", .. New], champs.Select(e => e.Key));
         Assert.Equal(11, champs.Select(e => ((LeagueChampDef)e.Definition).Figure).Distinct().Count());
@@ -82,10 +80,9 @@ public sealed partial class ChampTests
     /// Mighty battle: the enemy's soldiers around leave the unit beside them and go for him; a far one does not. He takes less while it
     /// lasts, and at its end they fight what is nearest again.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void MightyBattleDrawsTheSoldiersOntoHim()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.mchammer", Field);
         var def = AbilityOf("league.mchammer");
@@ -119,10 +116,9 @@ public sealed partial class ChampTests
     /// Bandits: three soldiers of his team beside him in their own look; idle they wait for him; at the end of their time they are gone
     /// without a death.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BanditsFightAtHisSideAndLeave()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.severin", Field);
         var def = AbilityOf("league.severin");
@@ -148,10 +144,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// Bandits called in the middle of the lane walk on towards the enemy, not back to where a wave starts, and wait before him.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BanditsGoOnFromWhereTheyAreCalled()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match(computer: true);
         var middle = Lane(m).LanePoints[2];
         var hero = m.Hero(0, "league.severin", middle);
@@ -166,10 +161,9 @@ public sealed partial class ChampTests
     /// Pounce: only at an enemy in range; she stands beside it at once, also out of a walk, her first hit counts double and the next
     /// does not; a leap without a hit in time is lost.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void PounceLeapsAndItsFirstHitCountsDouble()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.sakhmet", Field);
         var def = AbilityOf("league.sakhmet");
@@ -206,10 +200,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// A match saved in the tick of a leap out of a walk goes on alike: she stands off the cell's middle, with the double hit to come.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASaveRightAfterTheLeapGoesOnAlike()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Hero(0, "league.sakhmet", Field);
         var foe = m.Dummy(1, East(5), life: 5000);
@@ -229,10 +222,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// Sunbeam: after its delay on ONE enemy unit at the cell or beside it, a hero before a soldier; never on a building.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASunbeamStrikesOneUnit()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.hatschepsut", Field);
         var def = AbilityOf("league.hatschepsut");
@@ -259,12 +251,11 @@ public sealed partial class ChampTests
     /// No cast takes a building down from full life: however strong an ability has grown, one use takes at most the lane's
     /// share of the building's full life (the Miner's charge and the Thunderbolt, made ten times as strong here).
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("league.miner")]
     [InlineData("league.olympus")]
     public void NoCastTakesATowerDownFromFullLife(string champ)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, champ, Field);
         var tower = Lane(m).Tower(1)!;
@@ -285,10 +276,9 @@ public sealed partial class ChampTests
     /// Undermine: only beside the enemy's tower; the charge goes off at its end, also when he has walked off; the headquarters after
     /// the tower, never his own buildings.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void UndermineBlowsUpTheBuildingHeStandsBeside()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.miner", Field);
         var def = AbilityOf("league.miner");
@@ -325,10 +315,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// Mend: the hurt of his team around him and himself, nobody above the full life; not when nobody is hurt.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void MendHealsTheTeamAround()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.kostas", Field);
         var def = AbilityOf("league.kostas");
@@ -348,10 +337,9 @@ public sealed partial class ChampTests
     /// Blessing: near the enemy's tower alone; its shots land on his team's units and take nothing until it ends, then they do again. An
     /// enemy hero's hit still hurts.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BlessingKeepsTheTowersShotsOff()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.theofanos", Field);
         var def = AbilityOf("league.theofanos");
@@ -378,10 +366,9 @@ public sealed partial class ChampTests
     /// <summary>
     /// Arms deal: the soldiers around strike harder and wear more, a kill brings more coin; all of it exactly gone at its end.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ArmsDealStrengthensTheSoldiersAndPays()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Hero(0, "league.mcdoyle", Field);
         var def = AbilityOf("league.mcdoyle");
@@ -428,11 +415,10 @@ public sealed partial class ChampTests
     /// <summary>
     /// A save in the middle of each ability: the loaded match goes on tick for tick as the unbroken one, past the effect's end.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [MemberData(nameof(Champs))]
     public void ASaveInTheMiddleOfAnAbilityGoesOnAlike(string champ)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var tower = Lane(m).Tower(1);
         m.Tick();
@@ -463,11 +449,10 @@ public sealed partial class ChampTests
     /// <summary>
     /// The computer's hero uses each ability by itself, in the fight its wave leads at the enemy's tower.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [MemberData(nameof(Champs))]
     public void TheComputersHeroUsesIt(string champ)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match(computer: true);
         var hero = m.Hero(1, champ, Field);
         var tower = Lane(m).Tower(0)!;

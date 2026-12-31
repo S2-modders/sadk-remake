@@ -15,10 +15,9 @@ public sealed class CheckPartAllocationTests
     /// less than two objects: they walked every player's empty sorted maps (2,240 bytes a hash), each settler's free path through
     /// its interface and each player's good histories through a sorted map's enumerator (1,000 and 1,064 bytes).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSacrificesSettlersAndStatisticsPartsAllocateAlmostNothing()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var setup = MatchKit.Setup(map, (_, s) => s.Kind == SlotKind.LocalHuman ? s with { Kind = SlotKind.Computer } : s);
         var world = MatchKit.Build(map, setup);

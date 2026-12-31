@@ -265,15 +265,14 @@ public sealed partial class LogicLibrary
     /// message.
     /// </summary>
     [LuaFunction("pl_sendOrderSacrificeMessage", Class = BindingClass.Msg)]
-    public LuaResult SendOrderSacrificeMessage(LuaArgs a)
+    public void SendOrderSacrificeMessage(LuaArgs a)
     {
         int p = a.Int(0);
-        if (!IsSlot(p) || Sys<PlayerTable>() is not { } table) return LuaResult.None;
+        if (!IsSlot(p) || Sys<PlayerTable>() is not { } table) return;
         table.TellOthers(p, "!Player orders sacrifice", table[p].Name, SacrificeMessageType, MapPos.None);
         var def = Sys<SacrificeSystem>()?.Definition(a.Int(1))?.Definition as SacrificeDef
                   ?? throw new LuaBindingException($"no sacrifice definition {(uint)a.Int(1):x8}");
         table.TellOthers(p, "!Sacrifice ordered", def.Name, SacrificeMessageType, MapPos.None);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -290,11 +289,10 @@ public sealed partial class LogicLibrary
     /// <c>spotted[j] = 1</c> for every active slot <c>j</c> that is not an enemy. The reverse direction is not set.
     /// </summary>
     [LuaFunction("pl_changeTeam", Class = BindingClass.Sim)]
-    public LuaResult ChangeTeam(LuaArgs a)
+    public void ChangeTeam(LuaArgs a)
     {
-        if (ActivePlayer(a) is not { } p) return LuaResult.None;
+        if (ActivePlayer(a) is not { } p) return;
         Sys<PlayerTable>()!.ChangeTeam(p.Index, a.Int(1));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -302,11 +300,10 @@ public sealed partial class LogicLibrary
     /// (<see cref="PlayerTable.TransferAssets"/>).
     /// </summary>
     [LuaFunction("pl_changePlayer", Class = BindingClass.Sim)]
-    public LuaResult ChangePlayer(LuaArgs a)
+    public void ChangePlayer(LuaArgs a)
     {
-        if (ActivePlayer(a, 0) is not { } from || ActivePlayer(a, 1) is not { } to) return LuaResult.None;
+        if (ActivePlayer(a, 0) is not { } from || ActivePlayer(a, 1) is not { } to) return;
         Sys<PlayerTable>()!.TransferAssets(from.Index, to.Index);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -314,11 +311,10 @@ public sealed partial class LogicLibrary
     /// not as a text key.
     /// </summary>
     [LuaFunction("pl_setName", Class = BindingClass.Sim)]
-    public LuaResult SetName(LuaArgs a)
+    public void SetName(LuaArgs a)
     {
-        if (ActivePlayer(a) is not { } p) return LuaResult.None;
+        if (ActivePlayer(a) is not { } p) return;
         Sys<PlayerTable>()!.Rename(p.Index, a.String(1));
-        return LuaResult.None;
     }
 
     // ---- stocks of the first finished depot (village list +0x20)
@@ -328,11 +324,10 @@ public sealed partial class LogicLibrary
     /// store stock of the player's first finished depot (<see cref="FirstFinishedDepot"/>); nothing without one.
     /// </summary>
     [LuaFunction("pl_clearResource", Class = BindingClass.Sim)]
-    public LuaResult ClearResource(LuaArgs a)
+    public void ClearResource(LuaArgs a)
     {
-        if (ActivePlayer(a) is not { } p || FirstFinishedDepot(p.Index) is not { } depot) return LuaResult.None;
+        if (ActivePlayer(a) is not { } p || FirstFinishedDepot(p.Index) is not { } depot) return;
         if (Good(a.Int(1)) is { } good) depot.OutputStock.RemoveEntry(good, depot.OutputStock.GetCount(good));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -340,19 +335,17 @@ public sealed partial class LogicLibrary
     /// (the original keeps an entry at 0 and the unit total; core.game drops the one and lowers the other, <see cref="Stock.HalveEntries"/>).
     /// </summary>
     [LuaFunction("pl_halfResources", Class = BindingClass.Sim)]
-    public LuaResult HalfResources(LuaArgs a)
+    public void HalfResources(LuaArgs a)
     {
         if (ActivePlayer(a) is { } p && FirstFinishedDepot(p.Index) is { } depot) depot.OutputStock.HalveEntries();
-        return LuaResult.None;
     }
 
     /// <summary>
     /// <c>logic.pl_removeResource(p, good, amount)</c> S 005b05d0 (<see cref="VillageSystem.TakeFromDepots"/>).
     /// </summary>
     [LuaFunction("pl_removeResource", Class = BindingClass.Sim)]
-    public LuaResult RemoveResource(LuaArgs a)
+    public void RemoveResource(LuaArgs a)
     {
         if (ActivePlayer(a) is { } p && Good(a.Int(1)) is { } good) Sys<VillageSystem>()?.TakeFromDepots(p.Index, good, a.Int(2));
-        return LuaResult.None;
     }
 }

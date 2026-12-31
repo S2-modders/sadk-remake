@@ -9,6 +9,7 @@ using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -53,10 +54,9 @@ public sealed class AiDifficultyTests
         return setup;
     }
 
-    [Fact]
+    [MatchFact]
     public void TheListIsTheLevelsThenTheOfferedProfilesThatAreNoLevel()
     {
-        if (!MatchKit.Available) return;
         // without a mod: the three levels alone, by core.game's own texts (the original's tables have no plain Easy .. Hard)
         var plain = AiDifficulties.Of(MatchKit.Registry);
         Assert.Equal([("!core.game.ai.easy", (int?)0, ""), ("!core.game.ai.medium", 1, ""), ("!core.game.ai.hard", 2, "")], plain.Select(d => (d.Text, d.Level, d.Profile)));
@@ -85,16 +85,15 @@ public sealed class AiDifficultyTests
     [InlineData("de", "KI", "Leicht", "Mittel", "Schwierig")]
     public void TheRowsSayAiAndItsLevelsInCoreGamesWords(string language, string ai, string easy, string medium, string hard)
     {
-        var table = File.ReadLines(Path.Combine(Repo(), "src", "Base", "core.game", "assets", "game", "language", language, "core.game.txt"))
+        var table = File.ReadLines(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", "game", "language", language, "core.game.txt"))
             .Select(l => l.Split('\t')).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1]);
         Assert.Equal([ai, easy, medium, hard],
             new[] { FreeGameSetup.AiEntry, "!core.game.ai.easy", "!core.game.ai.medium", "!core.game.ai.hard" }.Select(k => table[k]));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheCampaignsProfilesAreNotOfferedAndAMapScriptStillStartsThem()
     {
-        if (!MatchKit.Available) return;
         var list = AiDifficulties.Of(MatchKit.Registry);
         var check = AiDifficulties.ProfileCheck(MatchKit.Registry);
         var setup = OnMap(MatchKit.Registry);
@@ -185,10 +184,9 @@ public sealed class AiDifficultyTests
     /// chosen level's profile its level's, a profile the list does not offer (the campaign's, one no mod defines) its level's, said
     /// to be hidden; no choice its level's. The world plays what the set-up stores (AiProfileRuleTests): the list is the set-ups'.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnOlderSetUpShowsItsEntry()
     {
-        if (!MatchKit.Available) return;
         var list = AiDifficulties.Of(MatchKit.Registry);
         int Entry(int level, string? profile, out bool hidden) => AiDifficulties.EntryOf(list, MatchKit.Registry, level, profile, out hidden);
         Assert.Equal((1, false), (Entry(1, null, out bool h0), h0));
@@ -211,10 +209,9 @@ public sealed class AiDifficultyTests
     /// A save of a seat with a profile the list no longer offers (a campaign's, chosen in the former slot column) loads and plays
     /// it: the world keeps the stored value; the set-ups would show its level.
     /// </summary>
-    [Fact, Heavy]
+    [MatchFact, Heavy]
     public void AnOlderSaveWithAHiddenProfileLoadsAndPlaysIt()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.Setup(map, (i, s) => i == 1 ? (s with { AiLevel = 1 }).WithValue(Setting, "ai_c5_pirates") : s));
         var host = MatchKit.Host(world);
@@ -225,18 +222,6 @@ public sealed class AiDifficultyTests
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
         AiDifficulties.EntryOf(AiDifficulties.Of(MatchKit.Registry), MatchKit.Registry, 1, loaded.Setup.Slots[1].Values[Setting], out bool hidden);
         Assert.True(hidden);
-    }
-
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            foreach (var s in sessions) s.Pump();
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException("the sessions did not get there");
-            Thread.Sleep(2);
-        }
-        foreach (var s in sessions) s.Pump();
     }
 
     /// <summary>
@@ -259,7 +244,7 @@ public sealed class AiDifficultyTests
             AcceptAiLevel = AiDifficulties.LevelCheck(tough), AcceptComputerValue = AiDifficulties.ProfileCheck(tough),
         }, "map", NetGuid.Empty, 3);
         using var guest = NetSession.Join(hub.Join(), commands, new NetSessionOptions { Name = "Ada", PingSeconds = null, SlotSetting = settings.Find });
-        PumpUntil(() => guest.LocalSlot == 1, host, guest);
+        PumpSettled(() => guest.LocalSlot == 1, host, guest);
         Assert.True(host.SetSlotSetup(2, SlotKindNet.Ai, 0, 2, 2, 2));
         var list = AiDifficulties.Of(tough);
 
@@ -267,7 +252,7 @@ public sealed class AiDifficultyTests
         var (level, profile) = AiDifficulties.Choose(list[3], host.Description.Slots[2].AiLevel);
         Assert.True(host.SetSlotValues(2, new[] { (Setting, profile!) }));
         Assert.True(host.SetSlotAiLevel(2, (sbyte)level));
-        PumpUntil(() => guest.Description.Slots[2].AiLevel == 2 && guest.Description.Slots[2].Values.Count == 1, host, guest);
+        PumpSettled(() => guest.Description.Slots[2].AiLevel == 2 && guest.Description.Slots[2].Values.Count == 1, host, guest);
         Assert.Equal(new[] { (Setting, "tough.tough") }, guest.Description.Slots[2].Values);
         Assert.Equal(3, AiDifficulties.EntryOf(list, tough, guest.Description.Slots[2].AiLevel, guest.Description.Slots[2].Values[0].Value));
 
@@ -280,7 +265,7 @@ public sealed class AiDifficultyTests
         // a level: the level and no profile
         Assert.True(host.SetSlotValues(2, Array.Empty<(string, string)>()));
         Assert.True(host.SetSlotAiLevel(2, 0));
-        PumpUntil(() => guest.Description.Slots[2].AiLevel == 0 && guest.Description.Slots[2].Values.Count == 0, host, guest);
+        PumpSettled(() => guest.Description.Slots[2].AiLevel == 0 && guest.Description.Slots[2].Values.Count == 0, host, guest);
         Assert.Equal(0, AiDifficulties.EntryOf(list, tough, 0, null));
         // a human's seat has no level to set
         Assert.False(host.SetSlotAiLevel(1, 1));
@@ -288,9 +273,9 @@ public sealed class AiDifficultyTests
         // both start with the host's choice
         Assert.True(host.SetSlotValues(2, new[] { (Setting, "tough.odd") }));
         Assert.True(guest.SendPlayerReady(true));
-        PumpUntil(() => host.Description.Slots[1].ReadyState == 1, host, guest);
+        PumpSettled(() => host.Description.Slots[1].ReadyState == 1, host, guest);
         Assert.True(host.StartLoading());
-        PumpUntil(() => host.LoadingRequested && guest.LoadingRequested, host, guest);
+        PumpSettled(() => host.LoadingRequested && guest.LoadingRequested, host, guest);
         var setups = new[] { host, guest }.Select(s => s.BuildRoomSetup(new MapRef("maps/room", "h"))).ToArray();
         Assert.All(setups, s => Assert.Equal((SlotKind.Computer, 0, "tough.odd"), (s.Slots[2].Kind, s.Slots[2].AiLevel, s.Slots[2].Values[Setting])));
     }
@@ -307,7 +292,7 @@ public sealed class AiDifficultyTests
         if (TestPaths.Conversion() is not { } conversion) return;
         using var vfs = new Sadk.Engine.Assets.VirtualFileSystem();
         vfs.Mount(new Sadk.Engine.Assets.DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(Repo(), "src", "Base", "core.game"));
+        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(TestPaths.Repository, "src", "Base", "core.game"));
         var docs = new PresentationDocuments(vfs, new[] { ("core.game", (Sadk.Engine.Assets.VfsLayer)mod) }, _ => { });
         foreach (var file in new[] { FreeGamePanel.LayoutFile, "lobby/ui/layout/lobbySetupGameDialog.xml" })
         {
@@ -338,5 +323,4 @@ public sealed class AiDifficultyTests
         Assert.Equal("text", copy.Elements().Last().Name.LocalName);
     }
 
-    static string Repo() => TestPaths.Repository;
 }

@@ -12,7 +12,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -102,25 +101,11 @@ public sealed class OutcomeTests
     // land continent 0 on the columns below 12, water continent 1 on the others; row 0 in no continent
     static S2mMap Fixture(int players, uint landCells = 0)
     {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Repeat(GridBits.Buildable, W * H).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
+        var m = TestMaps.Flat(W, H, Starts[..players], GridBits.Buildable);
         m.Continent = Enumerable.Range(0, W * H).Select(i => i / W == 0 ? -1 : i % W < 12 ? 0 : 1).ToArray();
         m.Continents.Add(new ContinentInfo(0, false, (uint)(12 * (H - 1)), null, Array.Empty<int>()));
         m.Continents.Add(new ContinentInfo(1, true, (uint)(12 * (H - 1)), null, Array.Empty<int>()));
         m.LandCellCount = landCells == 0 ? (uint)(12 * (H - 1)) : landCells;
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        for (int i = 0; i < players; i++) m.Info.StartPositions.Add(new Cell(Starts[i].X, Starts[i].Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
         return m;
     }
 
@@ -594,10 +579,9 @@ public sealed class OutcomeTests
         Assert.False(run.World.Execute(new ToggleIgnoreDistance(-1), 0).Accepted);
     }
 
-    [Fact]
+    [MatchFact]
     public void AFreeGameOnAShippedMapIsWonInTheTickTheEnemyCastleIsRemoved()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.Setup(map) with { WinCondition = 1 });
         world.TakeEvents();

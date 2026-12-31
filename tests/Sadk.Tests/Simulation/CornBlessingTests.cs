@@ -1,10 +1,8 @@
 using Core.Game;
 using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -42,29 +40,10 @@ public sealed class CornBlessingTests(ITestOutputHelper output)
         var setup = MatchKit.Setup(map, (i, s) => i == 0 ? s with { Tribe = tribeId } : s) with { GodPlayers = new[] { 0 } };
         var world = MatchKit.Build(map, setup, catalog);
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         var type = tribe.Buildings.Select(r => r.Entry!).First(e => e.Definition is BuildingDef d && d.Production.WorkingMode == BuildingWorkingMode.Farming);
         var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 14))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2)
-            {
-                cell = c;
-                break;
-            }
-        }
-        if (cell.IsNone) return null;
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        var farm = village.BuildingAt(cell)!;
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        if (MatchKit.PlaceByCastle(world, type, 14) is not { } farm) return null;
         var product = def.Production.Product.Good!.Entry!;
         EntityId worker = EntityId.None;
         var perHarvest = new List<int>();

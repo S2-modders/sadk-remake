@@ -29,15 +29,7 @@ public sealed class NavyPieceTests(ITestOutputHelper output)
 
     sealed record Run(World World, NavySystem Navy)
     {
-        public void Step(int n = 1)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                World.TakeEvents();
-            }
-        }
+        public void Step(int n = 1) => World.Step(n);
 
         public List<SimEvent> StepWithEvents()
         {

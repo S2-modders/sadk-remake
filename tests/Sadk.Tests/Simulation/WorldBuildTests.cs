@@ -1,7 +1,6 @@
 using Core.Game;
 using Core.Game.Entities;
 using Core.Game.Map;
-using Core.Game.Map.Kernels;
 using Core.Game.Navy;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -50,24 +49,8 @@ public sealed class WorldBuildTests
 
     static S2mMap SmallMap()
     {
-        const int w = 8, h = 8;
-        var m = new S2mMap
-        {
-            Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1, UidCounter = 1000, MinHeight = -100,
-            NextTickTime = 0, AccumulatedTime = 0,
-        };
-        m.Heights = Enumerable.Range(0, m.VertexWidth * m.VertexHeight).ToArray();
-        m.Patterns = new int[w * h];
-        m.GridStates = new uint[w * h];
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), w * h).ToArray();
-        m.Territory = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[w * h]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Info.Name = "small";
-        m.Info.Width = w;
-        m.Info.Height = h;
-        m.Info.StartPositions.AddRange(new[] { new Cell(1, 1), new Cell(6, 1), new Cell(3, 6) });
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
+        var m = TestMaps.Flat(8, 8, [new(1, 1), new(6, 1), new(3, 6)]);
+        m.Heights = Enumerable.Range(0, m.Heights.Length).ToArray();
         m.Info.InitialGoods[0x101] = new List<(int, int)> { (7, 3) };
 
         var route = new ShipRoute { Id = 900, HarborA = 901, HarborB = 902 };
@@ -419,10 +402,9 @@ public sealed class WorldBuildTests
     /// post-load order of the "added" events, no warning.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EveryFreeGameMapBuildsAsTheFileHoldsIt()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in MatchKit.FreeGameMaps)
         {
             var loaded = MatchKit.Map(name);
@@ -482,10 +464,9 @@ public sealed class WorldBuildTests
     /// or one step from it), and the nearest-cell rule gives the stored cell for every deposit of every shipped map, where
     /// the truncating formula alone (the remake's earlier <c>Doodad.NearestCell</c>) misses many.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheNearestCellRuleGivesEveryDepositsStoredCell()
     {
-        if (!MatchKit.Available) return;
         int deposits = 0, formulaMisses = 0;
         foreach (var name in MatchKit.FreeGameMaps)
         {
@@ -511,10 +492,9 @@ public sealed class WorldBuildTests
     /// <summary>
     /// Every step of every stored sea route is a single step of the direction table (map-format.md §5.1: 615 steps).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EverySeaRouteStepIsOneHexStep()
     {
-        if (!MatchKit.Available) return;
         int steps = 0;
         foreach (var name in MatchKit.FreeGameMaps)
             foreach (var r in MatchKit.Map(name).Map.Routes)
@@ -523,10 +503,9 @@ public sealed class WorldBuildTests
         Assert.True(steps > 0);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheShippedSetupMakesAHumanAndComputersWithTheMapsTribes()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(loaded, catalog: MatchKit.Catalog(SimulationSource.Of("starts", typeof(StartRecorder))));
         var players = world.System<PlayerTable>();
@@ -549,10 +528,9 @@ public sealed class WorldBuildTests
     /// so the presentation's draws are the same.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheWorldsEventsGiveTheMapViewsObjectsInItsOrder()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in MatchKit.FreeGameMaps)
         {
             var loaded = MatchKit.Map(name);
@@ -574,10 +552,9 @@ public sealed class WorldBuildTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void TwoBuildsAreEqualAndTheSetupMatters()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var a = MatchKit.Build(loaded);
         var b = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
@@ -591,10 +568,9 @@ public sealed class WorldBuildTests
         Assert.NotEqual(a.ComputeStateHash(), revealed.ComputeStateHash());
     }
 
-    [Fact]
+    [MatchFact]
     public void ASessionOnAMapWorldReplaysToTheSameChecksums()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded);
         var transport = new OfflineTransport(world.Catalog.Commands);

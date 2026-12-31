@@ -12,17 +12,10 @@ public sealed class TestSegmentsTests
 {
     sealed record Segment(string Name, string[] Tests, string[] Sources);
 
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     static List<Segment> Read()
     {
         var segments = new List<Segment>();
-        foreach (var raw in File.ReadLines(Path.Combine(Repo(), "tests", "segments.txt")))
+        foreach (var raw in File.ReadLines(Path.Combine(TestPaths.Repository, "tests", "segments.txt")))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
@@ -106,7 +99,7 @@ public sealed class TestSegmentsTests
     [Fact]
     public void EverySourceFileNamesASegmentAndEverySourceNamesAFile()
     {
-        var repo = Repo();
+        var repo = TestPaths.Repository;
         var segments = Read();
         var patterns = segments.SelectMany(s => s.Sources.Select(source => (Source: $"{s.Name}: {source}", Regex: Pattern(source))))
             .ToList();

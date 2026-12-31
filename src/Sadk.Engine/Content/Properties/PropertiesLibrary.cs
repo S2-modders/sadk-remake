@@ -39,8 +39,6 @@ public partial class PropertiesLibrary : LuaLibrary
 
     PropertyDatabase Db => db ?? throw new LuaBindingException("properties: no data stage is running");
 
-    static LuaResult Nothing => LuaResult.None;
-
     T Rec<T>(string kind, LuaArgs a, int index = 0) where T : Def => Db.Record<T>(kind, a.Int(index));
 
     Ref<T> RefArg<T>(string kind, LuaArgs a, int index) where T : Def => Db.RefTo<T>(kind, a.Int(index));

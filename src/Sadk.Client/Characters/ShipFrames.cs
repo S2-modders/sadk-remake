@@ -124,14 +124,6 @@ public sealed class ShipFrames : IShipFrameTarget
     }
 
     /// <summary>
-    /// Takes every frame away.
-    /// </summary>
-    public void Clear()
-    {
-        foreach (var id in frames.Keys.ToList()) Remove(id);
-    }
-
-    /// <summary>
     /// The frame of a tribe's ship, made the first time and kept by the library; null (reported once) when it has none.
     /// </summary>
     internal static Look? LookOf(CharacterLibrary library, string tribe)

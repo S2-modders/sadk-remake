@@ -4,7 +4,6 @@ using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Transport;
 using Core.Game.Village;
-using Core.Game.Village.Orders;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
@@ -441,10 +440,9 @@ public sealed class TransportTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheSameSessionTwiceGivesTheSameChecksums()
     {
-        if (!MatchKit.Available) return;
         List<uint> Once()
         {
             var s = Open()!;

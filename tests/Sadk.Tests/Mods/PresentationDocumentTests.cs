@@ -36,9 +36,7 @@ public sealed class PresentationDocumentTests : IDisposable
             """);
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "b", "a" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), kit.Order("b", "a"));
         var doc = set.Documents!.Get("game/settings/buildings.xml")!;
         Assert.Equal(new[] { "well:", "bakery:medium", "mill:large", "brewery:", "yeastvat:" },
             doc.Root!.Elements().Select(e => $"{e.Attribute("name")!.Value}:{e.Attribute("size")?.Value}"));
@@ -65,9 +63,7 @@ public sealed class PresentationDocumentTests : IDisposable
                                      + "  <SetAttribute xpath=\"//Thing[@name='a']\" name=\"size\" value=\"9\"/>\n</Patch>");
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "a", "b" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), kit.Order("a", "b"));
         var doc = set.Documents!.Get(path)!;
         XElement Thing(string name) => doc.Root!.Elements("Thing").Single(e => (string?)e.Attribute("name") == name);
         Assert.Equal(new DocumentSource("install", path, 2), DocumentSource.Of(Thing("a")));
@@ -103,9 +99,7 @@ public sealed class PresentationDocumentTests : IDisposable
             """);
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "a" });
-        Assert.Empty(errors);
-        var e = Assert.Throws<ModLoadException>(() => ModSet.Load(kit.Host(vfs, new AssetLoaders()), order));
+        var e = Assert.Throws<ModLoadException>(() => ModSet.Load(kit.Host(vfs, new AssetLoaders()), kit.Order("a")));
         Assert.Contains(e.Diagnostics.Errors, d => d.ToString().Contains("[a]") && d.ToString().Contains("missing") && d.ToString().Contains("matches nothing"));
     }
 }

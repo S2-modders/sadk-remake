@@ -6,19 +6,6 @@ using Sadk.Formats.Lua;
 namespace Sadk.Tests.Lua;
 
 /// <summary>
-/// A fact that needs the reference installation at <c>~/sadk_game</c>; skipped where it is absent.
-/// </summary>
-public sealed class InstallationFactAttribute : FactAttribute
-{
-    public static string Root => TestPaths.Install;
-
-    public InstallationFactAttribute()
-    {
-        if (!Directory.Exists(Path.Combine(Root, "data", "game"))) Skip = "no installation at ~/sadk_game";
-    }
-}
-
-/// <summary>
 /// The converter over every script of the reference installation: the counts of lua.md §3.1/§3.2 [data], and every
 /// converted chunk compiles on MoonSharp.
 /// </summary>
@@ -108,7 +95,7 @@ public sealed class ShippedScriptsTests
             }
             try
             {
-                new Script(CoreModules.Preset_SoftSandbox).LoadString(output, null, path);
+                new Script(CoreModules.Preset_Complete).LoadString(output, null, path);
             }
             catch (InterpreterException e)
             {

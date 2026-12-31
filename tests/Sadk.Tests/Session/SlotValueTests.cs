@@ -1,5 +1,6 @@
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -12,18 +13,6 @@ public sealed class SlotValueTests
 {
     static readonly CommandRegistry NoCommands = new();
 
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            foreach (var s in sessions) s.Pump();
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException("the sessions did not get there");
-            Thread.Sleep(2);
-        }
-        foreach (var s in sessions) s.Pump();
-    }
-
     [Fact]
     public void TheHostSetsAnySlotsValuesAndAPlayerItsOwnWhichTheHostChecks()
     {
@@ -32,11 +21,11 @@ public sealed class SlotValueTests
             new NetSessionOptions { Name = "Host", PingSeconds = null, AcceptSlotValue = (name, _) => name.StartsWith("handicap", StringComparison.Ordinal) },
             "map", NetGuid.Empty, 3);
         using var client = NetSession.Join(hub.Join(), NoCommands, new NetSessionOptions { Name = "Ada", PingSeconds = null });
-        PumpUntil(() => client.LocalSlot == 1, host, client);
+        PumpSettled(() => client.LocalSlot == 1, host, client);
         Assert.True(host.SetSlotSetup(2, SlotKindNet.Ai, 0, 2, 2, 2));
 
         Assert.True(host.SetSlotValues(2, new[] { ("handicap", "50"), ("ai.profile", "fast") }));
-        PumpUntil(() => client.Description.Slots[2].Values.Count == 2, host, client);
+        PumpSettled(() => client.Description.Slots[2].Values.Count == 2, host, client);
         Assert.Equal(new[] { ("ai.profile", "fast"), ("handicap", "50") }, client.Description.Slots[2].Values);
         // the room's set-up hands them to the seat
         var seats = client.BuildRoomSetup(new MapRef("maps/room", "h")).Slots.Where(s => s.Values.Count > 0).ToList();
@@ -46,9 +35,9 @@ public sealed class SlotValueTests
 
         // the player's own: the host keeps what its check accepts, on the sender's slot
         Assert.True(client.SendPlayerReady(true));
-        PumpUntil(() => host.Description.Slots[1].ReadyState == 1, host, client);
+        PumpSettled(() => host.Description.Slots[1].ReadyState == 1, host, client);
         Assert.True(client.SendSlotValues(new[] { ("handicap", "75"), ("cheat", "1") }));
-        PumpUntil(() => client.Description.Slots[1].Values.Count == 1, host, client);
+        PumpSettled(() => client.Description.Slots[1].Values.Count == 1, host, client);
         Assert.Equal(new[] { ("handicap", "75") }, client.Description.Slots[1].Values);
         Assert.Equal(0, host.Description.Slots[1].ReadyState);
         Assert.Empty(host.Description.Slots[0].Values);

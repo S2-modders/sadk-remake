@@ -25,41 +25,26 @@ public partial class PropertiesLibrary
     /// S 0054fb80.
     /// </summary>
     [LuaFunction("rm_setName", Class = BindingClass.Data)]
-    public LuaResult RmSetName(LuaArgs a)
-    {
-        Remains(a).Name = a.String(1);
-        return Nothing;
-    }
+    public void RmSetName(LuaArgs a) => Remains(a).Name = a.String(1);
 
     /// <summary>
     /// S 0054fc50.
     /// </summary>
     [LuaFunction("rm_setGfxName", Class = BindingClass.Data)]
-    public LuaResult RmSetGfxName(LuaArgs a)
-    {
-        Remains(a).GfxName = a.String(1);
-        return Nothing;
-    }
+    public void RmSetGfxName(LuaArgs a) => Remains(a).GfxName = a.String(1);
 
     /// <summary>
     /// S 0054fd20.
     /// </summary>
     [LuaFunction("rm_setBurningTime", Class = BindingClass.Data)]
-    public LuaResult RmSetBurningTime(LuaArgs a)
-    {
-        Remains(a).BurningTime = a.Int(1);
-        return Nothing;
-    }
+    public void RmSetBurningTime(LuaArgs a) => Remains(a).BurningTime = a.Int(1);
 
     /// <summary>
     /// S 0054fd70; the shipped calls are commented out.
     /// </summary>
     [LuaFunction("rm_setDoodadAfterFinished", Class = BindingClass.Data)]
-    public LuaResult RmSetDoodadAfterFinished(LuaArgs a)
-    {
+    public void RmSetDoodadAfterFinished(LuaArgs a) =>
         Remains(a).DoodadAfterFinished = OptRefArg<DoodadDef>(BaseKinds.Doodad, a, 1);
-        return Nothing;
-    }
 
     // ---- doodads ----
 
@@ -81,81 +66,49 @@ public partial class PropertiesLibrary
     /// S 0054fdc0.
     /// </summary>
     [LuaFunction("dd_setBlocking", Class = BindingClass.Data)]
-    public LuaResult DdSetBlocking(LuaArgs a)
-    {
-        Doodad(a).Blocking = a.Bool(1);
-        return Nothing;
-    }
+    public void DdSetBlocking(LuaArgs a) => Doodad(a).Blocking = a.Bool(1);
 
     /// <summary>
     /// S 0054ff10.
     /// </summary>
     [LuaFunction("dd_setName", Class = BindingClass.Data)]
-    public LuaResult DdSetName(LuaArgs a)
-    {
-        Doodad(a).Name = a.String(1);
-        return Nothing;
-    }
+    public void DdSetName(LuaArgs a) => Doodad(a).Name = a.String(1);
 
     /// <summary>
     /// S 0054ffe0.
     /// </summary>
     [LuaFunction("dd_setGfxName", Class = BindingClass.Data)]
-    public LuaResult DdSetGfxName(LuaArgs a)
-    {
-        Doodad(a).GfxName = a.String(1);
-        return Nothing;
-    }
+    public void DdSetGfxName(LuaArgs a) => Doodad(a).GfxName = a.String(1);
 
     /// <summary>
     /// S 00550100.
     /// </summary>
     [LuaFunction("dd_setLifeTime", Class = BindingClass.Data)]
-    public LuaResult DdSetLifeTime(LuaArgs a)
-    {
-        Doodad(a).LifeTime = a.Int(1);
-        return Nothing;
-    }
+    public void DdSetLifeTime(LuaArgs a) => Doodad(a).LifeTime = a.Int(1);
 
     /// <summary>
     /// S 005500b0; never called by the shipped scripts.
     /// </summary>
     [LuaFunction("dd_setOnWater", Class = BindingClass.Data)]
-    public LuaResult DdSetOnWater(LuaArgs a)
-    {
-        Doodad(a).OnWater = a.Bool(1);
-        return Nothing;
-    }
+    public void DdSetOnWater(LuaArgs a) => Doodad(a).OnWater = a.Bool(1);
 
     /// <summary>
     /// S 00550150.
     /// </summary>
     [LuaFunction("dd_setDeleteByStreet", Class = BindingClass.Data)]
-    public LuaResult DdSetDeleteByStreet(LuaArgs a)
-    {
-        Doodad(a).DeleteByStreet = a.Bool(1);
-        return Nothing;
-    }
+    public void DdSetDeleteByStreet(LuaArgs a) => Doodad(a).DeleteByStreet = a.Bool(1);
 
     /// <summary>
     /// S 005501a0.
     /// </summary>
     [LuaFunction("dd_setType", Class = BindingClass.Data)]
-    public LuaResult DdSetType(LuaArgs a)
-    {
-        Doodad(a).Type = (DoodadType)a.Int(1);
-        return Nothing;
-    }
+    public void DdSetType(LuaArgs a) => Doodad(a).Type = (DoodadType)a.Int(1);
 
     /// <summary>
     /// S 005501f0: <c>(d)</c>, always writes 1 and ignores further arguments.
     /// </summary>
     [LuaFunction("dd_setIndestructable", Class = BindingClass.Data)]
-    public LuaResult DdSetIndestructable(LuaArgs a)
-    {
-        Doodad(a).Indestructible = true;
-        return Nothing;
-    }
+    public void DdSetIndestructable(LuaArgs a) => Doodad(a).Indestructible = true;
 
     // ---- deposits ----
 
@@ -177,141 +130,87 @@ public partial class PropertiesLibrary
     /// S 0054dc60.
     /// </summary>
     [LuaFunction("dp_setNeedForPlantablePattern", Class = BindingClass.Data)]
-    public LuaResult DpSetNeedForPlantablePattern(LuaArgs a)
-    {
-        Deposit(a).NeedForPlantablePattern = a.Bool(1);
-        return Nothing;
-    }
+    public void DpSetNeedForPlantablePattern(LuaArgs a) => Deposit(a).NeedForPlantablePattern = a.Bool(1);
 
     /// <summary>
     /// S 0054dcb0.
     /// </summary>
     [LuaFunction("dp_setLifeTime", Class = BindingClass.Data)]
-    public LuaResult DpSetLifeTime(LuaArgs a)
-    {
-        Deposit(a).LifeTime = a.Int(1);
-        return Nothing;
-    }
+    public void DpSetLifeTime(LuaArgs a) => Deposit(a).LifeTime = a.Int(1);
 
     /// <summary>
     /// S 0054dd00: plain append.
     /// </summary>
     [LuaFunction("dp_addUndergroundPattern", Class = BindingClass.Data)]
-    public LuaResult DpAddUndergroundPattern(LuaArgs a)
-    {
+    public void DpAddUndergroundPattern(LuaArgs a) =>
         Deposit(a).UndergroundPatterns.Add(RefArg<PatternDef>(BaseKinds.Pattern, a, 1));
-        return Nothing;
-    }
 
     /// <summary>
     /// S 0054dd50.
     /// </summary>
     [LuaFunction("dp_setName", Class = BindingClass.Data)]
-    public LuaResult DpSetName(LuaArgs a)
-    {
-        Deposit(a).Name = a.String(1);
-        return Nothing;
-    }
+    public void DpSetName(LuaArgs a) => Deposit(a).Name = a.String(1);
 
     /// <summary>
     /// S 0054df10: <c>(d, name, 0)</c>; the third argument is not read.
     /// </summary>
     [LuaFunction("dp_setGfxName", Class = BindingClass.Data)]
-    public LuaResult DpSetGfxName(LuaArgs a)
-    {
-        Deposit(a).GfxName = a.String(1);
-        return Nothing;
-    }
+    public void DpSetGfxName(LuaArgs a) => Deposit(a).GfxName = a.String(1);
 
     /// <summary>
     /// S 0054dfe0.
     /// </summary>
     [LuaFunction("dp_setGood", Class = BindingClass.Data)]
-    public LuaResult DpSetGood(LuaArgs a)
-    {
-        Deposit(a).Good = OptRefArg<GoodDef>(BaseKinds.Good, a, 1);
-        return Nothing;
-    }
+    public void DpSetGood(LuaArgs a) => Deposit(a).Good = OptRefArg<GoodDef>(BaseKinds.Good, a, 1);
 
     /// <summary>
     /// S 0054dec0.
     /// </summary>
     [LuaFunction("dp_nextDeposit", Class = BindingClass.Data)]
-    public LuaResult DpNextDeposit(LuaArgs a)
-    {
-        Deposit(a).NextDeposit = OptRefArg<DepositDef>(BaseKinds.Deposit, a, 1);
-        return Nothing;
-    }
+    public void DpNextDeposit(LuaArgs a) => Deposit(a).NextDeposit = OptRefArg<DepositDef>(BaseKinds.Deposit, a, 1);
 
     /// <summary>
     /// S 0054e0b0.
     /// </summary>
     [LuaFunction("dp_setRandomFinePosOffsetState", Class = BindingClass.Data)]
-    public LuaResult DpSetRandomFinePosOffsetState(LuaArgs a)
-    {
-        Deposit(a).RandomFinePosOffsetState = a.Bool(1);
-        return Nothing;
-    }
+    public void DpSetRandomFinePosOffsetState(LuaArgs a) => Deposit(a).RandomFinePosOffsetState = a.Bool(1);
 
     /// <summary>
     /// S 0054e100.
     /// </summary>
     [LuaFunction("dp_setElevationSize", Class = BindingClass.Data)]
-    public LuaResult DpSetElevationSize(LuaArgs a)
-    {
-        Deposit(a).ElevationSize = a.Int(1);
-        return Nothing;
-    }
+    public void DpSetElevationSize(LuaArgs a) => Deposit(a).ElevationSize = a.Int(1);
 
     /// <summary>
     /// S 0054e030: single precision.
     /// </summary>
     [LuaFunction("dp_setGrowingSpeed", Class = BindingClass.Data)]
-    public LuaResult DpSetGrowingSpeed(LuaArgs a)
-    {
-        Deposit(a).GrowingSpeed = a.Float(1);
-        return Nothing;
-    }
+    public void DpSetGrowingSpeed(LuaArgs a) => Deposit(a).GrowingSpeed = a.Float(1);
 
     /// <summary>
     /// S 0054e070.
     /// </summary>
     [LuaFunction("dp_setGrowingStartSize", Class = BindingClass.Data)]
-    public LuaResult DpSetGrowingStartSize(LuaArgs a)
-    {
-        Deposit(a).GrowingStartSize = a.Float(1);
-        return Nothing;
-    }
+    public void DpSetGrowingStartSize(LuaArgs a) => Deposit(a).GrowingStartSize = a.Float(1);
 
     /// <summary>
     /// S 0054de20.
     /// </summary>
     [LuaFunction("dp_setBlocking", Class = BindingClass.Data)]
-    public LuaResult DpSetBlocking(LuaArgs a)
-    {
-        Deposit(a).Blocking = a.Bool(1);
-        return Nothing;
-    }
+    public void DpSetBlocking(LuaArgs a) => Deposit(a).Blocking = a.Bool(1);
 
     /// <summary>
     /// S 0054de70; never called by the shipped scripts.
     /// </summary>
     [LuaFunction("dp_setDoodadAfterDestruction", Class = BindingClass.Data)]
-    public LuaResult DpSetDoodadAfterDestruction(LuaArgs a)
-    {
+    public void DpSetDoodadAfterDestruction(LuaArgs a) =>
         Deposit(a).DoodadAfterDestruction = OptRefArg<DoodadDef>(BaseKinds.Doodad, a, 1);
-        return Nothing;
-    }
 
     /// <summary>
     /// S 0054dc10: plain append.
     /// </summary>
     [LuaFunction("dp_addTreeType", Class = BindingClass.Data)]
-    public LuaResult DpAddTreeType(LuaArgs a)
-    {
-        Deposit(a).TreeTypes.Add(a.Int(1));
-        return Nothing;
-    }
+    public void DpAddTreeType(LuaArgs a) => Deposit(a).TreeTypes.Add(a.Int(1));
 
     // ---- patterns ----
 
@@ -321,31 +220,20 @@ public partial class PropertiesLibrary
     /// S 0054eef0: <c>(p, r, g, b)</c>, alpha 255; each component stored as a byte.
     /// </summary>
     [LuaFunction("pa_setMiniMapColor", Class = BindingClass.Data)]
-    public LuaResult PaSetMiniMapColor(LuaArgs a)
-    {
+    public void PaSetMiniMapColor(LuaArgs a) =>
         Pattern(a).MiniMapColor = new Rgba(unchecked((byte)a.Int(1)), unchecked((byte)a.Int(2)), unchecked((byte)a.Int(3)), 255);
-        return Nothing;
-    }
 
     /// <summary>
     /// S 0054eca0.
     /// </summary>
     [LuaFunction("pa_setName", Class = BindingClass.Data)]
-    public LuaResult PaSetName(LuaArgs a)
-    {
-        Pattern(a).Name = a.String(1);
-        return Nothing;
-    }
+    public void PaSetName(LuaArgs a) => Pattern(a).Name = a.String(1);
 
     /// <summary>
     /// S 0054f050.
     /// </summary>
     [LuaFunction("pa_setGfxName", Class = BindingClass.Data)]
-    public LuaResult PaSetGfxName(LuaArgs a)
-    {
-        Pattern(a).GfxName = a.String(1);
-        return Nothing;
-    }
+    public void PaSetGfxName(LuaArgs a) => Pattern(a).GfxName = a.String(1);
 
     /// <summary>
     /// S 0054ef60; <c>Properties_CreatePatternProperty</c> S 00549ad0: over an existing id a new record replaces the old
@@ -364,59 +252,35 @@ public partial class PropertiesLibrary
     /// S 0054edb0.
     /// </summary>
     [LuaFunction("pa_setBlocked", Class = BindingClass.Data)]
-    public LuaResult PaSetBlocked(LuaArgs a)
-    {
-        Pattern(a).Blocked = a.Bool(1);
-        return Nothing;
-    }
+    public void PaSetBlocked(LuaArgs a) => Pattern(a).Blocked = a.Bool(1);
 
     /// <summary>
     /// S 0054edf0.
     /// </summary>
     [LuaFunction("pa_setTreeType", Class = BindingClass.Data)]
-    public LuaResult PaSetTreeType(LuaArgs a)
-    {
-        Pattern(a).TreeType = a.Int(1);
-        return Nothing;
-    }
+    public void PaSetTreeType(LuaArgs a) => Pattern(a).TreeType = a.Int(1);
 
     /// <summary>
     /// S 0054ee70.
     /// </summary>
     [LuaFunction("pa_setForMining", Class = BindingClass.Data)]
-    public LuaResult PaSetForMining(LuaArgs a)
-    {
-        Pattern(a).ForMining = a.Bool(1);
-        return Nothing;
-    }
+    public void PaSetForMining(LuaArgs a) => Pattern(a).ForMining = a.Bool(1);
 
     /// <summary>
     /// S 0054eeb0.
     /// </summary>
     [LuaFunction("pa_setForBuilding", Class = BindingClass.Data)]
-    public LuaResult PaSetForBuilding(LuaArgs a)
-    {
-        Pattern(a).ForBuilding = a.Bool(1);
-        return Nothing;
-    }
+    public void PaSetForBuilding(LuaArgs a) => Pattern(a).ForBuilding = a.Bool(1);
 
     /// <summary>
     /// S 0054ee30.
     /// </summary>
     [LuaFunction("pa_setForShip", Class = BindingClass.Data)]
-    public LuaResult PaSetForShip(LuaArgs a)
-    {
-        Pattern(a).ForShip = a.Bool(1);
-        return Nothing;
-    }
+    public void PaSetForShip(LuaArgs a) => Pattern(a).ForShip = a.Bool(1);
 
     /// <summary>
     /// S 0054ed70.
     /// </summary>
     [LuaFunction("pa_setForPlanting", Class = BindingClass.Data)]
-    public LuaResult PaSetForPlanting(LuaArgs a)
-    {
-        Pattern(a).ForPlanting = a.Bool(1);
-        return Nothing;
-    }
+    public void PaSetForPlanting(LuaArgs a) => Pattern(a).ForPlanting = a.Bool(1);
 }

@@ -272,10 +272,9 @@ public sealed class MatchPieceTests
     /// command log; a machine whose profile has the toll off loads the save into the same pieces, values and checksums, and
     /// replays the log to the same checksums. Replayed with other coins, the log's checksums part.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APiecesMatchValuesAreRecordedBySavesAndLogsAndRestoredByLoadsAndReplays()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var started = TollCatalog(("toll", "true"), ("tollCoins", "4"));
         var world = MatchKit.Build(map, MatchKit.Setup(map), started);
@@ -323,10 +322,9 @@ public sealed class MatchPieceTests
     /// stack's bottom is a <see cref="StackedPiece{TSelf, TContract}"/>, which a wrapper over it links to itself: each match
     /// has its own.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TwoMatchesOfOneProcessKeepTheirOwnPieces()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var catalog = TollCatalog(("toll", "true"));
         var one = MatchKit.Host(OnMap(map, catalog, Values(true, 1)));

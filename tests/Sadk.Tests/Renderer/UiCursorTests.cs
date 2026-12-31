@@ -1,7 +1,4 @@
 using System.Xml.Linq;
-using Sadk.Presentation.Ui;
-using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -12,13 +9,10 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class UiCursorTests
 {
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void TheShippedFileGivesFourCursorsTheSecondAnimated()
     {
-        if (Converted(UiCursor.File) is not { Root: { } root }) return;
+        if (TestPaths.Document(UiCursor.File) is not { Root: { } root }) return;
         var cursors = UiCursorDef.ReadFile(root);
         Assert.Equal(4, cursors.Count);
         // 0 and 2: the main cursor, one picture, hot spot 5 1

@@ -1,11 +1,9 @@
 using Core.Game.AI;
-using Core.Game.AI.Construction;
 using Core.Game.AI.Economy;
 using Core.Game.Map;
 using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Simulation;
 
@@ -18,16 +16,6 @@ public class AiEconomyTests
     const string MapName = "MP_2P_steinfjord";
 
     static World NewWorld() => MatchKit.Build(MatchKit.Map(MapName));
-
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
 
     // the executable's limits (a profile that changes none)
     static readonly AiLimitsSection Limits = new();
@@ -55,10 +43,9 @@ public class AiEconomyTests
     /// The order owners in registration order with their ids from the IOrderOwner vtables' slot 3 (S 007ea750 4, S 007ea7d8 7,
     /// S 007ea810 8, S 007ea1ec 2, S 007ea58c 1, S 007ea510 6), and the tribe lookups behind the cell owners.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void OrderOwnersRegisterInTheOriginalOrder()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var ai = Computer(world);
         Assert.True(ai.Active);
@@ -81,10 +68,9 @@ public class AiEconomyTests
     /// <c>ProductionControl::UpdateProducersOfGood</c> S 0058bbb0: a finished producer of a controllable good runs while the
     /// stock is below the limit and is switched off once it reaches it, and on again below it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ProductionControlSwitchesProducersAtTheLimit()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var ai = Computer(world);
         var village = world.System<VillageSystem>();
@@ -113,7 +99,7 @@ public class AiEconomyTests
         producer.Construction.RemainingB = 0f;
         Assert.True(producer.Finished);
         Assert.Contains(ai.Productions.Values, p => p.GoodId == good && p.Building?.Village == producer);
-        Run(world, 30);
+        world.Step(30);
         int limit = ProductionControl.Limit(ai.Limits, ai.Territory);
         int stock = ai.Stock(good) + ai.MobileStock(good);
         Assert.True(stock < limit);
@@ -121,13 +107,13 @@ public class AiEconomyTests
         Assert.True(producer.Production.Enabled);
         var goodEntry = ai.Data.GoodEntry(good)!;
         castle.OutputStock.AddEntry(goodEntry, limit - stock);
-        Run(world, 30);
+        world.Step(30);
         Assert.True(ai.Stock(good) + ai.MobileStock(good) >= ProductionControl.Limit(ai.Limits, ai.Territory));
         ai.ProductionControl.UpdateProducersOfGood(good);
         Assert.False(producer.Production.Enabled);
         Assert.False(ai.ProductionControl.IsProductionWanted(ai.Data.Good(good)!));
         castle.OutputStock.RemoveEntry(goodEntry, castle.OutputStock.GetCount(goodEntry));
-        Run(world, 30);
+        world.Step(30);
         Assert.True(ai.Stock(good) + ai.MobileStock(good) < ProductionControl.Limit(ai.Limits, ai.Territory));
         ai.ProductionControl.UpdateProducersOfGood(good);
         Assert.True(producer.Production.Enabled);
@@ -138,16 +124,15 @@ public class AiEconomyTests
     /// and one tool lands in the output stock of the first completed depot-list building, at every update while the cache
     /// still reads 0.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void LockSmithGivesAFreeToolAtStockZero()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var ai = Computer(world);
         var castle = Castle(world, 1);
         var tool = ai.Data.GoodEntry(ai.ToolGood)!;
         castle.OutputStock.RemoveEntry(tool, castle.OutputStock.GetCount(tool));
-        Run(world, 30);
+        world.Step(30);
         Assert.Equal(0, ai.Stock(ai.ToolGood));
         Assert.NotEqual(1, ai.NeedCreation.Stage);
         Assert.False(ai.LockSmith.NeedId.IsValid);
@@ -167,20 +152,19 @@ public class AiEconomyTests
     /// CellClearing S 0059d500 advances its cursor once per 53-tick step while the tool stock is at least 10, and any request
     /// it makes is one of its two producers with priority 10.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CellOwnersRequestOnTheShippedMap()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var ai = Computer(world);
         int stepTick = 1423 - 5 - 1; // the AI tick counts from 1
-        Run(world, stepTick);
+        world.Step(stepTick);
         float now = ai.Now;
         var expected = ai.Cells.All.Where(c => c.NoDepotTrigger.Active && !c.DemolishTrigger.Active)
             .Aggregate((AiCell?)null, (best, c) => c.NoDepotTrigger.StartTime < (best?.NoDepotTrigger.StartTime ?? now) ? c : best);
         Assert.NotNull(expected);
         Assert.False(ai.Cells.DepotCreation.Order.IsValid);
-        Run(world, 1);
+        world.Step(1);
         var order = ai.Cells.DepotCreation.Order;
         Assert.True(order.IsValid);
         Assert.Equal(0, order.Mode);
@@ -223,7 +207,7 @@ public class AiEconomyTests
         var world = new World(MatchKit.Catalog(), MatchKit.Setup(map), new WorldInputs(registry, map.Map));
         var ai = Computer(world);
         Assert.Equal((77, 0), (ai.Orders.DepotPriority, ai.Limits.CellNeeds));
-        Run(world, 1423 - 5);
+        world.Step(1423 - 5);
         Assert.True(ai.Cells.DepotCreation.Order.IsValid);
         Assert.Equal(77, ai.Cells.DepotCreation.Order.Priority);
         var cell = ai.Cells.All[0];
@@ -235,14 +219,13 @@ public class AiEconomyTests
     /// <summary>
     /// Two worlds of the same setup reach the same state hash and checksum with the economy running (ai-player.md §8).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EconomyIsDeterministic()
     {
-        if (!MatchKit.Available) return;
         var a = NewWorld();
         var b = NewWorld();
-        Run(a, 3000);
-        Run(b, 3000);
+        a.Step(3000);
+        b.Step(3000);
         Assert.Equal(a.ComputeStateHash(), b.ComputeStateHash());
         Assert.True(Computer(a).Buildings.Count > 1);
     }

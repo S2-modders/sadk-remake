@@ -204,7 +204,6 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
     readonly HashSet<CharacterRecord> logical = new();
     // the records with the speed effect flag set or its emitter running (SetSpeedEffect)
     readonly HashSet<CharacterRecord> speedy = new();
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
     // the events of the clips playing (EventBase::Tick S 006b00f0) and the footsteps (UpdateFootstepSound S 006904f0)
     readonly CharacterClipEvents clipEvents = new();
     // the colours of the settler being added (Add): the atlas copies them, so one array serves every settler
@@ -218,7 +217,7 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
     // the shown renderer's clock (WorldRenderer.Clock): the clips' presentation time
     IPresentationClock presentation = new PresentationClock();
     bool ownSounds;
-    readonly List<string> log = new();
+    readonly ProblemLog problems = new();
     MapRenderer? renderer;
     MapData? map;
     CharacterLibrary? library;
@@ -1200,7 +1199,7 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
         lines.Add($"  looks: {looks.Count}; triangles per level: " + string.Join("; ", looks.Take(6).Select(l =>
             $"{System.IO.Path.GetFileNameWithoutExtension(l.Key.Split('|')[1].Replace('\\', '/'))} {string.Join("/", l.TrianglesFor(refined))}")));
         foreach (var l in library.Log) lines.Add("  " + l);
-        foreach (var l in log) lines.Add("  " + l);
+        foreach (var l in problems.Lines) lines.Add("  " + l);
     }
 
     // ── batches and slots ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -1336,10 +1335,5 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
         else Unslot(r);
     }
 
-    internal void Report(string line)
-    {
-        if (!reported.Add(line)) return;
-        log.Add(line);
-        library?.Context.LogProblems(line);
-    }
+    internal void Report(string line) => problems.Report(line, library?.Context);
 }

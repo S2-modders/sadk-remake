@@ -118,11 +118,7 @@ internal sealed partial class MapPicture : SubViewport
     // the overview's camera (MinimapOverview.Place) with a target of the box's aspect whose longer side is the asked size's
     void Place()
     {
-        var g = map.Geometry;
-        var (lowest, highest) = MinimapOverviewCamera.GroundRange(map);
-        var (eye, target, ex, ez) = MinimapOverviewCamera.Fit(g.CellCenter(new MapPos(0, 0)),
-            g.CellCenter(new MapPos(map.Map.Width - 1, map.Map.Height - 1)), lowest, highest);
-        camera.Far = MinimapOverviewCamera.FarFor(eye, target);
+        var (_, _, ex, ez) = MinimapOverviewCamera.Over(renderer, map, camera);
         int side = Math.Max(want.X, want.Y);
         Size = ex >= ez
             ? new Vector2I(side, Math.Clamp((int)MathF.Round(side * ez / MathF.Max(ex, 0.001f)), 1, MaxSide))
@@ -130,16 +126,5 @@ internal sealed partial class MapPicture : SubViewport
         World3D = renderer.GetWorld3D();
         camera.KeepAspect = ex >= ez ? Camera3D.KeepAspectEnum.Width : Camera3D.KeepAspectEnum.Height;
         camera.Size = MathF.Max(ex >= ez ? ex : ez, 0.001f);
-        camera.LookAtFromPosition(eye, target, Vector3.Forward);
-        var env = (Godot.Environment)renderer.Environment.Environment.Duplicate();
-        var bg = renderer.Environment.WorldsOwn.Background;
-        env.BackgroundMode = Godot.Environment.BGMode.Color;
-        env.BackgroundColor = new Color(bg.X, bg.Y, bg.Z);
-        env.FogEnabled = false;
-        env.VolumetricFogEnabled = false;
-        env.SsaoEnabled = false;
-        env.SsrEnabled = false;
-        env.GlowEnabled = false;
-        camera.Environment = env;
     }
 }

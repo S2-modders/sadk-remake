@@ -7,6 +7,7 @@ using Sadk.Engine.Simulation;
 using Sadk.Net.Lobby;
 using Sadk.Session.Net;
 using SimTestTypes;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -22,19 +23,6 @@ public sealed class RoomSeatTests
     const int ContentHash = 0x5eed0008;
     const string Handicap = "slots.handicap";
     const string Profile = "core.game.aiProfile";
-
-    static void PumpUntil(Func<bool> condition, IEnumerable<NetSession> sessions)
-    {
-        var all = sessions.ToArray();
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!condition())
-        {
-            foreach (var s in all) s.Pump();
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException("the sessions did not get there");
-            Thread.Sleep(2);
-        }
-        foreach (var s in all) s.Pump();
-    }
 
     // the options the LAN overlay (LanOverlayView.HostRoom, StartJoin) and the lobby's (LobbyRooms) open and join a room with
     static NetSessionOptions HostOptions(bool lobby, ModSettings? settings = null)
@@ -121,15 +109,15 @@ public sealed class RoomSeatTests
             for (int i = 1; i < players; i++)
             {
                 var joiner = Join($"P{i + 1}");
-                PumpUntil(() => joiner.LocalSlot == i, sessions);
+                PumpSettled(() => joiner.LocalSlot == i, sessions);
             }
             // one more is turned away
             var late = Join("Late");
-            PumpUntil(() => late.Failure is not null, sessions);
+            PumpSettled(() => late.Failure is not null, sessions);
             Assert.Equal("!GAME FULL", late.Failure);
             sessions.Remove(late);
             late.Dispose();
-            PumpUntil(() => sessions.All(s => Enumerable.Range(0, players).All(i => s.Description.Slots[i].Kind == SlotKindNet.Human)), sessions);
+            PumpSettled(() => sessions.All(s => Enumerable.Range(0, players).All(i => s.Description.Slots[i].Kind == SlotKindNet.Human)), sessions);
             if (lobby)
             {
                 var listed = new LobbyGameInfo { ServerId = 1 };
@@ -165,15 +153,15 @@ public sealed class RoomSeatTests
                 Assert.True(me.SendPlayerInformation(own.Tribe, (sbyte)i, own.Colour, (sbyte)i));
                 Assert.True(me.SendPlayerReady(true));
                 int slot = i;
-                PumpUntil(() => host.Description.Slots[slot].ReadyState == 1, sessions);
+                PumpSettled(() => host.Description.Slots[slot].ReadyState == 1, sessions);
                 Assert.Equal(i, host.Description.Slots[i].Team);
                 Assert.NotEqual(99, host.Description.Slots[i].Tribe);
             }
             Assert.True(host.SendPlayerReady(true));
-            PumpUntil(() => sessions.All(s => s.Description.AreAllSlotsReady()), sessions);
+            PumpSettled(() => sessions.All(s => s.Description.AreAllSlotsReady()), sessions);
             Assert.True(host.Description.ArePlayerIndicesUnique() && host.Description.AreColorsUnique());
             Assert.True(host.StartLoading());
-            PumpUntil(() => sessions.All(s => s.LoadingRequested), sessions);
+            PumpSettled(() => sessions.All(s => s.LoadingRequested), sessions);
 
             // every machine sets the match up with each player on its own seat and in its own team
             var map = new MapRef("maps/room", "h");
@@ -225,9 +213,9 @@ public sealed class RoomSeatTests
             {
                 var joiner = NetSession.Join(hub.Join(), Commands, new NetSessionOptions { Name = name, PingSeconds = null });
                 sessions.Add(joiner);
-                PumpUntil(() => joiner.LocalSlot >= 0, sessions);
+                PumpSettled(() => joiner.LocalSlot >= 0, sessions);
             }
-            PumpUntil(() => sessions.All(s => s.Description.Slots.Count(x => x.Kind == SlotKindNet.Human && x.IsFilled) == humans), sessions);
+            PumpSettled(() => sessions.All(s => s.Description.Slots.Count(x => x.Kind == SlotKindNet.Human && x.IsFilled) == humans), sessions);
             foreach (var p in Save(humans).Players.Where(p => p.Human))
                 Assert.Equal(p.Index, host.Description.Slots.First(s => s.Name == p.Name).PlayerIndex);
         }
@@ -255,7 +243,7 @@ public sealed class RoomSeatTests
 
         // a joiner's description has the host's six slots: nothing comes for rows seven and eight
         using var guest = NetSession.Join(hub.Join(), Commands, new NetSessionOptions { Name = "Ada", PingSeconds = null });
-        PumpUntil(() => guest.LocalSlot == 1, [host, guest]);
+        PumpSettled(() => guest.LocalSlot == 1, [host, guest]);
         Assert.Equal(SessionDescription.DefaultSlotCount, guest.Description.Slots.Length);
         Assert.Equal(Shown(host.Description), Shown(guest.Description));
     }
@@ -280,17 +268,17 @@ public sealed class RoomSeatTests
             links.Add(link);
             var eighth = NetSession.Join(link, Commands, JoinOptions(lobby: false, "Eighth", settings));
             sessions.Add(eighth);
-            PumpUntil(() => eighth.LocalSlot == 7, sessions);
+            PumpSettled(() => eighth.LocalSlot == 7, sessions);
 
             // its own value is taken; one outside its declaration, a computer's and one nobody declares are refused
             Assert.True(eighth.SendSlotValues(new[] { (Handicap, "250") }));
-            PumpUntil(() => eighth.Description.Slots[7].Values.Count == 1, sessions);
+            PumpSettled(() => eighth.Description.Slots[7].Values.Count == 1, sessions);
             foreach (var refused in new[] { (Handicap, "900"), (Profile, "ai_strong"), ("slots.cheat", "1") })
             {
                 Assert.True(eighth.SendSlotValues(new[] { refused }));
-                PumpUntil(() => eighth.Description.Slots[7].Values.Count == 0, sessions);
+                PumpSettled(() => eighth.Description.Slots[7].Values.Count == 0, sessions);
                 Assert.True(eighth.SendSlotValues(new[] { (Handicap, "250") }));
-                PumpUntil(() => eighth.Description.Slots[7].Values.Count == 1, sessions);
+                PumpSettled(() => eighth.Description.Slots[7].Values.Count == 1, sessions);
             }
             Assert.Equal(new[] { (Handicap, "250") }, host.Description.Slots[7].Values);
 
@@ -300,16 +288,16 @@ public sealed class RoomSeatTests
             int tribe = eighth.Description.Slots[7].Tribe;
             Assert.True(eighth.SendPlayerInformation(tribe, 0, 7, 8));
             Assert.True(eighth.SendPlayerReady(true));
-            PumpUntil(() => host.Description.Slots[7].ReadyState == 1, sessions);
+            PumpSettled(() => host.Description.Slots[7].ReadyState == 1, sessions);
             Assert.Equal(7, host.Description.Slots[7].Team);
             Assert.Equal(7, host.Description.Slots[7].PlayerIndex);
             Assert.True(eighth.SendPlayerInformation(tribe, 6, 7, 7));
-            PumpUntil(() => host.Description.Slots[7].Team == 6, sessions);
+            PumpSettled(() => host.Description.Slots[7].Team == 6, sessions);
 
             // the host's own call on the eighth seat: a computer's setting does not apply to a human's, the description goes out
             // without it
             Assert.True(host.SetSlotValues(7, new[] { (Profile, "ai_strong"), (Handicap, "75") }));
-            PumpUntil(() => eighth.Description.Slots[7].Values.SequenceEqual(new[] { (Handicap, "75") }), sessions);
+            PumpSettled(() => eighth.Description.Slots[7].Values.SequenceEqual(new[] { (Handicap, "75") }), sessions);
             Assert.Equal(new[] { (Handicap, "75") }, host.Description.Slots[7].Values);
         }
         finally

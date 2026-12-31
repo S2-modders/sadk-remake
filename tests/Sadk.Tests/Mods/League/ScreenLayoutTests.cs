@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using League;
-using Sadk.Engine.Data;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -21,20 +20,18 @@ public sealed partial class ScreenLayoutTests
 
     static IEnumerable<string> Keys(string kind) => HeroKit.Registry.Entries(kind).Select(e => e.Key);
 
-    [Fact]
+    [MatchFact]
     public void EveryItemAndAbilityHasAPicture()
     {
-        if (!HeroKit.Available) return;
         var items = Layout.Element("itemPictures")!;
         foreach (var e in HeroKit.Registry.Entries(LeagueNames.ItemKind)) Assert.True(items.Element(((LeagueItemDef)e.Definition).Mesh) is not null, $"{e.Key}: no picture");
         foreach (var e in HeroKit.Registry.Entries(LeagueNames.ChampKind))
             Assert.True(Layout.Element("abilityPictures")!.Element(((LeagueChampDef)e.Definition).Ability) is not null, $"{e.Key}: no picture of its ability");
     }
 
-    [Fact]
+    [MatchFact]
     public void EveryNameHasATextInBothLanguages()
     {
-        if (!HeroKit.Available) return;
         var (en, de) = (Texts("en"), Texts("de"));
         Assert.Empty(en.Keys.Except(de.Keys).Concat(de.Keys.Except(en.Keys)));
         var needed = new List<string>();

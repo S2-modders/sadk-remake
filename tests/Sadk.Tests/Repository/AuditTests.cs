@@ -19,9 +19,7 @@ public class AuditTests : IClassFixture<AuditTests.Run>
 
         public Run()
         {
-            var dir = AppContext.BaseDirectory;
-            while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-            Result = Sadk.Audit.Audit.Run(AuditWorkspace.Load(dir ?? throw new DirectoryNotFoundException("the repository root")));
+            Result = Sadk.Audit.Audit.Run(AuditWorkspace.Load(TestPaths.Repository));
         }
     }
 

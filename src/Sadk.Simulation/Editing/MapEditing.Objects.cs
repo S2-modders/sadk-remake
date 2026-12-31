@@ -277,7 +277,7 @@ public sealed partial class MapEditing
 
     /// <summary>
     /// The object list's way to put a ground resource down (the maintainer's tester, 2026-12-12): the cell holds exactly
-    /// <paramref name="amount"/> (1 to <see cref="GroundResources.Cap"/>) of the type afterwards. Only where the cell may hold the
+    /// <paramref name="amount"/> (1 to <see cref="GroundResources.Cap"/>, or <see cref="GroundResources.Unlimited"/>) of the type afterwards. Only where the cell may hold the
     /// type (<see cref="GroundResources.CanHoldResourceAt"/>); a cell that holds a resource already, the same one with another
     /// amount too, is left as it is unless <paramref name="replace"/>. Whether the cell changed.
     /// </summary>
@@ -286,7 +286,7 @@ public sealed partial class MapEditing
         Require();
         if (!Map.InMap(cell) || !Map.CanHoldResourceAt(cell, type)) return false;
         var before = Map.ResourceAt(cell);
-        var after = new CellResource(Math.Clamp(amount, 1, GroundResources.Cap), type);
+        var after = new CellResource(amount == GroundResources.Unlimited ? amount : Math.Clamp(amount, 1, GroundResources.Cap), type);
         if (before == after || before.Type != -1 && !replace) return false;
         SetResource(cell, after);
         return true;

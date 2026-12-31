@@ -6,9 +6,7 @@ using Core.MapEditor;
 using Core.MapEditor.Mirror;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
-using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -18,23 +16,14 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class CarriedCliffsTests
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
-
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 
     /// <summary>
     /// A copy takes the cliffs drawn between its cells and puts them down between the cells their places land on, turned over with
     /// them; the copy's file keeps them; without "Drawn cliffs" none go; undone, the target's marks are as before.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyCarriesTheDrawnCliffs()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -74,10 +63,9 @@ public sealed class CarriedCliffsTests
     /// <summary>
     /// With Replace a copy's cells hold its cliffs alone: a cliff drawn among the target's cells goes, the copy's comes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ReplaceTakesTheTargetsCliffsAway()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -101,10 +89,9 @@ public sealed class CarriedCliffsTests
     /// <summary>
     /// Rotate takes a cliff drawn in its triangle into every sixth it puts down, turned with the ground.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RotateCarriesTheDrawnCliffs()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -142,10 +129,9 @@ public sealed class CarriedCliffsTests
     /// cells asked: the steps along the border between a half turn's parts become smaller, the ground far from it stays; undone, the
     /// map is as before to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void MirrorCarriesCliffsAndSmoothsItsSeam()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
@@ -217,10 +203,9 @@ public sealed class CarriedCliffsTests
     /// Connect all harbours: on a map with its routes taken away, routes come between harbours on the same water, nearest first, as
     /// one undo step; run again it makes none (every pair joined or without a free buoy spot).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AllHarboursAreConnected()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_6P_ship_ahoi");
         var navy = world.System<NavySystem>();
         var edit = new MapEditing(world);

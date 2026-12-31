@@ -1,5 +1,4 @@
 using Core.Game;
-using Core.Game.Entities;
 using Core.Game.Logic;
 using Core.Game.Map;
 using Core.Game.Military;
@@ -10,9 +9,7 @@ using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Container;
 using Sadk.Session;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Simulation;
@@ -44,23 +41,8 @@ public sealed class BuilderProfessionMatchTests(ITestOutputHelper output)
         var slots = MatchSetups.ParseSlots($"human:{tribe},remote:scots", registry, baseSetup.Slots);
         var world = new World(MatchKit.BuilderProfessionCatalog(modOn), baseSetup with { Slots = slots }, new WorldInputs(registry, map.Map));
 
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribeDef = world.System<PlayerTable>()[0].TribeDef!;
-        var type = tribeDef.Buildings.Select(r => r.Entry!)
-            .First(e => e.Key.StartsWith(typePrefix, StringComparison.OrdinalIgnoreCase));
-        var def = (BuildingDef)type.Definition;
-
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 12).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)
-            && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path)
-            && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-        var site = village.BuildingAt(cell)!;
+        var site = MatchKit.PlaceByCastle(world, tribeDef.Buildings.Select(r => r.Entry!).First(e => e.Key.StartsWith(typePrefix, StringComparison.OrdinalIgnoreCase)))!;
         var events = new List<SimEvent>(world.TakeEvents());
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options() with { Fences = fences });
         host.Flush();
@@ -487,25 +469,9 @@ public sealed class BuilderProfessionMatchTests(ITestOutputHelper output)
         var net = world.System<StreetNetSystem>();
         var settlers = world.System<SettlerSystem>();
         var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var woodCutterType = world.System<PlayerTable>()[0].TribeDef!.Buildings.Select(r => r.Entry!)
             .First(e => e.Key.StartsWith("woodCutter", StringComparison.OrdinalIgnoreCase));
-        var def = (BuildingDef)woodCutterType.Definition;
-
-        // Place two woodCutter sites connected to the castle flag.
-        var sites = new List<Building>();
-        foreach (var c in HexGrid.Spiral(castle.Cell, 12))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            var path = new List<MapPos>();
-            if (!((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) || path.Count < 2)
-                continue;
-            Assert.True(world.Execute(new PlaceBuilding(woodCutterType.OriginalId!.Value, c.X, c.Y), 0).Accepted);
-            Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-            sites.Add(village.BuildingAt(c)!);
-            if (sites.Count == 2) break;
-        }
-        Assert.Equal(2, sites.Count);
+        Building[] sites = [MatchKit.PlaceByCastle(world, woodCutterType)!, MatchKit.PlaceByCastle(world, woodCutterType)!];
 
         var workerGood = WorkerGood(sites[0]);
         var tool = GoodLists.GoodOf(((GoodDef)workerGood.Definition).Costs[0])!;
@@ -590,14 +556,13 @@ public sealed class BuilderProfessionMatchTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", "computer:egyptians,computer:scots", 6000)]
     [InlineData("MP_4P_icicles", "computer:bavarians,computer:egyptians,computer:scots,computer:bavarians", 6000)]
     [InlineData("MP_6P_ship_ahoi", "computer:bavarians,computer:egyptians,computer:scots,computer:bavarians,computer:egyptians,computer:scots", 6000)]
     [InlineData("sp05_icebound", "computer:egyptians,computer:bavarians", 6000)]
     public void MultiMapMultiTribeAiInvariantsHoldAndEconomyRuns(string mapName, string slotSpec, int ticks)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(mapName);
         var setup = MatchSetups.ForMap(map, MatchKit.Registry, slotSpec);
         var world = MatchKit.Build(map, setup, MatchKit.BuilderProfessionCatalog(true));

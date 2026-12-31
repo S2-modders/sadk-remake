@@ -24,11 +24,7 @@ public sealed class PatchIdentityTests : IDisposable
 
     ModSet Load(bool client, params string[] enabled)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        return ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = client }, order);
+        return ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = client }, kit.Order(enabled));
     }
 
     static byte[] Bytes(MatchIdentity identity)
@@ -139,9 +135,7 @@ public sealed class PatchIdentityTests : IDisposable
         }
         finally { baseGame.Unload(); }
 
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "extra" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), new AssetLoaders()), ModTestKit.Order(catalog, "extra"));
         try
         {
             Assert.Equal(new[] { "base.game", "extra" }, set.MatchSet.Select(m => m.Id));

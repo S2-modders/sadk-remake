@@ -157,13 +157,11 @@ public sealed class ModsDialog : EditDialog
         {
             var other = new HBoxContainer();
             other.AddChild(Text(string.Format(Locale.Fetch("!core.mapeditor.mods.copyis"), copy.Manifest.Version, r.Installed!.Manifest.Version), small: true));
-            var take = new Button { Text = Locale.Fetch("!core.mapeditor.mods.takeinstalled"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled, FocusMode = Control.FocusModeEnum.None };
-            take.Pressed += () =>
+            other.AddChild(DialogRows.Button("!core.mapeditor.mods.takeinstalled", () =>
             {
                 Plan.TakeInstalled(r.Id);
                 Fill();
-            };
-            other.AddChild(take);
+            }, focus: false));
             rows.AddChild(other);
         }
         rows.AddChild(new HSeparator());

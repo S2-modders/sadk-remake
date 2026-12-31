@@ -14,8 +14,6 @@ using Registry = Sadk.Engine.Registry.Registry;
 /// </summary>
 public sealed class DefinitionReferenceTests
 {
-    static string Repo() => TestPaths.Repository;
-
     static Type? TypeOf(string name) =>
         new[] { typeof(BuildingDef).Assembly, typeof(Core.Game.Logic.GoodRulesDef).Assembly }.SelectMany(a => a.GetTypes()).FirstOrDefault(t => t.Name == name);
 
@@ -24,10 +22,9 @@ public sealed class DefinitionReferenceTests
     /// the base game's entries: the same checksum for each and for the whole, and the same text again (the presentation's
     /// members, which no checksum holds).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheWrittenEntriesReadBackTheSame()
     {
-        if (!MatchKit.Available) return;
         var game = MatchKit.Registry;
         var blank = new Registry();
         BaseKinds.Register(blank, "engine");
@@ -58,7 +55,7 @@ public sealed class DefinitionReferenceTests
         var guide = new DefinitionGuide(registry, [typeof(TribeDef).Assembly, typeof(Core.Game.Logic.GoodRulesDef).Assembly]).Write(ModdingReference.GuideIntroduction);
         foreach (var kind in registry.Kinds) Assert.Contains($"### `{kind.Name}`: ", guide);
         foreach (var field in new[] { "| `ProductionTime` | number |", "| `Costs` | list of: [GoodAmount](#goodamount) |", "| `DoubledByCornSacrifice` |" }) Assert.Contains(field, guide);
-        var file = Path.Combine(Repo(), "src", "Sdk", "definitions.md");
+        var file = Path.Combine(TestPaths.Repository, "src", "Sdk", "definitions.md");
         Assert.True(File.ReadAllText(file).ReplaceLineEndings("\n") == guide,
             "src/Sdk/definitions.md is not what the definitions are now: dotnet run --project src/Sadk.Headless -- defs --guide=src/Sdk/definitions.md");
     }

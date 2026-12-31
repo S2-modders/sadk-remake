@@ -10,13 +10,6 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class StatusTagTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     /// <summary>
     /// The projects whose comments carry the original's citations.
     /// </summary>
@@ -68,7 +61,7 @@ public class StatusTagTests
     [Fact]
     public void OmissionsCarryATodo()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var found = new List<string>();
         foreach (var folder in Ported)
             foreach (var file in Sources(root, folder))
@@ -86,7 +79,7 @@ public class StatusTagTests
     [Fact]
     public void ACrashGuardIsADeviationMark()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var found = new List<string>();
         foreach (var file in Sources(root, "src"))
             foreach (var block in CommentBlocks(file))
@@ -118,7 +111,7 @@ public class StatusTagTests
     [Fact]
     public void ADecisionNoteIsWellFormed()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var files = Sources(root, "src").ToList();
         var declared = files.SelectMany(f => DeclaredName.Matches(File.ReadAllText(f)).Select(m => m.Groups["name"].Value))
                             .ToHashSet(StringComparer.Ordinal);

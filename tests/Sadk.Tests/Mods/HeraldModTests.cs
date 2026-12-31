@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Core.Game.Settlers;
 using Core.Game.Village;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -24,10 +23,10 @@ public sealed class HeraldModTests : IDisposable
     public void Dispose() => kit.Dispose();
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AHeraldWalksHisRoundAndKeepsItThroughASave()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         CopyMod();
         var set = Load(conversion);
         Play(set);
@@ -35,44 +34,27 @@ public sealed class HeraldModTests : IDisposable
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
     }
 
-    [Fact]
+    [MatchFact]
     public void AGoodNamingAnUnregisteredClassStopsTheLoad()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
         CopyMod();
         var defs = Path.Combine(kit.ModsFolder, "heralds", "defs", "heralds.xml");
         File.WriteAllText(defs, File.ReadAllText(defs).Replace("SettlerClass=\"heralds.herald\"", "SettlerClass=\"heralds.crier\""));
-        var e = Assert.Throws<ModLoadException>(() => Open(conversion));
+        var e = Assert.Throws<ModLoadException>(() => kit.OpenOnGame(null, "heralds"));
         Assert.Contains("the settler class heralds.crier is registered by no mod of the set", e.Message);
     }
 
     void CopyMod()
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "HeraldMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "heralds", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
+        kit.Package("HeraldMod", "heralds");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(string conversion)
     {
-        var set = Open(conversion);
+        var set = kit.OpenOnGame(null, "heralds");
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         return set;
-    }
-
-    ModSet Open(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "heralds" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

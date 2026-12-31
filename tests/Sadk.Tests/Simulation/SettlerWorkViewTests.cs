@@ -1,4 +1,3 @@
-using Core.Game.Map;
 using Core.Game.Settlers;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -37,10 +36,9 @@ public sealed class SettlerWorkViewTests
         return world;
     }
 
-    [Fact]
+    [MatchFact]
     public void ANamedSettlerAnswersTheWorkViewsItOverrides()
     {
-        if (!MatchKit.Available) return;
         var world = Open(typeof(SurveyorClass));
         var settlers = world.System<SettlerSystem>();
         var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 0);
@@ -81,10 +79,9 @@ public sealed class SettlerWorkViewTests
         Assert.Contains("unmarked", thrown.Message);
     }
 
-    [Fact]
+    [MatchFact]
     public void AClassDerivedFromTheBaseGamesNpcAnswersWhatItOverrides()
     {
-        if (!MatchKit.Available) return;
         var world = Open(typeof(PointingNpcClass));
         var settlers = world.System<SettlerSystem>();
         var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 0);

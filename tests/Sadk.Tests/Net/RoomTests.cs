@@ -3,7 +3,7 @@ using Core.Game.Rendering.Lobby;
 using Sadk.Engine.Simulation;
 using Sadk.Net.Lobby;
 using Sadk.Session.Net;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Net;
 
@@ -15,19 +15,6 @@ namespace Sadk.Tests.Net;
 public sealed class RoomTests
 {
     static readonly CommandRegistry EmptyCommands = new();
-
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            foreach (var s in sessions) s.Pump();
-            if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException("Timed out waiting for NetSession condition.");
-            Thread.Sleep(5);
-        }
-        foreach (var s in sessions) s.Pump();
-    }
 
     [Fact]
     public void TheHostsSetupAndMatchSettingsReachTheJoiner()
@@ -45,7 +32,7 @@ public sealed class RoomTests
         using var host = NetSession.Host(hub.Host(), EmptyCommands, new NetSessionOptions { Name = "Host", Guid = NetGuid.New() }, setup, new[] { ("opt", "42") });
         using var client = NetSession.Join(hub.Join(), EmptyCommands, new NetSessionOptions { Name = "Client", Guid = NetGuid.New() });
 
-        PumpUntil(() => client.LocalSlot == 1, host, client);
+        PumpSettled(() => client.LocalSlot == 1, host, client);
 
         Assert.Equal("maps/enhanced", client.LocalSetup.Map?.Path);
         Assert.Single(client.MatchSettings);
@@ -68,7 +55,7 @@ public sealed class RoomTests
         var clientOpts = new NetSessionOptions { Name = "Joiner", Guid = NetGuid.New(), Tribe = 1 };
         using var client = NetSession.Join(clientLink, EmptyCommands, clientOpts);
 
-        PumpUntil(() => client.LocalSlot == 1, host, client);
+        PumpSettled(() => client.LocalSlot == 1, host, client);
 
         Assert.Equal(1, client.Description.Slots[1].Tribe);
         Assert.Equal(1, client.Description.Slots[1].PlayerIndex);
@@ -80,32 +67,32 @@ public sealed class RoomTests
         // Client requests AI's colour (2) -> swaps colour with AI slot 2!
         sbyte prevClientColour = client.Description.Slots[1].Colour;
         Assert.True(client.SendPlayerInformation(tribe: 2, team: 1, colour: 2, playerIndex: 1));
-        PumpUntil(() => client.Description.Slots[1].Colour == 2 && client.Description.Slots[1].Tribe == 2, host, client);
+        PumpSettled(() => client.Description.Slots[1].Colour == 2 && client.Description.Slots[1].Tribe == 2, host, client);
         Assert.Equal(prevClientColour, host.Description.Slots[2].Colour);
         Assert.True(host.Description.AreColorsUnique());
 
         // Duplicate start position (both on 0) blocks ready!
         Assert.True(client.SendPlayerInformation(tribe: 2, team: 1, colour: 2, playerIndex: 0));
-        PumpUntil(() => client.Description.Slots[1].PlayerIndex == 0, host, client);
+        PumpSettled(() => client.Description.Slots[1].PlayerIndex == 0, host, client);
         Assert.False(host.Description.ArePlayerIndicesUnique());
 
         Assert.True(client.SendPlayerReady(true));
-        PumpUntil(() => host.Description.Slots[1].ReadyState == 0, host, client);
+        PumpSettled(() => host.Description.Slots[1].ReadyState == 0, host, client);
         Assert.Equal(0, host.Description.Slots[1].ReadyState);
 
         // Set client start position to random (-1) and team to none (-1), then ready up both peers
         Assert.True(client.SendPlayerInformation(tribe: 2, team: -1, colour: 2, playerIndex: -1));
-        PumpUntil(() => client.Description.Slots[1].PlayerIndex == 0xff, host, client);
+        PumpSettled(() => client.Description.Slots[1].PlayerIndex == 0xff, host, client);
         Assert.True(host.Description.ArePlayerIndicesUnique());
         Assert.True(host.Description.CountParties() >= 2);
 
         Assert.True(host.SendPlayerReady(true));
         Assert.True(client.SendPlayerReady(true));
-        PumpUntil(() => host.Description.AreAllSlotsReady() && client.Description.AreAllSlotsReady(), host, client);
+        PumpSettled(() => host.Description.AreAllSlotsReady() && client.Description.AreAllSlotsReady(), host, client);
 
         // Changing start position alone does NOT clear ReadyState; changing settings DOES clear human ReadyStates
         Assert.True(host.SetWager(500));
-        PumpUntil(() => client.Description.Wager == 500 && client.Description.Slots[1].ReadyState == 0, host, client);
+        PumpSettled(() => client.Description.Wager == 500 && client.Description.Slots[1].ReadyState == 0, host, client);
         Assert.Equal(0, host.Description.Slots[0].ReadyState);
 
         // Set password and re-ready
@@ -114,11 +101,11 @@ public sealed class RoomTests
         Assert.True(host.SetGameSeedIfState2(0x5EED1234));
         Assert.True(host.SendPlayerReady(true));
         Assert.True(client.SendPlayerReady(true));
-        PumpUntil(() => host.Description.AreAllSlotsReady() && client.Description.GameId == 1234, host, client);
+        PumpSettled(() => host.Description.AreAllSlotsReady() && client.Description.GameId == 1234, host, client);
 
         // StartLoading resolves random playerIndex/team and closes the room to late joiners
         Assert.True(host.StartLoading());
-        PumpUntil(() => client.LoadingRequested && host.LoadingRequested, host, client);
+        PumpSettled(() => client.LoadingRequested && host.LoadingRequested, host, client);
 
         Assert.NotEqual(0xff, client.Description.Slots[1].PlayerIndex);
         Assert.True(client.Description.Slots[1].Team >= 0);
@@ -134,7 +121,7 @@ public sealed class RoomTests
         // and is told so in the game's language, over the lobby's ladder too; the log keeps the ways that were tried
         using var ladder = LadderLink.Connect(new IPEndPoint(IPAddress.Loopback, hostLink.Port), null, 0);
         using var refused = NetSession.Join(ladder, EmptyCommands, clientOpts with { Guid = NetGuid.New() });
-        PumpUntil(() => refused.State == NetSessionState.None, refused);
+        PumpSettled(() => refused.State == NetSessionState.None, refused);
         SessionNotice? end = null;
         while (refused.TryTakeNotice(out var n))
             if (n.Kind == SessionNoticeKind.ConnectionLost) end = n;
@@ -170,7 +157,7 @@ public sealed class RoomTests
         // a remake joins with the same content hash and takes the host's match settings
         using var client = NetSession.Join(hub.Join(), EmptyCommands,
             LobbyRooms.JoinOptions("Guest", 8, contentHash, password: null, findMap: (_, _) => "MP_2P_steinfjord"));
-        PumpUntil(() => client.LocalSlot == 1 && host.Description.Slots[1].IsFilled, host, client);
+        PumpSettled(() => client.LocalSlot == 1 && host.Description.Slots[1].IsFilled, host, client);
         Assert.Null(client.Failure);
         Assert.Equal(settings, client.MatchSettings.ToArray());
         Assert.Equal(8u, host.Description.Slots[1].AvatarId);
@@ -179,7 +166,7 @@ public sealed class RoomTests
         // a set with another content hash is refused at the second gate
         using var other = NetSession.Join(hub.Join(), EmptyCommands,
             LobbyRooms.JoinOptions("Other", 9, contentHash + 1, password: null, findMap: (_, _) => "MP_2P_steinfjord"));
-        PumpUntil(() => other.Failure is not null, host, client, other);
+        PumpSettled(() => other.Failure is not null, host, client, other);
         Assert.Equal("!CHECKSUM MISMATCH", other.Failure);
     }
 }

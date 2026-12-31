@@ -20,13 +20,6 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class ModApiBaselineTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
     static readonly NullabilityInfoContext Nullability = new();
@@ -231,7 +224,7 @@ public class ModApiBaselineTests
     [Fact]
     public void TheBaselineEqualsTheMarkedSurface()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         var path = Path.Combine(root, "src", "Sdk", "api", "modapi.txt");
         var breaking = File.ReadAllText(Path.Combine(root, "src", "Sdk", "api", "breaking.md"));
         var expected = Generate();

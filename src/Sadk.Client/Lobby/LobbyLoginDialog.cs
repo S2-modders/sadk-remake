@@ -75,19 +75,7 @@ public sealed partial class LobbyLoginDialog : Control
             closeButton.Pressed += () => CloseRequested?.Invoke();
 
         // Status line between SaveUsername (y=285) and the bottom buttons (y≈340).
-        statusLabel = new Label
-        {
-            Name = "Status",
-            Position = new Vector2(36, 308),
-            Size = new Vector2(Math.Max(100, dialog.Size.X - 72), 24),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            MouseFilter = MouseFilterEnum.Ignore,
-            AutoTranslateMode = AutoTranslateModeEnum.Disabled,
-        };
-        UiFonts.StyleLayout(statusLabel, "Body_Arial");
-        if (bodySize is { } fs) statusLabel.AddThemeFontSizeOverride("font_size", fs);
-        dialog.AddChild(statusLabel);
+        statusLabel = LobbyDialogHelper.StatusLine(dialog, new Vector2(36, 308), 24, bodySize, wrapped: true);
     }
 
     /// <summary>
@@ -172,18 +160,13 @@ public sealed partial class LobbyLoginDialog : Control
     public void SetBusy(bool isBusy, string? status = null)
     {
         busy = isBusy;
-        LobbyDialogHelper.SetButtonEnabled(okayButton, !isBusy);
-        LobbyDialogHelper.SetButtonEnabled(createButton, !isBusy);
-        LobbyDialogHelper.SetButtonEnabled(retrieveButton, !isBusy);
+        DialogParts.SetEnabled(okayButton, !isBusy);
+        DialogParts.SetEnabled(createButton, !isBusy);
+        DialogParts.SetEnabled(retrieveButton, !isBusy);
         if (status is not null) SetStatus(status, isError: false);
     }
 
-    public void SetStatus(string text, bool isError)
-    {
-        if (statusLabel is null) return;
-        statusLabel.Text = text;
-        statusLabel.SelfModulate = isError ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(0.95f, 0.92f, 0.78f, 1f);
-    }
+    public void SetStatus(string text, bool isError) => LobbyDialogHelper.SetStatus(statusLabel, text, isError);
 
     public void Submit(bool createAccount = false)
     {

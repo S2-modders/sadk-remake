@@ -12,13 +12,6 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class ModApiSurfaceTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     /// <summary>
     /// The assemblies whose marks the guide lists: the engine's (<c>Sadk.Formats</c>, which declares
     /// <see cref="ModApiAttribute"/>, <c>Sadk.Engine</c>, <c>Sadk.Session</c>, <c>Sadk.Convert</c>), the presentation, core.game's,
@@ -106,7 +99,7 @@ public class ModApiSurfaceTests
         var expected = Expected();
         Assert.True(listed.SequenceEqual(expected),
             "src/Sdk/surface.md's list should read (SADK_API_WRITE=1 writes the file):\n" + string.Join("\n", expected));
-        var guide = File.ReadAllText(Path.Combine(Repo(), "src", "Sdk", "README.md"));
+        var guide = File.ReadAllText(Path.Combine(TestPaths.Repository, "src", "Sdk", "README.md"));
         Assert.Contains("(surface.md#everything-marked-by-namespace)", guide);
     }
 
@@ -155,7 +148,7 @@ public class ModApiSurfaceTests
     /// </summary>
     static Dictionary<string, string> ClosureExceptions()
     {
-        var file = Path.Combine(Repo(), "tests", "Sadk.Tests", "Repository", "ModApiClosureExceptions.txt");
+        var file = Path.Combine(TestPaths.Repository, "tests", "Sadk.Tests", "Repository", "ModApiClosureExceptions.txt");
         var exceptions = new Dictionary<string, string>(StringComparer.Ordinal);
         string? reason = null;
         foreach (var raw in File.ReadLines(file))

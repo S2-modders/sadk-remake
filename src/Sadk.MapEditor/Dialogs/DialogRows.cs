@@ -63,10 +63,19 @@ public static class DialogRows
         var number = new SpinBox { MinValue = 0, MaxValue = int.MaxValue, Step = 1, Value = get(), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         number.ValueChanged += v => set((int)v);
         row.AddChild(number);
-        var again = new Button { Text = Locale.Fetch("!core.mapeditor.dialog.newseed"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        again.Pressed += () => number.Value = random.Next();
-        row.AddChild(again);
+        row.AddChild(DialogRows.Button("!core.mapeditor.dialog.newseed", () => number.Value = random.Next()));
         return row;
+    }
+
+    /// <summary>
+    /// A button with a text key; without <paramref name="focus"/> it leaves the keyboard to the editor's keys.
+    /// </summary>
+    internal static Button Button(string text, Action pressed, bool focus = true)
+    {
+        var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
+        if (!focus) b.FocusMode = Control.FocusModeEnum.None;
+        b.Pressed += pressed;
+        return b;
     }
 
     static string Fetch(string text) => text.StartsWith('!') ? Locale.Fetch(text) : text;

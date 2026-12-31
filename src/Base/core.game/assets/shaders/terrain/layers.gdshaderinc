@@ -9,7 +9,7 @@
 global uniform sampler2DArray sadk_tg_layers : filter_nearest, repeat_disable;    // tiled along the chunks (tg_layer_texel)
 global uniform ivec4 sadk_tg_layer_tiles;  // its tiles' shape (TileLayout.Shape)
 global uniform sampler2D sadk_tg_patterns : filter_nearest, repeat_disable;
-global uniform vec4 sadk_tg_tint_shallow;  // the under-water tint (TerrainMesher.Tint): shallow colour, w 1 when tinted
+global uniform vec4 sadk_tg_tint_shallow;  // the under-water tint (tg_tint): shallow colour, w 1 when tinted
 global uniform vec4 sadk_tg_tint_deep;     // deep colour
 // The patterns' pictures, one array per size and format (TerrainGpu.Pictures: a compressed picture of at least 512 × 512
 // texels as the file has it, a smaller or uncompressed one as RGBA8, which is exact); a layer's table row names array and layer.
@@ -138,7 +138,8 @@ vec3 tg_cell_triangle(float x, float y, float columns, float rows) {
 	return vec3(clamp(column + odd * t, 0.0, columns - 1.0), row, t);
 }
 
-// The under-water tint of a height (TerrainMesher.Tint): rgb the tint, a the share of the ground's own colour.
+// The under-water tint of a height (TerrainDrawBatch::ComputeUnderwaterTint S 006bd770, whose constants these are): rgb the tint,
+// a the share of the ground's own colour. White above the water; below it the preset's shallow colour turning into its deep one.
 vec4 tg_tint(float y) {
 	if (sadk_tg_tint_shallow.w < 0.5) return vec4(1.0);
 	float d = (y + 0.05) / 7.0;
@@ -150,7 +151,7 @@ vec4 tg_tint(float y) {
 	return vec4(mix(sadk_tg_tint_shallow.rgb, sadk_tg_tint_deep.rgb, t), 1.0 - t);
 }
 
-// The transition mask's coordinates at a world point around a blend corner (TerrainMesher.AddTriangle, S 006bd940): two
+// The transition mask's coordinates at a world point around a blend corner (TerrainDrawBatch::AddPatch S 006bd940): two
 // masks side by side, centred on the corner, the left for a pattern at two corners, the right for one at one corner.
 vec2 tg_mask_uv(vec3 world, vec2 corner, bool one_corner, float half_texel_u, float half_texel_v) {
 	float inv = 1.0 / (4.0 * sadk_tg_grid.x);

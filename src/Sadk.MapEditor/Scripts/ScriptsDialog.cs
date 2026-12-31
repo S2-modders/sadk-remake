@@ -53,7 +53,9 @@ public sealed class ScriptsDialog : EditDialog
         box.AddChild(buttons);
         box.AddChild(changed);
         changed.AddChild(Line(Locale.Fetch("!core.mapeditor.scripts.changed")));
-        changed.AddChild(Button("!core.mapeditor.scripts.load", () => Context.Intents.Emit(Sadk.Engine.Intents.Intent.Of("core.mapeditor.scripts.load"))));
+        var load = Button("!core.mapeditor.scripts.load", () => Context.Intents.Emit(Sadk.Engine.Intents.Intent.Of("core.mapeditor.scripts.load")));
+        load.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        changed.AddChild(load);
         box.AddChild(new HSeparator());
         box.AddChild(found);
         Context.Session.History.Changed += Fill;
@@ -65,12 +67,7 @@ public sealed class ScriptsDialog : EditDialog
     protected override void OnClosing() => Context.Session.History.Changed -= Fill;
 
     // no button takes the keyboard from the editor's keys
-    static Button Button(string text, Action pressed)
-    {
-        var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled, FocusMode = Control.FocusModeEnum.None };
-        b.Pressed += pressed;
-        return b;
-    }
+    static Button Button(string text, Action pressed) => DialogRows.Button(text, pressed, focus: false);
 
     static Label Line(string text) => new()
     {

@@ -13,7 +13,6 @@ using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Settings;
-using Sadk.Presentation.Rendering;
 
 namespace Sadk.Tests.Mods;
 
@@ -67,11 +66,7 @@ public sealed class RenderModTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet Load()
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "rendermod" });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = true }, kit.Order("rendermod"));
         Assert.Single(set.Mods.Single().ClientEntries);
         return set;
     }
@@ -267,8 +262,6 @@ public sealed class RenderModTests : IDisposable
     static readonly string[] LookDocuments = [StreetLooks.Path, BorderLooks.Path, BuffLooks.Path, SceneEffectLooks.Path, "visuals/buildings.xml", TerrainTypes.Path,
         Core.Game.Rendering.Projectiles.ProjectileLooks.DocumentPath];
 
-    static string Repo() => TestPaths.Repository;
-
     /// <summary>
     /// The mod's patches of the look documents: a street kind's look beside the base game's four and the water street's
     /// changed, the border buoys' shader, a buff's look beside the base game's six and one of them changed, the default
@@ -283,7 +276,7 @@ public sealed class RenderModTests : IDisposable
         {
             var to = Path.Combine(install, doc);
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(Path.Combine(Repo(), "src", "Base", "core.game", "assets", doc), to);
+            File.Copy(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", doc), to);
         }
         // the symbol list's document of the converted install (a fixture: one symbol of number 5)
         Directory.CreateDirectory(Path.Combine(install, "game", "ui", "layout"));
@@ -309,7 +302,7 @@ public sealed class RenderModTests : IDisposable
     [Fact]
     public void TheBaseGamesStreetAndBorderLooksAreTheOriginals()
     {
-        System.Xml.Linq.XDocument Base(string doc) => System.Xml.Linq.XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "assets", doc));
+        System.Xml.Linq.XDocument Base(string doc) => System.Xml.Linq.XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", doc));
         var streets = StreetLooks.Parse(Base(StreetLooks.Path));
         Assert.Empty(streets.Problems);
         Assert.Equal(StreetLooks.Original.ByKind.OrderBy(k => k.Key), streets.ByKind.OrderBy(k => k.Key));
@@ -324,9 +317,7 @@ public sealed class RenderModTests : IDisposable
 
     ModSet LoadDocuments(VirtualFileSystem vfs, params string[] mods)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), mods);
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
+        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, kit.Order(mods));
         Assert.DoesNotContain(kit.Log, l => l.Contains("matches nothing", StringComparison.OrdinalIgnoreCase));
         return set;
     }

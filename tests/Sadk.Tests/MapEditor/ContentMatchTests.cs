@@ -10,7 +10,6 @@ using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Mods;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Images;
 using Sadk.Formats.Map;
@@ -48,10 +47,10 @@ public sealed class ContentMatchTests : IDisposable
         return new OwnContent(OwnContent.IdOf(MapId), [ore], [wind]);
     }
 
-    [Fact]
+    [MatchFact]
     public void AMapsOwnTextureAndSoundAreDrawnKeptAndHeardInItsMatch()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var content = Content();
         // the package as the editor's first save of the content writes it (the map still without it)
         var plain = MatchKit.Map(Map);

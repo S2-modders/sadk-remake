@@ -61,10 +61,7 @@ public sealed partial class LuaState : IDisposable
         var options = Script.Options;
         options.NumberModel = numbers;
         options.UseLuaErrorLocations = true;     // `chunk:line: message`, Lua's own form
-        options.ScriptLoader = new RefusingScriptLoader();
         options.DebugPrint = s => log(s);
-        options.DebugInput = null;
-        options.Stdin = options.Stdout = options.Stderr = null;
         LuaStandardLibraries.Install(this);
     }
 
@@ -149,7 +146,7 @@ public sealed partial class LuaState : IDisposable
         DynValue function;
         try
         {
-            function = LuaStandardLibraries.Load(Script, text, ChunkEnvironment, chunkName);
+            function = Script.LoadString(text, ChunkEnvironment, chunkName);
         }
         catch (InterpreterException e)
         {
@@ -276,19 +273,4 @@ public sealed class ScriptRandom
         State = unchecked(State * 214013u + 2531011u);
         return (int)((State >> 16) & 0x7FFF);
     }
-}
-
-/// <summary>
-/// The script loader of every state: no file access (lua.md §2.4). The profiles never reach it (<c>dofile</c>,
-/// <c>loadfile</c>, <c>require</c> are replaced); it guards MoonSharp's own file paths.
-/// </summary>
-sealed class RefusingScriptLoader : MoonSharp.Interpreter.Loaders.IScriptLoader
-{
-    public object LoadFile(string file, Table globalContext) =>
-        throw new ScriptRuntimeException($"cannot read {file}: no file access from Lua");
-
-    [Obsolete("kept by MoonSharp for compatibility")]
-    public string ResolveFileName(string filename, Table globalContext) => filename;
-
-    public string? ResolveModuleName(string modname, Table globalContext) => null;
 }

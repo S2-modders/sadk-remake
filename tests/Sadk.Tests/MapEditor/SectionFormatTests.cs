@@ -106,10 +106,9 @@ public sealed class SectionFormatTests : IDisposable
     /// The dialog's list names each kind with its count and leaves the map as it was; setting the format takes all of it off the
     /// map but the named points, which the editor keeps beside an Original map; one Undo brings everything and the format back.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SetToOriginalListsAndTakesWhatTheSectionsHold()
     {
-        if (!MatchKit.Available) return;
         var registered = Registered();
         try
         {
@@ -151,10 +150,9 @@ public sealed class SectionFormatTests : IDisposable
     /// count, set to Original none is left, and the map part is that of a map that never had them but for the ground the buildings
     /// levelled; one Undo brings them back.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SetToOriginalTakesTheBuildingsShipsAndChests()
     {
-        if (!MatchKit.Available) return;
         IDisposable[] registered = [TestRegistrar.To.Register(ObjectParts.Sections, new BuildingSection()), TestRegistrar.To.Register(ObjectParts.Sections, new ShipSection()),
             TestRegistrar.To.Register(ObjectParts.Sections, new ChestSection()), .. MapSectionParts.Own.Select(p => TestRegistrar.To.Register(MapSectionParts.Registry, p))];
         try
@@ -198,10 +196,9 @@ public sealed class SectionFormatTests : IDisposable
     /// A loaded mod's section that the editor has neither an object section nor an entry for is listed by its id and stays where it
     /// is: Save leaves it out, and Check map says so. In the Remake format Check map names the sections nobody reads.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASectionTheEditorDoesNotKnowIsSaid()
     {
-        if (!MatchKit.Available) return;
         var registered = Registered();
         try
         {
@@ -226,10 +223,9 @@ public sealed class SectionFormatTests : IDisposable
     /// <summary>
     /// In the Original format nothing of a Remake-only section can be placed; the rest can.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARemakeOnlySectionIsOffInTheOriginalFormat()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(SimulationSource.Of("test", typeof(Towers))), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var c = EditorKit.Context(s);
         var section = new TowerSection();

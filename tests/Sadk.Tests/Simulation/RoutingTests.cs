@@ -1,4 +1,3 @@
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Net.Kernels;
 using Sadk.Engine.Simulation;
@@ -140,10 +139,9 @@ public class RoutingTests
     /// A mod's layer that forwards every question leaves a free game with its computer players as it is, tick for tick; one
     /// that makes every walking street cost 1 changes how settlers walk; a save of a match with a layer loads to the same state.
     /// </summary>
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AForwardingLayerChangesNothingAndAnotherChangesTheWalks()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_middle_of_nowhere");
         var plain = MatchKit.Build(map);
         var forwarded = MatchKit.Build(map, catalog: With(typeof(SimTestTypes.ForwardingRouting)));

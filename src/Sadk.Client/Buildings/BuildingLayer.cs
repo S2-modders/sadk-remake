@@ -69,8 +69,7 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
 
     readonly Dictionary<long, Record> records = new();
     readonly List<Record> leaving = new();
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
-    readonly List<string> log = new();
+    readonly ProblemLog problems = new();
     VariationSlots slots = new();
     MapRenderer? renderer;
     // the shown renderer's clock (WorldRenderer.Clock): the clips' and the door's presentation time
@@ -90,13 +89,7 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
     BuildingLooks? looks;
     BuildingVisuals? visuals;
     // the layer's sources in the order they came (AddSource), each with its connection while a map is shown
-    readonly List<SourceLink> sources = new();
-
-    sealed class SourceLink(IBuildingSource source)
-    {
-        public readonly IBuildingSource Source = source;
-        public IDisposable? Connection;
-    }
+    readonly SourceLinks<IBuildingSource, BuildingLayer> sources = new(static (source, layer) => source.Connect(layer));
     double tick = 0.1;
     BuildingLodMode lodMode = BuildingLodMode.Part0, settingLod = BuildingLodMode.Part0;
     float objectDetails;
@@ -145,24 +138,12 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
     /// buildings it handed stay until the map is closed or the source's own removals take them).
     /// </summary>
     [Sadk.Engine.ModApi(Since = "0.4")]
-    public IDisposable AddSource(IBuildingSource source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        var link = new SourceLink(source);
-        sources.Add(link);
-        if (map is not null) link.Connection = source.Connect(this);
-        return new Undo(() =>
-        {
-            link.Connection?.Dispose();
-            link.Connection = null;
-            sources.Remove(link);
-        });
-    }
+    public IDisposable AddSource(IBuildingSource source) => sources.Add(source, this, shown: map is not null);
 
     /// <summary>
     /// The sources the layer draws from now, in their order.
     /// </summary>
-    public IReadOnlyList<IBuildingSource> Sources => sources.ConvertAll(l => l.Source);
+    public IReadOnlyList<IBuildingSource> Sources => sources.Sources;
 
     /// <summary>
     /// How the LOD parts switch: the setting <c>&lt;Buildings lod&gt;</c> when a map is shown and whenever the setting
@@ -304,7 +285,7 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
     /// <summary>
     /// What could not be drawn and why, each once.
     /// </summary>
-    public IReadOnlyList<string> Log => visuals is null ? log : log.Concat(visuals.Log).ToList();
+    public IReadOnlyList<string> Log => visuals is null ? problems.Lines : problems.Lines.Concat(visuals.Log).ToList();
 
     public void ProvideServices(RenderServices services)
     {
@@ -350,13 +331,13 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
         notifiers = new NotifierSet<Record>(RenderLayers.Objects, renderer.Environment.Sun,
             r => (WorldBoxes.Transformed(r.Node.Transform, r.Visual.Bounds), r.Base.Y), ViewChanged);
         decals = new HouseDecalSet<Record>(rc, map, Root, Report);
-        Connect();
+        sources.Connect(this);
     }
 
     public void Clear()
     {
         if (fog is not null) fog.Changed -= FogChanged;
-        Disconnect();
+        sources.Disconnect();
         occlusion?.RemoveOccluders(OcclusionSource);
         occlusion = null;
         foreach (var r in records.Values.Concat(leaving))
@@ -1111,21 +1092,6 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
 
     // ── helpers ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-    void Connect()
-    {
-        // a source may add another while it connects: the list is walked by index
-        for (int i = 0; i < sources.Count; i++) sources[i].Connection ??= sources[i].Source.Connect(this);
-    }
-
-    void Disconnect()
-    {
-        foreach (var link in sources)
-        {
-            link.Connection?.Dispose();
-            link.Connection = null;
-        }
-    }
-
     internal static void Free(Node3D? n)
     {
         if (n is null || !GodotObject.IsInstanceValid(n)) return;
@@ -1141,16 +1107,7 @@ public sealed partial class BuildingLayer : IMapLayer, IBuildingSink, IMapChange
     static double TickSeconds(Sadk.Engine.Registry.Registry registry) =>
         BaseKinds.ConfigOf<GameConfigDef>(registry, BaseKinds.GameConfigKey) is { GameSpeed: > 0 } c ? c.GameSpeed : new GameConfigDef().GameSpeed;
 
-    void Report(string line)
-    {
-        if (Note(line)) renderer?.Context.LogProblems(line);
-    }
+    void Report(string line) => problems.Report(line, renderer?.Context);
 
-    // for the debug panel alone: a fact of the shipped data, which nobody can mend; false: known already
-    bool Note(string line)
-    {
-        if (!reported.Add(line)) return false;
-        log.Add(line);
-        return true;
-    }
+    bool Note(string line) => problems.Note(line);
 }

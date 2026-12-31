@@ -14,15 +14,10 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class HeldLeaveTests
 {
-    sealed class Peer(string name, NetSession session)
+    sealed class Peer(string name, NetSession session) : MatchPeer(name, session)
     {
-        public readonly string Name = name;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
         // the player's driver loads a world the host sends
         public bool Loads = true;
-        public uint Id => Session.Link.LocalId;
     }
 
     sealed class ManualClock
@@ -166,12 +161,11 @@ public sealed class HeldLeaveTests
     /// world go on channels of their own order, so either may come first.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void APlayerRemovedWhileAnotherLoadsTheHostsWorldIsNotExpectedByIt(bool removalFirst)
     {
-        if (!MatchKit.Available) return;
         var m = new Match();
         m.Beta.Loads = false;
         m.Files.Late = removalFirst;
@@ -210,7 +204,7 @@ public sealed class HeldLeaveTests
     /// while the leaver's connection stands (it tells the referee that it gave up, and a referee may not answer).
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(Held.Nothing)]
     [InlineData(Held.ForTheWorld)]
     [InlineData(Held.WithTheWorld)]
@@ -219,7 +213,6 @@ public sealed class HeldLeaveTests
     [InlineData(Held.AfterTheLeave)]
     public void ALeaverIsAnsweredAtOnceAndNobodyWaitsForIt(Held held)
     {
-        if (!MatchKit.Available) return;
         var m = new Match();
         var (host, leaver, other) = (m.Host, m.Alpha, m.Beta);
         Peer[] all = [host, leaver, other], stay = [host, other];

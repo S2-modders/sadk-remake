@@ -8,7 +8,6 @@ using Sadk.Formats.Map;
 using Sadk.Session;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -30,15 +29,7 @@ public sealed class PlacementTests
         h.Create("bavarians", "tp_create", "00000101");
         h.Call("tp_setName", G("bavarians"), "Bavarian");
         h.Call("tp_addBonusResources", G("bavarians"), G("plank"), 2);
-        h.Create("castle", "bp_create", "00000201");
-        h.Call("bp_setSize", G("castle"), 4);
-        h.Call("bp_setDepot", G("castle"), 1);
-        h.Call("bp_setCasern", G("castle"), true);
-        h.Call("bp_setTerritoryBuilding", G("castle"), true);
-        h.Call("bp_setTerritoryRange", G("castle"), 9);
-        h.Call("bp_setExploreRadius", G("castle"), 12);
-        h.Call("bp_setWorkerLimit", G("castle"), 0);
-        h.Call("bp_setConstructionTime", G("castle"), -1);
+        h.CreateCastle();
         h.Create("hut", "bp_create", "00000202");
         h.Call("bp_setSize", G("hut"), 7);
         h.Call("bp_addFrameCost", G("hut"), G("plank"), 2);
@@ -62,33 +53,14 @@ public sealed class PlacementTests
     /// </summary>
     internal static S2mMap Fixture(Action<S2mMap>? edit = null)
     {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Repeat(GridBits.Buildable, W * H).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        m.Info.StartPositions.Add(new Cell(Start.X, Start.Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
+        var m = TestMaps.Flat(W, H, [Start], GridBits.Buildable);
         m.Info.InitialGoods[0x101] = new List<(int, int)> { (0x301, 5), (0x302, 4) };
         edit?.Invoke(m);
         return m;
     }
 
     internal static World Build(PropertiesHarness? types = null, S2mMap? map = null, int startResources = 2, SimulationCatalog? catalog = null) =>
-        new(catalog ?? MatchKit.Catalog(), new MatchSetup
-        {
-            Map = new MapRef("maps/fixture.sadkmap", ""), StartResources = startResources,
-            Slots = Enumerable.Range(0, 8).Select(i => i == 0 ? new MatchSlot(SlotKind.LocalHuman, 0x101, Name: "p0") : new MatchSlot(Colour: i)).ToArray(),
-        }, new WorldInputs((types ?? Types()).Registry, map ?? Fixture()));
+        TestMaps.World(types ?? Types(), map ?? Fixture(), startResources, catalog);
 
     static BuildingDef Def(World w, string key) => (BuildingDef)w.Registry!.Get(BaseKinds.Building, key).Definition;
 
@@ -438,10 +410,9 @@ public sealed class PlacementTests
     /// construction flags on owned cells only; no warning; and two builds agree.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EveryFreeGameMapStartsWithItsCastlesAndConstructionFlags()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in MatchKit.FreeGameMaps)
         {
             var loaded = MatchKit.Map(name);
@@ -483,10 +454,9 @@ public sealed class PlacementTests
     /// <summary>
     /// A session that places a building replays to the same net tick checksums, and two runs agree.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APlacementReplaysToTheSameChecksums()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded);
         var map = world.System<MapSystem>();

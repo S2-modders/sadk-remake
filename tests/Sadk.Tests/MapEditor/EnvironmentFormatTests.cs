@@ -5,7 +5,6 @@ using Core.MapEditor.Dialogs;
 using Sadk.Engine.Assets;
 using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -63,10 +62,9 @@ public sealed class EnvironmentFormatTests : IDisposable
     /// The change to the Original format takes the additions off the open environment in the step of the change (one Undo brings
     /// them back to the byte); with nothing to take off it adds nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalFormatTakesTheAdditionsOffInTheSameStep()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var state = s.StartEnvironment(WithAdditions(), own: true);
         var before = state.FileBytes();
@@ -91,7 +89,7 @@ public sealed class EnvironmentFormatTests : IDisposable
     [Fact]
     public void TheBinPresetsAreReadAsTheOriginalReadsAMap()
     {
-        var source = Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "assets");
+        var source = Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets");
         var bins = Directory.GetFiles(Path.Combine(source, "mapeditor", "presets", "environment"), "*.bin");
         Assert.Equal(25, bins.Length);
         using var vfs = new VirtualFileSystem();
@@ -192,7 +190,7 @@ public sealed class EnvironmentFormatTests : IDisposable
     [Fact]
     public void TheWeatherTableIsComplete()
     {
-        var assets = Path.Combine(LogicTests.Repo(), "src", "Base", "core.game", "assets");
+        var assets = Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets");
         var problems = new List<string>();
         var kinds = WeatherKinds.Read(XDocument.Load(Path.Combine(assets, WeatherKinds.TablePath)), problems);
         Assert.Empty(problems);

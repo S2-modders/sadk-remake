@@ -17,10 +17,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class JobLockTests
 {
-    [Fact]
+    [MatchFact]
     public void ALockedSoldierIsNeitherTrainedNorPromotedForItsOwner()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();
@@ -51,10 +50,9 @@ public sealed class JobLockTests
         Assert.True(training.Slots[0].CanStart(input, default));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheVillageAsksTheMapScriptsLocksForTheBuildingsOwner()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();
@@ -71,10 +69,9 @@ public sealed class JobLockTests
     /// lifted again equals the hash of one that never had one; a save without locks (as from before they were saved) loads with
     /// none.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsLocksAreSavedWithThePlayersAndHashed()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var plain = MatchKit.Build(map, MatchKit.WithoutComputers(map));

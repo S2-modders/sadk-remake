@@ -3,8 +3,6 @@ using System.Xml.Linq;
 using Core.Game.Rendering.Buildings;
 using Core.Game.Rendering.Particles;
 using Sadk.Formats.Effects;
-using Sadk.Presentation.Rendering;
-using Sadk.Tests.Lua;
 
 namespace Sadk.Tests.Renderer;
 
@@ -16,7 +14,6 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class ParticleTests
 {
-    static string Repo() => TestPaths.Repository;
     static string Effects => Path.Combine(InstallationFactAttribute.Root, "data", "game", "scripts", "effects");
     static PfxFile Effect(string name) => PfxFile.Load(Path.Combine(Effects, name + ".pfx"));
 
@@ -221,7 +218,7 @@ public sealed class ParticleTests
     [Fact]
     public void CoreGamesParticleLooksNameEveryPassAndBothDetails()
     {
-        var doc = XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "assets", "visuals", "particles.xml"));
+        var doc = XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", "visuals", "particles.xml"));
         var l = ParticleLooks.Parse(doc);
         Assert.Empty(l.Problems);
         Assert.Equal("game/scripts/effects", l.EffectFolder);
@@ -230,13 +227,13 @@ public sealed class ParticleTests
         {
             var shader = l.PassShader(pass);
             Assert.NotNull(shader);
-            Assert.True(File.Exists(Path.Combine(Repo(), "src", "Base", "core.game", "assets", shader!)), shader);
+            Assert.True(File.Exists(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", shader!)), shader);
             // and one for the display pass (renderer.md §16.2)
             var display = l.DisplayShader(pass);
             Assert.NotNull(display);
-            Assert.StartsWith("shader_type canvas_item;", File.ReadAllText(Path.Combine(Repo(), "src", "Base", "core.game", "assets", display!)));
+            Assert.StartsWith("shader_type canvas_item;", File.ReadAllText(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", display!)));
         }
-        Assert.True(File.Exists(Path.Combine(Repo(), "src", "Base", "core.game", "assets", l.ProcessShader)));
+        Assert.True(File.Exists(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", l.ProcessShader)));
         Assert.Equal((1f, int.MaxValue), l.Budget(ParticleDetail.Faithful));   // whole effects and no bound, as the original
         Assert.Equal((0.5f, 8000), l.Budget(ParticleDetail.Low));
         Assert.Equal(0f, l.Budget(ParticleDetail.Off).Share);   // off is no budget: nothing starts

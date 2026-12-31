@@ -128,10 +128,9 @@ public sealed class PromotionOrderTests
     /// A match without the mod runs core.game's rule; one with the mod runs its layer while its match setting is on, and the
     /// rule below while it is off (no layer: the match's rules stay the base game's).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMatchRunsTheLayerOnlyWithItsSettingOn()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         Assert.IsType<OriginalPromotionOrder>(MatchKit.Build(map, MatchKit.WithoutComputers(map)).System<VillageSystem>().PromotionOrderRule);
         var on = MatchKit.Build(map, MatchKit.WithoutComputers(map), Catalog(highestFirst: true));

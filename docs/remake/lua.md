@@ -41,7 +41,7 @@ scripts of the reference installation on 2026-10-15; **[binary]** = read in the 
 | deterministic iteration | a table keeps one insertion-ordered linked list behind all its keys; `pairs` and `next` walk it, so the order does not depend on .NET's per-process string hashing [checked in its source, `Table.cs`] |
 | the original's one 5.0-only construct, `for k, v in t do` | not accepted at run time: the 2.0.0 package fails with "attempt to call a table value" [tested 2026-10-15], so the converter rewrites it (§3.2) |
 | run-time evaluation of constant expressions, as Lua 5.0 does | no constant folding [checked, `BinaryOperatorExpression`] |
-| a place to round arithmetic to single precision | the seven arithmetic instructions `ExecAdd`, `ExecSub`, `ExecMul`, `ExecDiv`, `ExecMod`, `ExecPower`, `ExecNeg` of the VM, plus `BinaryOperatorExpression.Eval` for dynamic expressions [checked] |
+| a place to round arithmetic to single precision | the seven arithmetic instructions `ExecAdd`, `ExecSub`, `ExecMul`, `ExecDiv`, `ExecMod`, `ExecPower`, `ExecNeg` of the VM [checked] |
 | sandbox | core modules are chosen per script (no `io`, `os`, `debug`, `loadlib`) |
 | coroutines, yielding from C# | yes |
 

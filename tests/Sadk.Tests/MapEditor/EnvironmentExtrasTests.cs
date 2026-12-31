@@ -1,8 +1,6 @@
-using Core.Game.Editing;
 using Core.Game.Rendering;
 using Core.MapEditor;
 using Sadk.Formats.Settings;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -198,10 +196,9 @@ public sealed class EnvironmentExtrasTests
         Assert.Equal(4f, outside.Sun);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheWaterColourIsBakedWhereTheZonesAre()
     {
-        if (!Sadk.Tests.Simulation.MatchKit.Available) return;
         var g = new MapGeometry(Sadk.Tests.Simulation.MatchKit.Map("MP_2P_steinfjord").Map, (1.5f, 0.001f, 1.2990375f));
         var env = Env(0.2f);
         Assert.Null(MapExtras.WaterTint(env, g));

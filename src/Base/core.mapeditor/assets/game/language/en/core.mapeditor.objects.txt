@@ -36,6 +36,8 @@
 !core.mapeditor.biome.lava	Lava
 !core.mapeditor.biome.unused	Marked “do not use”
 !core.mapeditor.option.amount	Amount
+!core.mapeditor.option.endless	Endless
+!core.mapeditor.option.endless.tip	The resource never runs out, and the geologist marks it with the sign for endless.
 !core.mapeditor.option.probability	Probability %
 !core.mapeditor.add.help	Left: add · Shift + left: take what lies there · right: remove the chosen entry · Ctrl + wheel: radius · Shift + wheel: turn the object under the cursor
 !core.mapeditor.add.replace	Allow replacements

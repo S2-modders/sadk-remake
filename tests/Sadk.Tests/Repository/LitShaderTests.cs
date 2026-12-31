@@ -16,13 +16,6 @@ public sealed class LitShaderTests
         "src/Base/core.game/assets", "src/Base/core.mainmenu/assets", "src/Base/core.mapeditor/assets", "src/Sadk.Presentation/assets",
     };
 
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     // a logical path's file in the first layer that has it
     static string? Find(string repo, string logical) =>
         Roots.Select(r => Path.Combine(repo, r, logical)).FirstOrDefault(File.Exists);
@@ -51,7 +44,7 @@ public sealed class LitShaderTests
     [Fact]
     public void EveryShaderWithItsOwnLightLeavesGodotsAmbientOut()
     {
-        var repo = Repo();
+        var repo = TestPaths.Repository;
         var missing = new List<string>();
         int lit = 0;
         foreach (var root in Roots)

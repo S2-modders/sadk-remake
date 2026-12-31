@@ -364,12 +364,7 @@ public sealed class GroundLooksDialog : EditDialog
     };
 
     // no button takes the keyboard from the editor's keys
-    static Button Button(string text, Action pressed)
-    {
-        var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled, FocusMode = Control.FocusModeEnum.None };
-        b.Pressed += pressed;
-        return b;
-    }
+    static Button Button(string text, Action pressed) => DialogRows.Button(text, pressed, focus: false);
 
     // the shading language's words in colours, as Godot's shader editor marks them
     static CodeHighlighter Highlighter()

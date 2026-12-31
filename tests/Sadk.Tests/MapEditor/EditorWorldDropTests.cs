@@ -1,10 +1,7 @@
-using Core.Game.Editing;
 using Core.MapEditor;
 using Core.MapEditor.Resize;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -17,10 +14,9 @@ public class EditorWorldDropTests
 {
     static EditorSession Open(string name) => EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
-    [Fact]
+    [MatchFact]
     public void AWorldIsDroppedWhenNoShownOrPutAsideLineKeepsIt()
     {
-        if (!MatchKit.Available) return;
         EditorSession? aside = null;
         var drops = new EditorWorldDrops(() => aside);
         var first = Open("MP_2P_steinfjord");
@@ -62,10 +58,9 @@ public class EditorWorldDropTests
         Assert.True(first.World.Dropped);
     }
 
-    [Fact]
+    [MatchFact]
     public void ASessionPutAsideIsKeptUntilItIsForgotten()
     {
-        if (!MatchKit.Available) return;
         EditorSession? aside = null;
         var drops = new EditorWorldDrops(() => aside);
         var shown = Open("MP_2P_steinfjord");

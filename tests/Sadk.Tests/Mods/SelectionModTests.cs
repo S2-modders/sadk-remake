@@ -49,11 +49,7 @@ public sealed class SelectionModTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet Load()
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "selectionmod" });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = true }, kit.Order("selectionmod"));
         Assert.Single(set.Mods.Single().ClientEntries);
         return set;
     }

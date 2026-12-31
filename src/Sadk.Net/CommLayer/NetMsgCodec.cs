@@ -438,21 +438,6 @@ public sealed class NetMsgCodec
     public NetMsgSchema Schema { get; }
 
     /// <summary>
-    /// Encodes a full <c>CUSTOMDATA</c> payload for module <see cref="TinCatConstants.ModuleCommLayer"/> (<c>0x26B6</c>):
-    /// <c>{u16 0x26B6, u16 typeId, u16 typeId, body}</c> (<c>TinCat_BuildModulePayload</c> T 10006a80) [known][PROVEN].
-    /// </summary>
-    public byte[] EncodeCommLayerPayload(ushort typeId, IReadOnlyDictionary<string, object?>? values = null)
-    {
-        var body = EncodeBody(typeId, values);
-        var full = new byte[6 + body.Length];
-        BinaryPrimitives.WriteUInt16LittleEndian(full.AsSpan(0, 2), TinCatConstants.ModuleCommLayer);
-        BinaryPrimitives.WriteUInt16LittleEndian(full.AsSpan(2, 2), typeId);
-        BinaryPrimitives.WriteUInt16LittleEndian(full.AsSpan(4, 2), typeId);
-        body.CopyTo(full, 6);
-        return full;
-    }
-
-    /// <summary>
     /// Encodes the CommLayer body passed to <see cref="Transport.TinCatPeer.SendData"/> with
     /// <c>moduleId = 0x26B6</c>, <c>messageType = typeId</c>: <c>{u16 typeId, body}</c> (an embedded PropertySet).
     /// </summary>

@@ -2,7 +2,6 @@ using System.Text;
 using Core.Game.Navy;
 using Sadk.Engine.Content;
 using Sadk.Engine.Data;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Simulation;
@@ -22,10 +21,9 @@ public sealed class ShipTypeTests
     // a harbour of Ship Ahoi with a water exit (ShipConstructionTests)
     static readonly EntityId Harbour = new(155019);
 
-    [Fact]
+    [MatchFact]
     public void TheBaseTypeIsTheConvertedConfiguration()
     {
-        if (!MatchKit.Available) return;
         var navy = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi")).System<NavySystem>();
         var type = Assert.Single(navy.Types);
         Assert.Same(navy.BaseType, type);
@@ -35,10 +33,9 @@ public sealed class ShipTypeTests
         Assert.Same(type, navy.CreateShip(0, harbour.Exits[0].Cell).Type);
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsTypeStartsFromTheBaseTypesValuesInXml()
     {
-        if (!MatchKit.Available) return;
         string yard = "";
         var registry = MatchKit.RegistryWith(r =>
         {
@@ -91,16 +88,6 @@ public sealed class ShipTypeTests
         return (world, navy, a, b);
     }
 
-    static void Step(World world, int ticks = 1)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
     [Fact]
     public void AModsTypeCarriesItsCargoSpeedAndSinkingTime()
     {
@@ -129,15 +116,15 @@ public sealed class ShipTypeTests
                 .First(c => navy.Coast.IsFreeWaterCell(c) && navy.FindShipAtPosition(c) is null);
             s.MoveTo(to);
         }
-        for (int i = 0; i < 40 && (a.Movement.Interpolator.StepRate == 0f || b.Movement.Interpolator.StepRate == 0f); i++) Step(world);
+        for (int i = 0; i < 40 && (a.Movement.Interpolator.StepRate == 0f || b.Movement.Interpolator.StepRate == 0f); i++) world.Step();
         Assert.True(a.Movement.Interpolator.StepRate > 0f);
         Assert.Equal(2f * a.Movement.Interpolator.StepRate, b.Movement.Interpolator.StepRate, 4);
-        Step(world, 60);
+        world.Step(60);
 
         // the sinking: each lies still and sinks over its type's time
         navy.ScheduleSinkingNoDelay(a);
         navy.ScheduleSinkingNoDelay(b);
-        for (int i = 0; i < 20 && (a.State != ShipStates.Sinking || b.State != ShipStates.Sinking); i++) Step(world);
+        for (int i = 0; i < 20 && (a.State != ShipStates.Sinking || b.State != ShipStates.Sinking); i++) world.Step();
         Assert.Equal((ShipStates.Sinking, navy.Config.SinkingTime), (a.State, a.SinkTimerInitial));
         Assert.Equal((ShipStates.Sinking, 90), (b.State, b.SinkTimerInitial));
     }
@@ -153,18 +140,18 @@ public sealed class ShipTypeTests
         var (world, navy, a, b) = o;
         // each sails to its anchorage first: the count runs only while the ship lies still
         bool Anchored(Ship s) => s.Movement.LyingStill && !s.Movement.MarkedTile.IsNone;
-        for (int i = 0; i < 2000 && !(Anchored(a) && Anchored(b)); i++) Step(world);
+        for (int i = 0; i < 2000 && !(Anchored(a) && Anchored(b)); i++) world.Step();
         Assert.True(Anchored(a) && Anchored(b));
         navy.ScheduleSinking(a);
         navy.ScheduleSinking(b);
         Assert.Equal((30, 5), (a.StateCountdown, b.StateCountdown));
-        Step(world, 4);
+        world.Step(4);
         Assert.Equal((ShipStates.SinkScheduled, ShipStates.SinkScheduled), (a.State, b.State));
-        Step(world);
+        world.Step();
         Assert.Equal((ShipStates.SinkScheduled, ShipStates.Sinking), (a.State, b.State));
-        Step(world, 24);
+        world.Step(24);
         Assert.Equal(ShipStates.SinkScheduled, a.State);
-        Step(world);
+        world.Step();
         Assert.Equal(ShipStates.Sinking, a.State);
     }
 
@@ -173,7 +160,7 @@ public sealed class ShipTypeTests
     {
         if (Open() is not { } o) return;
         var (world, navy, a, b) = o;
-        Step(world, 30);
+        world.Step(30);
         var save = world.Save(world.CurrentClock);
         Assert.True(save.AsSpan().IndexOf(Encoding.ASCII.GetBytes(Cog)) >= 0, "the ship's type is not in the save");
         var loaded = World.Load(world.Catalog, world.Registry!, SaveGame.Parse(save, world.Registry!));
@@ -185,8 +172,8 @@ public sealed class ShipTypeTests
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
         for (int i = 0; i < 100; i++)
         {
-            Step(world);
-            Step(loaded);
+            world.Step();
+            loaded.Step();
             Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
         }
     }

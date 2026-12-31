@@ -9,7 +9,6 @@ using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Transport;
 using Core.Game.Village;
-using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
@@ -298,10 +297,9 @@ public sealed class StateHashCoverageTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EveryMutableFieldOfTheEntitiesMovesTheStateHash()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map, MatchKit.Setup(map, (i, s) => i == 0 ? s with { Kind = SlotKind.Computer } : s));
         world.TakeEvents();

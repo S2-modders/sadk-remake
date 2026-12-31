@@ -162,44 +162,6 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 		}
 		#endregion
 		#region ToInteger
-		/// <summary>
-		/// Converts the specified values boxed type to its correpsonding integer
-		/// type.
-		/// </summary>
-		/// <param name="Value">The value.</param>
-		/// <param name="Round">if set to <c>true</c> [round].</param>
-		/// <returns>
-		/// A boxed numeric object whos type is an integer type.
-		/// </returns>
-		public static object ToInteger(object Value, bool Round)
-		{
-			Type t = Value.GetType();
-
-			if (t == typeof(sbyte))
-				return Value;
-			if (t == typeof(short))
-				return Value;
-			if (t == typeof(int))
-				return Value;
-			if (t == typeof(long))
-				return Value;
-			if (t == typeof(byte))
-				return Value;
-			if (t == typeof(ushort))
-				return Value;
-			if (t == typeof(uint))
-				return Value;
-			if (t == typeof(ulong))
-				return Value;
-			if (t == typeof(float))
-				return (Round ? (int)Math.Round((float)Value) : (int)((float)Value));
-			if (t == typeof(double))
-				return (Round ? (long)Math.Round((double)Value) : (long)((double)Value));
-			if (t == typeof(decimal))
-				return (Round ? Math.Round((decimal)Value) : (decimal)Value);
-
-			return null;
-		}
 		#endregion
 		#region UnboxToLong
 		public static long UnboxToLong(object Value, bool Round)
@@ -233,56 +195,8 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 		}
 		#endregion
 		#region ReplaceMetaChars
-		/// <summary>
-		/// Replaces the string representations of meta chars with their corresponding
-		/// character values.
-		/// </summary>
-		/// <param name="input">The input.</param>
-		/// <returns>A string with all string meta chars are replaced</returns>
-		public static string ReplaceMetaChars(string input)
-		{
-			return Regex.Replace(input, @"(\\)(\d{3}|[^\d])?", new MatchEvaluator(ReplaceMetaCharsMatch));
-		}
-		private static string ReplaceMetaCharsMatch(Match m)
-		{
-			// convert octal quotes (like \040)
-			if (m.Groups[2].Length == 3)
-				return Convert.ToChar(Convert.ToByte(m.Groups[2].Value, 8)).ToString();
-			else
-			{
-				// convert all other special meta characters
-				//TODO: \xhhh hex and possible dec !!
-				switch (m.Groups[2].Value)
-				{
-					case "0":           // null
-						return "\0";
-					case "a":           // alert (beep)
-						return "\a";
-					case "b":           // BS
-						return "\b";
-					case "f":           // FF
-						return "\f";
-					case "v":           // vertical tab
-						return "\v";
-					case "r":           // CR
-						return "\r";
-					case "n":           // LF
-						return "\n";
-					case "t":           // Tab
-						return "\t";
-					default:
-						// if neither an octal quote nor a special meta character
-						// so just remove the backslash
-						return m.Groups[2].Value;
-				}
-			}
-		}
 		#endregion
 		#region fprintf
-		public static void fprintf(TextWriter Destination, string Format, params object[] Parameters)
-		{
-			Destination.Write(Tools.sprintf(Format, Parameters));
-		}
 
 
 		#endregion
@@ -566,11 +480,7 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 					#region p - pointer
 					case 'p':   // pointer
 						if (o is IntPtr)
-#if PCL || ENABLE_DOTNET
-							w = ( (IntPtr)o ).ToString();
-#else
 							w = "0x" + ((IntPtr)o).ToString("x");
-#endif
 						defaultParamIx++;
 						break;
 					#endregion

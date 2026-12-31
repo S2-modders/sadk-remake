@@ -3,7 +3,6 @@ using Core.Game;
 using Core.Game.Chests;
 using Core.Game.Editing;
 using Core.Game.Entities;
-using Core.Game.Map;
 using Core.Game.Navy;
 using Core.MapEditor;
 using Sadk.Engine.Content;
@@ -11,7 +10,6 @@ using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -59,10 +57,9 @@ public sealed class PlacedObjectTests : IDisposable
     /// A chest takes the doodad and the deposit of its cell with it and gives them back; ships keep their order and names; every step
     /// undone and redone is the same world.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ChestsAndShipsUndoToTheByte()
     {
-        if (!MatchKit.Available) return;
         var s = PlacedBuildingTests.OpenWithTribes();
         var e = s.Edit;
         var states = new List<(byte[], uint[], string)> { State(s) };
@@ -107,10 +104,9 @@ public sealed class PlacedObjectTests : IDisposable
     /// The exported map part with chests and ships is that of the same map without them, its continents too; the sections hold them,
     /// a good the registry lacks included.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMapPartHoldsNoneOfThem()
     {
-        if (!MatchKit.Available) return;
         var (s, plain) = (PlacedBuildingTests.OpenWithTribes(), PlacedBuildingTests.OpenWithTribes());
         // cells with nothing that goes away under a chest
         var free = PlacedBuildingTests.Cells(s.Edit.Map).Where(c => s.Edit.CanPlaceChest(c) && s.Edit.DepositAt(c) is null
@@ -143,10 +139,9 @@ public sealed class PlacedObjectTests : IDisposable
     /// A match on the map has the chests and the active players' ships, the same in two worlds and after a load; a chest on a
     /// player's land opens.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMatchStartsWithThem()
     {
-        if (!MatchKit.Available) return;
         var s = PlacedBuildingTests.OpenWithTribes();
         var start = s.Edit.StartPositions[0];
         Edit(s, e =>

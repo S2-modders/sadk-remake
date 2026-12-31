@@ -140,10 +140,9 @@ public sealed class GodModeTests(ITestOutputHelper output)
     /// start, a mod's <c>ItsLikeAJackpot</c> names the goods its depots are topped up with, and a jackpot that is no goods cheat
     /// tops up nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheGodsSightAndStockAreTheCheatPieces()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var setup = MatchKit.WithoutComputers(map) with { GodPlayers = new[] { 0 } };
         World With(params Type[] types)

@@ -91,9 +91,7 @@ public sealed class VirtualFileSystemTests : IDisposable
         vfs.Mount(new DirectoryLayer("install", Layer("install", "game/x.txt")));
         var map = new DirectoryLayer("map:m", Layer("map", "maps/m/y.txt"));
         vfs.Mount(map);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var cache = new AssetCache(vfs, loaders);
+        var cache = new AssetCache(vfs, Mods.ModTestKit.CoreAssets());
         cache.Load<TextTableAsset>("game/x.txt", AssetKinds.TextTable);
         cache.Load<TextTableAsset>("maps/m/y.txt", AssetKinds.TextTable);
         Assert.Equal(2, cache.Count);
@@ -107,9 +105,7 @@ public sealed class VirtualFileSystemTests : IDisposable
     {
         using var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", Layer("install", "game/x.txt", "game/y.txt")));
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var cache = new AssetCache(vfs, loaders);
+        var cache = new AssetCache(vfs, Mods.ModTestKit.CoreAssets());
         var before = cache.Load<TextTableAsset>("game/x.txt", AssetKinds.TextTable);
         cache.Load<TextTableAsset>("game/y.txt", AssetKinds.TextTable);
         var mounted = new List<string>();

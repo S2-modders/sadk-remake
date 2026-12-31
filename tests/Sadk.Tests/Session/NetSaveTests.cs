@@ -6,6 +6,7 @@ using Sadk.Engine.Simulation;
 using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -17,15 +18,9 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class NetSaveTests
 {
-    sealed class Peer(string name, NetSession session) : IDisposable
+    sealed class Peer(string name, NetSession session) : MatchPeer(name, session)
     {
-        public readonly string Name = name;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
         public readonly SortedDictionary<int, byte[]> Saves = new();
-
-        public void Dispose() => Session.Shutdown();
     }
 
     const string MapName = "MP_4P_icicles";
@@ -44,17 +39,6 @@ public sealed class NetSaveTests
     static SimHostOptions HostOptions(Peer p) =>
         SimKit.Options(p.World!.System<VillageSystem>().GameConfig.GameSpeed) with { LocalPlayer = p.Session.LocalPlayer, Fences = true };
 
-    static void PumpUntil(IReadOnlyList<Peer> peers, Func<bool> done, int timeoutMs = 10_000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var p in peers) p.Session.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the session did not reach the expected state in time");
-    }
-
     // a match of three humans on the map, started from the map as the game's room starts it
     static Peer[] StartFromMap(SimulationCatalog catalog, LoadedMap map, int saveEvery)
     {
@@ -70,16 +54,11 @@ public sealed class NetSaveTests
             PumpUntil(peers, () => peer.Session.LocalSlot >= 0);
         }
         var all = peers.ToArray();
-        Assert.True(all[0].Session.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
-        foreach (var p in all)
+        StartMatch(all, p =>
         {
-            p.World = new World(catalog, p.Session.LocalSetup, new WorldInputs(MatchKit.Registry, map.Map) { MatchSettings = p.Session.MatchSettings });
+            p.World = WorldOf(p.Session, catalog, map);
             p.Host = new SimHost(p.World, p.Session, HostOptions(p)) { SaveEvery = saveEvery };
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
+        });
         return all;
     }
 
@@ -106,18 +85,13 @@ public sealed class NetSaveTests
         PumpUntil(all, () => all.All(p => p.Session.Description.Save is not null));
         foreach (var p in all) p.Session.SendPlayerReady(true);
         PumpUntil(all, () => host.Description.AreAllSlotsReady());
-        Assert.True(host.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
-        foreach (var p in all)
+        StartMatch(all, p =>
         {
             var save = SaveGame.Parse(p.Session.StartSave!, MatchKit.Registry);
             p.Session.SeatSave(save);
             p.World = World.Load(catalog, MatchKit.Registry, save);
             p.Host = new SimHost(p.World, p.Session, HostOptions(p));
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
+        });
         return all;
     }
 
@@ -248,10 +222,9 @@ public sealed class NetSaveTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EveryMachineSavesAfterTheSameTickAndTheSavesHoldOneWorld()
     {
-        if (!MatchKit.Available) return;
         var (peers, catalog, _) = SavedMatch();
         try
         {
@@ -288,10 +261,9 @@ public sealed class NetSaveTests
     /// from the save's tick in lockstep. A player cannot load one, nor the host a second while the first waits.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheHostLoadsASaveIntoTheRunningMatchAndEveryMachineGoesOnFromIt()
     {
-        if (!MatchKit.Available) return;
         var (peers, _, _) = SavedMatch();
         try
         {
@@ -319,10 +291,9 @@ public sealed class NetSaveTests
     /// not given it either and takes no other.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void WhoLeavesWhileTheHostLoadsASaveIsNotGivenTheLoadedWorld()
     {
-        if (!MatchKit.Available) return;
         var (peers, _, _) = SavedMatch();
         try
         {
@@ -377,10 +348,9 @@ public sealed class NetSaveTests
     /// the drops ended the hold with the load still pending: the host went on without it and refused every later one.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ALoadWhosePlayersAllDroppedGoesOnForTheHostAndThePlayersComeBackToIt()
     {
-        if (!MatchKit.Available) return;
         var (peers, _, _) = SavedMatch();
         try
         {
@@ -415,10 +385,9 @@ public sealed class NetSaveTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ARoomStartsFromASaveTheHumansTakeTheirPlayersByNameAndTheMatchRunsInLockstep()
     {
-        if (!MatchKit.Available) return;
         var (old, catalog, map) = SavedMatch();
         byte[] plain = old[0].Saves[200];
         foreach (var p in old) p.Dispose();
@@ -445,10 +414,9 @@ public sealed class NetSaveTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheHostSwapsTwoSeatsAndAHumanNobodyTakesBecomesAComputerPlayer()
     {
-        if (!MatchKit.Available) return;
         var (old, catalog, map) = SavedMatch();
         byte[] plain = old[0].Saves[200];
         foreach (var p in old) p.Dispose();
@@ -478,10 +446,9 @@ public sealed class NetSaveTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ANetworkSaveLoadsOfflineWithTheOtherHumansAsComputerPlayers()
     {
-        if (!MatchKit.Available) return;
         var (old, catalog, _) = SavedMatch();
         // a player's save (one that came back in a soak may lack the save of a tick its return's world stood at)
         byte[] plain = old[1].Saves.TryGetValue(200, out var at200) ? at200 : old[1].Saves.Last().Value;

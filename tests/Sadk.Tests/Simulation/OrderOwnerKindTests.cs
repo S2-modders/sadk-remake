@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.AI;
 using Core.Game.AI.Construction;
 using Sadk.Engine;
@@ -26,17 +25,6 @@ public sealed class OrderOwnerKindTests(ITestOutputHelper output)
     {
         foreach (var e in r.Entries(BaseKinds.AiProfile)) e.As<AiProfileDef>().OrderOwners.Add(new SlotUse(TestDepotOrders.Name));
     });
-
-    static void Run(World world, int ticks, Func<bool>? until = null)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-            if (until?.Invoke() == true) return;
-        }
-    }
 
     /// <summary>
     /// The IOrderOwner vtables' slot 3 (S 007ea750 4, S 007ea7d8 7, S 007ea810 8, S 007ea1ec 2, S 007ea58c 1, S 007ea510 6, and
@@ -80,7 +68,7 @@ public sealed class OrderOwnerKindTests(ITestOutputHelper output)
         Assert.Equal(new[] { 4, 7, 8, 2, 1, 6, 3, 5, 9, 20 }, ai.Construction.Owners.Select(o => o.Id));
         Assert.IsType<CountedForesterOrders>(ai.Construction.Owners[0]);
 
-        Run(world, 3000, () => ai.Construction.ActiveOwnerId == 20);
+        world.Step(3000, () => ai.Construction.ActiveOwnerId == 20);
         output.WriteLine($"tick {world.Tick}: active owner {ai.Construction.ActiveOwnerId}, forester polls {world.System<TestOrderLog>().ForesterAsks}");
         Assert.Equal(20, ai.Construction.ActiveOwnerId);
         Assert.True(world.System<TestOrderLog>().ForesterAsks > 0, "the wrapped forester owner was never polled");
@@ -95,8 +83,8 @@ public sealed class OrderOwnerKindTests(ITestOutputHelper output)
         var loadedLog = loaded.System<TestOrderLog>();
         for (int t = 0; t < 2000 && log.Placed.Count + log.Finished.Count == 0; t++)
         {
-            Run(world, 1);
-            Run(loaded, 1);
+            world.Step(1);
+            loaded.Step(1);
         }
         output.WriteLine($"tick {world.Tick}: placed {string.Join(",", log.Placed)}, finished {string.Join(",", log.Finished)}");
         Assert.Equal(new[] { ai.Slot }, log.Placed.Concat(log.Finished));

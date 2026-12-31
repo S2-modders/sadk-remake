@@ -1,4 +1,3 @@
-using Sadk.Engine;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -19,9 +18,7 @@ public sealed class DeprecatedNamesTests : IDisposable
     ModSet Load(VirtualFileSystem vfs)
     {
         var catalog = ModCatalog.Scan(Array.Empty<ModSource>(), kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, catalog.Mods.Select(m => m.Id).ToArray());
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, catalog.Mods.Select(m => m.Id).ToArray()));
     }
 
     [Fact]
@@ -83,9 +80,7 @@ public sealed class DeprecatedNamesTests : IDisposable
         Assert.Equal("b uses deprecated attribute names ([Named], [WorkBehaviour]): it runs in this version and will not work in a future one ([Slot] and [SlotImplementation] replace them)",
             names.LogLines().Last());
 
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Sadk.Presentation", "assets"))) dir = Path.GetDirectoryName(dir);
-        var languages = Directory.GetDirectories(Path.Combine(dir!, "src", "Sadk.Presentation", "assets", "game", "language"));
+        var languages = Directory.GetDirectories(Path.Combine(TestPaths.Repository, "src", "Sadk.Presentation", "assets", "game", "language"));
         Assert.True(languages.Length >= 2);
         foreach (var language in languages)
         {

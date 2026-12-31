@@ -2,7 +2,7 @@
 !core.mapeditor.item.edit.scripts	Skript-Mod…
 !core.mapeditor.scripts.title	Die Skript-Mod der Karte
 !core.mapeditor.scripts.about	Eine Mod, die nur diese Karte hat: ein Skript in C# und alles, was eine Mod sonst mitbringen kann (Opfer, Gebäude, Waren, Regeln, Bilder, Klänge, Texte). Ihre Dateien gehören zur Karte. Zum Bearbeiten kommen sie in einen eigenen Ordner.
-!core.mapeditor.scripts.infolder	Die Dateien werden in {0} bearbeitet. Speichern und Testspiel nehmen sie von dort.
+!core.mapeditor.scripts.infolder	Die Dateien werden in {0} bearbeitet. Speichern und Probespiel nehmen sie von dort.
 !core.mapeditor.scripts.none	Diese Karte hat kein Skript und keine eigenen Inhalte.
 !core.mapeditor.scripts.new	Neues Skript…
 !core.mapeditor.scripts.add	Datei hinzufügen…
@@ -30,7 +30,7 @@
 !core.mapeditor.scripts.luatoo	Die Karte hat auch ein Lua-Skript: Es läuft nur das in C#.
 !core.mapeditor.scripts.remakeonly	{0}, eine Datei der eigenen Mod der Karte, gibt es nur in Karten im Remake-Format: Das Original kennt solche Mods nicht.
 !core.mapeditor.scripts.newdefs	Neue Definitionen…
-!core.mapeditor.scripts.changed	Die Dateien haben sich geändert, seit das Spiel sie geladen hat. Ein Testspiel lädt sie neu, und auch dieser Knopf: Er zeigt hier im Editor, was sie hinzufügen. Die Schritte zum Rückgängigmachen gehen dabei verloren.
+!core.mapeditor.scripts.changed	Die Dateien haben sich geändert, seit das Spiel sie geladen hat. Ein Probespiel lädt sie neu, und auch dieser Knopf: Er zeigt hier im Editor, was sie hinzufügen. Die Schritte zum Rückgängigmachen gehen dabei verloren.
 !core.mapeditor.scripts.load	Jetzt laden
 !core.mapeditor.scripts.loaded	Die Mod der Karte ist so geladen, wie ihre Dateien sind.
 !core.mapeditor.scripts.reloaded	Die Mod der Karte ist neu geladen. Rückgängig beginnt hier neu.

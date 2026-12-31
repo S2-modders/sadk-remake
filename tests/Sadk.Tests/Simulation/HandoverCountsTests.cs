@@ -54,10 +54,9 @@ public sealed class HandoverCountsTests
     /// ticks behind a queue of 64 has the kept-back records' superseded motion samples dropped, each record that lost some
     /// compacted into an array of its own.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheCompactionOfAStallIsCounted()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var clock = new ManualClock();
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(clock) with { RecordQueueLimit = 64 });

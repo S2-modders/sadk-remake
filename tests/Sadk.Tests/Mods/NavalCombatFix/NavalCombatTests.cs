@@ -10,8 +10,8 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.Simulation.DefenceScene;
 
 namespace Sadk.Tests.Mods.NavalCombatFix;
 
@@ -36,96 +36,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         return c;
     }
 
-    static List<SimEvent> Step(World world, int n = 1)
-    {
-        var events = new List<SimEvent>();
-        for (int i = 0; i < n; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            events.AddRange(world.TakeEvents());
-        }
-        return events;
-    }
-
     // ── the defended harbour with two sea connections (MP_2P_oases) ────────────────────────────────────────────────────
-
-    // the harbour (82, 50) on landmass 17 has two routes, 54015 to (68, 34) on landmass 8 and 54016 to (68, 66) on landmass 33
-    static readonly EntityId Attacked = new(53979), North = new(53975), South = new(53978), NorthRoute = new(54015), SouthRoute = new(54016);
-
-    sealed record Defence(World World, Building Target, Building Beside, Building? FromNorth, Building? FromSouth, Building Attacker, Ship[] Ships)
-    {
-        public MilitarySystem Military => World.System<MilitarySystem>();
-        public NavySystem Navy => World.System<NavySystem>();
-        public CombatBook? Book => World.TryGetSystem<CombatBook>(out var b) ? b : null;
-        public Building[] Buildings => new[] { Target, Beside, FromNorth, FromSouth, Attacker }.OfType<Building>().ToArray();
-    }
-
-    // player 1 (a god) owns the three harbours, its target guard house by the attacked one, a second guard house on that landmass
-    // and one by each other harbour asked for; player 0 (a god) a guard house on the target's landmass; player 1's ships serve the
-    // streets named; each guard house holds its soldiers (SeaLinkTests' setup, here with the real mod)
-    static Defence? DefenceSetup(SimulationCatalog catalog, bool north, bool south, params EntityId[] streetShips)
-    {
-        if (!MatchKit.Available) return null;
-        var loaded = MatchKit.Map("MP_2P_oases");
-        var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0, 1 } }, catalog);
-        world.TakeEvents();
-        Step(world);
-        var navy = world.System<NavySystem>();
-        var map = world.System<MapSystem>();
-        var village = world.System<VillageSystem>();
-        var attacked = navy.HarbourById(Attacked)!;
-        foreach (var h in new[] { attacked, navy.HarbourById(North)!, navy.HarbourById(South)! }) map.AddTerritorySource(h.Cell, 8, 1, true);
-        Step(world);
-        Building Place(int player, MapPos around, int from, int to, Building? apart = null)
-        {
-            var entry = MatchKit.GuardHouseOf(world, player);
-            int continent = map.ContinentAt(around);
-            foreach (var c in Enumerable.Range(from, to - from + 1).SelectMany(d => HexGrid.Ring(around, d)))
-            {
-                if (!map.InMap(c) || map.ContinentAt(c) != continent || apart is not null && HexGrid.Distance(c, apart.Cell) < 4) continue;
-                if (!map.Query.CanPlaceBuildingTypeAt((BuildingDef)entry.Definition!, c, player)) continue;
-                if (!world.Execute(new PlaceBuilding(entry.OriginalId!.Value, c.X, c.Y), player).Accepted) continue;
-                return village.BuildingAt(c)!;
-            }
-            throw new InvalidOperationException($"no place for a guard house of {player} around {around}");
-        }
-        var target = Place(1, attacked.Cell, 3, 5);
-        var beside = Place(1, attacked.Cell, 3, 7, target);
-        var fromNorth = north ? Place(1, navy.HarbourById(North)!.Cell, 3, 6) : null;
-        var fromSouth = south ? Place(1, navy.HarbourById(South)!.Cell, 3, 6) : null;
-        // player 0's territory on the attacked landmass, 9 to 11 cells from the target
-        var source = Enumerable.Range(9, 3).SelectMany(d => HexGrid.Ring(target.Cell, d))
-            .First(c => map.InMap(c) && map.ContinentAt(c) == map.ContinentAt(target.Cell) && map.TerritoryAt(c) != 1 && HexGrid.Distance(c, attacked.Cell) > 8);
-        map.AddTerritorySource(source, 3, 0, true);
-        Step(world);
-        var attacker = Place(0, source, 0, 3);
-        var ships = streetShips.Select(r =>
-        {
-            var route = navy.RouteById(r)!;
-            var home = navy.HarbourById(route.HarbourA == Attacked ? route.HarbourB : route.HarbourA)!;
-            var ship = navy.CreateShip(1, navy.FindExitConnectedTo(home, attacked)!.Cell);
-            navy.ReturnToOwnHarbour(ship);
-            Assert.Equal(r, ship.Movement.Route);
-            return ship;
-        }).ToArray();
-        var d = new Defence(world, target, beside, fromNorth, fromSouth, attacker, ships);
-        var military = d.Military;
-        for (int i = 0; i < 200 && !d.Buildings.All(b => military.Garrisons.GarrisonOf(b).Any(military.Garrisons.IsAvailableInBuilding)); i++) Step(world);
-        Assert.All(d.Buildings, b => Assert.Contains(military.Garrisons.GarrisonOf(b), military.Garrisons.IsAvailableInBuilding));
-        return d;
-    }
-
-    // player 0's attack from the target's own landmass, then the defenders' dispatch at the full fraction
-    static Fight Attack(Defence d)
-    {
-        var fight = d.Military.AttackDispatch.StartAttack(0, d.Target, 1f);
-        d.Military.AttackDispatch.DispatchDefenders(fight, 1f);
-        return fight;
-    }
-
-    static Soldier[] Sent(Defence d, Fight f, int side, Building b) =>
-        f.Sides[side].Soldiers.Select(id => d.Military.SoldierById(id)!).Where(s => s.Building == b.Id).ToArray();
 
     static void AssertNobodyTwice(Fight fight, params Ship[] ships)
     {
@@ -141,7 +52,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var landed = new HashSet<EntityId>();
         for (int i = 0; i < 6000 && landed.Count < ships.Length && d.Military.FightController.FightById(fight.Id) is not null; i++)
         {
-            Step(d.World);
+            d.World.StepEvents();
             foreach (var ship in ships)
                 if (ship.MilitaryState == MissionStates.LandAttackers && ship.Movement.TargetHarbour == Attacked) landed.Add(ship.Id);
         }
@@ -221,7 +132,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         ship.SailTo(d.Navy.HarbourById(Attacked)!);
         mission.Enter(MissionStates.BoardAttackers);
         int ticks = 0;
-        for (; ticks < 3000 && ship.Movement.TargetHarbour != North; ticks++) Step(d.World);
+        for (; ticks < 3000 && ship.Movement.TargetHarbour != North; ticks++) d.World.StepEvents();
         output.WriteLine($"sailing home for its soldiers after {ticks} ticks, mission state {ship.MilitaryState}");
         Assert.Equal(North, ship.Movement.TargetHarbour);
     }
@@ -258,7 +169,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         Assert.Equal(NorthRoute, alone.Book!.LentShips[borrowed.Id]);
         // the mission runs to its end; the ship goes back to the street it served
         int t = 0;
-        for (; t < 30000 && (borrowed.MilitaryActive || alone.Book.IsLent(borrowed.Id)); t++) Step(alone.World);
+        for (; t < 30000 && (borrowed.MilitaryActive || alone.Book.IsLent(borrowed.Id)); t++) alone.World.StepEvents();
         output.WriteLine($"borrowed ship: mission over after {t} ticks, on route {borrowed.Movement.Route}, ship state {borrowed.State}");
         Assert.False(borrowed.MilitaryActive);
         Assert.False(alone.Book.IsLent(borrowed.Id));
@@ -396,7 +307,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var catalog = Naval(("shipLostOnDefeat", "true"));
         if (DefenceSetup(catalog, north: true, south: true, NorthRoute, SouthRoute) is not { } d) return;
         var fight = Attack(d);
-        Step(d.World, 150);
+        d.World.StepEvents(150);
         Assert.NotEmpty(d.Book!.LentShips);
         Assert.Contains(d.Ships, s => s.MilitaryActive);
         var loaded = World.Load(catalog, MatchKit.Registry, SaveGame.Parse(d.World.Save(d.World.CurrentClock), MatchKit.Registry));
@@ -404,8 +315,8 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         loaded.TakeEvents();
         for (int i = 0; i < 400; i++)
         {
-            Step(d.World);
-            Step(loaded);
+            d.World.StepEvents();
+            loaded.StepEvents();
             Assert.True(d.World.ComputeStateHash() == loaded.ComputeStateHash(), $"tick {d.World.Tick}: the checksums differ");
         }
         Assert.Equal(d.World.ComputeStateHash(), loaded.ComputeStateHash());
@@ -431,7 +342,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var map0 = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map0, MatchKit.WithoutComputers(map0), catalog);
         world.TakeEvents();
-        Step(world);
+        world.StepEvents();
         var navy = world.System<NavySystem>();
         var village = world.System<VillageSystem>();
         var map = world.System<MapSystem>();
@@ -441,7 +352,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         if (enemy)
         {
             map.AddTerritorySource(far.Cell, 4, 1, true);
-            Step(world);
+            world.StepEvents();
             Assert.Equal(1, far.Owner);
             var castle1 = village.Buildings.First(b => b.Owner == 1);
             var cell = far.Cell;
@@ -450,7 +361,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         }
         else Assert.Equal(-1, far.Owner);
         var ship = navy.CreateShip(0, home.Exits[0].Cell);
-        for (int i = 0; i < 1000 && (ship.Movement.MarkedTile.IsNone || !ship.Movement.LyingStill); i++) Step(world);
+        for (int i = 0; i < 1000 && (ship.Movement.MarkedTile.IsNone || !ship.Movement.LyingStill); i++) world.StepEvents();
         Assert.True(ship.Movement.LyingStill);
         Assert.False(ship.Movement.Route.IsValid);
         return new Ahoi(world, home, far, village.Buildings.First(b => b.Owner == 0), target, ship);
@@ -473,7 +384,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var soldier = NewSoldier(a.World, 0, a.Home.Cell);
         soldier.State = MilitarySystem.States.InBuilding;
         a.Navy.LinkMilitarySoldier(soldier, a.Ship.Id);
-        for (int i = 0; i < 4000 && a.Ship.MilitaryState != MissionStates.BoardReturning; i++) Step(a.World);
+        for (int i = 0; i < 4000 && a.Ship.MilitaryState != MissionStates.BoardReturning; i++) a.World.StepEvents();
         Assert.Equal(MissionStates.BoardReturning, a.Ship.MilitaryState);
         Assert.Equal(a.Far.Id, a.Ship.Movement.TargetHarbour);
         Assert.Equal(FightPhase.Fighting, a.Military.FightController.PhaseOf(fight));
@@ -491,17 +402,17 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         if (AhoiSetup(Naval(("shipLostOnDefeat", "true")), enemy: true) is not { } a) return;
         var (_, soldier) = LostSeaAttack(a);
         soldier.FightState.LeftFight = true;
-        var events = Step(a.World, 3);
+        var events = a.World.StepEvents(3);
         Assert.True(NavySystem.IsSinkingOrSunk(a.Ship));
         Assert.Contains(events, e => e is MessagePosted { MessageKey: "!navalcombatfix_attack_lost_sunk", Player: 0 });
         Assert.False(soldier.Movement.IsAboard);
-        for (int i = 0; i < 2000 && a.Navy.ShipById(a.Ship.Id) is not null; i++) Step(a.World);
+        for (int i = 0; i < 2000 && a.Navy.ShipById(a.Ship.Id) is not null; i++) a.World.StepEvents();
         Assert.Null(a.Navy.ShipById(a.Ship.Id));
 
         if (AhoiSetup(Naval(("shipLostOnDefeat", "false")), enemy: true) is not { } safe) return;
         var (_, back) = LostSeaAttack(safe);
         back.FightState.LeftFight = true;
-        for (int i = 0; i < 4000 && safe.Ship.MilitaryActive; i++) Step(safe.World);
+        for (int i = 0; i < 4000 && safe.Ship.MilitaryActive; i++) safe.World.StepEvents();
         Assert.False(safe.Ship.MilitaryActive);
         Assert.False(NavySystem.IsSinkingOrSunk(safe.Ship));
         Assert.Equal(safe.Home.Cell, back.Cell);
@@ -522,7 +433,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var cell = HexGrid.Ring(a.Far.Cell, beyond).First(c => map.InMap(c) && map.ContinentAt(c) == map.ContinentAt(a.Far.Cell)
             && map.TerritoryAt(c) == 1 && a.World.System<VillageSystem>().BuildingAt(c) is null);
         var target = a.World.System<VillageSystem>().PlaceBuilding(a.World.System<PlayerTable>()[1], castle.Type!, cell);
-        Step(a.World);
+        a.World.StepEvents();
         var link = a.Military.SeaLink;
         var c = a.Military.AttackDispatch.SeaContext(true);
         Assert.Same(a.Far, link.NearestLanding(c, target, 0));
@@ -536,7 +447,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
 
         if (AhoiSetup(Naval(("landingReach", "0")), enemy: true) is not { } game) return;
         var gameTarget = game.World.System<VillageSystem>().PlaceBuilding(game.World.System<PlayerTable>()[1], castle.Type!, cell);
-        Step(game.World);
+        game.World.StepEvents();
         var gc = game.Military.AttackDispatch.SeaContext(true);
         Assert.Null(game.Military.SeaLink.FindLanding(gc, gameTarget, 0));
         var gameFight = game.Military.AttackDispatch.StartAttack(0, gameTarget, 1f);
@@ -565,7 +476,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         var soldier = Strand(a);
         var map = a.World.System<MapSystem>();
         int t = 0;
-        for (; t < 400 && !soldier.Ship.IsValid; t++) Step(a.World);
+        for (; t < 400 && !soldier.Ship.IsValid; t++) a.World.StepEvents();
         Assert.Equal(a.Ship.Id, soldier.Ship);
         Assert.Equal((true, NavalMission.Pickup, false), (a.Ship.MilitaryActive, a.Ship.MilitaryState, a.Ship.MilitaryFight.IsValid));
         var landing = a.Navy.HarbourById(a.Ship.Movement.TargetHarbour)!;
@@ -576,15 +487,15 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         output.WriteLine($"stranded soldier linked to the ship after {t} ticks, pickup at {landing.Cell}");
 
         // the ship waits at the harbour: a save there loads and runs on in step
-        for (int i = 0; i < 4000 && !a.Book.WaitSince.ContainsKey(a.Ship.Id); i++) Step(a.World);
+        for (int i = 0; i < 4000 && !a.Book.WaitSince.ContainsKey(a.Ship.Id); i++) a.World.StepEvents();
         Assert.True(a.Book.WaitSince.ContainsKey(a.Ship.Id));
         var loaded = World.Load(catalog, MatchKit.Registry, SaveGame.Parse(a.World.Save(a.World.CurrentClock), MatchKit.Registry));
         Assert.Equal(a.Book.WaitSince[a.Ship.Id], loaded.System<CombatBook>().WaitSince[a.Ship.Id]);
         loaded.TakeEvents();
         for (int i = 0; i < 300; i++)
         {
-            Step(a.World);
-            Step(loaded);
+            a.World.StepEvents();
+            loaded.StepEvents();
             if (a.World.ComputeStateHash() != loaded.ComputeStateHash())
             {
                 var before = loaded.ComputeStateHashes().ToDictionary(h => h.Id, h => h.Hash);
@@ -595,7 +506,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         Assert.Equal(a.World.ComputeStateHash(), loaded.ComputeStateHash());
 
         // the soldier boards, the ship sails home and lands it
-        for (int i = 0; i < 6000 && a.Ship.MilitaryActive; i++) Step(a.World);
+        for (int i = 0; i < 6000 && a.Ship.MilitaryActive; i++) a.World.StepEvents();
         Assert.False(a.Ship.MilitaryActive);
         Assert.False(a.Book.WaitSince.ContainsKey(a.Ship.Id));
         Assert.Equal(map.ContinentAt(a.Home.Cell), map.ContinentAt(soldier.Cell));
@@ -604,7 +515,7 @@ public sealed class NavalCombatTests(ITestOutputHelper output)
         // Own: the game's way home only
         if (AhoiSetup(Naval(("validRetreatHarbors", "Own")), enemy: false) is not { } own) return;
         var stray = Strand(own);
-        Step(own.World, 400);
+        own.World.StepEvents(400);
         Assert.False(stray.Ship.IsValid);
         Assert.False(own.Ship.MilitaryActive);
     }

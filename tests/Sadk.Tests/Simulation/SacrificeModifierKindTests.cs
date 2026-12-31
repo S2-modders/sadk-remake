@@ -1,9 +1,5 @@
-using Core.Game;
-using Core.Game.Map;
 using Core.Game.Sacrifices;
-using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Simulation;
@@ -86,10 +82,9 @@ public sealed class SacrificeModifierKindTests
     /// other player and the neutral table; a save and load rebuilds it with an equal state hash; a world with core.game alone
     /// has no such modifier. Skipped without a conversion.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsModifierIsSetByItsEffectAndReadThroughItsHandle()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: MatchKit.Catalog(SimulationSource.Of("test",
             typeof(SimTestTypes.TestSuperiority), typeof(SimTestTypes.CarrierSpeedAndSuperiority))));
         var sacrifices = world.System<SacrificeSystem>();

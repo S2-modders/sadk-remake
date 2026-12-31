@@ -1,9 +1,7 @@
 using System.Text;
-using Core.Game;
 using Core.Game.Map;
 using Core.Game.Military;
 using Core.Game.Net;
-using Core.Game.Settlers;
 using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Data;
@@ -23,10 +21,9 @@ using Registry = Sadk.Engine.Registry.Registry;
 /// </summary>
 public sealed class SoldierKindTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void TheBaseKindsAreTheOriginalsSwordAndBow()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var military = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded)).System<MilitarySystem>();
         Assert.Equal(new[] { (SoldierKindNames.Sword, 0, false, 6, 2), (SoldierKindNames.Bow, 1, true, 0, 1) },
@@ -42,12 +39,11 @@ public sealed class SoldierKindTests(ITestOutputHelper output)
             military.Kinds[1].Kind.GatheringSlot(1, 0, true), military.Kinds[1].Kind.GatheringSlot(0, 2, true), military.Kinds[1].Kind.GatheringSlot(1, 1, true)));
     }
 
-    [Theory]
+    [MatchTheory]
     [InlineData(typeof(ClashingSoldierKind), "share the number 1")]
     [InlineData(typeof(GappedSoldierKind), "without a gap")]
     public void AKindUnderATakenNumberOrAfterAGapIsRefused(Type kind, string message)
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var e = Assert.ThrowsAny<Exception>(() => MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded), MatchKit.Catalog(SimulationSource.Of("pikes", kind))));
         Assert.Contains(message, Flatten(e));

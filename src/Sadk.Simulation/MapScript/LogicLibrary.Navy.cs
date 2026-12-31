@@ -73,11 +73,10 @@ public sealed partial class LogicLibrary
     /// test.
     /// </summary>
     [LuaFunction("na_createShip", Class = BindingClass.Sim)]
-    public LuaResult CreateShip(LuaArgs a)
+    public void CreateShip(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
         Sys<NavySystem>()?.CreateShip(a.Int(0), Cell(a, 1));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -85,11 +84,10 @@ public sealed partial class LogicLibrary
     /// sails to it (<c>NNavy::Movement::MoveToTile</c> S 005b9920, <see cref="NavySystem.MoveToTile"/>).
     /// </summary>
     [LuaFunction("na_sendShip", Class = BindingClass.Sim)]
-    public LuaResult SendShip(LuaArgs a)
+    public void SendShip(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0)) || !ValidCell(a.Int(3), a.Int(4))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0)) || !ValidCell(a.Int(3), a.Int(4))) return;
         if (OwnShipAt(a.Int(0), Cell(a, 1)) is { } ship) Sys<NavySystem>()!.MoveToTile(ship, Cell(a, 3));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -98,14 +96,13 @@ public sealed partial class LogicLibrary
     /// unless it is already going down (<c>IsSinkingOrSunk</c> S 005ac8d0).
     /// </summary>
     [LuaFunction("na_sinkShipOnRoute", Class = BindingClass.Sim)]
-    public LuaResult SinkShipOnRoute(LuaArgs a)
+    public void SinkShipOnRoute(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
         int player = a.Int(0);
-        if (Sys<NavySystem>() is not { } navy || navy.FindRouteByPathCell(Cell(a, 1)) is not { } route) return LuaResult.None;
-        if (!navy.HasPlayerShip(route, player)) return LuaResult.None;
+        if (Sys<NavySystem>() is not { } navy || navy.FindRouteByPathCell(Cell(a, 1)) is not { } route) return;
+        if (!navy.HasPlayerShip(route, player)) return;
         if (navy.PlayerShipOn(route, player) is { } ship && !NavySystem.IsSinkingOrSunk(ship)) navy.ScheduleSinkingNoDelay(ship);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -113,10 +110,9 @@ public sealed partial class LogicLibrary
     /// (<c>NNavy::System::EraseShipByUnique</c> S 005b3890).
     /// </summary>
     [LuaFunction("na_destroyShip", Class = BindingClass.Sim)]
-    public LuaResult DestroyShip(LuaArgs a)
+    public void DestroyShip(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
         if (OwnShipAt(a.Int(0), Cell(a, 1)) is { } ship) Sys<NavySystem>()!.EraseShip(ship.Id);
-        return LuaResult.None;
     }
 }

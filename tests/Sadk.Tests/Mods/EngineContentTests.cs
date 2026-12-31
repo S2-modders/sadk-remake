@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
-using Sadk.Engine.Data;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 
@@ -27,9 +26,7 @@ public sealed class EngineContentTests : IDisposable
     ModSet Load(VirtualFileSystem vfs, params ModSource[] builtIn)
     {
         var catalog = ModCatalog.Scan(builtIn, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, catalog.Mods.Select(m => m.Id).ToArray());
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, catalog.Mods.Select(m => m.Id).ToArray()));
     }
 
     [Fact]

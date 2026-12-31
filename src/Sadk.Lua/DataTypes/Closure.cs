@@ -9,24 +9,6 @@ namespace MoonSharp.Interpreter
 	/// </summary>
 	public class Closure : RefIdObject, IScriptPrivateResource
 	{
-		/// <summary>
-		/// Type of closure based on upvalues
-		/// </summary>
-		public enum UpvaluesType
-		{
-			/// <summary>
-			/// The closure has no upvalues (thus, technically, it's a function and not a closure!)
-			/// </summary>
-			None,
-			/// <summary>
-			/// The closure has _ENV as its only upvalue
-			/// </summary>
-			Environment,
-			/// <summary>
-			/// The closure is a "real" closure, with multiple upvalues
-			/// </summary>
-			Closure
-		}
 
 
 		/// <summary>
@@ -78,7 +60,7 @@ namespace MoonSharp.Interpreter
 		/// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
 		public DynValue Call()
 		{
-			return OwnerScript.Call(this);
+			return OwnerScript.Call(DynValue.NewClosure(this));
 		}
 
 		/// <summary>
@@ -89,7 +71,7 @@ namespace MoonSharp.Interpreter
 		/// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
 		public DynValue Call(params object[] args)
 		{
-			return OwnerScript.Call(this, args);
+			return OwnerScript.Call(DynValue.NewClosure(this), args);
 		}
 
 		/// <summary>
@@ -100,28 +82,9 @@ namespace MoonSharp.Interpreter
 		/// <exception cref="System.ArgumentException">Thrown if function is not of DataType.Function</exception>
 		public DynValue Call(params DynValue[] args)
 		{
-			return OwnerScript.Call(this, args);
+			return OwnerScript.Call(DynValue.NewClosure(this), args);
 		}
 
-
-		/// <summary>
-		/// Gets a delegate wrapping calls to this scripted function
-		/// </summary>
-		/// <returns></returns>
-		public ScriptFunctionDelegate GetDelegate()
-		{
-			return args => this.Call(args).ToObject();
-		}
-
-		/// <summary>
-		/// Gets a delegate wrapping calls to this scripted function
-		/// </summary>
-		/// <typeparam name="T">The type of return value of the delegate.</typeparam>
-		/// <returns></returns>
-		public ScriptFunctionDelegate<T> GetDelegate<T>()
-		{
-			return args => this.Call(args).ToObject<T>();
-		}
 
 		/// <summary>
 		/// Gets the number of upvalues in this closure
@@ -173,22 +136,6 @@ namespace MoonSharp.Interpreter
 			if (ReferenceEquals(ClosureContext, emptyClosure))
 				throw new ArgumentOutOfRangeException("idx");
 			ClosureContext.Cells[idx] = new UpvalueCell(value);
-		}
-
-		/// <summary>
-		/// Gets the type of the upvalues contained in this closure
-		/// </summary>
-		/// <returns></returns>
-		public UpvaluesType GetUpvaluesType()
-		{
-			int count = GetUpvaluesCount();
-
-			if (count == 0)
-				return UpvaluesType.None;
-			else if (count == 1 && GetUpvalueName(0) == WellKnownSymbols.ENV)
-				return UpvaluesType.Environment;
-			else
-				return UpvaluesType.Closure;
 		}
 
 

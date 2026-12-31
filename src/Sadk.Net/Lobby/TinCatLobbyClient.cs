@@ -72,7 +72,6 @@ public sealed class TinCatLobbyClient : IDisposable
     const ushort TicketChangeGameServer = 0x10A;
     const ushort TicketRemoveGameServer = 0x10B;
     const ushort TicketRequestConnData = 0x10C;
-    const ushort TicketRequestServers = 0x10D;
     const ushort TicketRequestCharacters = 0x10E;
     const ushort TicketAddCharacter = 0x10F;
 
@@ -338,25 +337,6 @@ public sealed class TinCatLobbyClient : IDisposable
         {
             ["server_id"] = HostedGameId,
             ["running"] = running,
-            ["ticket_id"] = ticket,
-        });
-        return true;
-    }
-
-    /// <summary>
-    /// Requests the current list of hosted games (<c>166 RequestServers</c>).
-    /// </summary>
-    public bool RefreshGameList()
-    {
-        if (State != LobbyClientState.LoggedIn) return false;
-        uint ticket = tickets.Allocate(TicketRequestServers);
-        SendComm(166, new Dictionary<string, object?>
-        {
-            ["server_id"] = 0u,
-            ["room_id"] = 0u,
-            ["server_type"] = ServerTypeGame,
-            ["server_subtype"] = ServerSubtypeMultiplayer,
-            ["selection"] = 0u,
             ["ticket_id"] = ticket,
         });
         return true;

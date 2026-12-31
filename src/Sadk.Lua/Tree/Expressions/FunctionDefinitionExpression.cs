@@ -17,27 +17,12 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 		bool m_HasVarArgs = false;
 		Instruction m_ClosureInstruction = null;
 
-		bool m_UsesGlobalEnv;
-		SymbolRef m_Env;
-
 		SourceRef m_Begin, m_End;
 
 
-		public FunctionDefinitionExpression(ScriptLoadingContext lcontext, bool usesGlobalEnv)
-			: this(lcontext, false, usesGlobalEnv, false)
-		{ }
-
 		public FunctionDefinitionExpression(ScriptLoadingContext lcontext, bool pushSelfParam, bool isLambda)
-			: this(lcontext, pushSelfParam, false, isLambda)
-		{ }
-
-
-		private FunctionDefinitionExpression(ScriptLoadingContext lcontext, bool pushSelfParam, bool usesGlobalEnv, bool isLambda)
 			: base(lcontext)
 		{
-			if (m_UsesGlobalEnv = usesGlobalEnv)
-				CheckTokenType(lcontext, TokenType.Function);
-
 			// here lexer should be at the '(' or at the '|'
 			Token openRound = CheckTokenType(lcontext, isLambda ? TokenType.Lambda : TokenType.Brk_Open_Round);
 
@@ -49,14 +34,7 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			// create scope
 			lcontext.Scope.PushFunction(this, m_HasVarArgs);
 
-			if (m_UsesGlobalEnv)
-			{
-				m_Env = lcontext.Scope.DefineLocal(WellKnownSymbols.ENV);
-			}
-			else
-			{
-				lcontext.Scope.ForceEnvUpValue();
-			}
+			lcontext.Scope.ForceEnvUpValue();
 
 			m_ParamNames = DefineArguments(paramnames, lcontext);
 
@@ -66,9 +44,6 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 				m_Statement = CreateBody(lcontext);
 
 			m_StackFrame = lcontext.Scope.PopFunction();
-
-			lcontext.Source.Refs.Add(m_Begin);
-			lcontext.Source.Refs.Add(m_End);
 
 		}
 
@@ -89,10 +64,7 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			Statement s = new CompositeStatement(lcontext);
 
 			if (lcontext.Lexer.Current.Type != TokenType.End)
-				throw new SyntaxErrorException(lcontext.Lexer.Current, "'end' expected near '{0}'", lcontext.Lexer.Current.Text)
-				{
-					IsPrematureStreamTermination = (lcontext.Lexer.Current.Type == TokenType.Eof)
-				};
+				throw new SyntaxErrorException(lcontext.Lexer.Current, "'end' expected near '{0}'", lcontext.Lexer.Current.Text);
 
 			m_End = lcontext.Lexer.Current.GetSourceRef();
 
@@ -184,34 +156,15 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			return SymbolRef.Upvalue(symbol.i_Name, m_Closure.Count - 1);
 		}
 
-		public override DynValue Eval(ScriptExecutionContext context)
+		private void CompileBody(ByteCode bc)
 		{
-			throw new DynamicExpressionException("Dynamic Expressions cannot define new functions.");
-		}
-
-		public int CompileBody(ByteCode bc, string friendlyName)
-		{
-			string funcName = friendlyName ?? ("<" + this.m_Begin.FormatLocation(bc.Script, true) + ">");
-
 			bc.PushSourceRef(m_Begin);
 
 			Instruction I = bc.Emit_Jump(OpCode.Jump, -1);
 
-			Instruction meta = bc.Emit_Meta(funcName, OpCodeMetadataType.FunctionEntrypoint);
-			int metaip = bc.GetJumpPointForLastInstruction();
-
 			bc.Emit_BeginFn(m_StackFrame);
 
 			bc.LoopTracker.Loops.Push(new LoopBoundary());
-
-			int entryPoint = bc.GetJumpPointForLastInstruction();
-
-			if (m_UsesGlobalEnv)
-			{
-				bc.Emit_Load(SymbolRef.Upvalue(WellKnownSymbols.ENV, 0));
-				bc.Emit_Store(m_Env, 0, 0);
-				bc.Emit_Pop();
-			}
 
 			if (m_ParamNames.Length > 0)
 				bc.Emit_Args(m_ParamNames);
@@ -226,14 +179,11 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			bc.LoopTracker.Loops.Pop();
 
 			I.NumVal = bc.GetJumpPointForNextInstruction();
-			meta.NumVal = bc.GetJumpPointForLastInstruction() - metaip;
 
 			bc.PopSourceRef();
-
-			return entryPoint;
 		}
 
-		public int Compile(ByteCode bc, Func<int> afterDecl, string friendlyName)
+		public void Compile(ByteCode bc, Func<int> afterDecl)
 		{
 			using (bc.EnterSource(m_Begin))
 			{
@@ -247,13 +197,13 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 				m_ClosureInstruction.NumVal += 2 + ops;
 			}
 
-			return CompileBody(bc, friendlyName);
+			CompileBody(bc);
 		}
 
 
 		public override void Compile(ByteCode bc)
 		{
-			Compile(bc, () => 0, null);
+			Compile(bc, () => 0);
 		}
 	}
 }

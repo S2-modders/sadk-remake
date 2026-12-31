@@ -120,28 +120,5 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 		}
 
 
-		public override DynValue Eval(ScriptExecutionContext context)
-		{
-			if (!this.m_Shared)
-			{
-				throw new DynamicExpressionException("Dynamic Expressions cannot define new non-prime tables.");
-			}
-
-			DynValue tval = DynValue.NewPrimeTable();
-			Table t = tval.Table;
-
-			int idx = 0;
-			foreach (Expression e in m_PositionalValues)
-			{
-				t.Set(++idx, e.Eval(context));
-			}
-
-			foreach (KeyValuePair<Expression, Expression> kvp in this.m_CtorArgs)
-			{
-				t.Set(kvp.Key.Eval(context), kvp.Value.Eval(context));
-			}
-
-			return tval;
-		}
 	}
 }

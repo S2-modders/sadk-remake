@@ -1,7 +1,5 @@
 using System.Xml.Linq;
-using Core.Game.Rendering.Panels;
 using Godot;
-using Sadk.Presentation.Ui;
 
 namespace Sadk.Tests.Renderer;
 
@@ -14,9 +12,6 @@ namespace Sadk.Tests.Renderer;
 public sealed class UiTextTests
 {
     static UiElement Element(string xml) => new UiTemplates(null).Element(XElement.Parse(xml));
-
-    static XDocument? Converted(string path) =>
-        Simulation.MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
 
     [Fact]
     public void AWidgetsTextIsCentredInBodyArialAndALabelsLeftInSublineGaramond()
@@ -70,7 +65,7 @@ public sealed class UiTextTests
         Assert.Equal(new Rect2(0, 0, 1024, 768), UiBuilder.FileRegion(new Vector2(1024, 768), new Rect2(0, 0, 1024, 1024)));
         // a power-of-two texture keeps its mapping
         Assert.Equal(new Rect2(160, 896, 122, 20), UiBuilder.FileRegion(new Vector2(1024, 1024), new Rect2(160, 896, 122, 20)));
-        if (Converted(LoadingPanelLayout) is { } doc)
+        if (TestPaths.Document(LoadingPanelLayout) is { } doc)
             Assert.Equal("0 0 1024 1024", (string?)doc.Root!.Element("shape")?.Attribute("mapping"));
     }
 

@@ -13,9 +13,8 @@ namespace MoonSharp.Interpreter
 		Processor m_Processor;
 		CallbackFunction m_Callback;
 
-		internal ScriptExecutionContext(Processor p, CallbackFunction callBackFunction, SourceRef sourceRef, bool isDynamic = false)
+		internal ScriptExecutionContext(Processor p, CallbackFunction callBackFunction, SourceRef sourceRef)
 		{
-			IsDynamicExecution = isDynamic;
 			m_Processor = p;
 			m_Callback = callBackFunction;
 			CallingLocation = sourceRef;
@@ -29,17 +28,6 @@ namespace MoonSharp.Interpreter
 		{
 			m_Callback = callBackFunction;
 			CallingLocation = sourceRef;
-		}
-
-		/// <summary>
-		/// Gets a value indicating whether this instance is running a dynamic execution.
-		/// Under a dynamic execution, most methods of ScriptExecutionContext are not reliable as the
-		/// processing engine of the script is not "really" running or is not available.
-		/// </summary>
-		public bool IsDynamicExecution
-		{
-			get;
-			private set;
 		}
 
 		/// <summary>
@@ -157,7 +145,7 @@ namespace MoonSharp.Interpreter
 			{
 				while (true)
 				{
-					DynValue ret = func.Callback.Invoke(this, args, false);
+					DynValue ret = func.Callback.Invoke(this, args);
 
 					if (ret.Type == DataType.YieldRequest)
 					{
@@ -205,48 +193,6 @@ namespace MoonSharp.Interpreter
 				}
 
 				throw ScriptRuntimeException.LoopInCall();
-			}
-		}
-
-		/// <summary>
-		/// Tries to get the reference of a symbol in the current execution state
-		/// </summary>
-		public DynValue EvaluateSymbol(SymbolRef symref)
-		{
-			if (symref == null)
-				return DynValue.Nil;
-
-			return m_Processor.GetGenericSymbol(symref);
-		}
-
-		/// <summary>
-		/// Tries to get the value of a symbol in the current execution state
-		/// </summary>
-		public DynValue EvaluateSymbolByName(string symbol)
-		{
-			return this.EvaluateSymbol(this.FindSymbolByName(symbol));
-		}
-
-		/// <summary>
-		/// Finds a symbol by name in the current execution state
-		/// </summary>
-		public SymbolRef FindSymbolByName(string symbol)
-		{
-			return m_Processor.FindSymbolByName(symbol);
-		}
-
-		/// <summary>
-		/// Gets the current global env, or null if not found.
-		/// </summary>
-		public Table CurrentGlobalEnv
-		{
-			get
-			{
-				DynValue env = EvaluateSymbolByName(WellKnownSymbols.ENV);
-
-				if (env == null || env.Type != DataType.Table)
-					return null;
-				else return env.Table;
 			}
 		}
 

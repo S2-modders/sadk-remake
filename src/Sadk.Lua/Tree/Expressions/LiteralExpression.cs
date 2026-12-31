@@ -57,9 +57,5 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			bc.Emit_Literal(m_Value);
 		}
 
-		public override DynValue Eval(ScriptExecutionContext context)
-		{
-			return m_Value;
-		}
 	}
 }

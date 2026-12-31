@@ -1,15 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Text;
-using Core.Game;
 using Core.Game.AI;
-using Core.Game.AI.Military;
-using Core.Game.AI.Needs;
 using Core.Game.MapScript;
 using Core.Game.Statistics;
 using Core.Game.Victory;
 using Core.Game.Village;
-using Sadk.Engine.Assets;
-using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
@@ -32,10 +27,10 @@ public sealed class HillModTests : IDisposable
 
     public void Dispose() => kit.Dispose();
 
-    [Fact]
+    [MatchFact]
     public void TheHillsHolderWinsAndTheHoldIsSavedWithTheMatch()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         // the hill around the computer player's castle: it holds it from the first tick
         var castle = MatchKit.Build(MatchKit.Map(Map)).System<VillageSystem>().Buildings.First(b => b.Owner == 1).Cell;
         var set = Load(conversion, ("hill.holdTheHill", "true"), ("hill.hillTicks", "300"), ("hill.hillRadius", "2"),
@@ -84,10 +79,10 @@ public sealed class HillModTests : IDisposable
     /// that names it runs it without the mod's startup setting; the name goes with the set-up's form, which still reads the
     /// form before it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSetupNamesTheModsConditionAsTheLobbyChoseIt()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var set = Load(conversion);
         Assert.Equal(new[] { (HillCondition, "Hold the hill") }, VictoryConditionNames.Added(set.Simulation!));
 
@@ -108,10 +103,10 @@ public sealed class HillModTests : IDisposable
         Assert.Equal(none, MatchSetup.Read(new SimBinaryReader(v4.Written.ToArray()[..^1]), 4));   // form 4: without the name
     }
 
-    [Fact]
+    [MatchFact]
     public void TheMapScriptsCallTheModsFunctionBesideTheOriginals()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var set = Load(conversion);
         var map = MatchMaps.Load(MatchKit.Vfs, set.Registry, Map);
         var script = new MapScriptFile("script/test.lua", Encoding.Latin1.GetBytes("""
@@ -132,10 +127,10 @@ public sealed class HillModTests : IDisposable
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AComputerPlayerBuildsTheModsBannerWeaver()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var set = Load(conversion);
         var world = Match(set);
         Assert.Equal("BannersMatter", world.System<ComputerPlayerSystem>().GoodPriorityRule.GetType().Name);
@@ -185,19 +180,8 @@ public sealed class HillModTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(string conversion, params (string Name, string Value)[] settings)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "HillMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "hill", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target, true);
-        }
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "hill" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, SettingValues = settings }, order);
+        kit.Package("HillMod", "hill");
+        var set = kit.OpenOnGame(settings, "hill");
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         return set;
     }

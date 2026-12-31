@@ -23,17 +23,7 @@ public sealed class FlagQueueTests
 
     sealed record Run(World World, NavySystem Navy, StreetNetSystem Net, SettlerSystem Settlers)
     {
-        public List<SimEvent> Step(int n = 1)
-        {
-            var events = new List<SimEvent>();
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                events.AddRange(World.TakeEvents());
-            }
-            return events;
-        }
+        public List<SimEvent> Step(int n = 1) => World.StepEvents(n);
     }
 
     static Run? Open()

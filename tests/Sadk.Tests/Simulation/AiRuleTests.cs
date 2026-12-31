@@ -3,9 +3,7 @@ using Core.Game.AI;
 using Core.Game.AI.Economy;
 using Core.Game.Net;
 using Core.Game.Village;
-using Sadk.Engine;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using SimTestTypes;
 
@@ -31,16 +29,6 @@ public sealed class AiRuleTests
         return world;
     }
 
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
     static string[] TypesOf(World world, int player) =>
         world.System<VillageSystem>().Buildings.Where(b => b.Owner == player).Select(b => b.Definition.Entry!.Key).Distinct().OrderBy(k => k, StringComparer.Ordinal).ToArray();
 
@@ -52,8 +40,8 @@ public sealed class AiRuleTests
     public void AModsSiteScoreKeepsAComputerPlayerFromATypesSites()
     {
         if (Match() is not { } plain || Match(typeof(NoWoodcutterSites)) is not { } world) return;
-        Run(plain, 1500);
-        Run(world, 1500);
+        plain.Step(1500);
+        world.Step(1500);
         Assert.Contains(TypesOf(plain, 1), k => k.StartsWith("woodCutter", StringComparison.Ordinal));
         var types = TypesOf(world, 1);
         Assert.DoesNotContain(types, k => k.StartsWith("woodCutter", StringComparison.Ordinal));
@@ -67,7 +55,7 @@ public sealed class AiRuleTests
     public void AModsStreetKindIsTheKindAComputerPlayerLays()
     {
         if (Match(typeof(UpgradedAiStreets)) is not { } world) return;
-        Run(world, 1500);
+        world.Step(1500);
         var streets = world.System<StreetNetSystem>().Streets(1).ToList();
         Assert.NotEmpty(streets);
         Assert.All(streets, s => Assert.NotEqual(StreetType.Land, s.StreetType));
@@ -75,8 +63,8 @@ public sealed class AiRuleTests
 
         var loaded = World.Load(world.Catalog, world.Registry!, SaveGame.Parse(world.Save(world.CurrentClock), world.Registry!));
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -85,10 +73,9 @@ public sealed class AiRuleTests
     /// type the original's predicate finds (S 0059f580, S 0059f940, S 0059f5f0, S 0059f670, S 0059f850, S 0059f9d0,
     /// S 0059fa60, S 0059fb80, S 0059f6f0), and the mine role is <c>size</c> 8 for every building type.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheBuildingRolesAreTheOriginalsTests()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var data = new AiData(registry);
         int First(TribeDef t, Func<BuildingDef, bool> p) => AiData.BuildingsOf(t).FirstOrDefault(p) is { } b ? AiData.IdOf(b) : -1;
@@ -142,14 +129,14 @@ public sealed class AiRuleTests
     public void AModsBuildingRoleIsTheRoleAComputerPlayerFindsByIt()
     {
         if (Match(typeof(NoAiHunters)) is not { } world) return;
-        Run(world, 1500);
+        world.Step(1500);
         var ai = world.ComputerPlayer(1)!;
         Assert.Equal(-1, ai.Construction.Hunter.HunterType);
         Assert.DoesNotContain(world.System<VillageSystem>().Buildings, b => b.Owner == 1 && b.Definition.Production.WorkingMode == BuildingWorkingMode.Hunting);
         var loaded = World.Load(world.Catalog, world.Registry!, SaveGame.Parse(world.Save(world.CurrentClock), world.Registry!));
         Assert.Equal(-1, loaded.ComputerPlayer(1)!.Construction.Hunter.HunterType);
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -182,8 +169,8 @@ public sealed class AiRuleTests
         bool baseOrdered = false, ordered = false;
         for (int t = 0; t < 3000; t++)
         {
-            Run(plain, 1);
-            Run(world, 1);
+            plain.Step(1);
+            world.Step(1);
             baseOrdered |= basePlayer.NeedsConstruction.Order.IsValid;
             ordered |= ai.NeedsConstruction.Order.IsValid;
         }
@@ -214,7 +201,7 @@ public sealed class AiRuleTests
 
     static void RunUntil(World world, AiPlayer ai, float seconds)
     {
-        for (int i = 0; i < 200 && ai.Now <= seconds; i++) Run(world, 47);
+        for (int i = 0; i < 200 && ai.Now <= seconds; i++) world.Step(47);
     }
 
     /// <summary>
@@ -236,8 +223,8 @@ public sealed class AiRuleTests
         Assert.True(world.ComputerPlayer(1)!.CasernPlacementEnabled);
         var loaded = Reloaded(world);
         Assert.Equal((ai.Stage, ai.PeriodMultiplier), (loaded.ComputerPlayer(1)!.NeedCreation.Stage, loaded.ComputerPlayer(1)!.NeedCreation.PeriodMultiplier));
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -259,8 +246,8 @@ public sealed class AiRuleTests
         Assert.Equal((new GridPos(0, 0), 20, enemy), (target.Pos, target.Radius, target.Player));
         var loaded = Reloaded(world);
         Assert.Contains(loaded.ComputerPlayer(1)!.Military.Attack.Selection.Targets, t => t.IsSet && t.Radius == 20);
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -273,8 +260,8 @@ public sealed class AiRuleTests
     public void AModsSacrificePolicyDecidesUseAndTarget()
     {
         if (Match() is not { } plain || Match(typeof(NoAiSacrifices)) is not { } world) return;
-        Run(plain, 600);
-        Run(world, 600);
+        plain.Step(600);
+        world.Step(600);
         var baseState = plain.ComputerPlayer(1)!.SacrificeManager.State;
         var state = world.ComputerPlayer(1)!.SacrificeManager.State;
         baseState.Refresh();
@@ -288,8 +275,8 @@ public sealed class AiRuleTests
         exchange.NamedEffects.Add(new SlotUse("sacrifice.functionGoodExchange", ("good", plank.Key)));
         Assert.Equal(plank.Id, state.GivenGood(exchange));
         var loaded = Reloaded(world);
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 }

@@ -5,7 +5,6 @@ using Core.Game;
 using Core.Game.Map;
 using Core.Game.Navy;
 using Core.Game.Sacrifices;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -33,41 +32,27 @@ public sealed class FleetModTests : IDisposable
     public void Dispose() => kit.Dispose();
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TwoFerriesServeARouteAndADockedShipStaysOffItAfloat()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
         // the base game: the second ship finds no room on the route
         var (baseWorld, _, baseShips) = Open(MatchKit.Build(MatchKit.Map(Map)));
-        Step(baseWorld, 400);
+        baseWorld.Step(400);
         Assert.Equal(1, baseShips.Count(s => s.Movement.Route == Route));
 
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "FleetMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "fleet", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("FleetMod", "fleet");
+        var set = kit.LoadOnGame("fleet");
         Play(set);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheSinkSacrificeSparesADockedShip()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "FleetMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "fleet", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("FleetMod", "fleet");
+        var set = kit.LoadOnGame("fleet");
         PlaySink(set);
         Assert.True(set.Unload().Clean);
     }
@@ -78,18 +63,11 @@ public sealed class FleetModTests : IDisposable
     /// exit each takes one route, and the third joins the nearer route.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ARouteGetsItsSecondFerryOnlyWhenEveryOwnRouteHasOne()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "FleetMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "fleet", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("FleetMod", "fleet");
+        var set = kit.LoadOnGame("fleet");
         PlayTwoRoutes(set);
         Assert.True(set.Unload().Clean);
     }
@@ -104,17 +82,17 @@ public sealed class FleetModTests : IDisposable
         var second = navy.Routes.First(r => r.Id != Route);
         foreach (var end in new[] { second.HarbourA, second.HarbourB })
             if (navy.HarbourById(end) is { Owner: not 0 } other) world.System<MapSystem>().AddTerritorySource(other.Cell, 8, 0, true);
-        Step(world, 1);
+        world.Step(1);
         Assert.Equal(0, navy.HarbourById(second.HarbourA)!.Owner);
         Assert.Equal(0, navy.HarbourById(second.HarbourB)!.Owner);
 
-        Step(world, 400);
+        world.Step(400);
         Assert.Equal(1, navy.SeaRoutes.CountPlayerShips(first, 0));
         Assert.Equal(1, navy.SeaRoutes.CountPlayerShips(second, 0));
 
         // a third ship: both routes have a ferry, so it joins one of them
         var third = navy.CreateShip(0, HexGrid.Ring(navy.HarbourById(HomeHarbour)!.Exits[0].Cell, 2).First(c => navy.Coast.IsFreeWaterCell(c) && ships.All(s => s.Movement.Cell != c)));
-        Step(world, 400);
+        world.Step(400);
         Assert.True(third.Movement.Route.IsValid);
         Assert.Equal(3, navy.SeaRoutes.CountPlayerShips(first, 0) + navy.SeaRoutes.CountPlayerShips(second, 0));
     }
@@ -125,18 +103,11 @@ public sealed class FleetModTests : IDisposable
     /// docks the ship the box shows, and on the docked ship's own box the undock button. Taken away with its registration.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheRouteBoxShowsEveryShipAndItsButtonDocksTheShownOne()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "FleetMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "fleet", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("FleetMod", "fleet");
+        var set = kit.LoadOnGame("fleet");
         RegisterPlayAndRemoveClient(set);
         Assert.Null(Core.Game.Rendering.Selection.SelectionActions.Find("fleet.dock"));
         Assert.True(set.Unload().Clean);
@@ -176,7 +147,7 @@ public sealed class FleetModTests : IDisposable
     {
         var map = MatchMaps.Load(MatchKit.Vfs, set.Registry, Map);
         var (world, navy, ships) = Open(new World(set.Simulation!, MatchKit.Setup(map), new WorldInputs(set.Registry, map.Map)));
-        Step(world, 400);
+        world.Step(400);
         Assert.All(ships, x => Assert.Equal(Route, x.Movement.Route));
         var s = Renderer.BaseSelection.Selection(() => world, 0, c => world.Map is { } m && m.InMap(c) ? m.ConstructionFlagsAt(c, 0) : 0,
             c => world.Execute(c, 0).Accepted);
@@ -199,7 +170,7 @@ public sealed class FleetModTests : IDisposable
         Assert.Equal("fleet.dock", s.Press(3));
         Assert.Equal("Dock", s.Sent[^1].GetType().Name);
         Assert.Equal(ships[0].Id.Value, (long)s.Sent[^1].GetType().GetProperty("Ship")!.GetValue(s.Sent[^1])!);
-        Step(world, 600);
+        world.Step(600);
         Assert.Equal(ModStates.IdOf("fleet.docked"), ships[0].State);
         Assert.False(ships[0].Movement.Route.IsValid);
         // the docked ship: off the routes, its own box, the button shows undock, and its press sends the command again
@@ -208,7 +179,7 @@ public sealed class FleetModTests : IDisposable
         Assert.Equal("fleet.dock", s.Actions[0]);
         Assert.Equal("fleet.undock", s.ShownAction(0));
         Assert.Equal("fleet.undock", s.Press(0));
-        Step(world, 400);
+        world.Step(400);
         Assert.Equal(Route, ships[0].Movement.Route);
         // no ship selected: the button cannot be pressed
         s.Reset();
@@ -222,10 +193,10 @@ public sealed class FleetModTests : IDisposable
     {
         var map = MatchMaps.Load(MatchKit.Vfs, set.Registry, Map);
         var (world, navy, ships) = Open(new World(set.Simulation!, MatchKit.Setup(map) with { GodPlayers = new[] { 1 } }, new WorldInputs(set.Registry, map.Map)));
-        Step(world, 400);
+        world.Step(400);
         var dock = set.Simulation!.Commands.Types.Single(t => t.Id == "fleet.dock").Type;
         Assert.True(world.Execute((IGameCommand)Activator.CreateInstance(dock, ships[0].Id.Value)!, 0).Accepted);
-        Step(world, 100);
+        world.Step(100);
 
         var village = world.System<VillageSystem>();
         var players = world.System<PlayerTable>();
@@ -241,7 +212,7 @@ public sealed class FleetModTests : IDisposable
         if (sacrifices.CheckCanOrder(temple, sink.Id) == 4)
         {
             Assert.True(world.Execute(new StartSacrificeResearch(temple.Id.Value, sink.Id), 1).Accepted);
-            Step(world, sink.As<SacrificeDef>().ResearchDuration + 50);
+            world.Step(sink.As<SacrificeDef>().ResearchDuration + 50);
         }
         Assert.Equal(0, sacrifices.CheckCanOrder(temple, sink.Id));
         sacrifices.Order(temple, sink.Id);
@@ -249,23 +220,10 @@ public sealed class FleetModTests : IDisposable
         foreach (var cost in sink.As<SacrificeDef>().Costs) temple.InputStock.AddEntry(cost.Good!.Entry!, cost.Amount);
         Assert.Equal(0, sacrifices.CheckCanStart(temple));
         sacrifices.StartOrdered(temple);
-        Step(world, 60);
+        world.Step(60);
         Assert.False(NavySystem.IsSinkingOrSunk(ships[0]));
         Assert.Equal(ModStates.IdOf("fleet.docked"), ships[0].State);
         Assert.True(NavySystem.IsSinkingOrSunk(ships[1]));
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ModSet Load(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "fleet" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
-        return set;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -282,7 +240,7 @@ public sealed class FleetModTests : IDisposable
         Assert.Equal("SpareDockedShips", sink.GetType().Name);
 
         // both new ships take up the route and each reserves a dock
-        Step(world, 400);
+        world.Step(400);
         Assert.All(ships, s => Assert.Equal(Route, s.Movement.Route));
         Assert.Equal(2, navy.SeaRoutes.CountPlayerShips(navy.RouteById(Route)!, 0));
 
@@ -292,7 +250,7 @@ public sealed class FleetModTests : IDisposable
         var command = (IGameCommand)Activator.CreateInstance(dock, docked.Id.Value)!;
         Assert.False(world.Execute(command, 1).Accepted);
         Assert.True(world.Execute(command, 0).Accepted);
-        Step(world, 600);
+        world.Step(600);
         Assert.Equal(ModStates.IdOf("fleet.docked"), docked.State);
         Assert.False(docked.Movement.Route.IsValid);
         Assert.False(docked.Movement.MarkedTile.IsNone);
@@ -301,7 +259,7 @@ public sealed class FleetModTests : IDisposable
 
         // undocked: back on the route after the search's 100 still ticks
         Assert.True(world.Execute(command, 0).Accepted);
-        Step(world, 400);
+        world.Step(400);
         Assert.Equal(Route, docked.Movement.Route);
     }
 
@@ -310,11 +268,11 @@ public sealed class FleetModTests : IDisposable
     {
         world.TakeEvents();
         var navy = world.System<NavySystem>();
-        Step(world, 1);
+        world.Step(1);
         var home = navy.HarbourById(HomeHarbour)!;
         var far = navy.HarbourById(FarHarbour)!;
         world.System<MapSystem>().AddTerritorySource(far.Cell, 8, 0, true);
-        Step(world, 1);
+        world.Step(1);
         Assert.Equal(0, far.Owner);
         var exit = home.Exits[0].Cell;
         var second = HexGrid.Ring(exit, 1).First(c => navy.Coast.IsFreeWaterCell(c));
@@ -322,13 +280,4 @@ public sealed class FleetModTests : IDisposable
         return (world, navy, ships);
     }
 
-    static void Step(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
 }

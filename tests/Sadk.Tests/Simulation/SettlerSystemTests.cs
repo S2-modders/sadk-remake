@@ -1,5 +1,4 @@
 using Core.Game.Map;
-using Core.Game.Map.Kernels;
 using Core.Game.Military;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
@@ -10,7 +9,6 @@ using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using SimTestTypes;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -78,25 +76,8 @@ public sealed class SettlerSystemTests
     /// </summary>
     static S2mMap Flat(int w = 12, int h = 12, Func<int, int, int>? height = null)
     {
-        var m = new S2mMap
-        {
-            Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        for (int y = 0; y < m.VertexHeight; y++)
-            for (int x = 0; x < m.VertexWidth; x++)
-                m.Heights[y * m.VertexWidth + x] = height?.Invoke(x, y) ?? 0;
-        m.Patterns = new int[w * h];
-        m.GridStates = new uint[w * h];
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), w * h).ToArray();
-        m.Territory = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(p => Enumerable.Repeat(p == 0 ? (byte)1 : (byte)0, w * h).ToArray()).ToArray();
-        m.Continent = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Info.Name = "flat";
-        m.Info.Width = w;
-        m.Info.Height = h;
-        m.Info.StartPositions.Add(new Cell(1, 1));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
+        var m = TestMaps.Flat(w, h, [new(1, 1)], height: height);
+        Array.Fill(m.Exploration[0], (byte)1);
         return m;
     }
 

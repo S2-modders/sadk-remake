@@ -116,6 +116,16 @@ public static class LogicEditor
         });
 
     /// <summary>
+    /// A rule's colour as its line's text: lightened as far as a dark one needs to be read on the lists' dark ground.
+    /// </summary>
+    internal static Color TextColourOf(string colour)
+    {
+        const float bright = 0.78f;
+        var c = ColourOf(colour, 1);
+        return c.Luminance >= bright ? c : c.Lerp(Colors.White, (bright - c.Luminance) / (1 - c.Luminance));
+    }
+
+    /// <summary>
     /// A colour of <c>#rrggbb</c> (orange when it is none), drawn half transparent.
     /// </summary>
     public static Color ColourOf(string hex, float alpha = 0.55f) =>

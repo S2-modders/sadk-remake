@@ -1,8 +1,5 @@
-using System.Xml.Linq;
-using Core.Game;
-using Core.Game.Rendering.BuildMode;
+using Core.Game.Rendering;
 using Core.Game.Rendering.Hud;
-using Core.Game.Rendering.Panels;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
@@ -19,21 +16,17 @@ public sealed class MenuPanelTests
 {
     static readonly Vector2 Screen = new(1024, 768);
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
-    [Fact]
+    [MatchFact]
     public void TheTargetChooserOffersTheActiveEnemiesStillPlaying()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        var players = world.View<IPlayersView>()!;
+        var players = new PlayerRoster(world);
         bool Used(int i) => i < world.Setup.Slots.Count && world.Setup.Slots[i].Kind != SlotKind.Closed;
         // ShowTargetChoice S 00627210: the other active player, not the local one
-        Assert.Equal(new[] { 1 }, SacrificeTargetPanel.Eligible(players, world.View<IVictoryView>(), Used, false, 0));
-        Assert.Equal(new[] { 0 }, SacrificeTargetPanel.Eligible(players, world.View<IVictoryView>(), Used, false, 1));
+        Assert.Equal(new[] { 1 }, SacrificeTargetPanel.Eligible(players, Used, false, 0));
+        Assert.Equal(new[] { 0 }, SacrificeTargetPanel.Eligible(players, Used, false, 1));
         // a slot that is not used offers nothing
-        Assert.Empty(SacrificeTargetPanel.Eligible(players, world.View<IVictoryView>(), i => i == 0, false, 0));
+        Assert.Empty(SacrificeTargetPanel.Eligible(players, i => i == 0, false, 0));
     }
 
     [Theory]
@@ -63,9 +56,9 @@ public sealed class MenuPanelTests
     [Fact]
     public void ThePanelsStandWhereTheirLayoutsPutThem()
     {
-        var templates = Converted(UiLayout.TemplatesFile);
+        var templates = TestPaths.Document(UiLayout.TemplatesFile);
         var t = new UiTemplates(templates);
-        if (Converted(Requester.LayoutFile) is { } requester)
+        if (TestPaths.Document(Requester.LayoutFile) is { } requester)
         {
             var root = t.Element(requester.Root!);
             var frame = new Vector2(480, 224);
@@ -77,7 +70,7 @@ public sealed class MenuPanelTests
             Assert.Equal(new Vector2(240, 106), root.Child("text").Rect(frame, Screen).Position);
             Assert.False(root.Child("autosave").Bool("visible", true));
         }
-        if (Converted(LoadSavePanel.LayoutFile) is { } load)
+        if (TestPaths.Document(LoadSavePanel.LayoutFile) is { } load)
         {
             var root = t.Element(load.Root!);
             Assert.Equal(new Rect2((1024 - 366) / 2f, (768 - 442) / 2f, 366, 442), root.Rect(Screen, Screen));
@@ -86,7 +79,7 @@ public sealed class MenuPanelTests
             Assert.Equal(new Vector2(281, 25), root.Child("closeButton").Rect(size, Screen).Position);
             Assert.Equal("!Load", root.Attr("textLoad"));
         }
-        if (Converted(UiLayout.IngameFile) is { } game)
+        if (TestPaths.Document(UiLayout.IngameFile) is { } game)
         {
             var chooser = t.Element(game.Root!).Child("sacrificetargetpanel");
             Assert.Equal(new Vector2(104, 100), chooser.Rect(Screen, Screen).Size);

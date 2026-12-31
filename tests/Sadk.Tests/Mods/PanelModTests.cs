@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
@@ -22,10 +21,9 @@ public sealed class PanelModTests : IDisposable
 
     public void Dispose() => kit.Dispose();
 
-    [Fact]
+    [MatchFact]
     public void APlayersTreasuryShowsInItsPanelWithTheModsOwnRowAndItsButtonActsForThePlayer()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
         var target = Path.Combine(kit.ModsFolder, "panelmod");
         Directory.CreateDirectory(Path.Combine(target, "bin"));
         var built = Path.Combine(AppContext.BaseDirectory, "testmods", "PanelMod");
@@ -34,25 +32,12 @@ public sealed class PanelModTests : IDisposable
         using var scope = new RegistrySet("test");
         using var used = RegistrySet.Use(scope);
         ComponentRows.Register(scope.For("core.game"));
-        var set = Load(conversion);
+        var set = kit.LoadOnGame("panelmod");
         Play(set, scope);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
         Assert.DoesNotContain(scope.Get(ComponentRows.Registry).Entries, e => e.Owner == "panelmod");
         scope.RemoveOwner("core.game");
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ModSet Load(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "panelmod" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
-        return set;
     }
 
     // the client part into the mod's load context, its row kind registered as its entry does (core.game's client entry needs a

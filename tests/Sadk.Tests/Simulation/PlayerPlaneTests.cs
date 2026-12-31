@@ -25,10 +25,9 @@ public sealed class PlayerPlaneTests
         Enumerable.Range(0, slots).Select(p => (Cells(map).Select(c => map.IsExplored(c, p)).ToArray(),
             Cells(map).Select(c => map.ConstructionFlagsAt(c, p)).ToArray())).ToArray();
 
-    [Fact]
+    [MatchFact]
     public void AMatchHoldsPlanesForItsPlayersOnly()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map);
         MatchKit.Host(world).Step(30);
@@ -56,10 +55,9 @@ public sealed class PlayerPlaneTests
     /// planes and state hash, and saves to the same bytes. A slot beyond the original's eight has its plane like any other (the
     /// player table has eight slots, so here a reveal for slot 9 stands for it); the map file's form keeps eight.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASaveKeepsTheHeldPlanesOfAnySlot()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map);
         var host = MatchKit.Host(world);

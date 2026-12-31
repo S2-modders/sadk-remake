@@ -45,10 +45,9 @@ public sealed class SimLeftoverAllocationTests
     /// every building type, once and twice the cost, at the start of a match and later, and allocates nothing (the set was a
     /// dictionary a call, a step of every construction order and expansion).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheAiCostCheckAnswersAsTheCostSetWithoutAllocating()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var setup = MatchKit.Setup(map, (_, s) => s.Kind == SlotKind.LocalHuman ? s with { Kind = SlotKind.Computer } : s);
         var world = MatchKit.Build(map, setup);

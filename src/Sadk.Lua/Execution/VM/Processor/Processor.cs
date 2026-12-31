@@ -14,21 +14,17 @@ namespace MoonSharp.Interpreter.Execution.VM
 		CallStack m_ExecutionStack = new CallStack();	// Sadk.Lua fork: reused frames
 		List<Processor> m_CoroutinesStack;
 
-		Table m_GlobalTable;
 		Script m_Script;
 		Processor m_Parent = null;
 		CoroutineState m_State;
 		bool m_CanYield = true;
 		int m_SavedInstructionPtr = -1;
-		DebugContext m_Debug;
 
-		public Processor(Script script, Table globalContext, ByteCode byteCode)
+		public Processor(Script script, ByteCode byteCode)
 		{
 			m_CoroutinesStack = new List<Processor>();
 
-			m_Debug = new DebugContext();
 			m_RootChunk = byteCode;
-			m_GlobalTable = globalContext;
 			m_Script = script;
 			m_State = CoroutineState.Main;
 			DynValue.NewCoroutine(new Coroutine(this)); // creates an associated coroutine for the main processor
@@ -36,9 +32,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 		private Processor(Processor parentProcessor)
 		{
-			m_Debug = parentProcessor.m_Debug;
 			m_RootChunk = parentProcessor.m_RootChunk;
-			m_GlobalTable = parentProcessor.m_GlobalTable;
 			m_Script = parentProcessor.m_Script;
 			m_Parent = parentProcessor;
 			m_State = CoroutineState.NotStarted;
@@ -57,8 +51,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 			try
 			{
-				var stopwatch = this.m_Script.PerformanceStats.StartStopwatch(Diagnostics.PerformanceCounter.Execution);
-
 				m_CanYield = false;
 
 				try
@@ -69,9 +61,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 				finally
 				{
 					m_CanYield = true;
-
-					if (stopwatch != null)
-						stopwatch.Dispose();
 				}
 			}
 			finally
@@ -98,10 +87,8 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 			CallStackItem frame = m_ExecutionStack.Push();
 			frame.BasePointer = m_ValueStack.Count;
-			frame.Debug_EntryPoint = function.Function.EntryPointByteCodeLocation;
 			frame.ReturnAddress = -1;
 			frame.ClosureScope = function.Function.ClosureContext;
-			frame.CallingSourceRef = SourceRef.GetClrLocation();
 			frame.Flags = flags;
 
 			return function.Function.EntryPointByteCodeLocation;
@@ -120,26 +107,11 @@ namespace MoonSharp.Interpreter.Execution.VM
 			{
 				m_Parent.m_CoroutinesStack.RemoveAt(m_Parent.m_CoroutinesStack.Count - 1);
 			}
-
-			if (m_ExecutionNesting == 0 && m_Debug != null && m_Debug.DebuggerEnabled 
-				&& m_Debug.DebuggerAttached != null)
-			{
-				m_Debug.DebuggerAttached.SignalExecutionEnded();
-			}
-		}
-
-		int GetThreadId()
-		{
-			#if ENABLE_DOTNET || NETFX_CORE
-				return 1;
-			#else
-				return Thread.CurrentThread.ManagedThreadId;
-			#endif
 		}
 
 		private void EnterProcessor()
 		{
-			int threadID = GetThreadId();
+			int threadID = Thread.CurrentThread.ManagedThreadId;
 
 			if (m_OwningThreadID >= 0 && m_OwningThreadID != threadID && m_Script.Options.CheckThreadAccess)
 			{
@@ -157,9 +129,5 @@ namespace MoonSharp.Interpreter.Execution.VM
 			}
 		}
 
-		internal SourceRef GetCoroutineSuspendedLocation()
-		{
-			return GetCurrentSourceRef(m_SavedInstructionPtr);
-		}
 	}
 }

@@ -85,7 +85,7 @@ public static class KexScene
         float s = modelScale / (model.UnitScale > 0 ? model.UnitScale : 1f);
         foreach (var m in model.Meshes)
         {
-            var mesh = BuildMesh(m, install, textures, log, true, materials, rigid);
+            var mesh = BuildMesh(m, install, textures, log, materials, rigid);
             if (mesh is null) continue;
             SetNormalScale(mesh, 1 / (s * s));
             var mi = new MeshInstance3D { Name = Safe(m.Name), Mesh = mesh };
@@ -113,49 +113,13 @@ public static class KexScene
         return added;
     }
 
-    /// <summary>
-    /// All meshes of a file as one static mesh (map objects: no skeleton), its vertices taken through <c>bake</c>
-    /// (the import transform, so the shaders see the original's model space).
-    /// </summary>
-    public static ArrayMesh? BuildStatic(KexFile file, GameInstall install, List<string> log, Transform3D bake)
-    {
-        var textures = SharedTextures;
-        ArrayMesh? all = null;
-        foreach (var m in file.Meshes)
-        {
-            var one = BuildMesh(m, install, textures, log, skinned: false);
-            if (one is null) continue;
-            all ??= new ArrayMesh();
-            for (int i = 0; i < one.GetSurfaceCount(); i++)
-            {
-                var arrays = one.SurfaceGetArrays(i);
-                arrays[(int)Mesh.ArrayType.Custom0] = new Variant();      // the third UV set: buildings only
-                var v = (Vector3[])arrays[(int)Mesh.ArrayType.Vertex];
-                for (int k = 0; k < v.Length; k++) v[k] = bake * v[k];
-                arrays[(int)Mesh.ArrayType.Vertex] = v;
-                if (arrays[(int)Mesh.ArrayType.Normal].VariantType != Variant.Type.Nil)
-                {
-                    var n = (Vector3[])arrays[(int)Mesh.ArrayType.Normal];
-                    for (int k = 0; k < n.Length; k++) n[k] = (bake.Basis * n[k]).Normalized();
-                    arrays[(int)Mesh.ArrayType.Normal] = n;
-                }
-                all.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                all.SurfaceSetMaterial(all.GetSurfaceCount() - 1, one.SurfaceGetMaterial(i));
-            }
-        }
-        // the vertices carry the bake's scale and the normals are unit: the original's are 1 / s long
-        float s = bake.Basis.Scale.X;
-        if (all is not null && s > 0) SetNormalScale(all, 1 / s);
-        return all;
-    }
-
     static void SetNormalScale(ArrayMesh mesh, float factor)
     {
         for (int i = 0; i < mesh.GetSurfaceCount(); i++)
             (mesh.SurfaceGetMaterial(i) as ShaderMaterial)?.SetShaderParameter("normal_scale", factor);
     }
 
-    static ArrayMesh? BuildMesh(KexMesh m, GameInstall install, Dictionary<string, Texture2D?> textures, List<string> log, bool skinned = true,
+    static ArrayMesh? BuildMesh(KexMesh m, GameInstall install, Dictionary<string, Texture2D?> textures, List<string> log,
         MaterialHook? materials = null, bool rigid = false)
     {
         var posStream = m.Stream(KexStreamType.Position);
@@ -180,7 +144,7 @@ public static class KexScene
                 col[k] = new Color(cs.Data[4 * k + 2] / 255f, cs.Data[4 * k + 1] / 255f, cs.Data[4 * k] / 255f, cs.Data[4 * k + 3] / 255f);
         }
         int[]? bones = null; float[]? weights = null;
-        if (skinned && m.Stream(KexStreamType.BoneIndices) is { } bs && m.Stream(KexStreamType.BoneWeights) is { } ws)
+        if (m.Stream(KexStreamType.BoneIndices) is { } bs && m.Stream(KexStreamType.BoneWeights) is { } ws)
         {
             bones = bs.AsBytes().Select(b => (int)b).ToArray();
             var w = ws.AsVector4();
@@ -235,7 +199,6 @@ public static class KexScene
 
     /// <summary>
     /// The diffuse texture under the original's light (OriginalLight), alpha-tested when it has alpha.
-    /// The meta "alpha" tells MapScene which shader a blend-mode copy needs.
     /// </summary>
     static ShaderMaterial Material(KexMaterial mat, GameInstall install, Dictionary<string, Texture2D?> textures, List<string> log)
     {
@@ -247,8 +210,7 @@ public static class KexScene
             textures[file] = tex;
         }
         bool alpha = tex?.HasMeta("alpha") == true;
-        var sm = new ShaderMaterial { Shader = ShaderFiles.Object(new ShaderFiles.ObjectStyle(0, alpha)) };
-        sm.SetMeta("alpha", alpha);
+        var sm = new ShaderMaterial { Shader = alpha ? ShaderFiles.ObjectCutout : ShaderFiles.Object };
         if (tex is not null) { sm.SetShaderParameter("albedo_tex", tex); sm.SetShaderParameter("has_tex", true); }
         else sm.SetShaderParameter("tint", file is null ? new Vector3(0.7f, 0.7f, 0.7f) : new Vector3(1f, 0.3f, 1f));
         return sm;

@@ -61,10 +61,9 @@ public sealed class MilitaryBoxTests(ITestOutputHelper output)
         return run;
     }
 
-    [Fact]
+    [MatchFact]
     public void FlagRulesFollowTheTypes()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var guard = (BuildingDef)registry.Get(BaseKinds.Building, "guardHouse").Definition;
         var castle = (BuildingDef)registry.Get(BaseKinds.Building, "castle").Definition;

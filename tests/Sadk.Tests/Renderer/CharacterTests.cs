@@ -5,7 +5,6 @@ using Sadk.Convert;
 using Sadk.Formats.Gltf;
 using Sadk.Formats.Kex;
 using Sadk.Formats.Settings;
-using Sadk.Tests.Gltf;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Renderer;
@@ -509,10 +508,10 @@ public sealed class CharacterTests
 
     static SadkModel Kex(Installation install, string path) => KexToModel.Convert(KexReader.Parse(install.Read(path), bake: true));
 
-    [InstallFact]
+    [InstallationFact]
     public void TheSettlerSkeletonBakesItsWalkAndBindsEveryMeshByName()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var model = Kex(install, "game/character/models/settler_model.KEX");
         var skeleton = Assert.Single(model.Skeletons);
         var b = new BakedSkeleton(skeleton);
@@ -546,10 +545,10 @@ public sealed class CharacterTests
     /// grows by more than a third of a unit (what bending joints do; a wrong bone or texel tears far more) in any pose
     /// sampled, so bones, weights, frames and texels fit together.
     /// </summary>
-    [InstallFact]
+    [InstallationFact]
     public void TheShippedSettlerBakeSkinsAsTheShaderDoesWithoutTearing()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var settings = CharacterSettings.Load(p => p.StartsWith("game/character/", StringComparison.Ordinal)
             ? XDocument.Parse(System.Text.Encoding.Latin1.GetString(install.Read(p)).TrimStart('\uFEFF')) : null);
         var skeleton = Kex(install, "game/character/models/settler_model.KEX").Skeletons[0];

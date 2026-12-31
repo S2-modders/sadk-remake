@@ -13,7 +13,7 @@ namespace Sadk.Tests.Base;
 /// </summary>
 public sealed class MoonSharpPropertyHost : IPropertyScriptHost
 {
-    readonly Script script = new(CoreModules.Preset_SoftSandbox);
+    readonly Script script = new(CoreModules.Preset_Complete);
     readonly Table env;
     Action<string, object?>? onAssigned;
 

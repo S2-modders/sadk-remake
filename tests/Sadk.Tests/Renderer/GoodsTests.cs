@@ -5,7 +5,6 @@ using Godot;
 using Sadk.Convert;
 using Sadk.Engine.Content;
 using Sadk.Formats.Gltf;
-using Sadk.Tests.Gltf;
 using Xunit.Abstractions;
 using N = System.Numerics;
 
@@ -112,10 +111,10 @@ public sealed class GoodsTests(ITestOutputHelper output)
         Assert.True(Near(pile.SlotTransform(0, 1).Origin, new Vector3(40, 2.5f, -60 - 1.7f)));
     }
 
-    [InstallFact]
+    [InstallationFact]
     public void EveryShippedLayoutPlacesItsSlotsAsTheOriginalInEveryDirection()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var s = ItemSettings.Parse(XDocument.Load(new MemoryStream(install.Read(ItemSettings.Path))));
         var size = new Vector3(0.62f, 0.27f, 1.43f);
         var cell = new Vector3(-12, 4, 30);
@@ -322,10 +321,10 @@ public sealed class GoodsTests(ITestOutputHelper output)
 
     // ── the shipped data ────────────────────────────────────────────────────────────────────────────────────────────────
 
-    [InstallFact]
+    [InstallationFact]
     public void TheShippedItemsDocumentAndTheGoodsWithoutAnItem()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var s = ItemSettings.Parse(XDocument.Load(new MemoryStream(install.Read(ItemSettings.Path))));
         Assert.Empty(s.Problems);
         Assert.Equal(54, s.Types.Count);

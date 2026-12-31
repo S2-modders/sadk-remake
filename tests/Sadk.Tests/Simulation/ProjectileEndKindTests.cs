@@ -12,18 +12,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class ProjectileEndKindTests
 {
-    static List<SimEvent> Run(World world, int ticks)
-    {
-        var events = new List<SimEvent>();
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            events.AddRange(world.TakeEvents());
-        }
-        return events;
-    }
-
     [Fact]
     public void TheBaseEndsAreTheOriginalsThreeKinds()
     {
@@ -39,10 +27,9 @@ public sealed class ProjectileEndKindTests
         Assert.Null(military.ProjectileEndId("test.none"));
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsEndLandsItsProjectilesAndSurvivesASave()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.MarkingEnd)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var military = world.System<MilitarySystem>();
@@ -54,14 +41,14 @@ public sealed class ProjectileEndKindTests
         Assert.Throws<ArgumentException>(() => military.ProjectileList.ShootAt(castle, cell, 1, ProjectileType.Arrow, "test.none"));
         Assert.True(p.FlightTicks > 1, $"flight {p.FlightTicks}");
 
-        Run(world, 1);
+        world.StepEvents(1);
         var save = world.Save(world.CurrentClock);
         var loaded = World.Load(catalog, MatchKit.Registry, SaveGame.Parse(save, MatchKit.Registry));
         Assert.Equal(save, loaded.Save(loaded.CurrentClock));
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
 
-        var events = Run(world, p.FlightTicks);
-        Run(loaded, p.FlightTicks);
+        var events = world.StepEvents(p.FlightTicks);
+        loaded.StepEvents(p.FlightTicks);
         var landed = Assert.Single(SimTestTypes.MarkingEnd.Of(world));
         Assert.Equal((cell, 42), (landed.Cell, landed.Damage));
         Assert.Equal(landed, Assert.Single(SimTestTypes.MarkingEnd.Of(loaded)));
@@ -75,10 +62,9 @@ public sealed class ProjectileEndKindTests
     /// building's incoming projectiles), through a save and a load; the end lands it on its target and the target forgets it.
     /// A building removed before the landing leaves the projectile its anchor and its end; a base end's name is refused.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsEndFliesAtASettlerOrABuildingAndLandsWhereItsTargetStood()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.MarkingEnd)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var military = world.System<MilitarySystem>();
@@ -97,7 +83,7 @@ public sealed class ProjectileEndKindTests
         Assert.Contains(atTower.Id, tower.IncomingProjectiles);
         Assert.Throws<ArgumentException>(() => castle.ShootAt(soldier, 1, ProjectileType.Arrow, ProjectileEndNames.Settler));
 
-        Run(world, 1);
+        world.StepEvents(1);
         var save = world.Save(world.CurrentClock);
         var loaded = World.Load(catalog, MatchKit.Registry, SaveGame.Parse(save, MatchKit.Registry));
         Assert.Equal(save, loaded.Save(loaded.CurrentClock));
@@ -111,8 +97,8 @@ public sealed class ProjectileEndKindTests
             var flying = w.System<MilitarySystem>().ProjectileList.ProjectileById(atTower.Id)!;
             Assert.Equal((5, EntityId.None, tower.Cell), (flying.Target.Kind, flying.Target.Building, flying.Target.Cell));
         }
-        Run(world, Math.Max(atSoldier.FlightTicks, atTower.FlightTicks));
-        Run(loaded, Math.Max(atSoldier.FlightTicks, atTower.FlightTicks));
+        world.StepEvents(Math.Max(atSoldier.FlightTicks, atTower.FlightTicks));
+        loaded.StepEvents(Math.Max(atSoldier.FlightTicks, atTower.FlightTicks));
         var landed = SimTestTypes.MarkingEnd.Of(world);
         Assert.Contains(landed, l => l.Target == soldier.Id && l.Damage == 7);
         Assert.Contains(landed, l => l.Target == EntityId.None && l.Cell == tower.Cell && l.Damage == 9);

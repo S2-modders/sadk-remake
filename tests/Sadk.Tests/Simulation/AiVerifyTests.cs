@@ -27,10 +27,9 @@ public sealed class AiVerifyTests
     /// S 005893a0 tests the water bit before the deposit bit: a shallow water cell that also carries the deposit bit costs 1, a
     /// deep one −1, a land cell with the deposit bit −1.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheConstructionStepCostTestsWaterBeforeTheDeposit()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var map = world.System<MapSystem>();
         var player = world.System<ComputerPlayerSystem>().AiPlayers[1];
@@ -88,10 +87,9 @@ public sealed class AiVerifyTests
     /// <c>NLogic::Statistics::GetProductivity</c> S 005373b0 answers a missing entry with −1.0f (S 007d5438), so
     /// <c>NeedsConstruction::GetAverageProductivity</c> S 00592fa0 of a good whose productions have no entry yet is −1.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AProductionWithoutAStatisticCountsMinusOne()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var player = world.System<ComputerPlayerSystem>().AiPlayers[1];
         var stats = world.System<StatisticsSystem>();
@@ -131,10 +129,9 @@ public sealed class AiVerifyTests
     /// <c>NAI::System::ResizeForMapSize</c> S 00582120 for a new game: <c>LowResPosition(w + 7, h + 7)</c> as the grid size, the
     /// cell data zeros, the resource map filled.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ANewGameSizesTheGrids()
     {
-        if (!MatchKit.Available) return;
         var world = NewWorld();
         var ai = world.System<ComputerPlayerSystem>();
         var map = world.System<MapSystem>();

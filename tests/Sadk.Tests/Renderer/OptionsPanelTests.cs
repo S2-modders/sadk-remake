@@ -7,9 +7,7 @@ using Godot;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Settings;
 using Sadk.Presentation.Lobby;
-using Sadk.Presentation.Rendering;
 using Sadk.Presentation.Settings;
-using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Renderer;
 
@@ -20,9 +18,6 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class OptionsPanelTests
 {
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     static OptionTargets Targets(bool lobby = false)
     {
         var user = new ModSettings();
@@ -54,7 +49,7 @@ public sealed class OptionsPanelTests
     [Fact]
     public void EveryNameIsAControlOfTheLayout()
     {
-        var doc = Converted(OptionsPanel.LayoutFile);
+        var doc = TestPaths.Document(OptionsPanel.LayoutFile);
         if (doc is null) return;
         var names = doc.Descendants().Select(e => e.Name.LocalName).ToHashSet();
         Assert.All(OriginalOptions.Names, n => Assert.Contains(n, names));
@@ -304,7 +299,7 @@ public sealed class OptionsPanelTests
     [Fact]
     public void TheLayoutsBarsHaveTheirRows()
     {
-        var doc = Converted(OptionsPanel.LayoutFile);
+        var doc = TestPaths.Document(OptionsPanel.LayoutFile);
         if (doc is null) return;
         Assert.Equal(new[] { 2, 1, 1, 1, 1, 1 }, OptionsLayout.OriginalBars.Select(b => OptionsLayout.Rows(doc.Root!.Element(b)!)));
     }
@@ -365,9 +360,7 @@ public sealed class OptionsPanelTests
     public void EveryControlOfTheGraphicsPageHasAHelpText(string language)
     {
         if (Plan(advanced: false) is not { } plan) return;
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Sadk.sln"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no Sadk.sln above the tests");
-        var texts = File.ReadAllLines(Path.Combine(root, "src/Sadk.Presentation/assets/game/language", language, "engine.txt"))
+        var texts = File.ReadAllLines(Path.Combine(TestPaths.Repository, "src/Sadk.Presentation/assets/game/language", language, "engine.txt"))
             .Select(l => l.Split('\t')[0]).ToHashSet();
         var controls = plan.Tabs[0].Bars.SelectMany(ControlsOf).ToList();
         Assert.Equal(14, controls.Count);
@@ -379,8 +372,8 @@ public sealed class OptionsPanelTests
 
     static OptionsPlan? Plan(ModSettings? mods = null, bool advanced = true)
     {
-        var options = Converted(OptionsPanel.LayoutFile);
-        var settings = Converted(OptionsPanel.TabsLayoutFile);
+        var options = TestPaths.Document(OptionsPanel.LayoutFile);
+        var settings = TestPaths.Document(OptionsPanel.TabsLayoutFile);
         if (options is null || settings is null) return null;
         return OptionsLayout.Plan(new OptionsSources
         {
@@ -489,7 +482,7 @@ public sealed class OptionsPanelTests
         Assert.NotEmpty(hidden);
         Assert.All(hidden, s => Assert.StartsWith("RenderSettings.", s));
         // the original has such a tick box, in the templates every layout uses
-        if (Converted(Sadk.Presentation.Ui.UiLayout.TemplatesFile) is { } templates)
+        if (TestPaths.Document(Sadk.Presentation.Ui.UiLayout.TemplatesFile) is { } templates)
             Assert.Equal("true", (string?)templates.Root!.Element(OptionsLayout.CheckTemplate)!.Attribute("checkbutton"));
     }
 

@@ -57,10 +57,9 @@ public class PlayerRuleTests
         Assert.False(peace[0].IsEnemyOf(peace.Neutral));
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AForwardingHostilityLayerChangesNothingInAMatchOfComputerPlayers()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var plain = MatchKit.Build(map);
         var forwarded = MatchKit.Build(map, catalog: With(typeof(SimTestTypes.ForwardingHostility)));
@@ -73,10 +72,9 @@ public class PlayerRuleTests
         }
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void ARelationIsSymmetricAnnouncedAskedAndKeptThroughASave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var catalog = With(typeof(SimTestTypes.Vassals));
         var world = MatchKit.Build(map, catalog: catalog);
@@ -129,10 +127,9 @@ public class PlayerRuleTests
         Assert.True(table.IsEnemy(a, b));
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void ATeamChangeIsAnnouncedAndTheNewAlliesSpotEachOther()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var world = MatchKit.Build(map);
         var table = world.System<PlayerTable>();
@@ -214,10 +211,9 @@ public class PlayerRuleTests
         Assert.Throws<InvalidOperationException>(() => PlacementTests.Build(catalog: With(typeof(SimTestTypes.StartOffTheMap))));
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void ForwardingStartLayersChangeNothingAndAModsStartKeepsThroughASave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var setup = MatchKit.Setup(map) with { StartResources = StartResourceLevels.Medium };   // the humans get the bonus
         var plain = MatchKit.Build(map, setup);
@@ -268,10 +264,9 @@ public class PlayerRuleTests
         Assert.Equal(5, basic.LowStockOf(basic[0]).Soldiers);
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AnAssetTransferHandsEverythingOverAndIsAnnounced()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var world = MatchKit.Build(map);
         // the transfer is called between two ticks, as a test does: the fences, which refuse ids taken there, stay off
@@ -327,10 +322,9 @@ public class PlayerRuleTests
         Assert.False(ai.Enabled);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheEditorsWorldSetsUpEverySystemWithTheCapability()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var plain = Core.Game.Editing.EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, map);
         var world = Core.Game.Editing.EditorWorlds.Build(With(typeof(SimTestTypes.EditorObjects)), MatchKit.Registry, map);

@@ -1,11 +1,10 @@
-using Sadk.Engine;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Assets;
 using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Mods;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -38,24 +37,12 @@ public sealed class SessionMessageTests : IDisposable
         return scope.Get(SessionMessages.Registry).Entries;
     }
 
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            foreach (var s in sessions) s.Pump();
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException("the sessions did not get there");
-            Thread.Sleep(2);
-        }
-        foreach (var s in sessions) s.Pump();
-    }
-
     static (NetSession Host, NetSession A, NetSession B) Room(LoopbackHub hub, IReadOnlyList<RegistryEntry<SessionMessageType>> types)
     {
         var host = NetSession.HostRoom(hub.Host(), NoCommands, new NetSessionOptions { Name = "Host", PingSeconds = null, Messages = types }, "map", NetGuid.Empty, 3);
         var a = NetSession.Join(hub.Join(), NoCommands, new NetSessionOptions { Name = "Ada", PingSeconds = null, Messages = types });
         var b = NetSession.Join(hub.Join(), NoCommands, new NetSessionOptions { Name = "Bea", PingSeconds = null, Messages = types });
-        PumpUntil(() => a.LocalSlot >= 0 && b.LocalSlot >= 0 && b.Description.Slots[a.LocalSlot].Name == "Ada", host, a, b);
+        PumpSettled(() => a.LocalSlot >= 0 && b.LocalSlot >= 0 && b.Description.Slots[a.LocalSlot].Name == "Ada", host, a, b);
         return (host, a, b);
     }
 
@@ -73,13 +60,13 @@ public sealed class SessionMessageTests : IDisposable
         using var h3 = b.Messages.On<Ping>((p, from) => got.Add(("b", p.Number, p.Text, from)));
 
         Assert.True(a.Messages.Send(new Ping(7, "łódź")));
-        PumpUntil(() => got.Count == 3, host, a, b);
+        PumpSettled(() => got.Count == 3, host, a, b);
         Assert.Equal(new[] { ("a", 7, "łódź", a.LocalSlot), ("b", 7, "łódź", a.LocalSlot), ("host", 7, "łódź", a.LocalSlot) },
             got.OrderBy(g => g.Who).ToArray());
 
         got.Clear();
         Assert.True(host.Messages.Send(new Ping(8), b.LocalSlot));
-        PumpUntil(() => got.Count == 1, host, a, b);
+        PumpSettled(() => got.Count == 1, host, a, b);
         Assert.Equal(("b", 8, "", host.LocalSlot), got[0]);
 
         // a record no registered type has goes nowhere
@@ -104,13 +91,13 @@ public sealed class SessionMessageTests : IDisposable
         var codec = new NetCodec(NoCommands, new SessionMessageTable(types));
         var forged = codec.Encode(new SessionMessageEvent("test.ping", new Ping(1)) { SenderId = 0x77, SenderSlot = b.LocalSlot });
         a.Link.Send(NetIds.Host, NetChannel.Immediate, forged);
-        PumpUntil(() => pings.Count == 1, host, a, b);
+        PumpSettled(() => pings.Count == 1, host, a, b);
         Assert.Equal(a.LocalSlot, pings[0]);
 
         // a host-only message from a client is refused, on the host and on the other client it was relayed to
         Assert.True(a.Messages.Send(new Verdict(3)));
         host.Messages.Send(new Verdict(4));
-        PumpUntil(() => verdicts.Count == 1, host, a, b);
+        PumpSettled(() => verdicts.Count == 1, host, a, b);
         Assert.Equal(new[] { 4 }, verdicts);
         Assert.Contains(host.Notices, n => n.Kind == SessionNoticeKind.Error && n.Text.Contains("only the host sends it"));
     }
@@ -124,9 +111,9 @@ public sealed class SessionMessageTests : IDisposable
         var a = NetSession.Join(hub.Join(), NoCommands, new NetSessionOptions { Name = "Ada", PingSeconds = null, Messages = types });
         using var _ = host;
         using var __ = a;
-        PumpUntil(() => a.LocalSlot >= 0, host, a);
+        PumpSettled(() => a.LocalSlot >= 0, host, a);
         Assert.True(a.Messages.Send(new Ping(1)));
-        PumpUntil(() => host.Notices.Any(n => n.Kind == SessionNoticeKind.Error && n.Text.Contains("no session message")), host, a);
+        PumpSettled(() => host.Notices.Any(n => n.Kind == SessionNoticeKind.Error && n.Text.Contains("no session message")), host, a);
     }
 
     [Fact]
@@ -173,11 +160,7 @@ public sealed class SessionMessageTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet LoadAndTalk()
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { ModId });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, Registries = scope }, kit.Order(ModId));
         Assert.DoesNotContain(kit.Log, l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
         var types = scope.Get(SessionMessages.Registry);
         Assert.Equal(new[] { "sessionmod.outcome", "sessionmod.vote" }, types.Names);
@@ -198,10 +181,10 @@ public sealed class SessionMessageTests : IDisposable
         using (b)
         using (host.Messages.OnAny(m => arrived.Add((m.Name, m.Message.ToString()!, m.SenderSlot))))
         {
-            PumpUntil(() => a.LocalSlot >= 0 && b.LocalSlot >= 0 && b.Description.Slots[a.LocalSlot].Name == "Ada", host, a, b);
+            PumpSettled(() => a.LocalSlot >= 0 && b.LocalSlot >= 0 && b.Description.Slots[a.LocalSlot].Name == "Ada", host, a, b);
             var voteType = types.Find("sessionmod.vote")!.Value.Record;
             Assert.True(b.Messages.Send(Activator.CreateInstance(voteType, 2, "yes")!));
-            PumpUntil(() => arrived.Count == 1, host, a, b);
+            PumpSettled(() => arrived.Count == 1, host, a, b);
         }
         Assert.Equal(("sessionmod.vote", "Vote { Choice = 2, Note = yes }", 2), arrived[0]);
 

@@ -56,23 +56,14 @@ public sealed partial class GameEndDialog : Control
         defeatDesc = root.Attr("defeatDesc") ?? "";
         // the frame: its size centred on the screen; the title and the frame's members are placed in it
         var frameElement = root.Child("dialog");
-        var rect = frameElement.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
-        var frame = new UiNode { Name = "dialog", Size = rect.Size, MouseFilter = MouseFilterEnum.Stop };
-        AddChild(frame);
-        ui.Shape(frame, frameElement.Child("background"), frameElement);
-        foreach (var child in frameElement.Created()) ui.Build(child, frame, rect.Size);
+        var frame = DialogParts.Frame(ui, this, frameElement);
+        foreach (var child in frameElement.Created()) ui.Build(child, frame, frame.Size);
         // the text (Body_Arial) wraps in its wrapSize (420 × 200), its first line centred on the label's point (the reader's text)
         if (frame.FindChild("text", false, false) is UiNode box) text = box.Label;
         var titleElement = root.Child("title");
         if (titleElement.Exists && titleElement.Text() is { } t)
         {
-            var at = new Control { Name = "title", Position = titleElement.Rect(rect.Size, ui.Screen).Position, MouseFilter = MouseFilterEnum.Ignore };
+            var at = new Control { Name = "title", Position = titleElement.Rect(frame.Size, ui.Screen).Position, MouseFilter = MouseFilterEnum.Ignore };
             frame.AddChild(at);
             title = UiBuilder.Text(at, t, centred: false);
         }
@@ -100,11 +91,7 @@ public sealed partial class GameEndDialog : Control
         Won = won;
         if (title is not null) title.Text = won ? wonTitle : defeatTitle;
         if (text is not null) text.Text = won ? wonDesc : defeatDesc;
-        if (continueButton is not null)
-        {
-            continueButton.Disabled = !won;
-            continueButton.Modulate = won ? Colors.White : new Color(0.5f, 0.5f, 0.5f, 1f);
-        }
+        DialogParts.SetEnabled(continueButton, won);
         // GameEnded::OnShow S 0061ff20 runs Overlapped::OnShow S 0062e750, which sounds uiDialog0 (on a victory and a defeat)
         Sadk.Presentation.Audio.UiSounds.Play(Sadk.Presentation.Audio.UiSounds.Dialog);
         UiFader.Of(this).In(FadeSeconds, from: 0f);

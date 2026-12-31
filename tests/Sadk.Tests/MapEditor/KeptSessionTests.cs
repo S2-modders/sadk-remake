@@ -68,10 +68,9 @@ public sealed class KeptSessionTests : IDisposable
     /// <summary>
     /// The map as it stood, unsaved, and everything no package holds are there again; the undo steps are not.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSessionIsMadeAgainFromItsPackageAndWhatWasKept()
     {
-        if (!MatchKit.Available) return;
         using var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", Path.Combine(MatchKit.Conversion!, "data")));
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));

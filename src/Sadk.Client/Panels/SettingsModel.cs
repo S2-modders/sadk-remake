@@ -51,12 +51,6 @@ public sealed class PriorityCopy
             else if (e.Rank >= lo && e.Rank <= hi) entries[i] = e with { Rank = from < to ? e.Rank - 1 : e.Rank + 1 };
         }
     }
-
-    /// <summary>
-    /// Same entries in the same order as a player's list.
-    /// </summary>
-    public bool SameAs(IReadOnlyList<(int Good, int Rank)> list) =>
-        list.Count == entries.Count && list.Select(e => new GoodRank(e.Good, e.Rank)).SequenceEqual(entries);
 }
 
 /// <summary>
@@ -93,64 +87,12 @@ public static class SettingsRules
     /// (<c>CountUnlockedEntries</c>: the entry's building type does not have <c>arrangementLocked</c>), at most
     /// <see cref="GroupButtons"/>.
     /// </summary>
-    [ReadsWorld]
-    public static IReadOnlyList<IArrangementGroupView> Groups(IReadOnlyList<IArrangementGroupView> arrangement, Registry registry) =>
+    public static IReadOnlyList<ArrangementGroup> Groups(IReadOnlyList<ArrangementGroup> arrangement, Registry registry) =>
         arrangement.Where(g => Unlocked(g, registry).Count() > 1).Take(GroupButtons).ToList();
 
     /// <summary>
     /// <c>HandleWaregroupClick</c> S 00641570: a group's unlocked entries in entry order with their index in the group (the
     /// slider's user value, the entry index <c>0x2001F</c> sends), at most <see cref="EntryPairs"/>.
-    /// </summary>
-    [ReadsWorld]
-    public static IEnumerable<(int Index, IArrangementEntryView Entry, BuildingDef? Building)> Unlocked(IArrangementGroupView group, Registry registry)
-    {
-        int shown = 0;
-        for (int i = 0; i < group.Entries.Count && shown < EntryPairs; i++)
-        {
-            var e = group.Entries[i];
-            var building = registry.TryGetById(BaseKinds.Building, e.BuildingType, out var entry) ? entry.Definition as BuildingDef : null;
-            if (building?.Production.ArrangementLocked == true) continue;
-            shown++;
-            yield return (i, e, building);
-        }
-    }
-
-    /// <summary>
-    /// <c>GetSelectedGoodId</c> of the marked group button: none when no button is marked (the original's −1), 0 for a hidden
-    /// button (its good id). The remake's good ids are hashes of either sign, so "none" is kept out of their range.
-    /// </summary>
-    [ReadsWorld]
-    public static int? SelectedGood(IReadOnlyList<IArrangementGroupView> groups, int marked) =>
-        marked < 0 ? null : marked < groups.Count ? groups[marked].GroupId : 0;
-
-    /// <summary>
-    /// The player's first group of a good, the search of <c>ShowGoodDistribution</c> S 006413c0 and
-    /// <c>OnSliderValueChanged</c> S 006412f0 over all its groups; none for no good.
-    /// </summary>
-    [ReadsWorld]
-    public static IArrangementGroupView? GroupOf(IReadOnlyList<IArrangementGroupView> arrangement, int? good) =>
-        good is { } id ? arrangement.FirstOrDefault(g => g.GroupId == id) : null;
-
-    /// <summary>
-    /// <c>GoodArrangementPanel::OnSliderValueChanged</c> S 006412f0: <c>0x2001F</c> with the selected group's good id, the
-    /// slider's entry index and the value.
-    /// </summary>
-    [ReadsWorld]
-    public static IGameCommand Weight(IArrangementGroupView group, int entryIndex, float value) => new SetDistributionWeight(group.GroupId, entryIndex, value);
-
-    /// <summary>
-    /// <see cref="Weight(IArrangementGroupView, int, float)"/> for a group of the panel's own copy.
-    /// </summary>
-    public static IGameCommand Weight(ArrangementGroup group, int entryIndex, float value) => new SetDistributionWeight(group.GroupId, entryIndex, value);
-
-    /// <summary>
-    /// <see cref="Groups(IReadOnlyList{IArrangementGroupView}, Registry)"/> of the arrangement as the panel was answered it.
-    /// </summary>
-    public static IReadOnlyList<ArrangementGroup> Groups(IReadOnlyList<ArrangementGroup> arrangement, Registry registry) =>
-        arrangement.Where(g => Unlocked(g, registry).Count() > 1).Take(GroupButtons).ToList();
-
-    /// <summary>
-    /// <see cref="Unlocked(IArrangementGroupView, Registry)"/> of a group as the panel was answered it.
     /// </summary>
     public static IEnumerable<(int Index, ArrangementEntry Entry, BuildingDef? Building)> Unlocked(ArrangementGroup group, Registry registry)
     {
@@ -166,16 +108,24 @@ public static class SettingsRules
     }
 
     /// <summary>
-    /// <see cref="SelectedGood(IReadOnlyList{IArrangementGroupView}, int)"/> of the groups as the panel was answered them.
+    /// <c>GetSelectedGoodId</c> of the marked group button: none when no button is marked (the original's −1), 0 for a hidden
+    /// button (its good id). The remake's good ids are hashes of either sign, so "none" is kept out of their range.
     /// </summary>
     public static int? SelectedGood(IReadOnlyList<ArrangementGroup> groups, int marked) =>
         marked < 0 ? null : marked < groups.Count ? groups[marked].GroupId : 0;
 
     /// <summary>
-    /// <see cref="GroupOf(IReadOnlyList{IArrangementGroupView}, int?)"/> of the arrangement as the panel was answered it.
+    /// The player's first group of a good, the search of <c>ShowGoodDistribution</c> S 006413c0 and
+    /// <c>OnSliderValueChanged</c> S 006412f0 over all its groups; none for no good.
     /// </summary>
     public static ArrangementGroup? GroupOf(IReadOnlyList<ArrangementGroup> arrangement, int? good) =>
         good is { } id ? arrangement.FirstOrDefault(g => g.GroupId == id) : null;
+
+    /// <summary>
+    /// <c>GoodArrangementPanel::OnSliderValueChanged</c> S 006412f0: <c>0x2001F</c> with the selected group's good id, the
+    /// slider's entry index and the value.
+    /// </summary>
+    public static IGameCommand Weight(ArrangementGroup group, int entryIndex, float value) => new SetDistributionWeight(group.GroupId, entryIndex, value);
 }
 
 /// <summary>
@@ -256,24 +206,21 @@ public static class DiplomacyRules
     /// <summary>
     /// <c>Player::IsShownInPlayerLists</c> S 005be7a0: false only for a player without a name on a map of type 1.
     /// </summary>
-    [ReadsWorld]
-    public static bool IsShownInPlayerLists(IPlayerView p, int mapType) => !(mapType == 1 && p.Name.Length == 0);
+    public static bool IsShownInPlayerLists(in PlayerRow p, int mapType) => !(mapType == 1 && p.Name.Length == 0);
 
     /// <summary>
     /// Whether the row of <paramref name="p"/> shows the player (S 00641ab0): active, shown in player lists, a kind, and
     /// spotted by the viewing player <paramref name="local"/>; otherwise only <c>lbEmpty</c>.
     /// </summary>
-    [ReadsWorld]
-    public static bool Shows(IPlayerView p, IPlayerView local, int mapType) =>
+    public static bool Shows(in PlayerRow p, in PlayerRow local, int mapType) =>
         p.Active && IsShownInPlayerLists(p, mapType) && p.Kind != SlotKind.Closed && p.Index >= 0 && local.HasSpotted(p.Index);
 
     /// <summary>
     /// The row's relation: <c>Player::IsEnemyOf</c> S 005be280 of the shown player towards the viewing one, as the player's own
-    /// answer gives it (<see cref="IPlayerView.IsEnemyOf"/>: <c>players.hostility</c>, the original's team formula in the base
+    /// answer gave it at the tick (<see cref="PlayerRow.IsEnemyOf"/>: <c>players.hostility</c>, the original's team formula in the base
     /// game: another index and another team, or no team); the viewer's own row is friendly.
     /// </summary>
-    [ReadsWorld]
-    public static bool IsEnemy(IPlayerView p, IPlayerView local) => p.Index != local.Index && p.IsEnemyOf(local.Index);
+    public static bool IsEnemy(in PlayerRow p, in PlayerRow local) => p.Index != local.Index && p.IsEnemyOf(local.Index);
 
     /// <summary>
     /// <c>Player_GetDisplayName</c> S 00645da0: on a map of type 1 or 0x65 the name is a text key and is translated; offline,
@@ -281,34 +228,6 @@ public static class DiplomacyRules
     /// else the lobby account's, else <c>!Player</c>; the remake has neither, so <c>!Player</c>); otherwise the name as it is.
     /// The remake keeps a computer's name as its text key where the original stored it translated (<see cref="IPlayerView.NameIsKey"/>),
     /// so such a name is translated too. Returns the text and whether it is a key to translate.
-    /// </summary>
-    [ReadsWorld]
-    public static (string Text, bool IsKey) DisplayName(IPlayerView p, int local, int mapType, bool network)
-    {
-        if (NamesAreKeys(mapType)) return (p.Name, true);
-        if (!network && p.Index == local) return (LocalProfileFallback, true);
-        return (p.Name, p.NameIsKey);
-    }
-
-    /// <summary>
-    /// <see cref="IsShownInPlayerLists(IPlayerView, int)"/> of a player's row in the roster.
-    /// </summary>
-    public static bool IsShownInPlayerLists(in PlayerRow p, int mapType) => !(mapType == 1 && p.Name.Length == 0);
-
-    /// <summary>
-    /// <see cref="Shows(IPlayerView, IPlayerView, int)"/> of two players' rows in the roster.
-    /// </summary>
-    public static bool Shows(in PlayerRow p, in PlayerRow local, int mapType) =>
-        p.Active && IsShownInPlayerLists(p, mapType) && p.Kind != SlotKind.Closed && p.Index >= 0 && local.HasSpotted(p.Index);
-
-    /// <summary>
-    /// <see cref="IsEnemy(IPlayerView, IPlayerView)"/> of two players' rows in the roster: the shown row's enemies as the tick
-    /// answered them (<see cref="PlayerRow.IsEnemyOf"/>).
-    /// </summary>
-    public static bool IsEnemy(in PlayerRow p, in PlayerRow local) => p.Index != local.Index && p.IsEnemyOf(local.Index);
-
-    /// <summary>
-    /// <see cref="DisplayName(IPlayerView, int, int, bool)"/> of a player's row in the roster.
     /// </summary>
     public static (string Text, bool IsKey) DisplayName(in PlayerRow p, int local, int mapType, bool network)
     {

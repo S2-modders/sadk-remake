@@ -99,50 +99,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 
 
-		private DynValue[] StackTopToArray(int items, bool pop)
-		{
-			DynValue[] values = new DynValue[items];
-
-			if (pop)
-			{
-				for (int i = 0; i < items; i++)
-				{
-					values[i] = m_ValueStack.Pop();
-				}
-			}
-			else
-			{
-				for (int i = 0; i < items; i++)
-				{
-					values[i] = m_ValueStack[m_ValueStack.Count - 1 - i];
-				}
-			}
-
-			return values;
-		}
-
-		private DynValue[] StackTopToArrayReverse(int items, bool pop)
-		{
-			DynValue[] values = new DynValue[items];
-
-			if (pop)
-			{
-				for (int i = 0; i < items; i++)
-				{
-					values[items - 1 - i] = m_ValueStack.Pop();
-				}
-			}
-			else
-			{
-				for (int i = 0; i < items; i++)
-				{
-					values[items - 1 - i] = m_ValueStack[m_ValueStack.Count - 1 - i];
-				}
-			}
-
-			return values;
-		}
-
 
 
 	}

@@ -1,4 +1,3 @@
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Net.Kernels;
 using Core.Game.Settlers;
@@ -25,10 +24,9 @@ public class RuleCompositionTests
         public StreetOrder Order(in StreetUpgradeQuery q) => StreetOrder.None;
     }
 
-    [Fact]
+    [MatchFact]
     public void TheScotsUpgradeAddsToTheRuleBelow()
     {
-        if (!MatchKit.Available) return;
         var scots = MatchKit.Registry.Get<TribeDef>("tribe", "scots");
         var busy = new StreetUpgradeQuery(0, scots, StreetType.Land, 60f, null, true, false, false);
         IStreetUpgradeRule over = new ScotsRoadsMod.ScotsUpgradeTheirStreets(new EarlyUpgradeNoOrders());
@@ -50,10 +48,9 @@ public class RuleCompositionTests
         public StepSpeed Step(in StepSpeedQuery q) => new(q.SlopeFactor * 0.5f, q.Speed * 0.9f);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheScotsCarriersRunFasterThanTheRuleBelowAndIgnoreOnlyTheSlope()
     {
-        if (!MatchKit.Available) return;
         var scots = MatchKit.Registry.Get<TribeDef>("tribe", "scots");
         var on = new StepSpeedQuery(0, scots, SettlerType.Carrier, scots.Entry!, false, 0.6f, 0.058f, StreetType.Upgraded);
         var below = new Mud().Step(on);
@@ -109,10 +106,9 @@ public class RuleCompositionTests
         Assert.Equal(StreetType.Land, new CoreGameStreetSplit().HalfType(paved with { Type = StreetType.Land }));
     }
 
-    [Fact]
+    [MatchFact]
     public void CoreGamesGroupsAdmitEveryNeedWithTheTypesWeight()
     {
-        if (!MatchKit.Available) return;
         var building = MatchKit.Registry.Get("building", "guardHouseBav");
         var q = new GroupMembershipQuery(0, MatchKit.Registry.Get("good", "milk"), building, false);
         Assert.Equal(((BuildingDef)building.Definition!).Production.ArrangementValue, new Core.Game.Rules.CoreGameGroupMembership().Admit(q));

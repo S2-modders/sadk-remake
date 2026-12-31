@@ -289,11 +289,7 @@ public sealed class PasteLibrary : LuaLibrary
 
     /// <summary><c>editor.paste_heightMode(preset, mode)</c> S 00609b50.</summary>
     [LuaFunction("paste_heightMode", Class = BindingClass.Ui)]
-    public LuaResult HeightMode(LuaArgs a)
-    {
-        Preset(a.String(0)).Height = PasteOptions.HeightOf(a.Int(1));
-        return LuaResult.None;
-    }
+    public void HeightMode(LuaArgs a) => Preset(a.String(0)).Height = PasteOptions.HeightOf(a.Int(1));
 }
 
 /// <summary>

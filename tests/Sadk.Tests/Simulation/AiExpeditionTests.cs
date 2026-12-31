@@ -22,10 +22,9 @@ public sealed class AiExpeditionTests(ITestOutputHelper output)
     // player 0's harbour (36, 71) and its route to the free harbour (45, 55), as in ExpeditionTests
     static readonly EntityId HomeHarbour = new(155019), Route = new(175082);
 
-    [Fact]
+    [MatchFact]
     public void AComputerPlayerSendsAnIdleShipTowardsAFreeHarbour()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var setup = MatchKit.Setup(map, (i, s) => i == 0 ? s with { Kind = SlotKind.Computer }
             : s.Kind == SlotKind.Computer ? s with { Kind = SlotKind.RemoteHuman } : s);
@@ -73,10 +72,9 @@ public sealed class AiExpeditionTests(ITestOutputHelper output)
     /// The inverse: the harbour flag destroyed (<c>Flag::UnlinkNavyObject</c> S 00669eb0 → <c>AIPlayers_NotifyHarborRemoved</c>
     /// S 0053be70 → <c>Player::RemoveHarbor</c> S 005837d0) takes the harbour off the computer player and its AI cell.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AComputerPlayerForgetsAHarbourWhoseFlagIsDestroyed()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var setup = MatchKit.Setup(map, (i, s) => i == 0 ? s with { Kind = SlotKind.Computer }
             : s.Kind == SlotKind.Computer ? s with { Kind = SlotKind.RemoteHuman } : s);

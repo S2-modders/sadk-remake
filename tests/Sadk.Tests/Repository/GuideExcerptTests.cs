@@ -16,7 +16,7 @@ public sealed class GuideExcerptTests
     /// </summary>
     static readonly string[] Built = { "src/Mods/", "src/Sdk/example/", "tests/TestMods/", "tests/SimTestTypes/" };
 
-    static string[] Guide() => File.ReadAllLines(Path.Combine(SurfaceReference.Repo(), "src", "Sdk", "README.md"));
+    static string[] Guide() => File.ReadAllLines(Path.Combine(TestPaths.Repository, "src", "Sdk", "README.md"));
 
     /// <summary>
     /// The excerpts: the file each names, the guide's line of its marker and the block's lines.
@@ -49,7 +49,7 @@ public sealed class GuideExcerptTests
         foreach (var (file, line, block) in excerpts)
         {
             Assert.True(Built.Any(b => file.StartsWith(b, StringComparison.Ordinal)), $"README.md:{line}: {file} is in a folder the solution builds into mods");
-            var path = Path.Combine(SurfaceReference.Repo(), file);
+            var path = Path.Combine(TestPaths.Repository, file);
             Assert.True(File.Exists(path), $"README.md:{line}: {file} exists");
             var source = File.ReadAllLines(path).Select(l => l.Trim()).ToList();
             int at = 0;

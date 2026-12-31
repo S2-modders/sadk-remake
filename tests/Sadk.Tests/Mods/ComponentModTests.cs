@@ -1,10 +1,6 @@
 using System.Runtime.CompilerServices;
-using Core.Game;
-using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
@@ -31,32 +27,14 @@ public sealed class ComponentModTests : IDisposable
     public void Dispose() => kit.Dispose();
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ABreweryKeepsAYeastStockThatItsInfoBoxShowsAndItsButtonEmpties()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "ComponentMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "componentmod", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("ComponentMod", "componentmod");
+        var set = kit.OpenOnGame(null, "componentmod");
         Play(set);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ModSet Load(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "componentmod" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
     }
 
     // the brewery's yeast as its section shows it: (value, maximum)
@@ -88,24 +66,7 @@ public sealed class ComponentModTests : IDisposable
         var setup = MatchKit.Setup(map, (i, s) => i == 0 ? s with { Tribe = bavarians }
             : s.Kind == SlotKind.Computer ? s with { Kind = SlotKind.RemoteHuman } : s) with { GodPlayers = new[] { 0 } };
         var world = new World(set.Simulation, setup, new WorldInputs(set.Registry, map.Map));
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var q = world.System<MapSystem>().Query;
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!.Cell;
-        var d = brewery.As<BuildingDef>();
-        Building? b = null;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 16))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !q.CanPlaceBuildingTypeAt(d, c, 0)) continue;
-            var path = new List<MapPos>();
-            if (!((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag }, HexGrid.Step(c, 1), path) || path.Count < 2) continue;
-            Assert.True(world.Execute(new PlaceBuilding(brewery.Id, c.X, c.Y), 0).Accepted);
-            Assert.NotNull(net.BuildStreet(0, new[] { castleFlag }.Concat(path).ToList(), StreetType.Land));
-            b = village.BuildingAt(c)!;
-            break;
-        }
-        Assert.NotNull(b);
+        var b = MatchKit.PlaceByCastle(world, brewery, 16);
         Assert.True(b!.Finished);
         Assert.Equal((0, 6), Stock(world, b));
         var host = MatchKit.Host(world);

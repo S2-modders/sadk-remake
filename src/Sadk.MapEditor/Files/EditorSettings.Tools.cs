@@ -29,6 +29,7 @@ public sealed partial class EditorSettings
         m.Keep("tools.probability", () => c.Tools.Probability, v => c.Tools.Probability = v);
         m.Keep("add.replace", () => c.Objects.Replace, v => c.Objects.Replace = v);
         m.Keep("add.amount", () => c.Objects.Amount, v => c.Objects.Amount = v);
+        m.Keep("add.endless", () => c.Objects.Endless, v => c.Objects.Endless = v);
         m.Keep("add.chestamount", () => c.Objects.ChestAmount, v => c.Objects.ChestAmount = v);
         KeepPaste(m, "paste", c.Shaping.Paste);
         foreach (var mode in MapEditorParts.Modes.All()) mode.Keep?.Invoke(c);

@@ -73,16 +73,13 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
         return (system, output, started);
     }
 
-    static string Repo() => TestPaths.Repository;
-
-    static XDocument WorldDocument() => XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "assets", "audio", "world.xml"));
+    static XDocument WorldDocument() => XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", "audio", "world.xml"));
 
     // ── the triggers' sounds ──
 
-    [Fact]
+    [MatchFact]
     public void TheTriggersPlayTheOriginalsCodeConstants()
     {
-        if (!MatchKit.Available) return;
         // the shipped sounds.lua through the registry: the document's keys are the records the original plays by id
         var library = SoundLibrary.FromRegistry(MatchKit.Registry, r => r);
         var system = new SoundSystem(library, new FakeOutput(), AudioKit.Rules);
@@ -254,10 +251,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
     static MotionSample Step(long id, MapPos from, MapPos to, float progress, EntityId? street = null) =>
         new(new EntityId(id), HexGrid.SampleVertex(from), HexGrid.SampleVertex(to), progress, street ?? EntityId.None, 0, MotionFlags.None);
 
-    [Fact]
+    [MatchFact]
     public void ACarrierOpensTheDoorPastItsEnterDistanceGoingInAndAtOnceComingOut()
     {
-        if (!MatchKit.Available) return;
         var doors = new Doors();
         var passes = new EntrancePasses { Buildings = doors };
         var entrance = new MapPos(10, 11);
@@ -294,10 +290,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
     // tick), when the step's progress is exactly 0; "moving" in S 006c70c0, S 006c73a0 and S 006c7510 is progress >= 0 (x87
     // FLDZ / FCOMP / TEST AH,0x41 / JP), only the threshold is strict. The carrier walking into its building (0x13) found no
     // building at progress 0 and its door never opened.
-    [Fact]
+    [MatchFact]
     public void ACarrierWalkingIntoABuildingFindsItsDoorInTheTickTheStepStarts()
     {
-        if (!MatchKit.Available) return;
         var doors = new Doors();
         var passes = new EntrancePasses { Buildings = doors };
         var entrance = new MapPos(10, 11);
@@ -328,10 +323,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
         Assert.Equal(new long[] { 100 }, doors.Triggers);
     }
 
-    [Fact]
+    [MatchFact]
     public void AFigureOnAStreetSplineKeepsItsTargetUntilItLeavesTheStreet()
     {
-        if (!MatchKit.Available) return;
         var doors = new Doors();
         var passes = new EntrancePasses { Buildings = doors };
         var entrance = new MapPos(10, 11);
@@ -353,10 +347,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
         Assert.Equal(new long[] { 100 }, doors.Triggers);
     }
 
-    [Fact]
+    [MatchFact]
     public void AWorkerUsesItsWorkplacesDoor()
     {
-        if (!MatchKit.Available) return;
         var doors = new Doors();
         var passes = new EntrancePasses { Buildings = doors };
         var entrance = new MapPos(10, 11);
@@ -377,10 +370,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
         Assert.Equal(-1, passes.TargetOf(1));
     }
 
-    [Fact]
+    [MatchFact]
     public void SettlersOfAMatchOpenTheDoorsOfTheBuildingsTheyEnter()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var doors = new DrawnBuildings();
         var passes = new EntrancePasses { Buildings = doors };
@@ -407,10 +399,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
         Assert.All(doors.Triggers, b => Assert.Contains(b, doors.Buildings));
     }
 
-    [Fact]
+    [MatchFact]
     public void EveryCarrierDeliveryOfAMatchFindsTheDoorOfItsBuilding()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var doors = new DrawnBuildings();
         var passes = new EntrancePasses { Buildings = doors };
@@ -510,10 +501,9 @@ public sealed class WorldSoundTests(Xunit.Abstractions.ITestOutputHelper log)
 
     // ── the ambient emitters (S 005366f0, S 0078c320) ──
 
-    [Fact]
+    [MatchFact]
     public void AMapsAmbientRecordsBecomeEmittersAtTheirCellsOnTheGround()
     {
-        if (!MatchKit.Available) return;
         // the shipped free-game maps that place ambient sounds
         var maps = MatchKit.FreeGameMaps.Select(n => (Name: n, MatchKit.Map(n).Map)).Where(m => m.Map.Ambients.Count > 0).ToList();
         Assert.NotEmpty(maps);

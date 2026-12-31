@@ -212,10 +212,9 @@ public sealed class FeedRegistryTests : IDisposable
         return (frames, world, geometry);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheFeedsAsConsumersCallEachLayerAsTheOneConsumerDid()
     {
-        if (!MatchKit.Available) return;
         var (frames, world, geometry) = Records(ticks: 1200, seed: 11);
 
         // before: the one consumer
@@ -377,8 +376,7 @@ public sealed class FeedRegistryTests : IDisposable
     {
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "feedmod" });
-        Assert.Empty(errors);
+        var order = kit.Order("feedmod");
         var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
         Assert.DoesNotContain(kit.Log, l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
         var entry = set.Mods.Single(m => m.Source.Id == "feedmod").ClientEntries.Single().GetType();

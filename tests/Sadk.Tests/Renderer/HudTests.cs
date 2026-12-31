@@ -1,10 +1,7 @@
 using System.Xml.Linq;
-using Core.Game;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Hud;
 using Core.Game.Rendering.Messages;
 using Core.Game.Rendering.Minimap;
-using Core.Game.Rendering.Panels;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
@@ -21,17 +18,14 @@ public sealed class HudTests
 {
     static readonly Vector2 Screen = new(1024, 768);
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     // ── the layouts ───────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void FrameWidgetsStandWhereTheOriginalsLayoutPutsThem()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var root = t.Element(doc.Root!);
         // the minimap: 188 × 188, bottom right, offset −35 −38; its border 244 × 244 centred in it, offset 4 5
         var miniMap = root.Child("miniMap");
@@ -69,16 +63,16 @@ public sealed class HudTests
     [Fact]
     public void SymbolsAndStatisticsComeFromTheirLayouts()
     {
-        var symbols = MinimapSymbols.Read(Converted(MinimapSymbols.File));
+        var symbols = MinimapSymbols.Read(TestPaths.Document(MinimapSymbols.File));
         if (symbols.Definitions.Count == 0) return;
         Assert.Equal(6, symbols.Definitions.Count);
         Assert.Equal(new MapSymbolDef(0, "Message", "ui_ingame4", 852, 460, 22, 18, 2, 3, 100), symbols.Definitions[0]);
         Assert.Equal(-1, symbols.Definitions[2].Lifetime);
         Assert.Equal(100, symbols.Definitions[5].Lifetime);
 
-        var stats = Converted(StatisticsPanel.LayoutFile);
+        var stats = TestPaths.Document(StatisticsPanel.LayoutFile);
         if (stats is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var root = t.Element(stats.Root!);
         var graph = root.Child("graphPlayers");
         Assert.Equal(new Vector2(821, 320), graph.Rect(Screen, Screen).Size);
@@ -194,10 +188,9 @@ public sealed class HudTests
         if (size >= h) Assert.Equal(0, MinimapPixels.CellY(size - 1, size, h));
     }
 
-    [Fact]
+    [MatchFact]
     public void MinimapOfTheWorldShowsTerritoryAndMasksUnexploredCells()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var map = world.Map!;
         var px = new MinimapPixels(map.Width, map.Height);
@@ -246,21 +239,20 @@ public sealed class HudTests
         Assert.Equal("d", GoodSets.NthForTribe(sets, 1, "Bavarian")!.Name);
         // a tribe without sets falls back to the file's first set (GetNthSetForTribe S 00628590)
         Assert.Equal("a", GoodSets.NthForTribe(sets, 0, "Egyptian")!.Name);
-        var shipped = GoodSets.Read(Converted("game/ui/layout/goodinfosets.xml"));
+        var shipped = GoodSets.Read(TestPaths.Document("game/ui/layout/goodinfosets.xml"));
         if (shipped.Count == 0) return;
         Assert.Equal(15, shipped.Count);
         foreach (var tribe in new[] { "Bavarian", "Egyptian", "Scots" }) Assert.Equal(5, GoodSets.CountForTribe(shipped, tribe));
         Assert.Equal(new[] { "Wood", "Plank", "Stone", "Tool" }, GoodSets.NthForTribe(shipped, 0, "Bavarian")!.Goods);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheGoodsBarReadsTheStockAndTheTrendOfTheWorld()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var players = world.System<Core.Game.PlayerTable>();
         var tribe = players[0].TribeDef!;
-        var sets = GoodSets.Read(Converted(GoodSets.File));
+        var sets = GoodSets.Read(TestPaths.Document(GoodSets.File));
         if (sets.Count == 0) return;
         var set = GoodSets.NthForTribe(sets, 0, tribe.Name)!;
         foreach (var name in set.Goods)
@@ -310,9 +302,9 @@ public sealed class HudTests
     public void QuestLineColoursTheProgressAroundItsSlash()
     {
         // QuestInfo::Update S 00627ee0 with l_quest's colours; the panel 400 x 180 bottom right, offset 0 -300, seven lines
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var info = t.Element(doc.Root!).Child("questInfo");
         Assert.Equal(new Rect2(1024 - 400, 768 - 180 - 300, 400, 180), info.Rect(Screen, Screen));
         var quests = info.Layers.SelectMany(l => l.Elements("quest")).Select(t.Element).ToList();

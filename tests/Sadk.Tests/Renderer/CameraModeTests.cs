@@ -124,9 +124,7 @@ public sealed class CameraModeTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(RegistrySet scope)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { Id });
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, kit.Order(Id));
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         Assert.Equal(Id, scope.Get(CameraModes.Registry).Find("cameramodemod.orbit")!.Owner);
         return set;

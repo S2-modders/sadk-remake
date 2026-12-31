@@ -2,7 +2,6 @@ using Core.Game;
 using Core.Game.Map;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using SimTestTypes;
 
@@ -32,10 +31,9 @@ public sealed class FriendlyFormTests
         Assert.Contains("BuildingDef 'other'", Assert.Throws<KeyNotFoundException>(() => registry.Get<BuildingDef>("other")).Message);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheBuildingFormsGiveWhatTheirOperationsGive()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } },
             MatchKit.Catalog(SimulationSource.Of("test", typeof(FriendlyRecorder))));

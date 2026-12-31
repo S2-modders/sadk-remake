@@ -23,10 +23,9 @@ public sealed class DoorPathTests
         public void RemoveDoorPath(long building, bool demolished) => Removed.Add((building, demolished));
     }
 
-    [Fact]
+    [MatchFact]
     public void EveryBuildingGetsAPathFromItsEntranceFlagToItsAnchorOnceTheFlagIsThere()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var source = new SimulationStreets();

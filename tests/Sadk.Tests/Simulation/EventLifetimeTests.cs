@@ -66,10 +66,9 @@ public sealed class EventLifetimeTests
         Assert.Equal(Enumerable.Range(0, 120), records.SelectMany(r => r.Record.Events.ToArray()).OfType<Noted>().Select(n => n.Value));
     }
 
-    [Fact]
+    [MatchFact]
     public void ARecordsMotionStaysThroughTheNextFrameAndIsReusedAfterIt()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var host = MatchKit.Host(world);
         host.Step(40);

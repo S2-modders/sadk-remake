@@ -9,10 +9,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class NavyTransferTests
 {
-    [Fact]
+    [MatchFact]
     public void FinishedShipsAreRecreatedForTheNewOwnerAndUnfinishedOnesAreLost()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         world.TakeEvents();
         world.BeginTick();

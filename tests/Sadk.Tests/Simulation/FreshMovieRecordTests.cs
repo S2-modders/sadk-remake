@@ -13,10 +13,9 @@ namespace Sadk.Tests.Simulation;
 public sealed class FreshMovieRecordTests
 {
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EverySettlersOwnFreshMoviesWriteTheKeptRecord()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map);
         var host = MatchKit.GameSpeedHost(world);

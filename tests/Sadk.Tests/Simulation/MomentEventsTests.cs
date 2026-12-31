@@ -1,4 +1,3 @@
-using Core.Game.Entities;
 using Core.Game.MapScript;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -60,10 +59,9 @@ public sealed class MomentEventsTests(ITestOutputHelper output)
     /// good's package served its need first; a harvest's next stage and a sowing's deposit were shown in the same tick; a
     /// building is occupied once and takes its land right after; a stroke follows its site's change.
     /// </summary>
-    [Fact, Heavy]
+    [MatchFact, Heavy]
     public void TheMomentsAreMadeOnlyWhileWantedAndChangeNothing()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_middle_of_nowhere");
         var plain = new Run(MatchKit.Build(map));
         var heard = new Run(MatchKit.Build(map));
@@ -289,10 +287,9 @@ public sealed class MomentEventsTests(ITestOutputHelper output)
     /// <c>Remake Unserved Orders</c>), announces nothing again, and has the state hash of the world that ran on. A save written
     /// before the marks (the same save without the record) loads with them clear, and the next visit announces the order once.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AWaitingOrderKeepsItsSpellThroughASaveAndASaveWithoutTheMarksAnnouncesItAgain()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();
@@ -358,12 +355,7 @@ public sealed class MomentEventsTests(ITestOutputHelper output)
             Tick(world, 20);
             return Allocation.Of(() =>
             {
-                for (int i = 0; i < 200; i++)
-                {
-                    world.BeginTick();
-                    world.UpdateSystems();
-                    world.TakeEvents();
-                }
+                world.Step(200);
             });
         }
         long without = PerTicks(false), with = PerTicks(true);
@@ -376,10 +368,9 @@ public sealed class MomentEventsTests(ITestOutputHelper output)
     /// while wanted, a lock set again and a lock lifted that was not set are not; <c>ClearLockMaps</c> (S 005be9e0) announces each
     /// lock it lifts by category and id. Lock maps without a world (the tests' own) announce nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APlayersLocksAreAnnouncedWhenTheyChangeWhileWanted()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var locks = world.System<MapScriptSystem>().Locks;

@@ -40,10 +40,9 @@ public sealed class AiStreetsTests(ITestOutputHelper output)
         return (world, ai, castle);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheStepCostIsTheWalkersCostBothWaysOnAFreeOwnedCell()
     {
-        if (!MatchKit.Available) return;
         var (world, ai, castle) = Steinfjord();
         var map = world.System<MapSystem>();
         var analyzer = ai.StreetPathAnalyzer;
@@ -72,10 +71,9 @@ public sealed class AiStreetsTests(ITestOutputHelper output)
         Assert.True(tested > 6, $"only {tested} free owned steps around the castle");
     }
 
-    [Fact]
+    [MatchFact]
     public void TheStepCostRejectsFarCellsExcludedCellsAndFlagsExceptAtTheStart()
     {
-        if (!MatchKit.Available) return;
         var (world, ai, castle) = Steinfjord();
         var map = world.System<MapSystem>();
         var analyzer = new AiStreetPlan(ai);
@@ -103,10 +101,9 @@ public sealed class AiStreetsTests(ITestOutputHelper output)
         analyzer.Flag = null;
     }
 
-    [Fact]
+    [MatchFact]
     public void APlanDrawsRandomNumbersAndStaysWithinTwiceTheDistance()
     {
-        if (!MatchKit.Available) return;
         var (world, ai, castle) = Steinfjord();
         var map = world.System<MapSystem>();
         var target = Ring(castle.Cell, 4).First(c => map.InMap(c) && map.Query.CanPlaceFlagAt(c, 1, false));
@@ -133,21 +130,12 @@ public sealed class AiStreetsTests(ITestOutputHelper output)
     {
         public World World { get; } = world;
 
-        public void Ticks(int n)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                World.TakeEvents();
-            }
-        }
+        public void Ticks(int n) => World.Step(n);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheComputersFirstSitesGetStreetsToTheCastleAndAreFinished()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var run = new Run(MatchKit.Build(map));
         var village = run.World.System<VillageSystem>();
@@ -167,10 +155,9 @@ public sealed class AiStreetsTests(ITestOutputHelper output)
         Assert.True(streets.Active);
     }
 
-    [Fact]
+    [MatchFact]
     public void TwoMatchesWithTheComputerStayIdentical()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var a = new Run(MatchKit.Build(map));
         var b = new Run(MatchKit.Build(map));

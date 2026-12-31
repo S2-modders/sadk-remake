@@ -58,9 +58,7 @@ public sealed class GenerateMapDialog(EditorContext context, Func<EditorView?> v
         var head = new HBoxContainer();
         generatorLine = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
         head.AddChild(generatorLine);
-        var settings = new Button { Text = Locale.Fetch("!core.mapeditor.generate.map.settings"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        settings.Pressed += () => Context.OpenDialog(GeneratorSettingsDialog.DialogId);
-        head.AddChild(settings);
+        head.AddChild(DialogRows.Button("!core.mapeditor.generate.map.settings", () => Context.OpenDialog(GeneratorSettingsDialog.DialogId)));
         box.AddChild(head);
         ShowGenerator();
         MapGenerators.Registry.Current.Changed += ShowGenerator;

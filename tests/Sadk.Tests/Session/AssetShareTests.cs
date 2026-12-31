@@ -240,10 +240,9 @@ public sealed class AssetShareTests : IDisposable
         Assert.Contains("mine", MapModSet.For(MapBrings.None, player, new[] { "mine" }, withCode: true, room with { Whole = false }).Enabled);
     }
 
-    [Fact]
+    [MatchFact]
     public void AHostSendsTheRoomsMapAndThePlayerFindsItBesideItsOwnCopy()
     {
-        if (!MatchKit.Available) return;
         var vfs = MatchKit.Vfs;
         var mapRef = MatchKit.Map("MP_2P_steinfjord").Ref;
         var found = MatchMaps.FindByGuid(vfs, GuidOf(vfs, mapRef.Path))!;

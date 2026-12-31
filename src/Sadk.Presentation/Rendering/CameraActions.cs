@@ -40,8 +40,6 @@ public static class CameraActions
     /// </summary>
     public const string Orbit = "engine.camera.orbit";
 
-    static readonly List<string> declared = new();
-
     /// <summary>
     /// The actions with their default events: the original's keys for moving and turning, the remake's for the rest.
     /// </summary>
@@ -68,16 +66,7 @@ public static class CameraActions
     public static void Declare()
     {
         foreach (var (action, events) in Defaults)
-            if (InputActions.Declare(action, events)) declared.Add(action);
-    }
-
-    /// <summary>
-    /// Takes away the actions <see cref="Declare"/> added.
-    /// </summary>
-    public static void Remove()
-    {
-        foreach (var action in declared) InputActions.Remove(action);
-        declared.Clear();
+            InputActions.Declare(action, events);
     }
 
     static InputEventKey Key(Key k) => new() { PhysicalKeycode = k };

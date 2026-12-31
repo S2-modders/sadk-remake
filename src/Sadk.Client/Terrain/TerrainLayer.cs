@@ -138,7 +138,7 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     // the light model and relief depth the pattern table was made for (its material and height maps)
     (Sadk.Presentation.Rendering.LightModel Model, float Relief) lightLook;
     TerrainLodMode lod;
-    readonly List<string> log = new();
+    readonly ProblemLog problems = new();
 
     TerrainMesher? mesher;
     TerrainLodChain? chain;
@@ -155,7 +155,6 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     TiledTexture? levelTexture;
     bool levelBlendsChanged;
     Counters counters;
-    HeightCounters heightCounters;
 
     public string Name => "terrain";
 
@@ -194,23 +193,6 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     /// levels, filling the instance lists that changed, the levels texture).
     /// </summary>
     public readonly record struct Counters(int Frames, double Milliseconds);
-
-    /// <summary>
-    /// What height changes cost since the last <see cref="TakeHeightCounters"/>: the changes, the normal patches with their
-    /// worker and upload milliseconds and the main thread's milliseconds of writing the changes.
-    /// </summary>
-    public readonly record struct HeightCounters(int Changes, int NormalPatches, double NormalMilliseconds, double UploadMilliseconds,
-        double MainMilliseconds);
-
-    /// <summary>
-    /// The height counters since the last call.
-    /// </summary>
-    public HeightCounters TakeHeightCounters()
-    {
-        var c = heightCounters;
-        heightCounters = default;
-        return c;
-    }
 
     /// <summary>
     /// Whether a normal patch for a height change is still under way.
@@ -263,7 +245,6 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
         if (water is null) Note("no complete water preset: the ground under water has no tint");
         mesher.SetWater(water);
         Records = mesher.Records;
-        NoteUndrawn();
         chain = TerrainLodChain.For(detail, map.Settings.LandscapeLodDistance, g.StepX, g.StepZ, groundDetail);
         // object placement, picking and the camera stand on the drawn surface; the layers laid on it follow its levels
         g.HeightMode = chain.Mode;
@@ -328,7 +309,7 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
         Records = new Dictionary<int, TerrainRecord>();
         mesher = null;
         chain = null;
-        log.Clear();
+        problems.Clear();
         map = null;
     }
 
@@ -360,13 +341,7 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
         var cam = renderer!.Camera.IsInsideTree() ? renderer.Camera.GlobalPosition : renderer.Camera.Position;
         var eye = DebugSelectionPoint ?? TerrainLodChain.SelectionPoint(ToNumerics(cam), ToNumerics(renderer.Focus));
         RenderGlobals.Set(EyeGlobal, new Vector2(eye.X, eye.Y));
-        if (normals?.Frame() is { } patched)
-            heightCounters = heightCounters with
-            {
-                NormalPatches = heightCounters.NormalPatches + 1,
-                NormalMilliseconds = heightCounters.NormalMilliseconds + patched.Work,
-                UploadMilliseconds = heightCounters.UploadMilliseconds + patched.Upload,
-            };
+        normals?.Frame();
         gpu?.Update(eye);
         UploadLevels();
         counters = counters with { Milliseconds = counters.Milliseconds + sw.Elapsed.TotalMilliseconds };
@@ -492,20 +467,10 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
             gpu.ScalesChanged(rescaled);
             levelBlendsChanged = true;
         }
-        if (patterns > 0)
-        {
-            Records = mesher.Records;
-            NoteUndrawn();
-        }
         if (added) RequestMirror();
         if (heights + patterns == 0) return;
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"terrain: {heights} height and {patterns} pattern changes written in {sw.Elapsed.TotalMilliseconds:0.00} ms"));
-        heightCounters = heightCounters with
-        {
-            Changes = heightCounters.Changes + heights,
-            MainMilliseconds = heightCounters.MainMilliseconds + sw.Elapsed.TotalMilliseconds,
-        };
     }
 
     static System.Numerics.Vector3 ToNumerics(Vector3 v) => new(v.X, v.Y, v.Z);
@@ -559,27 +524,19 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     public void Report(List<string> lines)
     {
         if (root is null || chain is null) return;
-        var usedRecords = mesher!.UsedPatterns.Select(id => Records[id]).ToList();
-        int drawn = usedRecords.Count(r => r.Pattern is not null);
-        var byType = usedRecords.Where(r => r.Pattern is not null).GroupBy(r => r.Pattern!.Type).OrderBy(t => t.Key)
+        var used = map!.Map.Patterns.Distinct().ToList();
+        var drawn = used.Where(id => Records.TryGetValue(id, out var r) && r.Pattern is not null).Select(id => Records[id].Pattern!).ToList();
+        var byType = drawn.GroupBy(p => p.Type).OrderBy(t => t.Key)
             .Select(t => $"{types.Get(t.Key)?.Name ?? $"type {t.Key}"} ×{t.Count()}");
         var st = State();
         var c = System.Globalization.CultureInfo.InvariantCulture;
         string bands = string.Join(", ", chain.Resolutions.Select((n, i) =>
             string.Create(c, $"{n}×{(chain.BandEnds[i] >= TerrainLodChain.Never ? "" : $" to {chain.BandEnds[i]:0}")}: {st.BlocksPerLevel[i]}")));
-        lines.Add($"terrain: {drawn} of the map's {usedRecords.Count} patterns drawn, {Records.Values.Count(r => r.Order >= 0)} records ({string.Join(", ", byType)}); detail {detail}, levels by {lod}, "
+        lines.Add($"terrain: {drawn.Count} of the map's {used.Count} patterns drawn, {Records.Count} records ({string.Join(", ", byType)}); detail {detail}, levels by {lod}, "
                   + $"{mesher!.Grid.Count} blocks by level ({bands}); {string.Join("/", st.QuadsPerLevel)} quads drawn per level, {st.Triangles / 1000}k triangles, {st.Nodes} instance lists, "
                   + string.Create(c, $"map data {st.DataBytes / 1048576.0:0.0} MB, {st.Pictures} pictures in {st.PictureArrays} arrays, normal texture {NormalTextureBytes / 1048576.0:0.0} MB; made in {Timing.Mesh} + {Timing.Nodes} ms")
                   + (MirrorBlocks > 0 ? $"; mirror asked for over {MirrorBlocks} blocks" : ""));
-        lines.AddRange(log);
-    }
-
-    // the map's pattern ids that draw nothing: no record (S 006bb3a0 made none for them) or a pattern refused above
-    void NoteUndrawn()
-    {
-        foreach (int id in mesher!.UsedPatterns)
-            if (Records.TryGetValue(id, out var r) && r.Pattern is null && r.Order < 0)
-                Note($"pattern {(uint)id:x8} ({map!.PatternDefOf(id)?.GfxName ?? "not in the registry"}) has no pattern record: not drawn");
+        lines.AddRange(problems.Lines);
     }
 
     /// <summary>
@@ -600,10 +557,5 @@ public sealed class TerrainLayer : IMapLayer, IMapChangeListener
     /// </summary>
     public int MirrorBlocks { get; private set; }
 
-    void Note(string line)
-    {
-        if (log.Contains(line)) return;
-        log.Add(line);
-        renderer?.Context.LogProblems(line);
-    }
+    void Note(string line) => problems.Report(line, renderer?.Context);
 }

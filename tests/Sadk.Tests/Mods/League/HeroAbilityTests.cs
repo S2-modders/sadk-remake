@@ -1,10 +1,7 @@
 using System.Runtime.CompilerServices;
-using Core.Game.Settlers;
 using League;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
-using Sadk.Engine.Simulation.ReadModel;
 using Sadk.Session;
 using Sadk.Tests.Simulation;
 
@@ -25,10 +22,9 @@ public sealed class HeroAbilityTests
     /// <summary>
     /// Rally: armour and speed for the own soldiers around, not for the enemy's, the far ones or the hero, and exactly gone at its end.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RallyStrengthensTheSoldiersForAWhile()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var def = Ability("league.ability.rally");
@@ -53,10 +49,9 @@ public sealed class HeroAbilityTests
     /// Thunderbolt: not farther than its range; its strike falls after its delay on one enemy unit there, singes the others beside it,
     /// and falls on the tower.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ThunderboltStrikesAFarCell()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.olympus", Field);
         var def = Ability("league.ability.thunderbolt");
@@ -87,10 +82,9 @@ public sealed class HeroAbilityTests
     /// Run for it: twice as fast, unseen by soldiers and tower though a hero can still strike her, and each enemy she comes past rooted
     /// once; over at its end.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RunForItRootsWhomShePasses()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.moppet", Field);
         var def = Ability("league.ability.run");
@@ -125,13 +119,12 @@ public sealed class HeroAbilityTests
     /// A save in the middle of each ability, of an attack, a slow, a root, a ward and a hero's absence: the loaded match goes on
     /// tick for tick as the unbroken one.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("league.garibald")]
     [InlineData("league.olympus")]
     [InlineData("league.moppet")]
     public void ASaveInTheMiddleOfAnEffectGoesOnAlike(string champ)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, champ, HeroKit.Shops[0]);
         m.Heroes.PlayerOf(0)!.Coin = 1000;
@@ -170,10 +163,9 @@ public sealed class HeroAbilityTests
     /// <summary>
     /// As a player's: the commands through the match's host, and what the screen asks (<see cref="HeroQuery"/>), which changes nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ThePlayersCommandsAndTheScreensQuestionGoThroughTheHost()
     {
-        if (!HeroKit.Available) return;
         var world = HeroKit.Match().World;
         var host = MatchKit.Host(world);
         host.Step(1);   // the session takes commands from the first tick on
@@ -201,10 +193,9 @@ public sealed class HeroAbilityTests
     /// The mod as the game loads a player's mod: its folder with its assembly and definitions, without an error; a champ whose ability
     /// nobody defines stops the load.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheModLoads()
     {
-        if (!HeroKit.Available) return;
         using var kit = new ModTestKit();
         string folder = Path.Combine(kit.ModsFolder, "league");
         foreach (string sub in new[] { "bin", "defs" }) Directory.CreateDirectory(Path.Combine(folder, sub));
@@ -215,12 +206,7 @@ public sealed class HeroAbilityTests
 
         ModSet Load()
         {
-            var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-            var (order, errors) = LoadOrder.Resolve(catalog, new[] { "league" });
-            Assert.Empty(errors);
-            var vfs = new VirtualFileSystem();
-            vfs.Mount(new DirectoryLayer("install", Path.Combine(MatchKit.Conversion!, "data")));
-            return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
+            return kit.OpenOnGame(null, "league");
         }
         var set = Load();
         Champs(set);

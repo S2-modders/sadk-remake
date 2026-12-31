@@ -207,10 +207,9 @@ public sealed class TransportSettingsCommandTests
         Assert.Same(corn, choice.FindBestPackageToCarry(s, e));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheResetRestoresTheTribesDefaultList()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map);
         var player = world.System<PlayerTable>()[0];
@@ -233,10 +232,9 @@ public sealed class TransportSettingsCommandTests
         return c;
     }
 
-    [Fact]
+    [MatchFact]
     public void ADistributionWeightChangesTheRotationAndTheResetRestoresTheDefaults()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map);
         var registry = world.Registry!;

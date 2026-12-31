@@ -1,14 +1,10 @@
-using System.Xml.Linq;
 using Core.Game;
 using Core.Game.Debug;
 using Core.Game.Rendering;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Hud;
-using Core.Game.Rendering.Panels;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Session;
-using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Renderer;
 
@@ -185,15 +181,12 @@ public sealed class ChatTests
         Assert.Equal(1, outcome.Completions);
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void TheChatsLayoutIsTheMatchsOverLobbyChat()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var root = t.Element(doc.Root!);
         Assert.Equal("15.0", root.Attr(ChatPanel.FadeOutAttribute));
         var chat = root.Child("chat");

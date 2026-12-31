@@ -2,7 +2,6 @@ using System.Numerics;
 using System.Xml.Linq;
 using Sadk.Formats.Lobby;
 using Sadk.Presentation.Lobby;
-using Xunit;
 
 namespace Sadk.Tests.Lobby;
 
@@ -161,9 +160,7 @@ public class LobbyConvertedMaterialTests
     public void Every_technique_of_the_ported_effects_has_its_shader_file()
     {
         if (Load() is not { } m) return;
-        var repo = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(repo, "Sadk.sln"))) repo = Path.GetDirectoryName(repo) ?? throw new InvalidOperationException("no Sadk.sln above the tests");
-        var root = Path.Combine(repo, "src/Sadk.Presentation/assets");
+        var root = Path.Combine(TestPaths.Repository, "src/Sadk.Presentation/assets");
         string[] ported = ["lobby_shader", "lobby_banner_shader", "lobby_parallax_shader", "lobby_plants", "lobby_terrain_shader", "lobby_sky_shader", "lobby_water"];
         var missing = new List<string>();
         foreach (var material in m.All)

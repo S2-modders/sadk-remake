@@ -3,7 +3,6 @@ using Core.MapEditor.Objects;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -25,10 +24,9 @@ public sealed class BrushTests(ITestOutputHelper output) : IDisposable
     /// The installation's <c>scatter.lua</c> (the original editor's five scatter presets: Stones, Trees, Grass, Cactus, Animals) is
     /// not read as brushes: the tester asked for them to go (sadk-remake issue 2), core.mapeditor's brushes cover them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalsScatterPresetsAreNoBrushes()
     {
-        if (!MatchKit.Available) return;
         Assert.NotNull(MatchKit.Vfs.Find("game/scripts/editor/scatter.lua"));
         var store = BrushStore.Load(MatchKit.Vfs, MatchKit.Registry, folder, _ => { });
         Assert.DoesNotContain(store.All, b => b.Id.StartsWith("original.", StringComparison.Ordinal));
@@ -153,8 +151,6 @@ public sealed class BrushTests(ITestOutputHelper output) : IDisposable
         Assert.Null(store.Get(made.Id));
     }
 
-    static string Repo() => TestPaths.Repository;
-
     static BrushStore Empty(string folder, VirtualFileSystem? vfs = null) =>
         BrushStore.Load(vfs ?? new VirtualFileSystem(), new Sadk.Engine.Registry.Registry(), folder, _ => { });
 
@@ -256,7 +252,7 @@ public sealed class BrushTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void TheShippedBrushesNameTheInstallationsEntries()
     {
-        var assets = Path.Combine(Repo(), "src", "Base", "core.mapeditor", "assets");
+        var assets = Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets");
         using var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("core.mapeditor", assets));
         var store = Empty(Path.Combine(folder, "user"), vfs);

@@ -2,9 +2,7 @@ using Core.Game.Editing;
 using Core.Game.Map;
 using Core.Game.Navy;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
-using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -18,17 +16,14 @@ public sealed class ShapingNavyTests
 {
     const string ShipAhoi = "MP_6P_ship_ahoi";
 
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
-
     /// <summary>
     /// A harbour of the map removed takes its routes and its bits with it; put back by the editor's rules on its cell it gets its
     /// exits and docks again; a route found between it and its old partner joins them with a buoy at each end. Each edit undone
     /// and redone gives the map part back exactly.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void HarboursAndRoutesAreRemovedPlacedAndUndone()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var map = world.System<MapSystem>();
         var navy = world.System<NavySystem>();
@@ -100,10 +95,9 @@ public sealed class ShapingNavyTests
     /// A route reshaped through a waypoint passes it, between the same two exits; removed, it frees both exits. Undone, the map part
     /// is as before.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RoutesAreShapedThroughWaypointsAndRemoved()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var map = world.System<MapSystem>();
         var navy = world.System<NavySystem>();
@@ -147,10 +141,9 @@ public sealed class ShapingNavyTests
     /// The original editor's neighbour test reads the centre cell six times (S 0052eda0); the remake's refuses a harbour next to
     /// another one (H4), and a water cell (H2).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void NoHarbourNextToAnother()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var map = world.System<MapSystem>();
         var navy = world.System<NavySystem>();
@@ -173,10 +166,9 @@ public sealed class ShapingNavyTests
     /// direction changes), what the search names, which is no more than the map's own route did by the same costs wherever that
     /// route is one the search may take; the straightened route's cells cost no more than that way's without the turns.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RoutesAreFoundAtTheLeastCostOfTheDnGCostSystem()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var navy = world.System<NavySystem>();
         var edit = new MapEditing(world);
@@ -218,10 +210,9 @@ public sealed class ShapingNavyTests
     /// a one-cell channel through such an exit, the way leads through it, at the cost of another harbour's exit; an exit that
     /// has a route stays shut.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnEmptyExitDoesNotWallOffAChannel()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var map = world.System<MapSystem>();
         var navy = world.System<NavySystem>();
@@ -252,10 +243,9 @@ public sealed class ShapingNavyTests
     /// on Ship Ahoi, two cells of open water at an angle between two directions, whose line and every cell around it are open
     /// water (each costs the base alone). A cell of the line blocked, the route goes round it and stays a valid way.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARouteAcrossOpenWaterIsAStraightLine()
     {
-        if (!MatchKit.Available) return;
         var world = Open(ShipAhoi);
         var map = world.System<MapSystem>();
         var probe = new RouteSearch(world, RouteCosts.Default, []);
@@ -296,10 +286,9 @@ public sealed class ShapingNavyTests
     /// keeps its two buoys and gets a valid path through free water, no two routes share a cell, no route passes another's buoy;
     /// the same map gives the same paths again; undone, the map part is as before byte for byte, redone as after.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AllRoutesAreRecomputedTogetherWithoutSharedCells()
     {
-        if (!MatchKit.Available) return;
         List<List<MapPos>> Recompute(out World world, out byte[] before, out byte[] after, out EditRecord record)
         {
             world = Open(ShipAhoi);
@@ -351,10 +340,4 @@ public sealed class ShapingNavyTests
         return cost;
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 }

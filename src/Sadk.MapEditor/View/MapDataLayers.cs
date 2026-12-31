@@ -5,6 +5,7 @@ using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Text;
 using Sadk.Formats.Map;
+using GroundResources = Core.Game.Entities.GroundResources;
 
 namespace Core.MapEditor;
 
@@ -132,6 +133,13 @@ public static class MapDataLayers
     }
 
     /// <summary>
+    /// A ground resource's amount as the editor writes it: the number, or the word for an endless one
+    /// (<see cref="GroundResources.Unlimited"/>).
+    /// </summary>
+    internal static string AmountName(int amount) => amount >= GroundResources.Unlimited ? Locale.Fetch("!core.mapeditor.status.unlimited")
+        : amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>
     /// Ground resources (map-format.md §4.8): per cell a type (a good's id) and an amount.
     /// </summary>
     public static void Resources(EditorContext c, S2mMap m, OverlayMesh mesh, Node3D labels, List<(Color, string)> legend)
@@ -148,7 +156,7 @@ public static class MapDataLayers
                 mesh.Hex(new MapPos(x, y), col);
             }
         foreach (var t in types)
-            legend.Add((colour[t.Key], T("!core.mapeditor.data.legend.resource", GoodName(c.Registry, t.Key), t.Count(), t.Min(x => x.Amount), t.Max(x => x.Amount))));
+            legend.Add((colour[t.Key], T("!core.mapeditor.data.legend.resource", GoodName(c.Registry, t.Key), t.Count(), AmountName(t.Min(x => x.Amount)), AmountName(t.Max(x => x.Amount)))));
     }
 
     static void Deposits(EditorContext c, S2mMap m, OverlayMesh mesh, Node3D labels, List<(Color, string)> legend)

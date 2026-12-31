@@ -12,17 +12,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class ExpansionProducerKindTests(ITestOutputHelper output)
 {
-    static void Run(World world, int ticks, Func<bool>? until = null)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-            if (until?.Invoke() == true) return;
-        }
-    }
-
     [Fact]
     public void TheBaseProducersAreTheOriginalsFourOverTheirRequests()
     {
@@ -57,17 +46,16 @@ public sealed class ExpansionProducerKindTests(ITestOutputHelper output)
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsProducerIsAskedAfterTheBaseGamesAndToldItsResult()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.AnywhereProducer)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var ai = world.System<ComputerPlayerSystem>();
         Assert.Equal(new[] { 1, 2, 3, 4, 5 }, ai.ExpansionProducers.Select(p => p.Id));
         var computer = ai.AiPlayers.First(p => p.Active);
         bool sourced = false;
-        Run(world, 4000, () =>
+        world.Step(4000, () =>
         {
             sourced |= computer.Expansion.Source == 5;
             return SimTestTypes.AnywhereProducer.Of(computer).Finished > 0;

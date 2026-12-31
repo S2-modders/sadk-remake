@@ -24,12 +24,7 @@ internal static class LobbyDialogHelper
         var size = dialogRect.Size;
         if (size.X <= 0 || size.Y <= 0) size = new Vector2(345, 360);
 
-        host.Size = size;
-        host.SetAnchorsPreset(Control.LayoutPreset.Center);
-        host.OffsetLeft = -size.X / 2f;
-        host.OffsetRight = size.X / 2f;
-        host.OffsetTop = -size.Y / 2f;
-        host.OffsetBottom = size.Y / 2f;
+        DialogParts.Centre(host, size);
 
         Control? dialog = null;
         if (dialogEl.Exists)
@@ -114,11 +109,37 @@ internal static class LobbyDialogHelper
         return System.Text.RegularExpressions.Regex.Replace(s, "(^|- |: )(![^<>]+)$", m => m.Groups[1].Value + Sadk.Engine.Text.Locale.Localize(m.Groups[2].Value));
     }
 
-    public static void SetButtonEnabled(UiButton? button, bool enabled)
+    /// <summary>
+    /// The dialog's status line at <paramref name="at"/>, as wide as the dialog between equal margins: one line, cut with dots
+    /// and whole in its tip, or <paramref name="wrapped"/>.
+    /// </summary>
+    public static Label StatusLine(Control dialog, Vector2 at, float height, int? bodySize, bool wrapped = false)
     {
-        if (button is null) return;
-        button.Disabled = !enabled;
-        button.Modulate = enabled ? Colors.White : new Color(0.5f, 0.5f, 0.5f, 1f);
+        var label = new Label
+        {
+            Name = "Status",
+            Position = at,
+            Size = new Vector2(Math.Max(100, dialog.Size.X - 2 * at.X), height),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = wrapped ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Pass,
+            AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
+        };
+        if (wrapped) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        else label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        UiFonts.StyleLayout(label, "Body_Arial");
+        if (bodySize is { } fs) label.AddThemeFontSizeOverride("font_size", fs);
+        dialog.AddChild(label);
+        return label;
+    }
+
+    /// <summary>
+    /// Writes a status line, an error in red.
+    /// </summary>
+    public static void SetStatus(Label? label, string text, bool isError)
+    {
+        if (label is null) return;
+        label.Text = label.TooltipText = text;
+        label.SelfModulate = isError ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(0.95f, 0.92f, 0.78f, 1f);
     }
 
     /// <summary>

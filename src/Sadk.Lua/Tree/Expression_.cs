@@ -15,13 +15,6 @@ namespace MoonSharp.Interpreter.Tree
 			return null;
 		}
 
-		public abstract DynValue Eval(ScriptExecutionContext context);
-
-		public virtual SymbolRef FindDynamic(ScriptExecutionContext context)
-		{
-			return null;
-		}
-
 		internal static List<Expression> ExprListAfterFirstExpr(ScriptLoadingContext lcontext, Expression expr1)
 		{
 			List<Expression> exps = new List<Expression>();
@@ -229,10 +222,7 @@ namespace MoonSharp.Interpreter.Tree
 				case TokenType.Name:
 					return new SymbolRefExpression(T, lcontext);
 				default:
-					throw new SyntaxErrorException(T, "unexpected symbol near '{0}'", T.Text)
-					{
-						IsPrematureStreamTermination = (T.Type == TokenType.Eof)
-					};
+					throw new SyntaxErrorException(T, "unexpected symbol near '{0}'", T.Text);
 
 			}
 		}

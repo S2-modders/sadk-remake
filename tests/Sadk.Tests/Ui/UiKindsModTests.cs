@@ -1,13 +1,10 @@
 using System.Runtime.CompilerServices;
-using Godot;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Mods;
 using Sadk.Presentation.Campaign;
 using Sadk.Presentation.Lobby;
-using Sadk.Presentation.Ui;
 using Sadk.Tests.Mods;
-using Xunit;
 
 namespace Sadk.Tests.Ui;
 
@@ -85,13 +82,7 @@ public sealed class UiKindsModTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet LoadAndUse(RegistrySet scope, UserProfile profile, List<string> steps)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "UiKindsMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, Id, Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
+        kit.Package("UiKindsMod", Id);
         // with core.mainmenu, whose entry intent the mod's listener emits
         var (order, errors) = LoadOrder.Resolve(kit.Catalog(MainMenu()), [Id]);
         Assert.Empty(errors);
@@ -172,9 +163,7 @@ public sealed class UiKindsModTests : IDisposable
     // the built-in core.mainmenu from the repository's src/Base, its code the game's Sadk.MainMenu
     static ModSource MainMenu()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Base", "core.mainmenu"))) dir = Path.GetDirectoryName(dir);
-        return ModSource.BuiltIn(Path.Combine(dir ?? throw new DirectoryNotFoundException("src/Base/core.mainmenu"), "src", "Base", "core.mainmenu"));
+        return ModSource.BuiltIn(Path.Combine(TestPaths.Repository, "src", "Base", "core.mainmenu"));
     }
 
     static int Hellos(ModSet set)

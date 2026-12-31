@@ -206,7 +206,7 @@ void tg_refined_stitch(vec2 p0, vec2 p1, float t, ivec2 c0, ivec2 c1, int level,
 }
 
 // The block side (0: x − 1, 1: x + 1, 2: y − 1, 3: y + 1) a cell triangle edge between cells p and q lies on, −1 for none
-// (TerrainMesher.AddTriangle SideOf; cells from the block's first).
+// (TerrainMesher.BuildBlock SideOf; cells from the block's first).
 int tg_side_of(ivec2 p, ivec2 q) {
 	return p.x == 0 && q.x == 0 ? 0 : p.x == 4 && q.x == 4 ? 1 : p.y == 0 && q.y == 0 ? 2 : p.y == 4 && q.y == 4 ? 3 : -1;
 }

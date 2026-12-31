@@ -1,3 +1,4 @@
+using Sadk.Tests.Base;
 using System.Numerics;
 using System.Xml.Linq;
 using Core.Game.Rendering.Terrain;
@@ -11,8 +12,6 @@ namespace Sadk.Tests.Rendering;
 /// </summary>
 public class TerrainMesherTests
 {
-    static readonly (float, float, float) Scaling = (1.5f, 0.001f, 1.2990375f);
-
     static S2mMap Map(int w, int h, Func<int, int, int> pattern, Func<int, int, int>? height = null)
     {
         var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w, VertexHeight = 4 * h };
@@ -31,7 +30,7 @@ public class TerrainMesherTests
     {
         // every id a pattern property, its pattern the one named by its gfx name (CTerrainPatternManager::Init S 006bb3a0)
         var defs = patterns.Where(p => p.P is not null).Select(p => p.P!).Distinct().ToList();
-        return new TerrainMesher(m, Scaling, TerrainMesher.BuildRecords(patterns.Select(p => (p.Id, p.P?.Name)), defs));
+        return new TerrainMesher(m, TestMaps.Scaling, TerrainMesher.BuildRecords(patterns.Select(p => (p.Id, p.P?.Name)), defs));
     }
 
     static WaterPreset Water() => new()
@@ -41,30 +40,24 @@ public class TerrainMesherTests
         ReflectionNoise = new[] { 1f, 1f }, ReflectionFactor = 0.8f,
     };
 
-    static TerrainLodChain Faithful => TerrainLodChain.For(TerrainDetail.Faithful, 50, Scaling.Item1, Scaling.Item3);
+    static TerrainLodChain Faithful => TerrainLodChain.For(TerrainDetail.Faithful, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
 
-    static TerrainMeshData Build(TerrainMesher m, WaterPreset? water, int regionBlocks)
-    {
-        m.SetWater(water);
-        return m.BuildAll(Faithful, 0, regionBlocks);
-    }
+    static List<TerrainLayers.Triangle> Layers(TerrainMesher mesher, S2mMap m) => TerrainLayers.OfMap(mesher, m);
 
     [Theory]
-    [InlineData(0, 15, 16)]     // level 0: the cell triangle split four times (the original's 15 vertices, 16 triangles)
-    [InlineData(1, 6, 4)]       // level 1: twice
-    [InlineData(2, 3, 1)]       // level 2: the corners
-    public void TheOriginalsLevelsSplitACellTriangleFourTwoAndOneTimes(int level, int vertices, int triangles)
+    [InlineData(0, 4)]      // level 0: a cell triangle's edges split four times (the original's 15 vertices, 16 triangles)
+    [InlineData(1, 2)]      // level 1: twice (6 and 4)
+    [InlineData(2, 1)]      // level 2: the corners
+    public void TheOriginalsLevelsSplitACellTriangleFourTwoAndOneTimes(int level, int splits)
     {
-        // one blend patch (its vertices are not shared): pattern 2 at one corner of the map's first triangles
-        var m = Map(8, 8, (x, y) => x == 0 && y == 0 ? 2 : 1);
-        var mesher = Mesher(m, (1, Pattern("low", 0)), (2, Pattern("high", 1)));
+        var m = Map(8, 8, (_, _) => 1, (vx, vy) => vx * 37 + vy * 11);
+        var mesher = Mesher(m, (1, Pattern("low", 0)));
         var block = mesher.BuildBlock(0, Faithful, level);
-        var high = block.Parts.Single(p => p.Pattern == 2 && p.Blend);
-        int patches = high.Idx.Count / 3 / triangles;
-        Assert.Equal(patches * triangles * 3, high.Idx.Count);
-        Assert.Equal(patches * vertices, high.Pos.Count);
+        // 4 x 4 cell quads of two triangles, which share their vertices
+        Assert.Equal(4 * 4 * 2 * splits * splits * 3, block.Indices.Count);
+        Assert.Equal((4 * splits + 1) * (4 * splits + 1), block.Positions.Count);
         // every vertex of a faithful level is a sample vertex of the fine grid, at its sample's height
-        foreach (var v in high.Pos)
+        foreach (var v in block.Positions)
         {
             var g = mesher.Surface.ToGrid(v.X, v.Z);
             int vy = (int)MathF.Round(g.Y), vx = (int)MathF.Round(g.X - 0.5f * (vy & 1));
@@ -76,12 +69,10 @@ public class TerrainMesherTests
     public void OnePatternIsDrawnSolidEverywhere()
     {
         var m = Map(8, 8, (_, _) => 7);
-        var data = Build(Mesher(m, (7, Pattern("grass", 0))), Water(), 4);
-        Assert.All(data.Surfaces, s => Assert.False(s.Blend));
-        // every cell quad between the outermost samples: (w - 1) x (h - 1) quads, 2 triangles, 16 small ones each
-        Assert.Equal(7 * 7 * 2 * 16, data.TriangleCount);
-        // solid patches share their vertices
-        Assert.True(data.VertexCount < data.TriangleCount * 3 / 4);
+        var layers = Layers(Mesher(m, (7, Pattern("grass", 0))), m);
+        // every cell quad between the outermost samples: (w - 1) x (h - 1) quads, 2 triangles
+        Assert.Equal(7 * 7 * 2, layers.Count);
+        Assert.All(layers, t => Assert.Equal(new TerrainMesher.Layer(7, 0, 0), Assert.Single(t.Layers)));
     }
 
     [Fact]
@@ -89,60 +80,78 @@ public class TerrainMesherTests
     {
         // pattern 2 (rank 1) in cell (3, 3) of pattern 1 (rank 0): it holds one corner of the six triangles around the cell
         var m = Map(8, 8, (x, y) => x == 3 && y == 3 ? 2 : 1);
-        var data = Build(Mesher(m, (1, Pattern("low", 0)), (2, Pattern("high", 1))), Water(), 4);
-        var high = data.Surfaces.Where(s => s.MapPatternId == 2).ToList();
-        Assert.All(high, s => Assert.True(s.Blend));
-        Assert.Equal(6 * 16, high.Sum(s => s.Indices.Length / 3));
-        // the low pattern stays solid under it: every triangle of the map
-        Assert.Equal(7 * 7 * 2 * 16, data.Surfaces.Where(s => s.MapPatternId == 1 && !s.Blend).Sum(s => s.Indices.Length / 3));
-        // the mask coordinates of a one-corner patch lie in the right half (u 0.5 .. 1)
-        Assert.All(high.SelectMany(s => s.Uv2), uv => Assert.InRange(uv.X, 0.5f - 1e-4f, 1f + 1e-4f));
+        var layers = Layers(Mesher(m, (1, Pattern("low", 0)), (2, Pattern("high", 1))), m);
+        // the low pattern is solid under it: every triangle of the map
+        Assert.All(layers, t => Assert.Equal((1, 0), (t.Layers[0].Pattern, t.Layers[0].Kind)));
+        var blended = layers.Where(t => t.Layers.Length > 1).ToList();
+        Assert.Equal(6, blended.Count);
+        // the mask is the one for one corner, centred on the cell
+        Assert.All(blended, t => Assert.Equal(new TerrainMesher.Layer(2, 1, Array.IndexOf(t.Corners, new Cell(3, 3))), Assert.Single(t.Layers[1..])));
     }
 
     [Fact]
     public void ALowerPatternInOneCellIsDrawnSolidAndNotBlended()
     {
-        // the cell's pattern ranks below its neighbours: its triangles are solid for it, the neighbour blends over it
+        // the cell's pattern ranks below its neighbours: its triangles are solid for it, the neighbour blends over it with the
+        // mask for two corners, centred on the cell
         var m = Map(8, 8, (x, y) => x == 3 && y == 3 ? 1 : 2);
-        var data = Build(Mesher(m, (1, Pattern("low", 0)), (2, Pattern("high", 1))), Water(), 4);
-        Assert.DoesNotContain(data.Surfaces, s => s.MapPatternId == 1 && s.Blend);
-        Assert.Equal(6 * 16, data.Surfaces.Where(s => s.MapPatternId == 1).Sum(s => s.Indices.Length / 3));
-        Assert.Equal(6 * 16, data.Surfaces.Where(s => s.MapPatternId == 2 && s.Blend).Sum(s => s.Indices.Length / 3));
+        var layers = Layers(Mesher(m, (1, Pattern("low", 0)), (2, Pattern("high", 1))), m);
+        var around = layers.Where(t => t.Corners.Contains(new Cell(3, 3))).ToList();
+        Assert.Equal(6, around.Count);
+        Assert.All(around, t => Assert.Equal([new(1, 0, 0), new(2, 2, Array.IndexOf(t.Corners, new Cell(3, 3)))], t.Layers));
+        Assert.All(layers.Except(around), t => Assert.Equal(2, Assert.Single(t.Layers).Pattern));
     }
 
     [Fact]
-    public void APatternWithoutDefinitionIsNotDrawn()
+    public void APatternWithoutDefinitionHasNoRecordAndIsBlendedNowhere()
     {
         var m = Map(8, 8, (x, _) => x < 4 ? 1 : 9);
-        var data = Build(Mesher(m, (1, Pattern("grass", 0)), (9, null)), Water(), 4);
-        Assert.DoesNotContain(data.Surfaces, s => s.MapPatternId == 9);
-        Assert.Equal(-1, data.Records[9].Rank);
+        var mesher = Mesher(m, (1, Pattern("grass", 0)), (9, null));
+        Assert.DoesNotContain(9, mesher.Records.Keys);
+        // below every rank: the solid layer wherever it holds a corner, which draws nothing (TerrainGpu)
+        Assert.All(Layers(mesher, m), t =>
+        {
+            Assert.Equal(t.Corners.Any(c => c.X >= 4) ? 9 : 1, t.Layers[0].Pattern);
+            Assert.DoesNotContain(t.Layers[1..], l => l.Pattern == 9);
+        });
+    }
+
+    [Fact]
+    public void OfEqualRanksTheLastRecordIsSolidAndAPatternWithoutAMaskIsNotBlended()
+    {
+        // patterns 1 and 2 of one rank under 3; dense tables as the game hands them over
+        int[] rank = [9, 0, 0, 1], order = [9, 0, 1, 2];
+        var found = new TerrainMesher.Layer[TerrainMesher.MaxLayers];
+        Assert.Equal(2, TerrainMesher.LayersOf(1, 2, 3, 0, rank, order, [true, true, true, true], found));
+        Assert.Equal([new(2, 0, 0), new(3, 1, 2)], found[..2]);
+        Assert.Equal(1, TerrainMesher.LayersOf(1, 2, 3, 0, rank, order, [true, true, true, false], found));
+        // above the block's lowest rank the solid pattern is blended too, in record order: four layers at most
+        Assert.Equal(4, TerrainMesher.LayersOf(3, 2, 1, -1, rank, order, [true, true, true, true], found));
+        Assert.Equal([new(2, 0, 0), new(1, 1, 2), new(2, 1, 1), new(3, 1, 0)], found);
     }
 
     [Fact]
     public void FrontFacesAreClockwiseSeenFromAbove()
     {
-        var m = Map(8, 8, (x, y) => (x + y) % 3 + 1, (vx, vy) => (vx * 37 + vy * 11) % 500);
-        var data = Build(Mesher(m, (1, Pattern("a", 0)), (2, Pattern("b", 1)), (3, Pattern("c", 2))), Water(), 4);
-        foreach (var s in data.Surfaces)
-            for (int i = 0; i < s.Indices.Length; i += 3)
+        var m = Map(8, 8, (_, _) => 1, (vx, vy) => (vx * 37 + vy * 11) % 500);
+        var mesher = Mesher(m, (1, Pattern("a", 0)));
+        for (int block = 0; block < mesher.Grid.Count; block++)
+        {
+            var s = mesher.BuildBlock(block, Faithful, 0);
+            for (int i = 0; i < s.Indices.Count; i += 3)
             {
                 Vector3 a = s.Positions[s.Indices[i]], b = s.Positions[s.Indices[i + 1]], c = s.Positions[s.Indices[i + 2]];
-                Assert.True(Vector3.Cross(b - a, c - a).Y <= 0);
+                Assert.True(Vector3.Cross(b - a, c - a).Y < 0);
             }
+        }
     }
 
-    [Fact]
-    public void SurfacesAreGroupedByRegion()
-    {
-        var m = Map(34, 20, (_, _) => 1);
-        var data = Build(Mesher(m, (1, Pattern("grass", 0))), Water(), 4);
-        // regions of 4 x 4 blocks of 4 x 4 cells: 34 cells → 3 columns, 20 cells → 2 rows (the last column's quads
-        // reach cell 33; with 33 cells the last block would hold only the outermost sample points)
-        Assert.Equal(3, data.RegionsX);
-        Assert.Equal(2, data.RegionsY);
-        Assert.Equal(6, data.Surfaces.Select(s => s.Region).Distinct().Count());
-    }
+    [Theory]
+    [InlineData(34, 20, 9, 5)]
+    [InlineData(33, 21, 8, 5)]      // 33 cells: a ninth column would hold only the outermost sample points
+    [InlineData(2, 2, 1, 1)]
+    public void TheBlocksHoldTheCellQuads(int w, int h, int columns, int rows) =>
+        Assert.Equal((columns, rows), TerrainMesher.BlockCounts(w, h));
 
     [Fact]
     public void RecordsAreThePatternPropertiesBasesByRankThenAliasesByIdNotByFirstUse()
@@ -158,25 +167,23 @@ public class TerrainMesherTests
         Assert.Equal(3, mesher.Records[4].Order);
         Assert.Equal(4, mesher.Records[5].Order);
         Assert.Equal("p5", mesher.Records[4].TextureSource!.Name);
-        Assert.Equal(new[] { 1, 2, 4, 5 }, mesher.UsedPatterns.Order());
     }
 
     [Fact]
-    public void APatternNewToTheMapKeepsTheRecordItHadFromTheStart()
+    public void AChangedCellBelongsToEveryBlockItIsACellOf()
     {
-        var m = Map(8, 8, (_, _) => 1);
-        var mesher = Mesher(m, (1, Pattern("grass", 1)), (2, Pattern("rock", 0)), (3, Pattern("alias", 2, alias: "grass")));
-        var before = mesher.Records.ToDictionary(r => r.Key, r => r.Value.Order);
-        m.Patterns[m.CellIndex(3, 3)] = 3;
-        m.Patterns[m.CellIndex(4, 3)] = 2;
-        mesher.PatternsChanged(3, 3, 4, 3);
-        Assert.Equal(before, mesher.Records.ToDictionary(r => r.Key, r => r.Value.Order));
-        Assert.Equal(new[] { 1, 2, 3 }, mesher.UsedPatterns.Order());
-        // an id without a pattern property gets an empty record and is not drawn
-        m.Patterns[m.CellIndex(5, 5)] = 77;
-        mesher.PatternsChanged(5, 5, 5, 5);
-        Assert.Null(mesher.Records[77].Pattern);
-        Assert.Equal(-1, mesher.Records[77].Order);
+        var mesher = Mesher(Map(12, 12, (_, _) => 1), (1, Pattern("grass", 0)));
+        for (int y = 0; y < 12; y++)
+            for (int x = 0; x < 12; x++)
+            {
+                var (bx0, by0, bx1, by1) = mesher.BlocksHolding(x, y, x, y);
+                for (int b = 0; b < mesher.Grid.Count; b++)
+                {
+                    var r = mesher.CellRect(b);
+                    int bx = b % mesher.Grid.Columns, by = b / mesher.Grid.Columns;
+                    Assert.Equal(x >= r.X0 && x <= r.X1 && y >= r.Y0 && y <= r.Y1, bx >= bx0 && bx <= bx1 && by >= by0 && by <= by1);
+                }
+            }
     }
 
     [Fact]
@@ -184,22 +191,18 @@ public class TerrainMesherTests
     {
         var m = Map(8, 8, (x, _) => x < 4 ? 1 : 2);
         var mesher = Mesher(m, (1, Pattern("grass", 0)), (2, Pattern("lonely", 1, alias: "missing")));
-        Assert.Null(mesher.Records[2].Pattern);
-        var data = Build(mesher, Water(), 4);
-        Assert.DoesNotContain(data.Surfaces, s => s.MapPatternId == 2);
+        Assert.DoesNotContain(2, mesher.Records.Keys);
     }
 
     [Fact]
-    public void TheTintIsWhiteAboveTheWaterAndWithoutAPreset()
+    public void TheGroundIsTintedInTheWaterPresetsColours()
     {
-        // heights in map units; -3000 x 0.001 = -3 world units under water
-        var m = Map(8, 8, (_, _) => 1, (vx, _) => vx < 16 ? -3000 : 0);
-        var mesher = Mesher(m, (1, Pattern("ground", 0)));
-        var tinted = Build(mesher, Water(), 4).Surfaces.SelectMany(s => s.Positions.Zip(s.Colors)).ToList();
-        Assert.Contains(tinted, pc => pc.First.Y < -1 && pc.Second.W < 1);
-        Assert.All(tinted.Where(pc => pc.First.Y >= 0), pc => Assert.Equal(Vector4.One, pc.Second));
-        var plain = Build(Mesher(m, (1, Pattern("ground", 0))), null, 4);
-        Assert.All(plain.Surfaces.SelectMany(s => s.Colors), c => Assert.Equal(Vector4.One, c));
+        var mesher = Mesher(Map(8, 8, (_, _) => 1), (1, Pattern("ground", 0)));
+        Assert.False(mesher.TintColours.Tinted);
+        mesher.SetWater(Water());
+        Assert.Equal((true, new Vector3(0, 0.8f, 0.5f), new Vector3(0, 0, 0.1f)), mesher.TintColours);
+        mesher.SetWater(null);
+        Assert.False(mesher.TintColours.Tinted);
     }
 
     [Fact]
@@ -229,15 +232,13 @@ public class TerrainMesherTests
     [InlineData(TerrainDetail.Moderate)]
     [InlineData(TerrainDetail.High)]
     [InlineData(TerrainDetail.VeryHigh)]
-    public void TheSolidAndBlendLayersGiveEveryPointOnePositionAndOneBlend(TerrainDetail detail)
+    public void EveryPointHasOnePositionAndOneBlendInAllItsBlocks(TerrainDetail detail)
     {
-        // the blend passes lie on the solid ones (terrain/common.gdshaderinc pulls them toward the eye only against the
-        // depth's last bits): wherever vertices of any surface meet, at block edges toward finer or coarser neighbours too,
-        // they have one height and, where they move, one blend target and one blend range
-        var rng = new Random(3);
-        var m = Map(40, 40, (_, _) => 1 + rng.Next(3),
+        // wherever vertices of blocks meet, at the edges toward finer or coarser neighbours too, they have one height and, where
+        // they move, one blend target and one blend range
+        var m = Map(40, 40, (_, _) => 1,
             (vx, vy) => (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + (vx % 7 == 0 ? 1500 : 0));
-        var mesher = Mesher(m, (1, Pattern("low", 0)), (2, Pattern("mid", 1)), (3, Pattern("high", 2)));
+        var mesher = Mesher(m, (1, Pattern("low", 0)));
         var chain = TerrainLodChain.For(detail, 50, 1.5f, 1.2990375f);
         var grid = mesher.Grid;
         var failures = new List<string>();
@@ -245,12 +246,11 @@ public class TerrainMesherTests
         {
             var selector = new TerrainLodSelector(grid, chain);
             selector.Update(eye);
-            var levels = selector.Levels.ToArray();
-            var masks = selector.Stitch.ToArray();
-            var blocks = Enumerable.Range(0, grid.Count).Select(b => mesher.BuildBlock(b, chain, levels[b])).ToList();
             var seen = new Dictionary<(long, long), (Vector3 P, Vector4 Morph)>();
-            foreach (var s in mesher.Merge(0, blocks, x => masks[x], x => levels[x], chain))
-                for (int i = 0; i < s.Positions.Length; i++)
+            for (int b = 0; b < grid.Count; b++)
+            {
+                var s = mesher.BuildBlock(b, chain, selector.Levels[b], selector.Stitch[b]);
+                for (int i = 0; i < s.Positions.Count; i++)
                 {
                     var p = s.Positions[i];
                     var morph = s.Morph[i];
@@ -262,6 +262,7 @@ public class TerrainMesherTests
                     if (MathF.Abs(o.P.Y - p.Y) > 1e-4f || (moves && Vector4.Distance(o.Morph, morph) > 1e-3f))
                         failures.Add($"eye {eye}: ({p.X:0.###}, {p.Z:0.###}) {o.P.Y} {o.Morph} against {p.Y} {morph}");
                 }
+            }
         }
         Assert.True(failures.Count == 0, $"{failures.Count} points differ, e.g.\n" + string.Join("\n", failures.Take(5)));
     }

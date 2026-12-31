@@ -71,10 +71,9 @@ public sealed class StreamTests
     // the probes' schedule changes something at a tick divisible by one of these
     static bool Quiet(int tick) => new[] { 3, 5, 7, 11, 13, 17 }.All(d => tick % d != 0);
 
-    [Fact]
+    [MatchFact]
     public void AStoreFedFromTheRecordsEqualsTheSourcesAfterEveryTick()
     {
-        if (!MatchKit.Available) return;
         var world = MakeWorld();
         using var host = MatchKit.Host(world);
         var fed = new Fed();
@@ -104,10 +103,9 @@ public sealed class StreamTests
             Check.True(f.FieldType.IsValueType || f.FieldType == typeof(string), $"{f.Name} is a {f.FieldType}");
     }
 
-    [Fact]
+    [MatchFact]
     public void TwoRunsAnnounceInTheSameOrder()
     {
-        if (!MatchKit.Available) return;
         var runs = new List<List<string>>();
         for (int run = 0; run < 2; run++)
         {
@@ -121,10 +119,9 @@ public sealed class StreamTests
         Assert.Equal(runs[0], runs[1]);
     }
 
-    [Fact]
+    [MatchFact]
     public void ALoadedSavesBuildAnnouncesWhatTheStoreNeedsAndTheHashIgnoresTheAnnouncers()
     {
-        if (!MatchKit.Available) return;
         var world = MakeWorld();
         using var host = MatchKit.Host(world);
         var fed = new Fed();
@@ -153,10 +150,9 @@ public sealed class StreamTests
     static List<(EntityId, T)> Answers<T>(StreamStore<T> a, StreamStore<T> b) where T : struct, IStreamValues<T> =>
         a.Entities().Union(b.Entities()).Order().Select(id => (id, a.Get(id))).ToList();
 
-    [Fact]
+    [MatchFact]
     public void AStoreHandedANewWorldForgetsTheOldOne()
     {
-        if (!MatchKit.Available) return;
         var world = MakeWorld();
         using var host = MatchKit.Host(world);
         var fed = new Fed();
@@ -176,10 +172,9 @@ public sealed class StreamTests
         Assert.Equal(clears + 1, fed.Clears);
     }
 
-    [Fact]
+    [MatchFact]
     public void AChangeWithoutItsMarkThrowsUnderTheCheck()
     {
-        if (!MatchKit.Available) return;
         var world = MakeWorld();
         using var host = MatchKit.Host(world);
         // a tick at which the schedule only sets a probe's level (divisible by 5 alone, after a few spawns), without the marked

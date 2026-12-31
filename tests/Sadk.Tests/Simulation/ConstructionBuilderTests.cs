@@ -1,8 +1,4 @@
-using Core.Game;
-using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Settlers;
-using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using SimTestTypes;
@@ -24,18 +20,7 @@ public sealed class ConstructionBuilderTests
         var registry = MatchKit.Registry;
         var map = MatchMaps.Load(MatchKit.Vfs, registry, "MP_2P_steinfjord");
         var world = new World(catalog, MatchKit.WithoutComputers(map), new WorldInputs(registry, map.Map));
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
-        var type = registry.Entries(BaseKinds.Building).First(x => x.Key == "woodCutter");
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 12).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(type.As<BuildingDef>(), c, 0)
-            && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-        var site = village.BuildingAt(cell)!;
+        var site = MatchKit.PlaceByCastle(world, registry.Entries(BaseKinds.Building).First(x => x.Key == "woodCutter"))!;
         EntityId builder = EntityId.None;
         for (int i = 0; i < 9000 && (site.UnderConstruction || site.Builder.IsValid || !builder.IsValid); i++)
         {

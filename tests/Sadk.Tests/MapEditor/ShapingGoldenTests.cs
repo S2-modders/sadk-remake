@@ -2,17 +2,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using Core.Game.Editing;
-using Core.Game.Map;
 using Core.MapEditor;
 using Core.MapEditor.Mirror;
 using Core.MapEditor.Resize;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -29,7 +26,7 @@ public sealed class ShapingGoldenTests : IDisposable
 
     public void Dispose() => spawnKind.Dispose();
 
-    static string File => Path.Combine(LogicTests.Repo(), "tests", "Sadk.Tests", "MapEditor", "shaping-goldens.txt");
+    static string File => Path.Combine(TestPaths.Repository, "tests", "Sadk.Tests", "MapEditor", "shaping-goldens.txt");
 
     static readonly string[] Maps = ["MP_4P_sudden_frost", "MP_6P_ship_ahoi", "MP_4P_butterfly_isle", "MP_2P_ladybird_isle",
         "MP_2P_fata_morgana", "sp01_ring_of_brodgar", "sp02_perpetual_ice", "C06", "C02", "sp03_the_sun", "MP_2P_glacial_cave",

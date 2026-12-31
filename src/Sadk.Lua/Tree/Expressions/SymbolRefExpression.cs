@@ -18,14 +18,10 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 
 				if (!lcontext.Scope.CurrentFunctionHasVarArgs())
 					throw new SyntaxErrorException(T, "cannot use '...' outside a vararg function");
-
-				if (lcontext.IsDynamicExpression)
-					throw new DynamicExpressionException("cannot use '...' in a dynamic expression.");
 			}
 			else
 			{
-				if (!lcontext.IsDynamicExpression)
-					m_Ref = lcontext.Scope.Find(m_VarName);
+				m_Ref = lcontext.Scope.Find(m_VarName);
 			}
 
 			lcontext.Lexer.Next();
@@ -35,11 +31,6 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			: base(lcontext)
 		{
 			m_Ref = refr;
-
-			if (lcontext.IsDynamicExpression)
-			{
-				throw new DynamicExpressionException("Unsupported symbol reference expression detected.");
-			}
 		}
 
 		public override void Compile(Execution.VM.ByteCode bc)
@@ -53,14 +44,5 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 			bc.Emit_Store(m_Ref, stackofs, tupleidx);
 		}
 
-		public override DynValue Eval(ScriptExecutionContext context)
-		{
-			return context.EvaluateSymbolByName(m_VarName);
-		}
-
-		public override SymbolRef FindDynamic(ScriptExecutionContext context)
-		{
-			return context.FindSymbolByName(m_VarName);
-		}
 	}
 }

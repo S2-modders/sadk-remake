@@ -1,13 +1,11 @@
 using System.Xml.Linq;
 using Core.Game;
 using Core.Game.Rendering;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Panels;
 using Core.Game.ReadModel.Queries;
 using Godot;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Settings;
 using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Renderer;
@@ -19,9 +17,6 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class SettingsPanelTests
 {
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     // ── Slider2 ───────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -29,7 +24,7 @@ public sealed class SettingsPanelTests
     {
         // templates.xml <slider>: 130 × 18, leftUp 17 wide at x 0 offset −1, rightDown 17 wide right-aligned offset 2, a
         // throttle 10 wide: GetTrackStart S 004cf720 = −1 + 17, GetTrackEnd S 004cf820 = 130 − 17 + 2 − 10
-        var templates = Converted(UiLayout.TemplatesFile);
+        var templates = TestPaths.Document(UiLayout.TemplatesFile);
         if (templates is null) return;
         var t = new UiTemplates(templates);
         var slider = t.Element(XDocument.Parse("<root><s template=\"slider\"/></root>").Root!.Element("s")!);
@@ -78,6 +73,7 @@ public sealed class SettingsPanelTests
         // players.hostility's answer: the listed slots, else the original's team formula is not this fake's to know
         public bool IsEnemyOf(int other) => Enemies?.Contains(other) ?? other != Index;
         public IMilitarySettingsView Military => throw new NotSupportedException();
+        public static implicit operator PlayerRow(FakePlayer p) => PlayerRow.Of(p, null, 8);
     }
 
     [Fact]
@@ -100,10 +96,9 @@ public sealed class SettingsPanelTests
     /// Olympus player, "!Player" for Garibald and the Bavarian tribe avatar in his row (the maintainer's C01 play-test,
     /// 2026-11-27).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ALoadedCampaignKeepsItsPlayerListsNamesAndAvatars()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("C01");
         var world = MatchKit.BuildScripted(map);
         var save = SaveGame.Parse(MatchKit.Host(world).Save(), MatchKit.Registry);
@@ -114,11 +109,11 @@ public sealed class SettingsPanelTests
             Assert.Equal(1, DiplomacyRules.MapType(w));
             var table = w.View<IPlayersView>()!;
             var garibald = table.PlayerOf(0);
-            Assert.Equal((garibald.Name, true), DiplomacyRules.DisplayName(garibald, 0, DiplomacyRules.MapType(w), false));
+            Assert.Equal((garibald.Name, true), DiplomacyRules.DisplayName(PlayerRow.Of(garibald, null, 8), 0, DiplomacyRules.MapType(w), false));
             Assert.Equal(garibald.Name, Core.Game.Rendering.Avatars.AvatarNames.ForPlayer(w, 0, garibald, out _));
             // the temple's player (slot 3) has no name: no row
             Assert.Equal("", table.PlayerOf(3).Name);
-            Assert.False(DiplomacyRules.IsShownInPlayerLists(table.PlayerOf(3), DiplomacyRules.MapType(w)));
+            Assert.False(DiplomacyRules.IsShownInPlayerLists(PlayerRow.Of(table.PlayerOf(3), null, 8), DiplomacyRules.MapType(w)));
         }
     }
 
@@ -154,7 +149,6 @@ public sealed class SettingsPanelTests
         {
             bool formula = i != j && (rows[i].Team != rows[j].Team || rows[i].Team == -1);
             Assert.Equal(formula, DiplomacyRules.IsEnemy(rows[i], rows[j]));
-            Assert.Equal(formula, DiplomacyRules.IsEnemy(players.PlayerOf(i), players.PlayerOf(j)));
         }
     }
 
@@ -204,7 +198,7 @@ public sealed class SettingsPanelTests
     [Fact]
     public void PlayerColoursComeFromIconconfig()
     {
-        var doc = Converted(UiLayout.IconConfigFile);
+        var doc = TestPaths.Document(UiLayout.IconConfigFile);
         if (doc is null) return;
         var e = doc.Root!.Element("PlayerColors")!;
         var table = UiPlayerColours.Read(doc);
@@ -221,7 +215,7 @@ public sealed class SettingsPanelTests
     [Fact]
     public void PauseBandTakesTheScreenWidthOrTheLayoutsSize()
     {
-        var doc = Converted(PausePanelOverlay.LayoutFile);
+        var doc = TestPaths.Document(PausePanelOverlay.LayoutFile);
         if (doc is null) return;
         var layout = PausePanelLayout.Read(doc)!;
         Assert.Equal(new[] { "2048", "43" }, layout.BarSize);

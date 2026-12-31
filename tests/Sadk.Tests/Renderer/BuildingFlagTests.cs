@@ -20,10 +20,9 @@ public sealed class BuildingFlagTests
         public MilitaryFlagState? FlagOf(BuildingDef type, BuildingRenderInputs inputs) => new(true, 0, 1, false, 0);
     }
 
-    [Fact]
+    [MatchFact]
     public void AProviderGivesAWatchtowerTheBowFlagUntilItIsTakenAway()
     {
-        if (!MatchKit.Available) return;
         using var scope = new TestScope();
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.Setup(map) with { GodPlayers = new[] { 0 } });

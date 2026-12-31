@@ -243,9 +243,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void TheRetiredModsAreTheExportPlugins()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        var plugin = File.ReadAllText(Path.Combine(dir!, "src", "Sadk.Game", "addons", "sadk_export", "game_folders.gd"));
+        var plugin = File.ReadAllText(Path.Combine(TestPaths.Repository, "src", "Sadk.Game", "addons", "sadk_export", "game_folders.gd"));
         var list = Regex.Match(plugin, @"const RETIRED_MODS: Array\[String\] = \[([^\]]*)\]").Groups[1].Value;
         Assert.Equal(Regex.Matches(list, "\"([^\"]+)\"").Select(m => m.Groups[1].Value), GameInstall.RetiredMods);
     }

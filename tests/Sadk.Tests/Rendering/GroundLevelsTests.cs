@@ -1,8 +1,8 @@
+using Sadk.Tests.Base;
 using System.Numerics;
 using Core.Game.Rendering;
 using Core.Game.Rendering.Terrain;
 using Sadk.Formats.Map;
-using Sadk.Formats.Settings;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Rendering;
@@ -15,29 +15,9 @@ namespace Sadk.Tests.Rendering;
 /// </summary>
 public class GroundLevelsTests(ITestOutputHelper output)
 {
-    static readonly (float X, float H, float Z) Scaling = (1.5f, 0.001f, 1.2990375f);
-
     // 16 × 16 cells of hills and valleys: concave and convex ground, where the coarser levels lie above and below the finest
-    static S2mMap Valleys()
-    {
-        const int w = 16, h = 16;
-        var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        for (int vy = 0; vy < m.VertexHeight; vy++)
-            for (int vx = 0; vx < m.VertexWidth; vx++)
-                m.Heights[vy * m.VertexWidth + vx] = (int)(2500 * MathF.Sin(vx * 0.41f) * MathF.Cos(vy * 0.29f) + 900 * MathF.Cos(vx * 1.3f + vy * 0.7f)) + 30 * vx;
-        m.Patterns = new int[w * h];
-        Array.Fill(m.Patterns, 1);
-        return m;
-    }
-
-    static (MapGeometry Geometry, TerrainMesher Mesher) Build(S2mMap map)
-    {
-        var g = new MapGeometry(map, Scaling);
-        var grass = new TerrainPattern { Name = "grass", Rank = 0 };
-        var mesher = new TerrainMesher(g.Map, Scaling, TerrainMesher.BuildRecords(new (int, string?)[] { (1, "grass") }, new[] { grass }), g.Surface);
-        return (g, mesher);
-    }
+    static S2mMap Valleys() => TestMaps.Ground(16, 16, (vx, vy) =>
+        (int)(2500 * MathF.Sin(vx * 0.41f) * MathF.Cos(vy * 0.29f) + 900 * MathF.Cos(vx * 1.3f + vy * 0.7f)) + 30 * vx);
 
     [Theory]
     [InlineData(TerrainDetail.Faithful, false)]
@@ -47,8 +27,8 @@ public class GroundLevelsTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.VeryHigh, false)]
     public void AStreetVertexLiesOnTheLevelTheTerrainDrawsUnderIt(TerrainDetail detail, bool shape)
     {
-        var (g, mesher) = Build(Valleys());
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var (g, mesher) = TestMaps.Grass(Valleys());
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         g.HeightMode = chain.Mode;
         var scales = chain.Faithful && !shape ? null : new TerrainLodScales(mesher, chain, shape);
         mesher.Scales = scales;
@@ -109,8 +89,8 @@ public class GroundLevelsTests(ITestOutputHelper output)
     [Fact]
     public void AVertexKnowsItsBlockAndAMeshWithoutLevelsStays()
     {
-        var (g, mesher) = Build(Valleys());
-        var chain = TerrainLodChain.For(TerrainDetail.VeryHigh, 50, Scaling.X, Scaling.Z);
+        var (g, mesher) = TestMaps.Grass(Valleys());
+        var chain = TerrainLodChain.For(TerrainDetail.VeryHigh, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var s = g.Surface;
         // a point inside each block's middle quad gets that block
         for (int b = 0; b < mesher.Grid.Count; b++)

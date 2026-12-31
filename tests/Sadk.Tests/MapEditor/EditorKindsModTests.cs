@@ -10,7 +10,6 @@ using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Tests.Mods;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -27,10 +26,9 @@ public sealed class EditorKindsModTests : IDisposable
 
     static readonly string[] OwnFormats = [MapFormats.RemakeId, MapFormats.OriginalId];
 
-    [Fact]
+    [MatchFact]
     public void AModsEntriesAreUsedAsCoreMapeditorsAndGoWithTheMod()
     {
-        if (!MatchKit.Available) return;
         using var scope = new RegistrySet("test");
         using var used = RegistrySet.Use(scope);
         new MapEditorMod().RegisterEntries(scope.For("core.mapeditor"));
@@ -57,9 +55,7 @@ public sealed class EditorKindsModTests : IDisposable
         var dir = kit.Mod("editorkinds", extra: "<Assemblies><Client>bin/EditorKindsMod.dll</Client></Assemblies>");
         Directory.CreateDirectory(Path.Combine(dir, "bin"));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "testmods", "EditorKindsMod", "bin", "EditorKindsMod.dll"), Path.Combine(dir, "bin", "EditorKindsMod.dll"));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), ["editorkinds"]);
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, kit.Order("editorkinds"));
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         UseFormatAndImporter(scope, kit.Root);
         UseBrushFormAndMirror();

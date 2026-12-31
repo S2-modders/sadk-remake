@@ -1,6 +1,5 @@
 using Core.Game;
 using Core.Game.Map;
-using Core.Game.Map.Kernels;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Transport;
@@ -162,10 +161,9 @@ public sealed class CarrierDecisionTests(ITestOutputHelper output)
     /// package) until the original's street swap (streets-transport.md §3.10) lets the carriers trade streets and the
     /// plank goes on in the same hands; the other goods still pass the middle flag.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsFlagAdmissionChangesWherePackagesWait()
     {
-        if (!MatchKit.Available) return;
         const int ticks = 1500;
         var plain = PileAtMiddle(MatchKit.Catalog(), ticks);
         var mod = PileAtMiddle(MatchKit.Catalog(Mod(typeof(NoPlanksOnStreetFlags))), ticks);
@@ -184,10 +182,9 @@ public sealed class CarrierDecisionTests(ITestOutputHelper output)
     /// A mod's street carrier who rests after each put-down (a state of the mod's own, its end kept in the mod's system)
     /// still carries every material of the site's requests from the castle to the site.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsCarrierWithAStateOfItsOwnStillDelivers()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Catalog(Mod(typeof(RestingCarrier), typeof(CarrierRest))), middle: true)!;
         var requested = s.Transport.NeedsOf(s.Site).Select(n => n.Good).ToList();
         Assert.NotEmpty(requested);

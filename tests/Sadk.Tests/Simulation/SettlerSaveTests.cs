@@ -38,7 +38,7 @@ public sealed class SettlerSaveTests
     {
         if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
-        var commands = Parse(script, catalog);
+        var commands = SaveLoadTests.Parse(script, catalog);
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var host = MatchKit.Host(world);
         int next = 0;
@@ -78,20 +78,5 @@ public sealed class SettlerSaveTests
         var w = new SaveWriter();
         ((ISaveSection)world.System<SettlerSystem>()).Save(w);
         return w.ToArray();
-    }
-
-    static List<(int Tick, IGameCommand Command)> Parse(string script, SimulationCatalog catalog)
-    {
-        var json = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var result = new List<(int, IGameCommand)>();
-        foreach (var raw in script.Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line.Length == 0) continue;
-            var parts = line.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
-            Assert.True(catalog.Commands.TryGet(parts[1], out var type), parts[1]);
-            result.Add((int.Parse(parts[0]), (IGameCommand)System.Text.Json.JsonSerializer.Deserialize(parts.Length > 2 ? parts[2] : "{}", type.Type, json)!));
-        }
-        return result;
     }
 }

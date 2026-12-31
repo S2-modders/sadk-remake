@@ -2,7 +2,6 @@ using System.Xml.Linq;
 using Core.Game.Rendering;
 using Core.MainMenu;
 using Sadk.Engine.Intents;
-using Xunit;
 
 namespace Sadk.Tests.MainMenu;
 
@@ -13,8 +12,6 @@ namespace Sadk.Tests.MainMenu;
 /// </summary>
 public sealed class MainMenuIntentsTests
 {
-    static string Repo() => TestPaths.Repository;
-
     static readonly string[] IntentFiles = { "src/Base/core.mainmenu/intents.xml", "src/Base/core.game/intents.xml" };
 
     // the listeners of the built-in mods that emit key on engine.start, in load order (core.mainmenu, then core.game), as the
@@ -23,7 +20,7 @@ public sealed class MainMenuIntentsTests
     {
         var listeners = new List<XElement>();
         foreach (var file in IntentFiles)
-            foreach (var on in XDocument.Load(Path.Combine(Repo(), file)).Descendants("On"))
+            foreach (var on in XDocument.Load(Path.Combine(TestPaths.Repository, file)).Descendants("On"))
             {
                 if ((bool?)on.Attribute("remove") == true) listeners.RemoveAll(l => (string?)l.Attribute("id") == (string?)on.Attribute("id"));
                 else listeners.Add(on);
@@ -132,7 +129,7 @@ public sealed class MainMenuIntentsTests
         if (TestPaths.Conversion() is not { } conversion) return;
         using var vfs = new Sadk.Engine.Assets.VirtualFileSystem();
         vfs.Mount(new Sadk.Engine.Assets.DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(Repo(), "src", "Base", "core.game"));
+        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(TestPaths.Repository, "src", "Base", "core.game"));
         var docs = new Sadk.Engine.Mods.PresentationDocuments(vfs, new[] { ("core.game", (Sadk.Engine.Assets.VfsLayer)mod) }, _ => { });
         var button = docs.Get(MainMenuView.LayoutFile)!.Root!.Element("Banner")!.Element(MainMenuRules.PanelMain)!.Element("BtMultiplayer")!;
         Assert.False(docs.Problems.HasErrors, string.Join("\n", docs.Problems.Select(p => p.Message)));
@@ -172,7 +169,7 @@ public sealed class MainMenuIntentsTests
     {
         // the tile announces the event; core.game's listener turns it into core.game.match
         var ev = typeof(CampaignMapChosen).GetCustomAttributes(typeof(EventAttribute), false).OfType<EventAttribute>().Single();
-        var on = XDocument.Load(Path.Combine(Repo(), "src/Base/core.game/intents.xml")).Descendants("On").Single(o => (string?)o.Attribute("event") == ev.Id);
+        var on = XDocument.Load(Path.Combine(TestPaths.Repository, "src/Base/core.game/intents.xml")).Descendants("On").Single(o => (string?)o.Attribute("event") == ev.Id);
         Assert.Equal("core.game.match", (string?)on.Attribute("emit"));
         // the listener passes the event's parameters that the target declares (IntentBus.Produce), plus its constants
         var target = IntentParams.Declare(typeof(MatchParams)).Select(p => p.Name).ToHashSet();

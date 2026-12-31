@@ -184,33 +184,6 @@ public static class LobbyAuthCrypto
         return ms.ToArray();
     }
 
-    /// <summary>
-    /// Encodes a login/registration credential blob (<c>decode_login_blob</c> in <c>crypto.py</c>):
-    /// <c>u8 len + username | u8 len + password [| u8 1 | u8 1 | u8 16 | cdKey(16)]</c>.
-    /// </summary>
-    public static byte[] EncodeLoginBlob(string username, byte[] passwordBytes, string? cdKey = null)
-    {
-        var userBytes = System.Text.Encoding.ASCII.GetBytes(username);
-        if (userBytes.Length > 255 || passwordBytes.Length > 255)
-            throw new ArgumentException("Username and password must fit in 255 bytes.");
-
-        using var ms = new MemoryStream();
-        ms.WriteByte((byte)userBytes.Length);
-        ms.Write(userBytes);
-        ms.WriteByte((byte)passwordBytes.Length);
-        ms.Write(passwordBytes);
-
-        if (!string.IsNullOrEmpty(cdKey))
-        {
-            var keyBytes = System.Text.Encoding.ASCII.GetBytes(cdKey);
-            ms.WriteByte(1);
-            ms.WriteByte(1);
-            ms.WriteByte((byte)keyBytes.Length);
-            ms.Write(keyBytes);
-        }
-        return ms.ToArray();
-    }
-
     /// <summary>Decodes a decrypted login/registration credential blob.</summary>
     public static (string Username, byte[] PasswordRaw, string? CdKey) DecodeLoginBlob(ReadOnlySpan<byte> blob)
     {

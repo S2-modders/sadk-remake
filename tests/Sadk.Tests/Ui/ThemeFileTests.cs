@@ -9,8 +9,7 @@ namespace Sadk.Tests.Ui;
 /// </summary>
 public sealed partial class ThemeFileTests
 {
-    static string Repo() => TestPaths.Repository;
-    static string Src => Path.Combine(Repo(), "src");
+    static string Src => Path.Combine(TestPaths.Repository, "src");
     static string EngineTheme => Path.Combine(Src, "Sadk.Presentation", "assets", "ui", "theme.tres");
 
     [GeneratedRegex("""^(\w+)/base_type = &"(\w+)"$""", RegexOptions.Multiline)]

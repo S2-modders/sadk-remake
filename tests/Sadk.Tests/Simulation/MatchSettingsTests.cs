@@ -77,10 +77,9 @@ public sealed class MatchSettingsTests
         Assert.Equal(2, odd.MatchSettings.Get<int>("m.factor"));
     }
 
-    [Fact]
+    [MatchFact]
     public void AModWithEveryLayerSwitchedOffRunsCoreGamesChecksums()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var original = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), MatchKit.Catalog()));
         var off = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), MatchKit.RuleLayersCatalog(MatchKit.RuleLayersOff)));
@@ -100,10 +99,9 @@ public sealed class MatchSettingsTests
             off.World.Rules.Find("production.productAmount")!.Layers.Select(l => l.ToString()));
     }
 
-    [Fact]
+    [MatchFact]
     public void AMatchKeepsItsSettingsThroughSavesAndReplays()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         // the match starts with the doubled harvest off and shorter water streets; the profile of the machine that loads and
         // replays has the defaults (all on, 6)
@@ -146,10 +144,9 @@ public sealed class MatchSettingsTests
         Assert.Equal(log.Checksums.Count, result.Compared);
     }
 
-    [Fact]
+    [MatchFact]
     public void AnOlderSaveAndLogStartWithEachMatchSettingsDefault()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var profileOff = MatchKit.RuleLayersCatalog(("doubleHarvest", "false"));
         var host = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), profileOff));

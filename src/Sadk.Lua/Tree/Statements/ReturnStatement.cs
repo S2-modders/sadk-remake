@@ -15,7 +15,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 		{
 			m_Expression = e;
 			m_Ref = sref;
-			lcontext.Source.Refs.Add(sref);
 		}
 
 
@@ -40,7 +39,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 				m_Expression = new ExprListExpression(Expression.ExprList(lcontext), lcontext);
 				m_Ref = ret.GetSourceRefUpTo(lcontext.Lexer.Current);
 			}
-			lcontext.Source.Refs.Add(m_Ref);
 		}
 
 

@@ -88,10 +88,9 @@ public sealed class SaveLoadTests
     /// map's exported grids: a writer that grew from 256 KB by doubling, and a map part written into a writer of its own and
     /// copied, made about seven times a big save's bytes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASecondSaveAllocatesItsBytesAboutTwice()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var host = MatchKit.Host(world);
         host.Step(20);
@@ -103,10 +102,9 @@ public sealed class SaveLoadTests
         Assert.True(allocated < 4L * bytes.Length, $"{allocated} bytes allocated for a save of {bytes.Length} (the first {length})");
     }
 
-    [Fact]
+    [MatchFact]
     public void TheMapPartWriterReproducesEveryShippedMap()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in AllMaps)
         {
             var bytes = WorldPart(name);
@@ -135,10 +133,9 @@ public sealed class SaveLoadTests
     public sealed class StartRoundTrip(ITestOutputHelper output)
     {
         [Heavy]
-        [Fact]
+        [MatchFact]
         public void EveryShippedMapRoundTripsAtTheStart()
         {
-            if (!MatchKit.Available) return;
             var failures = new List<string>();
             foreach (var name in AllMaps)
                 failures.AddRange(RoundTrip(output, name, "", new[] { -1, 0 }, 50));
@@ -152,10 +149,9 @@ public sealed class SaveLoadTests
     public sealed class ConstructionRoundTrip(ITestOutputHelper output)
     {
         [Heavy]
-        [Fact]
+        [MatchFact]
         public void AConstructionRoundTrips()
         {
-            if (!MatchKit.Available) return;
             Assert.Empty(RoundTrip(output, "MP_2P_steinfjord", Woodcutter, new[] { 200, 900 }, 2000));
         }
     }
@@ -166,10 +162,9 @@ public sealed class SaveLoadTests
     public sealed class FightRoundTrip(ITestOutputHelper output)
     {
         [Heavy]
-        [Fact]
+        [MatchFact]
         public void AFightRoundTrips()
         {
-            if (!MatchKit.Available) return;
             Assert.Empty(RoundTrip(output, "MP_2P_steinfjord", Attack, new[] { 1450, 1700 }, 2500, computers: false));
         }
     }
@@ -180,10 +175,9 @@ public sealed class SaveLoadTests
     public sealed class UpgradeRoundTrip(ITestOutputHelper output)
     {
         [Heavy]
-        [Fact]
+        [MatchFact]
         public void AnUpgradeRoundTrips()
         {
-            if (!MatchKit.Available) return;
             Assert.Empty(RoundTrip(output, "MP_2P_steinfjord", Upgrade, new[] { 2050, 3570 }, 4200));
         }
     }
@@ -238,7 +232,7 @@ public sealed class SaveLoadTests
         return failures;
     }
 
-    static List<(int Tick, IGameCommand Command)> Parse(string script, SimulationCatalog catalog)
+    internal static List<(int Tick, IGameCommand Command)> Parse(string script, SimulationCatalog catalog)
     {
         var json = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var result = new List<(int, IGameCommand)>();

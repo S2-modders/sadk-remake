@@ -57,13 +57,6 @@ public sealed partial class StatisticsPanel
     public IReadOnlyList<RegistryEntry> InventoryGoods => inventoryCurves.Values.Select(v => v.Good).ToList();
 
     /// <summary>
-    /// The goods list's (0) or the soldier list's (1) shown goods, in row order.
-    /// </summary>
-    public IReadOnlyList<RegistryEntry> ListGoods(int list) =>
-        list >= 0 && list < goodLists.Count ? goodLists[list].Rows.Where(r => r.Button.Visible && r.Good is not null).Select(r => r.Good!).ToList()
-            : Array.Empty<RegistryEntry>();
-
-    /// <summary>
     /// <c>OnXmlLoaded</c> S 006225d0: <c>contInventory</c> on page 1 with the lists <c>goods</c> (fill mode 0) and <c>soldiers</c>
     /// (fill mode 1) under it, <c>contGraphInventory</c> with <c>graphInventory</c>; <c>BindWidgets</c> S 00622380 binds the second
     /// <c>timeScaling</c> to the inventory graph.

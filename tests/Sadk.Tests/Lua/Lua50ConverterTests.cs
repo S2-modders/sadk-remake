@@ -32,7 +32,7 @@ public sealed class Lua50ConverterTests
     static DynValue Run(string source)
     {
         var script = new Script(CoreModules.Preset_Complete);
-        script.Globals["__pow"] = (Func<double, double, double>)Math.Pow;
+        script.Globals["__pow"] = DynValue.NewCallback((_, a) => DynValue.NewNumber(Math.Pow(a[0].Number, a[1].Number)), "__pow");
         return script.DoString(Converted(source), null, "t");
     }
 

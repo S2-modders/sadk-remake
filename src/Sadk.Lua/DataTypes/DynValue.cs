@@ -448,41 +448,6 @@ namespace MoonSharp.Interpreter
 			}
 		}
 
-		/// <summary>
-		/// Returns a string which is what it's expected to be output by debuggers.
-		/// </summary>
-		public string ToDebugPrintString()
-		{
-			if (this.m_Object != null && this.m_Object is RefIdObject)
-			{
-				RefIdObject refid = (RefIdObject)m_Object;
-
-				string typeString = this.Type.ToLuaTypeString();
-
-				if (m_Object is UserData)
-				{
-					UserData ud = (UserData)m_Object;
-					string str = ud.Descriptor.AsString(ud.Object);
-					if (str != null)
-						return str;
-				}
-
-				return refid.FormatTypeString(typeString);
-			}
-
-			switch (Type)
-			{
-				case DataType.Tuple:
-					return string.Join("\t", Tuple.Select(t => t.ToPrintString()).ToArray());
-				case DataType.TailCallRequest:
-					return "(TailCallRequest)";
-				case DataType.YieldRequest:
-					return "(YieldRequest)";
-				default:
-					return ToString();
-			}
-		}
-
 
 		/// <summary>
 		/// Returns a <see cref="System.String" /> that represents this instance.
@@ -757,14 +722,6 @@ namespace MoonSharp.Interpreter
 		}
 
 		/// <summary>
-		/// Determines whether this instance is not void
-		/// </summary>
-		public bool IsNotVoid()
-		{
-			return this.Type != DataType.Void;
-		}
-
-		/// <summary>
 		/// Determines whether is nil, void or NaN (and thus unsuitable for using as a table key).
 		/// </summary>
 		public bool IsNilOrNan()
@@ -772,51 +729,38 @@ namespace MoonSharp.Interpreter
 			return (this.Type == DataType.Nil) || (this.Type == DataType.Void) || (this.Type == DataType.Number && double.IsNaN(this.Number));
 		}
 
-		/// <summary>
-		/// Creates a new DynValue from a CLR object
-		/// </summary>
-		/// <param name="script">The script.</param>
-		/// <param name="obj">The object.</param>
-		/// <returns></returns>
-		public static DynValue FromObject(Script script, object obj)
-		{
-			return MoonSharp.Interpreter.Interop.Converters.ClrToScriptConversions.ObjectToDynValue(script, obj);
-		}
 
 		/// <summary>
-		/// Converts this MoonSharp DynValue to a CLR object.
+		/// The value of a plain object: null, a bool, a string, a number of any type, a table, a function, a callback, or a
+		/// value itself. Sadk.Lua fork: anything else is an error; upstream bound other types and delegates by reflection
+		/// (FORK.md "Not carried").
 		/// </summary>
-		public object ToObject()
+		public static DynValue FromObject(object obj)
 		{
-			return MoonSharp.Interpreter.Interop.Converters.ScriptToClrConversions.DynValueToObject(this);
+			switch (obj)
+			{
+				case null:
+					return Nil;
+				case DynValue v:
+					return v;
+				case bool b:
+					return NewBoolean(b);
+				case string or StringBuilder or char:
+					return NewString(obj.ToString());
+				case double or float or decimal or long or int or short or sbyte or ulong or uint or ushort or byte:
+					return NewNumber(Convert.ToDouble(obj, CultureInfo.InvariantCulture));
+				case Table t:
+					return NewTable(t);
+				case Closure c:
+					return NewClosure(c);
+				case CallbackFunction c:
+					return NewCallback(c);
+				case Func<ScriptExecutionContext, CallbackArguments, DynValue> f:
+					return NewCallback(f);
+				default:
+					throw ScriptRuntimeException.ConvertObjectFailed(obj);
+			}
 		}
-
-		/// <summary>
-		/// Converts this MoonSharp DynValue to a CLR object of the specified type.
-		/// </summary>
-		public object ToObject(Type desiredType)
-		{
-			//Contract.Requires(desiredType != null);
-			return MoonSharp.Interpreter.Interop.Converters.ScriptToClrConversions.DynValueToObjectOfType(this, desiredType, null, false);
-		}
-
-		/// <summary>
-		/// Converts this MoonSharp DynValue to a CLR object of the specified type.
-		/// </summary>
-		public T ToObject<T>()
-		{
-			return (T)ToObject(typeof(T));
-		}
-
-#if HASDYNAMIC
-		/// <summary>
-		/// Converts this MoonSharp DynValue to a CLR object, marked as dynamic
-		/// </summary>
-		public dynamic ToDynamic()
-		{
-			return MoonSharp.Interpreter.Interop.Converters.ScriptToClrConversions.DynValueToObject(this);
-		}
-#endif
 
 		/// <summary>
 		/// Checks the type of this value corresponds to the desired type. A propert ScriptRuntimeException is thrown
@@ -867,29 +811,6 @@ namespace MoonSharp.Interpreter
 				throw ScriptRuntimeException.BadArgumentNoValue(argNum, funcName, desiredType);
 
 			throw ScriptRuntimeException.BadArgument(argNum, funcName, desiredType, this.Type, allowNil);
-		}
-
-		/// <summary>
-		/// Checks if the type is a specific userdata type, and returns it or throws.
-		/// </summary>
-		/// <typeparam name="T"></typeparam>
-		/// <param name="funcName">Name of the function.</param>
-		/// <param name="argNum">The argument number.</param>
-		/// <param name="flags">The flags.</param>
-		/// <returns></returns>
-		public T CheckUserDataType<T>(string funcName, int argNum = -1, TypeValidationFlags flags = TypeValidationFlags.Default)
-		{
-			DynValue v = this.CheckType(funcName, DataType.UserData, argNum, flags);
-			bool allowNil = ((int)(flags & TypeValidationFlags.AllowNil) != 0);
-
-			if (v.IsNil())
-				return default(T);
-
-			object o = v.UserData.Object;
-			if (o != null && o is T)
-				return (T)o;
-
-			throw ScriptRuntimeException.BadArgumentUserData(argNum, funcName, typeof(T), o, allowNil);
 		}
 
 	}

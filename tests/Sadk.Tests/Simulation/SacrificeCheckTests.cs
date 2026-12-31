@@ -75,10 +75,9 @@ public sealed class SacrificeCheckTests
     /// as <c>sacrifice-refused</c>, an olympic flame (the automatic class) may cancel, and its ordered sacrifice starts by
     /// itself on the next tick without its cost delivered.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsLayersDecideTheChecksTheCommandsAndTheAutomaticStart()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), MatchKit.Catalog(SimulationSource.Of("test",
             typeof(PeacefulSacrifices), typeof(FreeSacrifices), typeof(CancellableFlames), typeof(NoResearch))));
@@ -118,10 +117,9 @@ public sealed class SacrificeCheckTests
     /// names one for code 3; a code without a text (the second layer) leaves the bar's tooltip and the button's failure text
     /// as before, and the key without a translation reads as the key.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsRefusalTextIsWhatTheCommandsAnswerAndTheInterfaceShows()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map),
             MatchKit.Catalog(SimulationSource.Of("test", typeof(PeacefulSacrifices), typeof(HeldSacrifices))));
@@ -203,10 +201,9 @@ public sealed class SacrificeCheckTests
     /// enemies no target makes the order check's "no enemy" (code 2) answer, refuses its start command's target, and holds in a
     /// loaded world; without the layer the original's answers (an enemy is a target, code 0).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsTargetRuleDecidesWhoASacrificeMayBeAimedAt()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var plain = MatchKit.Build(map);
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(NoSacrificeTargets)));
@@ -238,10 +235,9 @@ public sealed class SacrificeCheckTests
     /// The effects' operations a mod's effect calls (S 0065ffc0, S 00660020) and the end of a running sacrifice
     /// (S 006620a0): goods into the building, the map explored, the sacrifice removed as its expiry removes it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsCodeGivesGoodsRevealsAndEndsARunningSacrifice()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), MatchKit.Catalog(SimulationSource.Of("test", typeof(FreeSacrifices))));
         world.TakeEvents();

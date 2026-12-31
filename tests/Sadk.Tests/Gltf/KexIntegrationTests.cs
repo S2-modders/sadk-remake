@@ -8,19 +8,6 @@ using Xunit.Abstractions;
 
 namespace Sadk.Tests.Gltf;
 
-/// <summary>
-/// A fact that runs only where the original installation is (<c>SADK_INSTALL</c>, else <c>~/sadk_game</c>).
-/// </summary>
-public sealed class InstallFactAttribute : FactAttribute
-{
-    public static string Root => TestPaths.Install;
-
-    public InstallFactAttribute()
-    {
-        if (!Installation.LooksLikeInstall(Root)) Skip = $"no installation at {Root}";
-    }
-}
-
 public class KexIntegrationTests
 {
     readonly ITestOutputHelper output;
@@ -31,10 +18,10 @@ public class KexIntegrationTests
     /// every output read back: equal to a fresh conversion, and written again to the same bytes.
     /// </summary>
     [Heavy]
-    [InstallFact]
+    [InstallationFact]
     public void ConvertsEveryKex()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var report = new ConversionReport();
         var jobs = Converter.Plan(install, report).Where(j => j.Kind == "model").ToList();
         var outRoot = Environment.GetEnvironmentVariable("SADK_TEST_OUT") is { Length: > 0 } o ? o : Path.Combine(AppContext.BaseDirectory, "gltf-integration");

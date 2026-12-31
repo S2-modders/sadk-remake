@@ -68,11 +68,7 @@ public sealed class IntentTests : IDisposable
         var host = new Host();
         var bus = new IntentBus(host) { Trace = true };
         bus.HostMode("engine.shell", () => new Shell());
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = host.Log, Intents = bus }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = host.Log, Intents = bus }, kit.Order(enabled));
         bus.Use(set.Intents!, set);
         return (set, bus, host);
     }

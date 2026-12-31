@@ -131,14 +131,6 @@ public static class SelectionRingRules
     }
 
     /// <summary>
-    /// <see cref="NavyMarkers(SelectionMarks, SelectionTarget, Func{EntityId, Vector3?}, Func{MapPos, Vector3})"/> with the facts
-    /// read at once from a world the caller holds.
-    /// </summary>
-    [ReadsWorld]
-    public static List<Marker>? NavyMarkers(IWorldView world, SelectionTarget scene, int local, Func<EntityId, Vector3?> shipAt, Func<MapPos, Vector3> cellAt) =>
-        NavyMarkers(new SelectionMarksQuery(SelectionTarget.None, scene, local).Answer(world), scene, shipAt, cellAt);
-
-    /// <summary>
     /// The marker of a building: the centre of its box and the larger of its x and z sizes.
     /// </summary>
     public static (Vector3 Centre, float Size) OfBox(Aabb box) => (box.GetCenter(), MathF.Max(box.Size.X, box.Size.Z));

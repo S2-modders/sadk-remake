@@ -83,7 +83,8 @@ public sealed class LuaLibraryAttribute : Attribute
 }
 
 /// <summary>
-/// A method callable from Lua as <c>&lt;table&gt;.&lt;name&gt;(...)</c>: <c>LuaResult Method(LuaArgs a)</c>.
+/// A method callable from Lua as <c>&lt;table&gt;.&lt;name&gt;(...)</c>: <c>LuaResult Method(LuaArgs a)</c>, or
+/// <c>void Method(LuaArgs a)</c> when it returns nothing to the script.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false)]
 [ModApi]

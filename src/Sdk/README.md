@@ -4834,7 +4834,7 @@ public sealed class Start : MapScript
 
 A mod adds functions the map scripts call to a table of core.game with `ctx.ExtendLuaTable(LuaContext.Match, library)` in
 its `OnLoad`: a class derived from `Core.Game.MapScript.MapScriptLibrary` with `[LuaLibrary("logic")]` and `[LuaFunction]`
-methods (`LuaResult Name(LuaArgs a)`, a `BindingClass` that says what it does). The table keeps every function of the
+methods (`LuaResult Name(LuaArgs a)`, or `void` when it returns nothing; a `BindingClass` that says what it does). The table keeps every function of the
 original's; one of the same name replaces only that function. `ctx.AddLuaLibrary` installs a table of the mod's own (and
 replaces a library of the same name whole).
 

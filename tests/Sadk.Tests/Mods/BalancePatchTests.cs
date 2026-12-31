@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Tests.Simulation;
@@ -22,13 +21,7 @@ public sealed class BalancePatchTests : IDisposable
     public void TheModLoadsAndChangesWhatItSays()
     {
         if (MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "BalancePatch");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "balance-patch", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
+        kit.Package("BalancePatch", "balance-patch");
         var result = LoadAndCheck(conversion).Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
     }
@@ -36,12 +29,7 @@ public sealed class BalancePatchTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet LoadAndCheck(string conversion)
     {
-        var (order, errors) = LoadOrder.Resolve(ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>()), new[] { "balance-patch" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
+        var set = kit.LoadOnGame("balance-patch");
         var mod = set.Mods.Single(m => m.Id == "balance-patch");
         Assert.False(mod.Source.HasCode);
         Assert.True(mod.Source.ChangesSimulation, "every player of a match needs the mod");

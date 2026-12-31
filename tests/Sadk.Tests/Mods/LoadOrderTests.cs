@@ -51,9 +51,7 @@ public sealed class LoadOrderTests : IDisposable
         Assert.Empty(catalog.Problems);
         Assert.Equal(new[] { "alpha", "absent" }, catalog.Find("zeta")!.Manifest.LoadBefore);
         Assert.Empty(catalog.Find("zeta")!.Manifest.Dependencies);
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "alpha", "zeta" });
-        Assert.Empty(errors);
-        Assert.Equal(new[] { "core.game", "zeta", "alpha" }, order.Select(m => m.Id));
+        Assert.Equal(new[] { "core.game", "zeta", "alpha" }, ModTestKit.Order(catalog, "alpha", "zeta").Select(m => m.Id));
         // without the named mod the naming one loads alone
         Assert.Equal(new[] { "core.game", "zeta" }, LoadOrder.Resolve(catalog, new[] { "zeta" }).Order.Select(m => m.Id));
 
@@ -73,9 +71,7 @@ public sealed class LoadOrderTests : IDisposable
         kit.Mod("alpha", extra: Deps("<Requires id=\"zeta\" version=\"^1\"/>"));
         kit.Mod("middle", extra: Deps("<Optional id=\"alpha\"/>"));
         kit.Mod("beta");
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "middle", "alpha", "zeta", "beta" });
-        Assert.Empty(errors);
-        Assert.Equal(new[] { "beta", "zeta", "alpha", "middle" }, order.Select(m => m.Id));
+        Assert.Equal(new[] { "beta", "zeta", "alpha", "middle" }, kit.Order("middle", "alpha", "zeta", "beta").Select(m => m.Id));
     }
 
     [Fact]
@@ -85,10 +81,8 @@ public sealed class LoadOrderTests : IDisposable
         kit.Mod("core.game");
         kit.Mod("layers", extra: Deps("<Requires id=\"core.game\"/>"));
         kit.Mod("aaa");
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "aaa", "layers", "core.game" });
-        Assert.Empty(errors);
         // a mod that wraps core.game's rules is ordered as any other: after what it requires, else by its id
-        Assert.Equal(new[] { "aaa", "core.game", "layers" }, order.Select(m => m.Id));
+        Assert.Equal(new[] { "aaa", "core.game", "layers" }, kit.Order("aaa", "layers", "core.game").Select(m => m.Id));
     }
 
     /// <summary>
@@ -208,9 +202,7 @@ public sealed class LoadOrderTests : IDisposable
         kit.Mod("wrapper", extra: Deps("<Requires id=\"core.game\"/>"));
         var catalog = kit.Catalog(builtIn);
         Assert.Empty(catalog.Problems);
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "wrapper", "aaa" });
-        Assert.Empty(errors);
-        Assert.Equal(new[] { "core.game", "aaa", "wrapper" }, order.Select(m => m.Id));
+        Assert.Equal(new[] { "core.game", "aaa", "wrapper" }, ModTestKit.Order(catalog, "wrapper", "aaa").Select(m => m.Id));
         Assert.Equal(new[] { "core.game" }, LoadOrder.Resolve(catalog, Array.Empty<string>()).Order.Select(m => m.Id));
 
         var folder = Path.Combine(kit.Root, "profiles");

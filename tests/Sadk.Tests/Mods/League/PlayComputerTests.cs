@@ -1,6 +1,5 @@
 using League;
 using Sadk.Engine.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -35,7 +34,7 @@ public sealed class PlayComputerTests
     /// An ability that would do nothing is kept, tick after tick, though its cooldown is over: a heal with nobody hurt, a rally without
     /// soldiers, a charge without a building, the sunbeam at a soldier it does not kill.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("league.kostas")]
     [InlineData("league.garibald")]
     [InlineData("league.mcdoyle")]
@@ -45,7 +44,6 @@ public sealed class PlayComputerTests
     [InlineData("league.hatschepsut")]
     public void AnAbilityIsKeptWhileItWouldDoNothing(string champ)
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer(champ);
         // a foe that does not strike and outlives everything
         var foe = m.Dummy(0, West(2), life: 1000000);
@@ -57,10 +55,9 @@ public sealed class PlayComputerTests
     /// <summary>
     /// Mend at a great wound of his own, and at the smaller ones of two of his soldiers together, not at one of them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void MendWaitsForWoundsWorthIt()
     {
-        if (!HeroKit.Available) return;
         int heal = Ability("league.ability.mend").Heal;
         var (m, hero) = Computer("league.kostas");
         m.Dummy(0, West(3), life: 1000000);
@@ -82,10 +79,9 @@ public sealed class PlayComputerTests
     /// <summary>
     /// The Miner goes to the enemy's tower with his soldiers and sets his charge as soon as he stands beside it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMinerSetsHisChargeAtTheTower()
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer("league.miner");
         var lane = m.World.System<LaneSystem>();
         var tower = lane.Tower(0)!;
@@ -103,10 +99,9 @@ public sealed class PlayComputerTests
     /// <summary>
     /// Sakhmet leaps at the enemy's hero when she wins the fight, and lets one be that would win it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItGoesForAHeroItBeatsAndLeavesAStrongerOne()
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer("league.sakhmet");
         var rival = m.Hero(0, "league.garibald", West(5));
         m.Do(0, new MoveHero(rival.Cell.X, rival.Cell.Y));
@@ -126,10 +121,9 @@ public sealed class PlayComputerTests
     /// <summary>
     /// Of the soldiers in its reach it strikes the one its next blow kills.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItTakesTheLastBlow()
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer("league.garibald");
         var nearer = m.Dummy(0, West(1), life: 1000000);
         m.Until(() => nearer.Life < nearer.MaxLife, 60);
@@ -142,12 +136,11 @@ public sealed class PlayComputerTests
     /// <summary>
     /// Alone before a whole crowd of the enemy's soldiers it steps back though it has all its life; one of them it fights where it stands.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(1)]
     [InlineData(12)]
     public void ItStepsBackFromACrowd(int crowd)
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer("league.severin");
         var lane = m.World.System<LaneSystem>();
         foreach (var c in HexGrid.Spiral(West(1), 3).Where(c => HexGrid.Distance(c, Field) > 0).Take(crowd))
@@ -168,10 +161,9 @@ public sealed class PlayComputerTests
     /// <summary>
     /// A tower that a few of its blows bring down it goes for alone, past an enemy on the way; one with more life it leaves alone.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItBringsDownATowerThatIsNearlyGone()
     {
-        if (!HeroKit.Available) return;
         var (m, hero) = Computer("league.garibald");
         var lane = m.World.System<LaneSystem>();
         var tower = lane.Tower(0)!;
@@ -189,11 +181,10 @@ public sealed class PlayComputerTests
     /// The maintainer's rule: nothing a hero does kills a whole wave at once. Each ability with all the strength and width its items and
     /// levels can give, used in the middle of an unhurt wave whose soldiers stand on each other's heels: one of them falls at most.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [MemberData(nameof(All))]
     public void NoAbilityKillsAWave(string champ)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var lane = m.World.System<LaneSystem>();
         var hero = m.Hero(0, champ, Field);

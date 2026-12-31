@@ -1,3 +1,4 @@
+using Core.Game.ReadModel.Queries;
 using Godot;
 using Core.Game.Rendering.Panels;
 using Sadk.Engine;
@@ -64,8 +65,7 @@ public static class InfoBoxFight
     static (string, bool) DisplayName(IWorldView world, int player, int local)
     {
         if (!PlayerTable.IsSlot(player) || world.View<IPlayersView>() is not { } players) return ("", false);
-        var p = players.PlayerOf(player);
-        return DiplomacyRules.DisplayName(p, local, DiplomacyRules.MapType(world), world.Setup.Network);
+        return DiplomacyRules.DisplayName(PlayerRow.Of(players.PlayerOf(player), null, 0), local, DiplomacyRules.MapType(world), world.Setup.Network);
     }
 
     /// <summary>

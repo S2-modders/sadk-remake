@@ -3,8 +3,7 @@ using Core.Game.Rendering.Buildings;
 using Core.Game.Rendering.Terrain;
 using Godot;
 using Sadk.Formats.Map;
-using Sadk.Presentation.Rendering;
-using Xunit;
+using Sadk.Tests.Base;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Renderer;
@@ -17,8 +16,6 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class DecalMeshTests(ITestOutputHelper output)
 {
-    static readonly (float X, float H, float Z) Scaling = (1.5f, 0.001f, 1.2990375f);
-
     // a square of side s at the model's origin as two triangles, its texture coordinates 0..1 with u along +x, v along +z
     static (Vector3[] P, Vector2[] Uv, Vector3[] N) Square(float s) => (
         new[] { new Vector3(0, 0, 0), new Vector3(s, 0, 0), new Vector3(0, 0, s), new Vector3(s, 0, 0), new Vector3(s, 0, s), new Vector3(0, 0, s) },
@@ -62,7 +59,7 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
     [InlineData(0.2f, 0f, 0.5f, 0.3f)]
     public void ThePiecesCoverTheSameGroundAndNoneCrossesALineOfTheLattice(float side, float turn, float x, float z)
     {
-        var g = new MapGeometry(Hills(), Scaling);
+        var g = new MapGeometry(Hills(), TestMaps.Scaling);
         var (p, uv, n) = Square(side);
         var lattice = new DecalLattice(g, Placed(turn, x, z));
         var (sp, suv, sn) = DecalMeshes.Split(p, uv, n, lattice);
@@ -100,7 +97,7 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
         };
         var uv = p.Select(v => new Vector2(v.X, v.Z)).ToArray();
         var (sp, _, _) = DecalMeshes.Split(p, uv, Enumerable.Repeat(Vector3.Up, 6).ToArray(),
-            new DecalLattice(new MapGeometry(Hills(), Scaling), Placed(0.3f, 2.2f, 1.7f)));
+            new DecalLattice(new MapGeometry(Hills(), TestMaps.Scaling), Placed(0.3f, 2.2f, 1.7f)));
         AssertClosed(sp);
         Assert.Equal(Area(p), Area(sp), 3);
     }
@@ -112,7 +109,7 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
     [Fact]
     public void PlotsOnEveryCellLieOnTheGridAlike()
     {
-        var g = new MapGeometry(Hills(), Scaling);
+        var g = new MapGeometry(Hills(), TestMaps.Scaling);
         DecalLattice Of(int x, int y, float turn, Vector3 off = default) =>
             new(g, new Transform3D(new Basis(Vector3.Up, turn), g.CellCenter(new Cell(x, y)) + off));
         var first = Of(0, 0, 0.7f);
@@ -121,7 +118,7 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
                 Assert.Equal(first, Of(x, y, 0.7f));
         Assert.NotEqual(first, Of(0, 0, 0.8f));
         Assert.NotEqual(first, Of(0, 0, 0.7f, new Vector3(0.4f, 0, 0)));
-        g.Lod = TerrainLodChain.For(TerrainDetail.VeryHigh, 50, Scaling.X, Scaling.Z);
+        g.Lod = TerrainLodChain.For(TerrainDetail.VeryHigh, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         Assert.NotEqual(first, Of(0, 0, 0.7f));
     }
 
@@ -129,16 +126,8 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
     // from its neighbours, as the ground of a harbour place, which nobody levels, can be
     static S2mMap Hills(bool spiky = false)
     {
-        const int w = 8, h = 8;
-        var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
         var rng = new Random(5);
-        for (int vy = 0; vy < m.VertexHeight; vy++)
-            for (int vx = 0; vx < m.VertexWidth; vx++)
-                m.Heights[vy * m.VertexWidth + vx] = (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx + (spiky ? rng.Next(1500) : 0);
-        m.Patterns = new int[w * h];
-        Array.Fill(m.Patterns, 1);
-        return m;
+        return TestMaps.Ground(8, 8, (vx, vy) => (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx + (spiky ? rng.Next(1500) : 0));
     }
 
     /// <summary>
@@ -156,9 +145,9 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.VeryHigh, true)]
     public void BetweenItsVerticesTheMeshLiesOnTheDrawnGround(TerrainDetail detail, bool spiky)
     {
-        var g = new MapGeometry(Hills(spiky), Scaling);
+        var g = new MapGeometry(Hills(spiky), TestMaps.Scaling);
         var s = g.Surface;
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         g.Lod = chain;
         var (p, uv, n) = Square(9);
         var (x0, x1, z0, z1) = g.Extent;
@@ -204,7 +193,7 @@ public sealed class DecalMeshTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.VeryHigh)]
     public void TheChainsGlobalCarriesItsLevels(TerrainDetail detail)
     {
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var v = chain.GlobalValue();
         Assert.Equal(chain.Count, v.Y);
         Assert.Equal(chain.MirrorLevel, v.Z);

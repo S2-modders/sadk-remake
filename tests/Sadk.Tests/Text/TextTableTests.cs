@@ -2,7 +2,6 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Settings;
-using Sadk.Presentation.Rendering;
 using Sadk.Presentation.Settings;
 
 namespace Sadk.Tests.Text;
@@ -63,13 +62,6 @@ public sealed partial class TextTableTests
 
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex XmlComment();
-
-    static string Root()
-    {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Sadk.sln"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no Sadk.sln above the tests");
-        return root;
-    }
 
     static Dictionary<string, HashSet<string>> Table(string root, string tables) =>
         Languages.ToDictionary(l => l, l => Keys(root, tables, l).Where(k => k.StartsWith('!')).ToHashSet(StringComparer.Ordinal));
@@ -181,7 +173,7 @@ public sealed partial class TextTableTests
     [Fact]
     public void EveryKeyTheCodeNamesIsInEveryLanguageOfItsOwner()
     {
-        var root = Root();
+        var root = TestPaths.Repository;
         var (literals, _) = Used(root);
         // a settings section's text prefix starts its keys and is no key itself
         literals.ExceptWith(new[] { typeof(RenderSettings), typeof(WindowSettings), typeof(InputSettings), typeof(InterfaceSettings), typeof(AudioSettings),
@@ -206,7 +198,7 @@ public sealed partial class TextTableTests
     [Fact]
     public void EveryKeyOfATableIsUsed()
     {
-        var root = Root();
+        var root = TestPaths.Repository;
         var actions = new HashSet<string>(StringComparer.Ordinal);
         var (literals, prefixes) = Used(root, actions);
         var settings = SettingKeys();
@@ -223,7 +215,7 @@ public sealed partial class TextTableTests
     [Fact]
     public void AnOwnersLanguagesHoldTheSameKeysUnderItsPrefix()
     {
-        var root = Root();
+        var root = TestPaths.Repository;
         foreach (var (prefix, tables) in Owners)
         {
             // every key, the ones the definitions name too

@@ -33,10 +33,9 @@ public sealed class MapContentTests
         Assert.Empty(MapContent.Read(XElement.Parse("<Map><ModContent><Type kind='tribe' id='x' key='a'/><Type key='a'/></ModContent></Map>")).Rows);
     }
 
-    [Fact]
+    [MatchFact]
     public void ADoodadOfAMissingModReadsWhereTheMapSaysItHasALifetime()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles").Map;
         var first = map.Doodads.First(l => l.Count > 0)[0];
         first.PropertyId = Tree;
@@ -52,10 +51,9 @@ public sealed class MapContentTests
         Assert.Equal(new[] { "totem", "beacons.map" }, Noted.LeftOut(world).Select(r => r.Key));
     }
 
-    [Fact]
+    [MatchFact]
     public void AMatchWithAPlayerOfAMissingTribeDoesNotStartAndOneWithoutDoes()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var slots = MatchSetups.MapSlots(map.Map).ToArray();
         slots[2] = slots[2] with { Kind = SlotKind.Computer, Tribe = Vikings };
@@ -69,10 +67,9 @@ public sealed class MapContentTests
         Assert.NotNull(EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, map));
     }
 
-    [Fact]
+    [MatchFact]
     public void SaveNotesWhatIsStillThereOfAMissingMod()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, map);
         var written = EditorWorlds.ExportMap(s.World, s.Opened);
@@ -88,10 +85,9 @@ public sealed class MapContentTests
     /// What a map holds of a mod that is not loaded is counted over the same kinds the format survey looks at: a harbour of the
     /// missing mod's type keeps its row (it stays in the map), as the patterns and doodads do.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SaveKeepsTheRowOfAMissingModsHarbour()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_6P_ship_ahoi"));
         var harbours = s.Edit.ObjectsIn(Sadk.Engine.Simulation.EntityKind.Harbour, s.Edit.Map.All).Where(h => h.Type is not null).ToList();
         Assert.NotEmpty(harbours);

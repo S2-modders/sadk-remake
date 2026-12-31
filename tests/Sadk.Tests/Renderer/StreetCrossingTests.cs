@@ -4,7 +4,6 @@ using Core.Game.Rendering.Streets;
 using Sadk.Engine;
 using Sadk.Engine.Settings;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Rendering;
 using Sadk.Presentation.Settings;
 
 namespace Sadk.Tests.Renderer;
@@ -22,10 +21,8 @@ public sealed class StreetCrossingTests : IDisposable
     static bool Paved(FlagNodes nodes, MapPos cell) => nodes.TryGet(cell, out var n) ? n.Kind1 : throw new Xunit.Sdk.XunitException($"no node on {cell}");
 
     // the base game's street looks: the upgraded street's is paved
-    static readonly StreetLookTable Looks = StreetLookTable.Base(StreetLooks.Parse(XDocument.Load(Path.Combine(Repo(), "src", "Base",
+    static readonly StreetLookTable Looks = StreetLookTable.Base(StreetLooks.Parse(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base",
         "core.game", "assets", StreetLooks.Path))));
-
-    static string Repo() => TestPaths.Repository;
 
     [Theory]
     [InlineData(StreetCrossingMode.Paved, true)]

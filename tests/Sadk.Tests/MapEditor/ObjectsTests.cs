@@ -8,10 +8,9 @@ using Core.MapEditor.Objects;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -22,36 +21,25 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class ObjectsTests(ITestOutputHelper output)
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
-
-    static string Repo() => TestPaths.Repository;
 
     static ObjectData ShippedObjectData()
     {
         var data = new ObjectData();
-        data.Add(XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
+        data.Add(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
         return data;
     }
 
     static IEnumerable<MapPos> Cells(MapSystem map) =>
         Enumerable.Range(0, map.Width * map.Height).Select(i => new MapPos(i % map.Width, i / map.Width));
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
-
     /// <summary>
     /// A spawn point (<c>LogicSpawnSystem::AddSpawn</c> S 0052cf50), an ambient sound (<c>NLogic::Ambients::Add</c> S 00536f40) and
     /// a ground resource (<c>AddResourceAtCell</c> S 006745e0) placed, and an ambient and a deposit taken away, in one edit: undone,
     /// the map part is the one before to the byte; redone, the one after.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SpawnsAmbientsAndResourcesUndoToTheByte()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
@@ -94,14 +82,27 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The Endless box puts the original's marker in place of the slider's amount, which stays for when it is off again.
+    /// </summary>
+    [Fact]
+    public void AnEndlessResourceLeavesTheAmountAsItWas()
+    {
+        var choice = new ObjectChoice(new EditorPick()) { Amount = 3 };
+        Assert.Equal((false, 3), (choice.Endless, choice.CellAmount));
+        choice.Endless = true;
+        Assert.Equal((3, GroundResources.Unlimited), (choice.Amount, choice.CellAmount));
+        choice.Endless = false;
+        Assert.Equal(3, choice.CellAmount);
+    }
+
+    /// <summary>
     /// A ground resource is put down with its amount on an empty cell that may hold it; a cell that holds one, the same good with
     /// another amount too, stays as it is unless replacing is on; clearing empties a cell at once, an unlimited one too; undone,
     /// the map part is the one before to the byte (the maintainer's tester, 2026-12-12).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResourceIsPutWithItsAmountAndClearedAtOnce()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -127,7 +128,10 @@ public sealed class ObjectsTests(ITestOutputHelper output)
         Assert.True(edit.ClearResource(cell));
         Assert.Equal(new CellResource(0, -1), map.ResourceAt(cell));
         Assert.False(edit.ClearResource(cell));
-        edit.SetResource(unlimited, new CellResource(GroundResources.Unlimited, gold));
+        Assert.True(edit.PutResource(unlimited, gold, GroundResources.Unlimited, replace: false));
+        Assert.Equal(new CellResource(GroundResources.Unlimited, gold), map.ResourceAt(unlimited));
+        Assert.True(map.ConsumeAnyResourceAt(unlimited));
+        Assert.Equal(new CellResource(GroundResources.Unlimited, gold), map.ResourceAt(unlimited));
         Assert.True(edit.ClearResource(unlimited));
         Assert.True(edit.PutResource(cell, gold, 7, replace: false));
         var record = edit.End();
@@ -142,10 +146,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// vector (<see cref="SpawnPointSystem.DetachSpawn"/>: the original's unordered erase, S 0052ce80), so the map part is the
     /// same to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARemovedSpawnPointComesBackInItsSlot()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var spawns = world.System<SpawnPointSystem>();
@@ -176,10 +179,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// <see cref="MapEditing.DepositsOnAnyLand"/>, where <c>GameQuery::CanPlaceDepositAt</c> S 0052eb10 allows it, an animal and a spawn point only on a walkable cell
     /// (<c>Map_IsCellWalkable</c> S 0052df20) without one, a doodad only where none stands on the vertex.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void PlacementRulesAreTheGamesOwn()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -201,10 +203,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// on the mountains' patterns for mining and on the shore, where the original editor refuses it, never into the water nor where it
     /// would be drawn under water (2026-12-16); a match on the saved map keeps both.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TreesAndStonesGoOnAnyLandAndAMatchKeepsThem()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, loaded);
         var map = s.Edit.Map;
@@ -239,10 +240,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// and none lets a tree be drawn under water; some shore cells are refused for that alone. A blocking texture painted on a free
     /// cell turns both away.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void DepositsAndAnimalsKeepOffBlockingTexturesCliffsAndWater()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var edit = s.Edit;
         edit.DepositsOnAnyLand = true;
@@ -281,10 +281,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// Every doodad goes into the water (the maintainer's tester, 2026-12-16): each doodad type, blocking ones too, is placed on a vertex
     /// of a water cell by the doodad tool's rule (S 00604dd0 mode 8, which tests no water), and Check map lists none of them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EveryDoodadGoesIntoTheWater()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, loaded);
         var edit = s.Edit;
@@ -358,18 +357,12 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Fill (map-editor.md §4.3) spreads from the clicked cell over the connected cells on its side of the coast, inside the
-    /// selection when there is one, and over the clicked cell's texture alone with "check texture"; a click outside the selection
-    /// fills nothing.
-    /// </summary>
-    /// <summary>
     /// A fill on the detailed grid (doodads) puts its entry at every vertex of the filled cells, each vertex once and with its
     /// nearest cell, so a whole map's fill reaches every vertex; on cells it is one place per cell at its sample vertex.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AFillOnTheDetailedGridReachesEveryVertexOnce()
     {
-        if (!MatchKit.Available) return;
         var map = Open("MP_2P_steinfjord").System<MapSystem>();
         var cells = Enumerable.Range(0, map.Width * map.Height).Select(i => new MapPos(i % map.Width, i / map.Width)).ToList();
         var places = FillMode.Places(map, cells, onVertices: true).ToList();
@@ -379,10 +372,14 @@ public sealed class ObjectsTests(ITestOutputHelper output)
         Assert.Equal(cells.Select(c => c.SampleVertex), FillMode.Places(map, cells, onVertices: false).Select(p => p.Vertex));
     }
 
-    [Fact]
+    /// <summary>
+    /// Fill (map-editor.md §4.3) spreads from the clicked cell over the connected cells on its side of the coast, inside the
+    /// selection when there is one, and over the clicked cell's texture alone with "check texture"; a click outside the selection
+    /// fills nothing.
+    /// </summary>
+    [MatchFact]
     public void FillStopsAtTheCoastAndTheSelection()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var selection = new CellSelection(map.Width, map.Height);
@@ -412,10 +409,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// <summary>
     /// Select's magic wand (map-editor.md §4.3, Alt + click) takes the cells connected to the clicked one that have its texture.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheWandTakesTheConnectedCellsOfTheTexture()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var start = new MapPos(map.Width / 2, map.Height / 2);
@@ -434,10 +430,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// two doodads that do not block on one cell, a disc of one vertex holds the one on it and not the other; an object on cells
     /// counts by its cell, the disc's vertex's nearest cell; a cell area (the selection) holds both by their cell.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RemovalTakesDoodadsByTheirVertex()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -479,14 +474,13 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// a sign) is put down with <see cref="int.MaxValue"/> ticks to live (the maintainer's tester, issue #8); without it, with its
     /// type's lifetime; a type without a lifetime keeps none either way. Undo gives the map back to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ObjectsPlacedInTheEditorLiveForever()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world) { DepositsOnAnyLand = true };
         var map = edit.Map;
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var field = MatchKit.Registry.Entries(BaseKinds.Deposit).First(e => e.Definition is DepositDef { LifeTime: > 0 });
         var tree = MatchKit.Registry.Entries(BaseKinds.Deposit).First(e => e.Definition is DepositDef { LifeTime: < 0, TreeTypes.Count: > 0 });
         var sign = MatchKit.Registry.Entries(BaseKinds.Doodad).First(e => e.Definition is DoodadDef { LifeTime: > 0 });
@@ -507,7 +501,7 @@ public sealed class ObjectsTests(ITestOutputHelper output)
             Assert.Equal(((DepositDef)tree.Definition!).LifeTime, resources.Deposits.Single(x => x.Id == t).TtlWithoutOwner);
             Assert.Equal(endless ? int.MaxValue : ((DoodadDef)sign.Definition!).LifeTime, doodads.ById(d)!.Lifetime);
             edit.Undo(record);
-            Assert.Equal(before, LogicTests.Export(world));
+            Assert.Equal(before, EditorKit.Export(world));
         }
     }
 
@@ -516,10 +510,9 @@ public sealed class ObjectsTests(ITestOutputHelper output)
     /// cell of fish keeps the fish, whatever texture it is, though the change of pattern bits empties the cell in the original's
     /// rule (S 00674360), which holds without the flag. Undo gives the map back to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void PaintingATextureKeepsTheFish()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var map = edit.Map;
@@ -531,7 +524,7 @@ public sealed class ObjectsTests(ITestOutputHelper output)
         var (cell, other) = fishCells
             .SelectMany(c => patterns.Where(p => Mining(p.Id) != Mining(map.PatternAt(c))).Select(p => (c, p.Id)))
             .First();
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
 
         foreach (bool keeps in new[] { false, true })
         {
@@ -542,7 +535,7 @@ public sealed class ObjectsTests(ITestOutputHelper output)
             if (keeps) Assert.Equal(held, map.ResourceAt(cell));
             else Assert.Equal(-1, map.ResourceAt(cell).Type);
             edit.Undo(edit.End());
-            Assert.Equal(before, LogicTests.Export(world));
+            Assert.Equal(before, EditorKit.Export(world));
         }
 
         bool Mining(int pattern) => reg.TryGetById(BaseKinds.Pattern, pattern, out var e) && e.Definition is PatternDef { ForMining: true };

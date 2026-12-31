@@ -36,7 +36,7 @@ public sealed class SaveLoadStateHashTests
     }
 
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", false)]
     [InlineData("MP_4P_icicles", false)]
     [InlineData("MP_6P_ship_ahoi", false)]
@@ -46,7 +46,6 @@ public sealed class SaveLoadStateHashTests
     [InlineData("C05", true)]
     public void ALoadedWorldIsTheSavedOneInEveryPart(string mapName, bool campaign)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(mapName);
         var run = new Run(campaign ? MatchKit.BuildScripted(map) : MatchKit.Build(map, MatchKit.Setup(map)));
         foreach (int tick in new[] { 300, 1200, 2400 })

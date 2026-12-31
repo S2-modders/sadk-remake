@@ -1,10 +1,8 @@
 using Core.Game;
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Statistics;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -40,33 +38,11 @@ public sealed class VillageMatchTests(ITestOutputHelper output)
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map);
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         // the tribe's first small (or, picked, medium) building with both cost lists and a construction time (that the caller accepts)
         var type = tribe.Buildings.Select(r => r.Entry!).First(e => e.Definition is BuildingDef { Construction: { ConstructionTime: > 0 } c } d
             && (d.Size == 7 || pick is not null && d.Size == 6) && c.FrameCost.Count > 0 && c.Cost.Count > 0 && (pick is null || pick(d)));
-        var def = (BuildingDef)type.Definition;
-        // the first cell around the castle where the type may stand and a land street can run from the castle's flag to its flag
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 7))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2)
-            {
-                cell = c;
-                break;
-            }
-        }
-        Assert.False(cell.IsNone);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        var site = village.BuildingAt(cell)!;
-        var street = net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land);
-        Assert.NotNull(street);
+        var site = MatchKit.PlaceByCastle(world, type, 7)!;
         var session = new Session(world, site, new List<SimEvent>(), new List<uint>());
         foreach (var e in world.TakeEvents())
         {
@@ -148,7 +124,7 @@ public sealed class VillageMatchTests(ITestOutputHelper output)
     /// (<c>ConsumeSettlerGood</c> S 00564360), the construction materials leave the castle as packages and every one of them
     /// reaches the site, which is completed.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(0, 46, 60, 1, 1)]           // the street right after the placement
     [InlineData(0, 46, 60, 5, 5)]           // a few ticks later
     [InlineData(0, 46, 60, 15, 15)]         // after the first spawn cooldown has run out
@@ -157,7 +133,6 @@ public sealed class VillageMatchTests(ITestOutputHelper output)
     [InlineData(1, 51, 60, 30, 31)]         // the longer street, late
     public void AStreetBuiltAnyTimeGetsItsCarrierAndTheSiteItsMaterials(int placeTick, int x, int y, int startTick, int extendTick)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var host = MatchKit.Host(world);

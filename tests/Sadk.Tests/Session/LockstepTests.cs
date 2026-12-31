@@ -3,7 +3,7 @@ using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -13,16 +13,6 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class LockstepTests
 {
-    sealed class Peer(string name, NetSession session)
-    {
-        public readonly string Name = name;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
-        public bool Stopped;
-        public uint Id => Session.Link.LocalId;
-    }
-
     sealed class ManualClock
     {
         public double Now;
@@ -30,14 +20,6 @@ public sealed class LockstepTests
     }
 
     static readonly SimulationCatalog Catalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
-
-    static MatchSetup Setup(int humans)
-    {
-        var slots = new MatchSlot[MatchSetup.SlotCount];
-        for (int i = 0; i < slots.Length; i++)
-            slots[i] = i < humans ? new MatchSlot(i == 0 ? SlotKind.LocalHuman : SlotKind.RemoteHuman, Colour: i, Team: i, Name: $"p{i}") : new MatchSlot();
-        return new MatchSetup { Players = Enumerable.Range(0, humans).ToArray(), Slots = slots };
-    }
 
     // the original's rules: a player whose connection ends leaves at once, a desync is reported and not mended (the remake's own are
     // in RejoinTests)
@@ -50,38 +32,31 @@ public sealed class LockstepTests
         Clock = clock is null ? null : clock.Read,
     };
 
-    static void PumpUntil(IEnumerable<Peer> peers, Func<bool> done, int rounds = 200)
-    {
-        for (int i = 0; i < rounds && !done(); i++)
-            foreach (var p in peers) p.Session.Pump();
-        Assert.True(done(), "the session did not reach the expected state");
-    }
-
     /// <summary>
     /// A host and its clients through the join and the match start, each with its world and driver.
     /// </summary>
-    static (LoopbackHub Hub, Peer Host, Peer[] Clients) Start(int clients, NetSessionOptions? hostOptions = null, Func<int, NetSessionOptions>? clientOptions = null,
+    static (LoopbackHub Hub, MatchPeer Host, MatchPeer[] Clients) Start(int clients, NetSessionOptions? hostOptions = null, Func<int, NetSessionOptions>? clientOptions = null,
         Func<long>? timestamp = null, Func<World, int, NetTickCheck>? clientCheck = null, SimulationCatalog? catalog = null)
     {
         catalog ??= Catalog;
         var hub = new LoopbackHub();
-        var host = new Peer("host", NetSession.Host(hub.Host(), catalog.Commands, hostOptions ?? Options("host"), Setup(clients + 1), Array.Empty<(string, string)>()));
+        var host = new MatchPeer("host", NetSession.Host(hub.Host(), catalog.Commands, hostOptions ?? Options("host"), Humans(clients + 1), Array.Empty<(string, string)>()));
         var joined = Enumerable.Range(1, clients)
-            .Select(i => new Peer($"c{i}", NetSession.Join(hub.Join(), catalog.Commands, clientOptions?.Invoke(i) ?? Options($"c{i}"))))
+            .Select(i => new MatchPeer($"c{i}", NetSession.Join(hub.Join(), catalog.Commands, clientOptions?.Invoke(i) ?? Options($"c{i}"))))
             .ToArray();
         var all = joined.Prepend(host).ToArray();
-        PumpUntil(all, () => joined.All(c => c.Session.LocalSlot >= 0) && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == clients + 1);
+        PumpRounds(all, () => joined.All(c => c.Session.LocalSlot >= 0) && HumansIn(host.Session) == clients + 1);
         Assert.True(host.Session.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
+        PumpRounds(all, () => all.All(p => p.Session.LoadingRequested));
         foreach (var p in all) Build(p, timestamp, p == host ? null : clientCheck, catalog);
-        PumpUntil(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
+        PumpRounds(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
         return (hub, host, joined);
     }
 
     // how much faster than the real clock the threads' own runs
     const int FastClock = 50;
 
-    static void Build(Peer p, Func<long>? timestamp = null, Func<World, int, NetTickCheck>? check = null, SimulationCatalog? catalog = null)
+    static void Build(MatchPeer p, Func<long>? timestamp = null, Func<World, int, NetTickCheck>? check = null, SimulationCatalog? catalog = null)
     {
         p.World = new World(catalog ?? Catalog, p.Session.LocalSetup, new WorldInputs { MatchSettings = p.Session.MatchSettings });
         var options = SimKit.Options() with { LocalPlayer = p.Session.LocalPlayer, Check = check };
@@ -93,28 +68,7 @@ public sealed class LockstepTests
         p.Session.CheckParts = p.World.CheckParts;
     }
 
-    /// <summary>
-    /// Steps every running peer one tick at a time until all reach the tick; <c>atTick</c> runs between ticks.
-    /// </summary>
-    static void Run(Peer[] peers, int tick, Action<Peer, int>? atTick = null, int maxRounds = 100_000)
-    {
-        for (int round = 0; round < maxRounds; round++)
-        {
-            bool all = true;
-            foreach (var p in peers)
-            {
-                if (p.Stopped || p.World!.Tick >= tick) continue;
-                all = false;
-                int before = p.World.Tick;
-                atTick?.Invoke(p, before);
-                p.Host!.Step(1);
-            }
-            if (all) return;
-        }
-        Assert.Fail($"the peers did not reach tick {tick}: {string.Join(", ", peers.Select(p => $"{p.Name} at {p.World!.Tick} ({p.Session.Waiting})"))}");
-    }
-
-    static IEnumerable<(int Tick, int Sender, string Command)> Commands(Peer p) =>
+    static IEnumerable<(int Tick, int Sender, string Command)> Commands(MatchPeer p) =>
         p.Host!.Log.Commands.Where(c => c.Phase == CommandPhase.NetTickBoundary).Select(c => (c.Tick, c.Sender, c.Command.ToString()!));
 
     [Fact]
@@ -124,7 +78,7 @@ public sealed class LockstepTests
         var client = clients[0];
         var peers = new[] { host, client };
         var submitted = new Dictionary<string, int>();
-        Run(peers, 200, (p, tick) =>
+        RunRounds(peers, 200, (p, tick) =>
         {
             if (tick is 10 or 37 or 90)
             {
@@ -193,7 +147,7 @@ public sealed class LockstepTests
         Assert.True(tickets.Count > 5, $"{tickets.Count} commands posted");
         Assert.All(tickets, t => Assert.True(t.IsDone && t.Result.Queued, $"{t.Command}: {t.Result}"));
         // the threads stopped where each stood: on the synchronous driver both go on to the same tick
-        Run(peers, Math.Max(host.World!.Tick, client.World!.Tick) + 1);
+        RunRounds(peers, Math.Max(host.World!.Tick, client.World!.Tick) + 1);
         Assert.Equal(host.Host!.Log.Checksums, client.Host!.Log.Checksums);
         Assert.Equal(host.World.ComputeStateHash(), client.World.ComputeStateHash());
         var commands = Commands(host).ToList();
@@ -207,7 +161,7 @@ public sealed class LockstepTests
     public void AJoinerIsRefusedByEachGate()
     {
         var hub = new LoopbackHub();
-        var setup = Setup(2);
+        var setup = Humans(2);
         var hostOptions = Options("host") with { ContentHash = 11, Password = "secret" };
         var host = NetSession.Host(hub.Host(), Catalog.Commands, hostOptions, setup, Array.Empty<(string, string)>());
 
@@ -240,7 +194,7 @@ public sealed class LockstepTests
         var (_, host, clients) = Start(2);
         var peers = clients.Prepend(host).ToArray();
         var leaver = clients[1];
-        Run(peers, 40);
+        RunRounds(peers, 40);
         leaver.Session.Leave();
         for (int round = 0; round < 10_000 && !leaver.Session.LeaveCompleted; round++)
             foreach (var p in peers) p.Host!.Step(1);
@@ -248,8 +202,8 @@ public sealed class LockstepTests
         leaver.Stopped = true;
         leaver.Session.Shutdown();
         var stayed = new[] { host, clients[0] };
-        Run(stayed, host.World!.Tick + 80);
-        Run(stayed, Math.Max(host.World.Tick, clients[0].World!.Tick));
+        RunRounds(stayed, host.World!.Tick + 80);
+        RunRounds(stayed, Math.Max(host.World.Tick, clients[0].World!.Tick));
         var left = Commands(host).Where(c => c.Command.StartsWith("PlayerLeft")).ToList();
         // the clean leave and the dropped connection each queue one (network-session.md §3.10)
         Assert.Equal(2, left.Count);
@@ -273,15 +227,15 @@ public sealed class LockstepTests
         var (_, host, clients) = Start(2, catalog: catalog);
         var peers = clients.Prepend(host).ToArray();
         var leaver = clients[1];
-        Run(peers, 40);
+        RunRounds(peers, 40);
         leaver.Session.Leave();
         for (int round = 0; round < 10_000 && !leaver.Session.LeaveCompleted; round++)
             foreach (var p in peers) p.Host!.Step(1);
         leaver.Stopped = true;
         leaver.Session.Shutdown();
         var stayed = new[] { host, clients[0] };
-        Run(stayed, host.World!.Tick + 80);
-        Run(stayed, Math.Max(host.World.Tick, clients[0].World!.Tick));
+        RunRounds(stayed, host.World!.Tick + 80);
+        RunRounds(stayed, Math.Max(host.World.Tick, clients[0].World!.Tick));
         var noted = host.World.System<Recorder>().Journal.Where(l => l.StartsWith("left ", StringComparison.Ordinal)).ToList();
         Assert.Equal(new[] { "left 2", "left 2" }, noted);
         Assert.Equal(noted, clients[0].World!.System<Recorder>().Journal.Where(l => l.StartsWith("left ", StringComparison.Ordinal)));
@@ -294,9 +248,9 @@ public sealed class LockstepTests
         var clock = new ManualClock();
         var (hub, host, clients) = Start(1, Options("host", clock) with { PingSeconds = 1 }, i => Options($"c{i}", clock));
         var peers = new[] { host, clients[0] };
-        Run(peers, 20);
+        RunRounds(peers, 20);
         Assert.True(host.Session.RequestNetTickLength(2));
-        Run(peers, 100);
+        RunRounds(peers, 100);
         Assert.Equal(2, host.World!.Session.NetTickLength);
         Assert.Equal(2, clients[0].World!.Session.NetTickLength);
         Assert.Equal(2, clients[0].Session.NetTickLength);
@@ -307,7 +261,7 @@ public sealed class LockstepTests
         Assert.Equal(9, NetSession.NetTickLengthFor(5000, 0));
         hub.SetLatency(clients[0].Id, 700);
         clock.Now += 2;
-        Run(peers, 200);
+        RunRounds(peers, 200);
         Assert.Equal(4, host.World.Session.NetTickLength);
         var changes = Commands(host).Where(c => c.Command.StartsWith("SetNetTickLength")).ToList();
         Assert.Equal(new[] { "SetNetTickLength { Length = 2 }", "SetNetTickLength { Length = 4 }" }, changes.Select(c => c.Command));
@@ -322,7 +276,7 @@ public sealed class LockstepTests
         var (hub, host, clients) = Start(1, Options("host", clock) with { StallTimeoutSeconds = 5 }, i => Options($"c{i}", clock));
         var client = clients[0];
         var peers = new[] { host, client };
-        Run(peers, 30);
+        RunRounds(peers, 30);
         hub.Hold(client.Id, true);
         for (int i = 0; i < 60; i++)
             foreach (var p in peers) p.Host!.Step(1);
@@ -339,7 +293,7 @@ public sealed class LockstepTests
         host.Session.Pump();
         Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.StallTimeout && n.Slot == 1);
         client.Stopped = true;
-        Run(new[] { host }, stalledAt + 40);
+        RunRounds(new[] { host }, stalledAt + 40);
         Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.Left && n.Slot == 1);
         Assert.Contains(Commands(host), c => c.Command == "PlayerLeft { Player = 1 }");
         Assert.Null(host.Session.Stall);
@@ -350,12 +304,12 @@ public sealed class LockstepTests
     {
         var clock = new ManualClock();
         var hub = new LoopbackHub();
-        var host = new Peer("host", NetSession.Host(hub.Host(), Catalog.Commands, Options("host", clock) with { StartWaitSeconds = 20 }, Setup(2), Array.Empty<(string, string)>()));
-        var client = new Peer("c1", NetSession.Join(hub.Join(), Catalog.Commands, Options("c1", clock)));
+        var host = new MatchPeer("host", NetSession.Host(hub.Host(), Catalog.Commands, Options("host", clock) with { StartWaitSeconds = 20 }, Humans(2), Array.Empty<(string, string)>()));
+        var client = new MatchPeer("c1", NetSession.Join(hub.Join(), Catalog.Commands, Options("c1", clock)));
         var all = new[] { host, client };
-        PumpUntil(all, () => client.Session.LocalSlot >= 0 && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
+        PumpRounds(all, () => client.Session.LocalSlot >= 0 && HumansIn(host.Session) == 2);
         Assert.True(host.Session.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
+        PumpRounds(all, () => all.All(p => p.Session.LoadingRequested));
         // the host's world is built; the player's game never comes to the match, its connection lives
         Build(host);
         for (int i = 0; i < 50; i++) foreach (var p in all) p.Session.Pump();
@@ -365,10 +319,10 @@ public sealed class LockstepTests
         Assert.Equal(NetSessionState.GameStarting, host.Session.State);
         Assert.DoesNotContain(host.Session.Notices, n => n.Kind == SessionNoticeKind.StallTimeout);
         clock.Now += 2;
-        PumpUntil(all, () => host.Session.State == NetSessionState.GameRunning);
+        PumpRounds(all, () => host.Session.State == NetSessionState.GameRunning);
         Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.StallTimeout && n.Slot == 1 && n.Text.Contains("c1"));
         Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.Left && n.Slot == 1);
-        Run(new[] { host }, 20);
+        RunRounds(new[] { host }, 20);
         Assert.True(host.World!.Tick >= 20);
     }
 
@@ -379,7 +333,7 @@ public sealed class LockstepTests
         var client = clients[0];
         var peers = new[] { host, client };
         // a round of the check's parts after the perturbation, and the packages' delay (four ticks a net tick)
-        Run(peers, 50 + (host.World!.CheckParts.Count + 4) * 4, (p, tick) =>
+        RunRounds(peers, 50 + (host.World!.CheckParts.Count + 4) * 4, (p, tick) =>
         {
             if (p == client && tick == 50) p.World!.System<Recorder>().Journal.Add("perturbed");
         });
@@ -414,7 +368,7 @@ public sealed class LockstepTests
     public void APlayerHeldForAResyncIsToldThePartOnce(bool hostFirst)
     {
         const string Part = "core.game.village";
-        var parts = new World(Catalog, Setup(2), new WorldInputs()).CheckParts;
+        var parts = new World(Catalog, Humans(2), new WorldInputs()).CheckParts;
         var (_, host, clients) = Start(1, Options("host") with { Resyncs = 3 }, clientCheck: (w, n) =>
         {
             var c = w.ComputeNetTickCheck(n);
@@ -445,7 +399,7 @@ public sealed class LockstepTests
     [Fact]
     public void EveryPartsDifferenceIsSeenWithinOneRoundOfTheParts()
     {
-        var parts = new World(Catalog, Setup(2), new WorldInputs()).CheckParts;
+        var parts = new World(Catalog, Humans(2), new WorldInputs()).CheckParts;
         Assert.True(parts.Count > 10, $"{parts.Count} parts");
         foreach (var name in parts.Prepend("ids").Prepend("random"))
         {
@@ -463,7 +417,7 @@ public sealed class LockstepTests
             });
             var peers = new[] { host, clients[0] };
             int ticksPerNetTick = host.World!.Session.TicksPerNetTick;
-            Run(peers, (From + parts.Count + 4) * ticksPerNetTick);
+            RunRounds(peers, (From + parts.Count + 4) * ticksPerNetTick);
             // the first: a part that parts only on its turn agrees again at the next net tick and parts again a round later
             var desync = host.Session.Notices.First(n => n.Kind == SessionNoticeKind.Desync);
             int part = parts.ToList().IndexOf(name);
@@ -498,7 +452,7 @@ public sealed class LockstepTests
         var note = Assert.IsType<CommandEvent>(codec.Decode(codec.Encode(new CommandEvent(new Note(5)))));
         Assert.Equal(new Note(5), note.Command);
         // the session description with the remake's block
-        var d = new SessionDescription { GameName = "game", MapName = "maps/x", MaxPlayers = 2, GameSeed = 99, Setup = Setup(2), MatchSettings = new[] { ("a", "1") } };
+        var d = new SessionDescription { GameName = "game", MapName = "maps/x", MaxPlayers = 2, GameSeed = 99, Setup = Humans(2), MatchSettings = new[] { ("a", "1") } };
         d.Slots[1].Name = "p1";
         var info = Assert.IsType<GameInformationEvent>(codec.Decode(codec.Encode(new GameInformationEvent(NetEventIds.GameInformation, d))));
         Assert.Equal(("game", "maps/x", (sbyte)2, 99u, "p1"), (info.Description.GameName, info.Description.MapName, info.Description.MaxPlayers, info.Description.GameSeed, info.Description.Slots[1].Name));

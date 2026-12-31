@@ -1,6 +1,5 @@
 using Core.Game;
 using Core.Game.AI;
-using Core.Game.AI.Expansion;
 using Core.Game.Map;
 using Core.Game.Military;
 using Core.Game.Village;
@@ -19,16 +18,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class AiBuildingWeightTests(ITestOutputHelper output)
 {
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
     // the first large type (four footprint cells) with an aiScore that is neither a territory building nor a catapult
     static RegistryEntry LargeType(World world) => world.Registry!.Entries(BaseKinds.Building).First(e => e.Definition is BuildingDef d
         && GameQuery.IsLarge(d.Size) && PlacementClassSet.Base.Footprint(new MapPos(10, 10), d.Size).Count() == 4 && d.Ai.Score > 0
@@ -45,10 +34,9 @@ public sealed class AiBuildingWeightTests(ITestOutputHelper output)
     /// A large building whose footprint reaches over a block border adds its <c>aiScore</c> to the military map block of its
     /// anchor once, and nothing to the other block its footprint covers; the lookup finds it on the anchor only.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMilitaryMapCountsALargeBuildingOnceAtItsAnchor()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var ai = world.System<ComputerPlayerSystem>();
@@ -66,14 +54,14 @@ public sealed class AiBuildingWeightTests(ITestOutputHelper output)
         output.WriteLine($"type {type.Key} (size {def.Size}, aiScore {def.Ai.Score}) at {anchor}: footprint "
             + string.Join(" ", PlacementClassSet.Base.Footprint(anchor, def.Size)) + $", blocks {string.Join(" ", blocks)}");
 
-        Run(world, cells);
+        world.Step(cells);
         var before = blocks.ToDictionary(p => p, p => mm.At(p).Score);
         var placed = village.PlaceBuilding(world.System<PlayerTable>()[0], type, anchor);
         world.TakeEvents();
         Assert.Equal(anchor, placed.Cell);
         Assert.Same(placed, village.BuildingAt(anchor));
         foreach (var c in PlacementClassSet.Base.Footprint(anchor, def.Size).Skip(1)) Assert.Null(village.BuildingAt(c));
-        Run(world, cells);
+        world.Step(cells);
         foreach (var p in blocks)
         {
             output.WriteLine($"block {p}: score {before[p]} -> {mm.At(p).Score}");
@@ -86,10 +74,9 @@ public sealed class AiBuildingWeightTests(ITestOutputHelper output)
     /// whose anchor is 6 steps away adds <c>aiScore / 3</c> once, although its other footprint cells lie at other distances (a
     /// count per covered cell would add one term per cell).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheDefensiveWeightCountsALargeBuildingOnceAtItsAnchorsRing()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();

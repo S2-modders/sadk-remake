@@ -15,7 +15,7 @@ namespace Core.MapEditor;
 /// ambient sounds, textures, other objects), each listing its types by count with their share. Refresh counts anew; Save to file
 /// writes every scope as CSV to <c>&lt;user data&gt;/mapeditor/statistics/</c> and shows the file.
 /// </summary>
-internal sealed partial class StatisticsWindow : Window
+internal sealed partial class StatisticsWindow : ToolWindow
 {
     const int Bins = 120;
 
@@ -41,23 +41,13 @@ internal sealed partial class StatisticsWindow : Window
 
     public StatisticsWindow() { }
 
-    public StatisticsWindow(EditorContext c)
+    public StatisticsWindow(EditorContext c) : base("!core.mapeditor.stats.title")
     {
         this.c = c;
-        Title = Locale.Fetch("!core.mapeditor.stats.title");
-        AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        Transient = true;
-        Exclusive = false;
-        Unresizable = false;
         MinSize = new Vector2I(760, 520);
-        CloseRequested += QueueFree;
-        var panel = new PanelContainer();
-        panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(panel);
-        AddChild(new FullscreenKey());
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 12);
-        panel.AddChild(margin);
+        Panel.AddChild(margin);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 10);
         margin.AddChild(box);

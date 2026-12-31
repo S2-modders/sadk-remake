@@ -43,8 +43,8 @@ public class AnimalBehaviourTests
         for (int tick = 0; tick < 400; tick++)
         {
             expected += resources.Animals.Count;
-            LivingMapTests.Tick(plain);
-            LivingMapTests.Tick(counted);
+            plain.StepKeeping();
+            counted.StepKeeping();
             Assert.Equal(State(plain), State(counted));
         }
         Assert.Equal(expected, layer.Updates);
@@ -68,10 +68,9 @@ public class AnimalBehaviourTests
             .Select(a => $"{a.Id} {a.Cell} {a.State} {a.Counter} {a.TimeStamp} {a.Interpolator.Progress}"));
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AForwardingLayerChangesNothingAndAModsStateKeepsThroughASave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         var plain = MatchKit.Build(map);
         var forwarded = MatchKit.Build(map, catalog: With(typeof(SimTestTypes.ForwardingAnimal)));
@@ -98,10 +97,9 @@ public class AnimalBehaviourTests
         Assert.Equal(grazing.ComputeStateHashes(), loaded.ComputeStateHashes());
     }
 
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AnAnimalTypeNamesABehaviourOfItsOwn()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.RegistryWith(r =>
         {
             foreach (var entry in r.EntriesById(BaseKinds.Animal))

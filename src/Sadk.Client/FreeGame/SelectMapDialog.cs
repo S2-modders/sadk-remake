@@ -79,7 +79,7 @@ public sealed partial class SelectMapDialog : Control
         if (FindChild("closeButton", true, false) is UiButton close) close.Pressed += Abort;
         if (list is not null)
         {
-            list.RowSelected += _ => EnableOkay(true);
+            list.RowSelected += _ => DialogParts.SetEnabled(okay, true);
             list.RowActivated += i => { list.Select(i); Confirm(); };
         }
         Fill();
@@ -105,21 +105,18 @@ public sealed partial class SelectMapDialog : Control
         if (list is null) return;
         list.Clear();
         foreach (var m in maps)
-        {
-            var mods = look?.Invoke(m.Path);
-            bool said = mods is { Line.Length: > 0 };
-            var row = list.Add(said ? $"{m.ListTitle} · {mods!.Line}" : m.ListTitle,
-                said && mods!.Refused ? FreeGamePanel.MissingModColour : m.Name.StartsWith("MP_", StringComparison.OrdinalIgnoreCase) ? MpMapColour : FreeMapColour, fitted: said);
-            if (said) row.TooltipText = mods!.Full;
-        }
-        EnableOkay(false);
+            AddRow(list, m, look?.Invoke(m.Path), m.Name.StartsWith("MP_", StringComparison.OrdinalIgnoreCase) ? MpMapColour : FreeMapColour);
+        DialogParts.SetEnabled(okay, false);
     }
 
-    void EnableOkay(bool on)
+    /// <summary>
+    /// A map's row in a list of maps: its title, and behind it what it brings and needs of mods, in red when one is missing.
+    /// </summary>
+    internal static void AddRow(UiList list, FreeGameMap map, MapOutlook? mods, Color colour)
     {
-        if (okay is null) return;
-        okay.Disabled = !on;
-        okay.Modulate = on ? Colors.White : new Color(0.5f, 0.5f, 0.5f, 1f);
+        bool said = mods is { Line.Length: > 0 };
+        var row = list.Add(said ? $"{map.ListTitle} · {mods!.Line}" : map.ListTitle, said && mods!.Refused ? FreeGamePanel.MissingModColour : colour, fitted: said);
+        if (said) row.TooltipText = mods!.Full;
     }
 
     /// <summary>

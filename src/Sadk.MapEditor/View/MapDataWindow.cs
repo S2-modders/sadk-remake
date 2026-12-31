@@ -14,7 +14,7 @@ namespace Core.MapEditor;
 /// the legend of those shown, and everything the map stores about the cell under the cursor (the viewer's inspector: the cell's
 /// grids and every listed thing on it).
 /// </summary>
-internal sealed partial class MapDataWindow : Window
+internal sealed partial class MapDataWindow : ToolWindow
 {
     readonly EditorView view = null!;
     readonly EditorContext c = null!;
@@ -27,22 +27,12 @@ internal sealed partial class MapDataWindow : Window
 
     public MapDataWindow() { }
 
-    public MapDataWindow(EditorView view, EditorContext c)
+    public MapDataWindow(EditorView view, EditorContext c) : base("!core.mapeditor.data.title")
     {
         this.view = view;
         this.c = c;
-        Title = Locale.Fetch("!core.mapeditor.data.title");
-        AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        Transient = true;
-        Exclusive = false;
-        Unresizable = false;
-        CloseRequested += QueueFree;
-        var panel = new PanelContainer();
-        panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(panel);
-        AddChild(new FullscreenKey());
         var split = new HBoxContainer();
-        panel.AddChild(split);
+        Panel.AddChild(split);
 
         var left = new ScrollContainer { CustomMinimumSize = new Vector2(260, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var layers = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -178,7 +168,7 @@ internal sealed partial class MapDataWindow : Window
             : MapDataLayers.T("!core.mapeditor.data.cell.continent", cont, Locale.Fetch(ci?.IsWater == true ? "!core.mapeditor.data.cell.water" : "!core.mapeditor.data.cell.land"),
                 ci?.CellCount)).Append('\n');
         var res = map.ResourceAt(p);
-        if (res.Type != -1) sb.Append(MapDataLayers.T("!core.mapeditor.data.cell.resource", MapDataLayers.GoodName(r, res.Type), res.Amount)).Append('\n');
+        if (res.Type != -1) sb.Append(MapDataLayers.T("!core.mapeditor.data.cell.resource", MapDataLayers.GoodName(r, res.Type), MapDataLayers.AmountName(res.Amount))).Append('\n');
         if (entries.TryGetValue(p, out var list))
             foreach (var s in list.Take(14)) sb.Append(s).Append('\n');
         return sb.ToString();

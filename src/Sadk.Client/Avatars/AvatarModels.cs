@@ -132,7 +132,7 @@ public sealed class AvatarModels
             return null;
         }
         var skeleton = skeletonModel.Data.Skeletons[0];
-        shader ??= LoadShader();
+        shader ??= rc.Shader(ShaderPath, Report, "no avatar is drawn");
         if (shader is null) return null;
         var parts = new List<AvatarPart>();
         foreach (var part in npc.Parts)
@@ -179,16 +179,6 @@ public sealed class AvatarModels
     // AddAnimation S 0076b230: the variant whose name is the skeleton's, else the first
     static SadkAnimation? Pick(List<SadkAnimation> clips, SadkSkeleton skeleton) =>
         clips.FirstOrDefault(a => a.Name == skeleton.Name) ?? (clips.Count > 0 ? clips[0] : null);
-
-    Shader? LoadShader()
-    {
-        try { return rc.Assets.Load<Shader>(ShaderPath, AssetKinds.Shader); }
-        catch (AssetLoadException x)
-        {
-            Report($"{ShaderPath}: {x.Message}: no avatar is drawn");
-            return null;
-        }
-    }
 
     void Report(string line)
     {

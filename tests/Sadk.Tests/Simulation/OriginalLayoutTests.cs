@@ -1,7 +1,6 @@
 using Core.Game.Navy;
 using Core.Game.Settlers;
 using Sadk.Engine.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Simulation;
@@ -148,10 +147,9 @@ public class OriginalLayoutTests(ITestOutputHelper output)
     static string LastTag(SaveLayout.Difference d) => d.Path == "(end)" ? "Logic ChestSystem" : d.Tag;
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AMatchSavedAfter3000TicksIsTheOriginalsLayoutAndLoadsBackWhole()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map);
         var host = MatchKit.Host(world);

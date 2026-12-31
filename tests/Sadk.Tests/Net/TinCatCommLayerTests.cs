@@ -85,12 +85,7 @@ public sealed class TinCatCommLayerTests
             ["ticket_id"] = 0x12345678u,
         };
 
-        var payload = codec.EncodeCommLayerPayload(170, values);
-        Assert.True(TinCatModulePayload.TryUnwrap(payload, out ushort mod, out ushort msgType, out var propSet));
-        Assert.Equal(TinCatConstants.ModuleCommLayer, mod);
-        Assert.Equal((ushort)170, msgType);
-
-        var (decodedType, decoded) = codec.DecodePropertySet(propSet);
+        var (decodedType, decoded) = codec.DecodePropertySet(codec.EncodePropertySet(170, values));
         Assert.Equal((ushort)170, decodedType);
         Assert.Equal(1u, decoded["server_id"]);
         Assert.Equal("world1", decoded["name"]);
@@ -152,19 +147,17 @@ public sealed class TinCatCommLayerTests
     }
 
     [Fact]
-    public void LobbyBitStreamHandlesMsbPackingUnalignedFieldsUtf8AndPackedUints()
+    public void LobbyBitStreamHandlesMsbPackingUnalignedFieldsAndUtf8()
     {
         // Big-endian 0xDEADBEEF when byte-aligned (WorldLoginAck 1006)
         var ack = new LobbyBitWriter().WriteUInt32(0xDEADBEEFu).ToArray();
         Assert.Equal(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF }, ack);
 
-        // Unaligned sequence like RegisterGame (1-bit bool followed by u32, UTF-8 "Händler", packed uints, raw LE u32)
+        // Unaligned sequence like RegisterGame (1-bit bool followed by u32, UTF-8 "Händler", raw LE u32)
         var w = new LobbyBitWriter();
         w.WriteBool(true);
         w.WriteUInt32(0x5EED1234u);
         w.WriteString("Händler");
-        w.WritePackedUInt(0);
-        w.WritePackedUInt(0x1A2B3u);
         w.WriteRawUInt32LE(0x11223344u);
         var packed = w.ToArray();
 
@@ -172,17 +165,9 @@ public sealed class TinCatCommLayerTests
         Assert.True(r.ReadBool());
         Assert.Equal(0x5EED1234u, r.ReadUInt32());
         Assert.Equal("Händler", r.ReadString());
-        Assert.Equal(0u, r.ReadPackedUInt());
-        Assert.Equal(0x1A2B3u, r.ReadPackedUInt());
         Assert.Equal(0x11223344u, r.ReadRawUInt32LE());
 
-        // SendGameData (74) envelope
-        uint typeWord = LobbyMessageEnvelope.PackTypeWord(0xDCA, category: 3, namesMode: false);
-        Assert.Equal(0x3DCAu, typeWord);
-        var env = LobbyMessageEnvelope.EncodeSendGameData(typeWord, ack);
-        var (outWord, outData) = LobbyMessageEnvelope.DecodeSendGameData(env);
-        Assert.Equal(0x3DCAu, outWord);
-        Assert.Equal(ack, outData);
+        Assert.Equal(0x3DCAu, LobbyMessageEnvelope.PackTypeWord(0xDCA, category: 3, namesMode: false));
     }
 
     [Fact]
@@ -209,11 +194,8 @@ public sealed class TinCatCommLayerTests
             var tf = new TwofishCipher(new byte[keyBytes]);
             var pt = new byte[16];
             var ct = new byte[16];
-            var back = new byte[16];
             tf.EncryptBlock(pt, ct);
             Assert.Equal(System.Convert.FromHexString(expectedHex), ct);
-            tf.DecryptBlock(ct, back);
-            Assert.Equal(pt, back);
         }
     }
 
@@ -229,13 +211,13 @@ public sealed class TinCatCommLayerTests
             Assert.Equal(serverSecret, clientSecret);
 
             // Credentials (204)
-            var loginBlob = LobbyAuthCrypto.EncodeLoginBlob("Siedler", Encoding.ASCII.GetBytes("geheim"), "AAAA-BBBB-CCCC12");
+            var loginBlob = LobbyAuthCrypto.EncodeCreateUserPlaintext("Siedler", "geheim", "AAAA-BBBB-CCCC12");
             var encryptedCreds = LobbyAuthCrypto.EncryptWithRandomIv(clientSecret, loginBlob);
             var decryptedCreds = LobbyAuthCrypto.DecryptWithIv(serverSecret, encryptedCreds);
             var (user, pw, cdKey) = LobbyAuthCrypto.DecodeLoginBlob(decryptedCreds);
             Assert.Equal("Siedler", user);
             Assert.Equal("geheim", Encoding.ASCII.GetString(pw));
-            Assert.Equal("AAAA-BBBB-CCCC12", cdKey);
+            Assert.Equal(LobbyAuthCrypto.NormalizeCdKey("AAAA-BBBB-CCCC12"), cdKey);
 
             // SessionKey (207) -> Token (213)
             var sessionKey = Enumerable.Range(1, 32).Select(i => (byte)(i * 7)).ToArray();

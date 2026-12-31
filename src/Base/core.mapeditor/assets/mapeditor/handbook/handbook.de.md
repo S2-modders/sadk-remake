@@ -63,7 +63,7 @@ Der Reiter **Objekte** links enthält alles, was du setzen kannst, in Abschnitte
 | Tiere | einzelne Tiere |
 | Umgebungsgeräusche | Geräusche, die dort spielen, wo du sie hinsetzt. Ein Klick auf eines spielt es ab. |
 | Gebäude, Schiffe, Truhen | Gebäude des Volkes des gewählten Spielers, Schiffe und Truhen mit Waren (nur das Remake-Format hält sie) |
-| Spawnpunkte, Benannte Punkte | Orte, die ein Kartenskript beim Namen benutzt |
+| Spawnpunkte, Benannte Punkte | Orte, die die eigene Mod der Karte beim Namen benutzt |
 
 Jeder Eintrag hat links ein Bild des Objekts: eine Textur als Stück Boden, die anderen einmal vom Renderer des Spiels gezeichnet.
 Mit dem Mauszeiger auf einem Eintrag siehst du das Bild groß, mit dem vollen Namen. Das Auswahlfeld **Biom** schränkt die Liste auf das ein, was zu einer Landschaft gehört
@@ -135,7 +135,7 @@ Datei in deinem Benutzerordner wird zu `user.pilze.xml`. Mitte: sein Name, seine
 leer stellt ihn zu deinen Pinseln) und was der gewählte Pinsel malt, mit einer Stärke je Kategorie
 und einem Gewicht je Eintrag (ein Regler und eine Zahl, dazu der Anteil des Eintrags an seiner Kategorie). Rechts: der Baum der Objekte; zieh einen Eintrag auf den Pinsel,
 klicke ihn doppelt an oder drücke **Zum Pinsel hinzufügen**. Die Änderungen gelten sofort und werden kurz danach in deinem Benutzerordner gespeichert. Ein Pinsel
-des Spiels oder eines Mods wird nicht verändert: deine erste Änderung legt deine eigene Kopie unter seinem Namen an, und **Zurücksetzen** bringt seinen zurück.
+des Spiels oder einer Mod wird nicht verändert: deine erste Änderung legt deine eigene Kopie unter seinem Namen an, und **Zurücksetzen** bringt seinen zurück.
 
 ![Der Pinseleditor](pictures/de/brush-editor.jpg)
 
@@ -222,7 +222,7 @@ Partie verlässt, bist du wieder im Editor, wo du warst. **Datei, Speichern** (S
 ![Erzeugen: die Einstellungen](pictures/de/generate-settings.jpg)
 
 Der Editor hat zwei Generatoren. **Rauschgelände** macht Höhen aus Perlin-Rauschen (oder ändert die Höhen mit Bruchlinien, FBM-Rauschen oder Multifraktal-Rauschen). **Infomap** nimmt die Höhen aus dem Blaukanal eines Bildes und den Boden und die Objekte aus einem zweiten Bild
-aus Farben: Rot, Gelb und Magenta sind Fels mit Kohle, Gold und Eisenerz, Blau sind Steine, Grün sind Bäume und Weiß sind Startpositionen. Ein Mod kann weitere Generatoren hinzufügen.
+aus Farben: Rot, Gelb und Magenta sind Fels mit Kohle, Gold und Eisenerz, Blau sind Steine, Grün sind Bäume und Weiß sind Startpositionen. Eine Mod kann weitere Generatoren hinzufügen.
 
 ![Karte erzeugen](pictures/de/generate-map.jpg)
 
@@ -240,7 +240,8 @@ aus Farben: Rot, Gelb und Magenta sind Fels mit Kohle, Gold und Eisenerz, Blau s
 | Kartengröße ändern | Eine neue Größe für die Karte. |
 | Wasser-Shader | Das Aussehen des Wassers. |
 | Opferungen und Startwaren | Was die Tempel jedes Volkes anbieten und womit sein Hauptquartier beginnt. |
-| Mods dieser Karte, Skript-Mod | Mods, die mit der Karte kommen, und ihre eigene mit dem C#-Skript (siehe das Kapitel dazu). |
+| Mods dieser Karte | Mods, die mit der Karte kommen oder die sie verlangt. |
+| Skript-Mod | Die eigene Mod der Karte: ein Skript und Inhalte, die nur diese Karte hat. |
 | Objekte tauschen | Eine Textur oder Objektart über die ganze Karte durch eine andere ersetzt. |
 | Logik-Editor | Regeln, die Felder finden und ändern. |
 | Vorlage des Logik-Editors anwenden | Führt eine gespeicherte Regel sofort aus. |
@@ -379,7 +380,7 @@ Der Modus der Zonen des Dialogs Umgebung: zieh eine Zone oder ihre Kreise; ein K
 
 ![Der Dialog Umgebung](pictures/de/environment.jpg)
 
-Die Umgebung ist der Himmel, das Licht, die Farben und der Nebel der Karte. **Karte (eigene Werte)** enthält die Werte der ganzen Karte; **Zonen** ändern sie in einem Gebiet: eine Zone hat einen Mittelpunkt,
+Die Umgebung ist der Himmel, das Licht, die Farben und der Nebel der Karte. **Karte (ihre eigenen Werte)** enthält die Werte der ganzen Karte; **Zonen** ändern sie in einem Gebiet: eine Zone hat einen Mittelpunkt,
 einen inneren Radius, in dem sie ganz gilt, und einen äußeren Radius, in dem sie ausgeblendet wird, in einem linearen Übergang (wie im Original) oder einer weichen Kurve. Eine Zone kann *partiell* sein: sie setzt
 nur einige Werte, und der Rest kommt von der Karte. **Sonde** beleuchtet die Karte wie am Mauszeiger, um den Rand einer Zone zu prüfen, ohne die Kamera zu bewegen.
 
@@ -429,19 +430,44 @@ Entfernung zum Wasser, Ufer, zum Kartenrand, zu einer Startposition, Nachbarn, R
 entfernen, setzen oder ersetzen; eine Bodentextur oder einen Rohstoff setzen; auswählen. Arbeite auf dem logischen Raster der Felder oder dem feineren Raster der Eckpunkte. **Sammeln** zeigt, was eine Regel findet, in der Farbe der Regel.
 Viele fertige Regeln gehören zum Editor (Wald, Steine, mit Gras füllen, Meeresgrund, Fisch und die Regeln des DnG-Editors), unter **Vorlage des Logik-Editors anwenden**.
 
-### Mods dieser Karte und Skript-Mod
+### Mods dieser Karte
 
-Ein Mod kann **mit der Karte** kommen: seine Kopie wird in der Datei der Karte gespeichert, und wer die Karte spielt, hat ihn. Oder die Karte kann ihn **verlangen**: der Spieler muss ihn installieren. **Bearbeiten, Mods dieser Karte** legt
-das für jeden Mod fest, den du auf der Karte benutzt, samt den Versionen, die funktionieren; **Karte prüfen** warnt, wenn eine Karte Inhalt eines Mods benutzt, von dem die Spieler nichts erfahren.
+Eine Mod kann **mit der Karte** kommen: ihre Kopie wird in der Datei der Karte gespeichert, und wer die Karte spielt, hat sie. Oder die Karte kann sie **verlangen**: der Spieler muss sie installieren. **Bearbeiten, Mods dieser Karte** legt
+das für jede Mod fest, die du auf der Karte benutzt, samt den Versionen, die funktionieren; **Karte prüfen** warnt, wenn eine Karte Inhalt einer Mod benutzt, von dem die Spieler nichts erfahren. Mods hält nur das Remake-Format.
 
 ![Mods dieser Karte](pictures/de/mods.jpg)
 
-**Bearbeiten, Skript-Mod** gibt der Karte eine eigene Mod: ein Skript in C# für Aufträge, Meldungen und Ereignisse, und daneben alles, was eine Mod haben kann, etwa eine Opferung, die nur
-diese Karte kennt, mit Bild und Texten. Ihre Dateien gehören zur Karte und werden in einem eigenen Projektordner mit dem Editor deiner Wahl bearbeitet; **Datei hinzufügen** legt ein Bild, einen
-Klang oder einen Text dorthin, wo er hingehört, **Prüfen** übersetzt das Skript, und **Jetzt laden** lädt die Mod neu, sodass der Editor zeigt, was sie hinzufügt (ein Testspiel macht das von selbst).
-Beim Neuladen bleibt die Karte, wie sie ist, die Schritte zum Rückgängigmachen aber nicht. Eine Karte mit einem Skript fragt den Spieler, bevor sie es ausführt. Mods und Skripte hält nur das Remake-Format.
+### Die eigene Mod der Karte
 
-![Skripte](pictures/de/scripts.jpg)
+Eine Karte kann auch eine eigene Mod haben, gemacht nur für diese eine Karte. Niemand installiert sie: sie wird in der Datei der Karte gespeichert, mit der Karte geladen und verschwindet mit ihr. Sie ist der Platz für alles, was nur diese Karte hat:
+Aufträge, Meldungen und Ereignisse, eine Opferung, die Steine sprengt oder das Land anhebt, Gebäude, Waren, geänderte Regeln, mit eigenen Bildern, Klängen und Texten. Sie kann alles, was jede andere Mod kann.
+Eine Mod, die es schon gibt, gehört nicht hierher; sie kommt mit der Karte (siehe Mods dieser Karte).
+
+![Die eigene Mod der Karte](pictures/de/scripts.jpg)
+
+**Bearbeiten, Skript-Mod** legt sie an und zeigt ihre Dateien. Die Karte muss im Remake-Format und einmal gespeichert sein, denn der Ordner der Mod trägt ihren Namen.
+
+| Knopf | Was er tut |
+|---|---|
+| Neues Skript | Schreibt ein erstes Skript in C#, das läuft: ein Auftrag und ein Zeitgeber, mit den benannten Punkten der Karte, fertig zum Ändern. |
+| Neue Definitionen | Schreibt eine XML-Datei mit einer Opferung als Anfang. Auch Gebäude, Waren und Änderungen an denen des Spiels kommen in solche Dateien. |
+| Datei hinzufügen | Legt Bilder, Klänge, Texte und Definitionen von deinem Computer dorthin, wo das Spiel sie sucht. |
+| Projekt öffnen | Öffnet die Dateien in dem Programm, das dein Computer für C# hat; es ergänzt Namen beim Tippen. |
+| Ordner zeigen | Öffnet den Ordner, in dem die Dateien bearbeitet werden: `map-scripts` im Benutzerordner, darin der Name der Karte. |
+| Prüfen | Übersetzt das Skript, liest die Definitionen und nennt jeden Fehler mit Datei und Zeile. |
+
+Eine Opferung, die nur diese Karte kennt, von Anfang bis Ende:
+
+* **Neue Definitionen** schreibt die Datei. Ihr Beispiel, die große Sprengung, steht in einem Kommentar (zwischen `<!--` und `-->`): hol es heraus und gib ihm deinen Namen, Preis und deine Dauer.
+* **Datei hinzufügen** bringt ihr Bild, unter dem Namen, den die Definition nennt (`blast.png`).
+* **Neues Skript** schreibt das Skript. Seine Methode `OnSacrifice` sagt, was die Opferung tut: `RemoveDeposits` nimmt Steine und Bäume um den Tempel weg (oder nur die Art, die du nennst), `RaiseLand` hebt den Boden.
+* **Prüfen** sagt, ob alles stimmt, und `F5` probiert es aus.
+
+Nach einer Änderung an den Dateien bietet der Dialog **Jetzt laden** an: die Mod wird neu geladen, und der Editor zeigt, was sie hinzufügt, sodass du es setzen kannst. Ein Probespiel macht das von selbst. Die Karte bleibt dabei, wie sie
+ist, die Schritte zum Rückgängigmachen aber nicht.
+
+Eine Karte, deren Mod ein Skript hat, fragt den Spieler, bevor sie es ausführt; Definitionen, Bilder und Texte allein brauchen keine Frage. Im Spiel mit anderen bekommt, wer die Karte nicht hat, sie mitsamt ihrer Mod. Hat die Karte
+noch ein Skript in Lua, läuft nur das in C#. Wie man eine Mod schreibt, steht (auf Englisch) in der Anleitung `sdk/README.md` im Ordner des Spiels, in den Kapiteln "A map's script" und "A map's own mod".
 
 ### Eigene Texturen und Klänge
 
@@ -492,7 +518,7 @@ Zuerst frischt es die Bodeneigenschaften (Bauen, Bergbau, Schiffsgrund) der Feld
 * Vorkommen und Tiere im Wasser, an der Küste unter Wasser, auf einer Klippe oder auf einer gesperrten Textur, Tiere auf anderen blockierten Feldern,
   Truhenplätze im Wasser (Dekoration darf überall stehen, auch im Wasser);
 * Gebäude, Schiffe und Truhen, die nicht mehr zum Boden passen, nicht auf dem Land ihres Spielers stehen oder zu einem Spieler ohne Startposition gehören;
-* Mods und Skripte und Teile der Karte von Mods, die nicht geladen sind;
+* Mods, die eigene Mod der Karte und Teile der Karte von Mods, die nicht geladen sind;
 * im Original-Format die eigenen Regeln des Originalspiels (Namen, Kennung, die Vorschaudatei, der Kennungszähler, ...).
 
 Karte prüfen ändert von sich aus nichts. Ein Problem, das es beheben kann (ein falsch stehendes Vorkommen oder Tier: entfernen), hat ein Kästchen davor:
@@ -507,9 +533,9 @@ geänderten Höhen nicht mehr zum Boden passt: dafür ist Karte prüfen da.
 Eine Karte hat ein **Format**, das unter **Datei, Kartenformat festlegen** gewählt wird:
 
 * **Remake**: die Karte wird als Remake-Kartenpaket (`.sadkmap`) im Ordner `maps` des Benutzerordners gespeichert und enthält alles, was der Editor bietet: Gebäude, Schiffe und Truhen, benannte Punkte und Richtungen, eigene Texturen und Klänge, die Zusätze der Umgebung,
-  Mods und C#-Skripte. Nur das Remake spielt sie. Eine gespeicherte Karte mit dem Namen einer Spielkarte tritt an deren Stelle, bis du die Datei löschst.
+  Mods und die eigene Mod der Karte. Nur das Remake spielt sie. Eine gespeicherte Karte mit dem Namen einer Spielkarte tritt an deren Stelle, bis du die Datei löschst.
 * **Original**: Speichern schreibt das Paket und außerdem die Dateien des Originalspiels derselben Karte (`.s2m`, `.bin`, `.bmp`, `.lua`) in den Ordner `maps/original/<Name>/`, zum Hineinkopieren in den Kartenordner des Originalspiels. Was nur das Remake-Format hält,
-  bleibt weg, mit einem Hinweis für jedes; der Dialog zeigt, was damit geschieht: eine Textur oder ein Objekt, das nur ein Mod bringt, wird durch eines des Grundspiels ersetzt, das du wählst.
+  bleibt weg, mit einem Hinweis für jedes; der Dialog zeigt, was damit geschieht: eine Textur oder ein Objekt, das nur eine Mod bringt, wird durch eines des Grundspiels ersetzt, das du wählst.
 
 ![Kartenformat festlegen](pictures/de/format.jpg)
 
@@ -547,7 +573,7 @@ die Objekte eines Volkes) und was weggelassen wurde und warum. Eine DnG-Karte ne
 | Umschalt + Mausrad | In Hinzufügen: dreht das Objekt unter dem Mauszeiger |
 | Rechte Taste auf der Statusleiste | Wählt ihre Felder |
 
-Welche Tasten und Maustasten belegt sind, siehst du jederzeit unter **Hilfe, Tasten und Maustasten**; es listet auf, was wirklich belegt ist, und bleibt deshalb richtig, wenn du oder ein Mod eine Taste ändert.
+Welche Tasten und Maustasten belegt sind, siehst du jederzeit unter **Hilfe, Tasten und Maustasten**; es listet auf, was wirklich belegt ist, und bleibt deshalb richtig, wenn du oder eine Mod eine Taste ändert.
 
 ## Tipps
 

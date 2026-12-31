@@ -25,10 +25,9 @@ public sealed class FreeGameTests
 
     static int Tribe(string key) => MatchKit.Registry.Get(BaseKinds.Tribe, key).OriginalId!.Value;
 
-    [Fact]
+    [MatchFact]
     public void SetMapTakesTheMapsSlotsAndResetsTribesTeamsAndStarts()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var fromMap = MatchSetups.MapSlots(map.Map);
         var setup = OnMap("MP_4P_icicles");
@@ -59,10 +58,9 @@ public sealed class FreeGameTests
     /// <c>SetMap</c> S 005e8410 writes over with the combo's; the player's row, a closed row and a slot without a tribe the list
     /// has keep the combo's.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SetMapTakesTheMapsTribes()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_white_desert_sun");
         var fromMap = MatchSetups.MapSlots(map.Map);
         var setup = OnMap("MP_4P_white_desert_sun");
@@ -87,10 +85,9 @@ public sealed class FreeGameTests
         Assert.Equal(Tribe("scots"), setup.Slot(1).Tribe);
     }
 
-    [Fact]
+    [MatchFact]
     public void RowControlsCycleAsTheOriginals()
     {
-        if (!MatchKit.Available) return;
         var setup = OnMap("MP_4P_icicles");
         for (int r = 1; r < 4; r++) setup.SetType(r, 1);
         // team: + 1, −1 once it reaches the rows that play (four: −1 .. 3, a team each)
@@ -128,10 +125,9 @@ public sealed class FreeGameTests
         Assert.Equal(1, setup.TribeEntry(1));
     }
 
-    [Fact]
+    [MatchFact]
     public void StartRuleWantsDistinctPositionsColoursAndTwoSides()
     {
-        if (!MatchKit.Available) return;
         var setup = OnMap("MP_2P_steinfjord");
         Assert.True(setup.CanStart);
         setup.CycleStart(0);                                           // both on start position 1
@@ -151,10 +147,9 @@ public sealed class FreeGameTests
         Assert.True(setup.CanStart);
     }
 
-    [Fact]
+    [MatchFact]
     public void AVictoryConditionSaysHowManySidesItsMatchNeeds()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(new SimulationSource("sidesmod", Array.Empty<System.Reflection.Assembly>(),
             new[] { typeof(AloneVictory), typeof(ThreeSidesVictory), typeof(OldVictory), typeof(StricterEndless) }));
         int Of(int win, string? chosen = null) => VictoryConditionNames.MinimumSides(catalog, new VictoryConditionQuery(win, chosen));
@@ -214,10 +209,9 @@ public sealed class FreeGameTests
         public override int MinimumSides => base.MinimumSides + 2;
     }
 
-    [Fact]
+    [MatchFact]
     public void StartCopiesEachRowIntoTheSlotOfItsStartPosition()
     {
-        if (!MatchKit.Available) return;
         var setup = OnMap("MP_4P_icicles");
         setup.SetType(1, 1);
         setup.SetDifficulty(1, 0);
@@ -248,10 +242,9 @@ public sealed class FreeGameTests
         Assert.All(refined.Skip(4), s => Assert.Equal(SlotKind.Closed, s.Kind));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheStartsIntentBuildsTheSetupTheRowsShow()
     {
-        if (!MatchKit.Available) return;
         var setup = OnMap("MP_4P_icicles");
         setup.SetType(1, 1);
         setup.SetDifficulty(1, 2);
@@ -290,14 +283,13 @@ public sealed class FreeGameTests
     /// be a computer that starts, a row past them is disabled and carries nothing into the match's set-up (a kind or a value set
     /// on it); with eight the match's world is built with eight players and runs.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(2)]
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(8)]
     public void AMapOffersTheRowsOfItsStartPositionsUpToEight(int starts)
     {
-        if (!MatchKit.Available) return;
         Assert.Equal(MatchSetup.SlotCount, FreeGameSetup.Rows);
         Assert.Equal(FreeGameSetup.Rows, FreeGamePanel.RowNames.Count);
         var map = MatchKit.Map("MP_6P_ship_ahoi");
@@ -339,8 +331,6 @@ public sealed class FreeGameTests
         Assert.Equal(first + 100, world.Tick);
     }
 
-    static string Repo() => TestPaths.Repository;
-
     [Fact]
     public void TheStartResourcesOfferTheDiamondAsTheFourthLevel()
     {
@@ -348,7 +338,7 @@ public sealed class FreeGameTests
         if (TestPaths.Conversion() is not { } conversion) return;
         using var vfs = new Sadk.Engine.Assets.VirtualFileSystem();
         vfs.Mount(new Sadk.Engine.Assets.DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(Repo(), "src", "Base", "core.game"));
+        var mod = new Sadk.Engine.Assets.DirectoryLayer("mod:core.game", Path.Combine(TestPaths.Repository, "src", "Base", "core.game"));
         var docs = new Sadk.Engine.Mods.PresentationDocuments(vfs, new[] { ("core.game", (Sadk.Engine.Assets.VfsLayer)mod) }, _ => { });
         var combo = docs.Get(FreeGamePanel.LayoutFile)!.Root!.Element("Dialog")!.Element("GameSettingsPanel")!.Element("StartResources")!;
         Assert.False(docs.Problems.HasErrors, string.Join("\n", docs.Problems.Select(p => p.Message)));
@@ -366,10 +356,9 @@ public sealed class FreeGameTests
         Assert.Equal(3, IntentParams.Create<Core.Game.Rendering.MatchParams>(setup.ToIntent("core.mainmenu.main")).Resources);
     }
 
-    [Fact]
+    [MatchFact]
     public void MapListHoldsTheFreeGameMapsInTheOriginalsOrder()
     {
-        if (!MatchKit.Available) return;
         var maps = FreeGameMaps.List(MatchKit.Vfs, "de", "de");
         Assert.Equal(MatchKit.FreeGameMaps.Order(StringComparer.Ordinal), maps.Select(m => m.Name).Order(StringComparer.Ordinal));
         // names without MP_ first (MapListEntry::Less S 00612ec0), then by player count (the remake's own), then by title, ordinal
@@ -422,10 +411,9 @@ public sealed class FreeGameTests
     /// watched as row 0's slot (its start position) with the map revealed whatever the fog option says, the option kept for
     /// when the player takes the row back; another map keeps the choice and its difficulty.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARowZeroComputerIsWatchedWithTheMapRevealed()
     {
-        if (!MatchKit.Available) return;
         var setup = OnMap("MP_4P_icicles");
         Assert.Equal([FreeGameSetup.AiEntry], setup.WatchEntries);
         Assert.False(setup.Watching);

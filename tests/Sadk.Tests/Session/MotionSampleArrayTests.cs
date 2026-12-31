@@ -13,12 +13,11 @@ namespace Sadk.Tests.Session;
 public sealed class MotionSampleArrayTests
 {
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(1)]
     [InlineData(3)]
     public void ARecordsSamplesStayAsPublishedThroughTheNextAdvance(int ticksPerAdvance)
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         // every animal gives one sample when it is first collected, also at rest (its heading), which would make the first
         // record the largest of the run: taken here, before the host, so the first record is as small as a match's start

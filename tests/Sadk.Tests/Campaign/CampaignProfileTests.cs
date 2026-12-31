@@ -3,8 +3,6 @@ using Godot;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Presentation.Campaign;
-using Sadk.Presentation.Ui;
-using Xunit;
 
 namespace Sadk.Tests.Campaign;
 
@@ -106,8 +104,6 @@ public sealed class CampaignProfileTests
         Assert.True(CampaignRules.FourthDifficultyShown(main, states));
     }
 
-    static string Repo() => TestPaths.Repository;
-
     [Fact]
     public void TheDiamondStandsFromTheStartAndTheDifficultiesAreFittedAroundIt()
     {
@@ -116,7 +112,7 @@ public sealed class CampaignProfileTests
         if (TestPaths.Conversion() is not { } conversion) return;
         using var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var mod = new DirectoryLayer("mod:core.mainmenu", Path.Combine(Repo(), "src", "Base", "core.mainmenu"));
+        var mod = new DirectoryLayer("mod:core.mainmenu", Path.Combine(TestPaths.Repository, "src", "Base", "core.mainmenu"));
         var docs = new PresentationDocuments(vfs, new[] { ("core.mainmenu", (VfsLayer)mod) }, _ => { });
         var layout = docs.Get("game/ui/layout/menumain.xml")!;
         Assert.False(docs.Problems.HasErrors, string.Join("\n", docs.Problems.Select(p => p.Message)));

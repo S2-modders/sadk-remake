@@ -131,10 +131,9 @@ public sealed class LogisticsModTests(ITestOutputHelper output)
     /// The mod's rules wrap core.game's: a busy Scots land street is upgraded and then orders its first carrier again; a Scots
     /// carrier on his upgraded street runs 1.2 times as fast with the slope ignored; the Bavarians keep the original's rules.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheScotsUpgradeTheirStreetsAndTheirCarriersRunFaster()
     {
-        if (!MatchKit.Available) return;
         var rules = With<ScotsRoadsMod.ScotsCarriersRun>("scotsroads").Rules;
         var upgrade = rules.Get<IStreetUpgradeRule>();
         var step = rules.Get<IStepSpeedRule>();

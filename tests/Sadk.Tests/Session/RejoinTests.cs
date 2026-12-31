@@ -9,6 +9,7 @@ using Sadk.Net.Lobby;
 using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -20,17 +21,11 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
 {
-    sealed class Peer(string name, NetSession session) : IDisposable
+    sealed class Peer(string name, NetSession session) : MatchPeer(name, session)
     {
-        public readonly string Name = name;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
         public bool Gone;
         // the driver's fences (sim-boundary.md §10); off where a test changes every side's world alike between ticks
         public bool Fences = true;
-
-        public void Dispose() => Session.Shutdown();
     }
 
     static readonly UdpNodeOptions Network = new() { DisconnectTimeoutMs = 800, PingIntervalMs = 100, MaxConnectAttempts = 4, ReconnectDelayMs = 100 };
@@ -69,32 +64,16 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
         }
         var all = peers.ToArray();
         foreach (var p in all) p.Fences = fences;
-        Assert.True(all[0].Session.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
-        foreach (var p in all)
+        StartMatch(all, p =>
         {
-            p.World = new World(catalog, p.Session.LocalSetup, new WorldInputs(MatchKit.Registry, map.Map) { MatchSettings = p.Session.MatchSettings });
+            p.World = WorldOf(p.Session, catalog, map);
             p.Host = new SimHost(p.World, p.Session, HostOptions(p));
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
+        });
         return all;
     }
 
     static SimHostOptions HostOptions(Peer p) =>
         SimKit.Options(p.World!.System<VillageSystem>().GameConfig.GameSpeed) with { LocalPlayer = p.Session.LocalPlayer, Fences = p.Fences };
-
-    static void PumpUntil(IReadOnlyList<Peer> peers, Func<bool> done, int timeoutMs = 10_000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var p in peers) p.Session.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the session did not reach the expected state in time");
-    }
 
     // one step of a driver: what the session asks of it (Serve), then a tick
     static void Step(Peer p, SimulationCatalog catalog)
@@ -187,10 +166,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     static UdpNode NodeOf(NetSession session) => ((UdpLink)session.Link).Node;
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerWhoseWorldDiffersGetsTheHostsAndTheMatchGoesOnInSync()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
         try
@@ -223,10 +201,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// way out ends all the same, the giving up told, and the host plays on meanwhile.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerWhoLeavesWhileHeldForTheHostsWorldIsGoneWithoutIt()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
         try
@@ -285,12 +262,11 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// are the host's in the loaded world, so the player is not parted again (one resync, the state hashes equal at the end).
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(1)]
     [InlineData(2)]
     public void APlayerResyncedAfterAnUpgradeGoesOnInSync(int speed)
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"), fences: false);
         try
@@ -363,10 +339,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerWhoseConnectionEndsComesBackAndGetsTheHostsWorld()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
         try
@@ -408,10 +383,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// (<c>TickPackageList.Rebind</c>), so the host does not wait for blocks it holds while the player waits for the host.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerDroppedWhileTheHostHoldsItsNewestPackagesComesBackAndTheMatchGoesOn()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
         try
@@ -447,10 +421,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// player it holds, so neither waits for the other.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerBackWithANewHostThatResyncsItWaitsForTheWorldAndTheMatchGoesOn()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -508,10 +481,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// and not what the host counted when its world went out.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerLoadingTheNewHostsWorldWhileTheMatchGoesOnCountsEveryPlayer()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(4, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -565,10 +537,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// not come, the other player comes back to it, and the match goes on.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerHeldForTheWorldOfAHostThatIsGoneHostsNextAndTheMatchGoesOn()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -621,10 +592,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// moves on): it becomes the next host with that world pending, loads it then, and the other player comes back to it in sync.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerWhoseWorldCameButIsNotLoadedHostsNextAndTheMatchGoesOn()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         double skew = 0;
@@ -731,10 +701,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void WhenTheHostIsGoneTheFirstPlayerHostsAndTheOtherComesBackToIt()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -771,10 +740,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// (<c>Reconnector_DropRemotePlayers</c> S 004109b0).
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ALateNextHostIsJoinedByTheOneThatHostedBeforeIt()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -810,10 +778,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// the same order, so the dropped player hosts and the other comes to it.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AHostGoneWhileAPlayerIsDroppedLeavesOneHost()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -854,10 +821,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// one host again, and the player takes the host's view with its world (the checks expected, the old host not gone).
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AHostThatWasOnlySlowGetsItsPlayerBack()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(2, catalog, MatchKit.Map("MP_2P_steinfjord"));
         try
@@ -892,10 +858,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// with it (it expected the old host's checks still, as at the start), so the match goes on in sync.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerBackAfterTheNewHostsWaitGetsItsWorldAndTheMatchGoesOn()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -947,12 +912,11 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// bound is one try's interval (<c>timeClientWaitsFailed</c>) and a connection after the heal.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(0)]
     [InlineData(2)]
     public void APartitionThatHealsWithinTheWayBackEndsWithOneHostAndTheOldHostsWorld(int cut)
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         // the game's times: the sockets' and the reconnector's defaults, the game's tries
         var network = GameTimes ? new UdpNodeOptions() : Network;
@@ -1060,10 +1024,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// host removes it by the same rule, it is refused when it comes back and its match ends, and the host goes on alone.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void APlayerNotBackInItsTimeLeavesEveryMachinesCount()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"), adjust: (_, o) => o with { ReconnectSeconds = 3 });
         try
@@ -1095,10 +1058,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// its net tick on, so the host waited for their net tick 0 and they for its packages, for good (the network soak, seed 22).
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void PlayersBackBeforeTheFirstNetTickClosedAreNotWaitedForThere()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var peers = Start(3, catalog, MatchKit.Map("MP_4P_icicles"));
         try
@@ -1131,10 +1093,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// there with <c>!COULD NOT RECONNECT</c> and left its match.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AnotherMatchOnTheOldHostsPortDoesNotAnswerTheNewHostsTries()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var map = MatchKit.Map("MP_4P_icicles");
         var peers = Start(3, catalog, map);
@@ -1195,10 +1156,9 @@ public sealed class RejoinTests(Xunit.Abstractions.ITestOutputHelper output)
     /// player with <c>!COULD NOT RECONNECT</c>, and the player left its match.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AnotherMatchOnTheOldHostsPortDoesNotTakeItsPlayersBack()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var map = MatchKit.Map("MP_4P_icicles");
         var peers = Start(3, catalog, map);

@@ -1,6 +1,5 @@
 using System.Reflection;
 using Core.Game.Editing;
-using Core.Game.Military;
 using Core.Game.Settlers;
 using Core.Game.Village;
 using Core.MapEditor;
@@ -9,7 +8,6 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Mods.League;
@@ -47,19 +45,8 @@ sealed class LaneKit : IDisposable
     public LaneKit()
     {
         if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "LeagueMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "league", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(ModTestKit.CoreGame()), ["league"]);
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
+        kit.Package("LeagueMod", "league");
+        set = kit.LoadOnGame("league");
         map = MakeMap();
     }
 

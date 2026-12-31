@@ -11,9 +11,8 @@ namespace MoonSharp.Interpreter.DataStructs
 	/// <typeparam name="T">The type of the items contained in the collection</typeparam>
 	internal class Slice<T> : IEnumerable<T>, IList<T>
 	{
-		IList<T> m_SourceList;
+		FastStack<T> m_SourceList;
 		int m_From, m_Length;
-		bool m_Reversed;
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="Slice{T}"/> class.
@@ -21,24 +20,21 @@ namespace MoonSharp.Interpreter.DataStructs
 		/// <param name="list">The list to apply the Slice view on</param>
 		/// <param name="from">From which index</param>
 		/// <param name="length">The length of the slice</param>
-		/// <param name="reversed">if set to <c>true</c> the view is in reversed order.</param>
-		public Slice(IList<T> list, int from, int length, bool reversed)
+		public Slice(FastStack<T> list, int from, int length)
 		{
 			m_SourceList = list;
 			m_From = from;
 			m_Length = length;
-			m_Reversed = reversed;
 		}
 
 		/// <summary>
 		/// Sadk.Lua fork: the view of another part of a list, for a call frame that uses one slice for every call (FORK.md 8).
 		/// </summary>
-		internal void Set(IList<T> list, int from, int length)
+		internal void Set(FastStack<T> list, int from, int length)
 		{
 			m_SourceList = list;
 			m_From = from;
 			m_Length = length;
-			m_Reversed = false;
 		}
 
 		/// <summary>
@@ -59,31 +55,12 @@ namespace MoonSharp.Interpreter.DataStructs
 		}
 
 		/// <summary>
-		/// Gets the index from which the slice starts
-		/// </summary>
-		public int From
-		{
-			get { return m_From; }
-		}
-
-		/// <summary>
 		/// Gets the number of elements contained in the <see cref="T:System.Collections.Generic.ICollection`1" />.
 		/// </summary>
 		/// <returns>The number of elements contained in the <see cref="T:System.Collections.Generic.ICollection`1" />.</returns>
 		public int Count
 		{
 			get { return m_Length; }
-		}
-
-		/// <summary>
-		/// Gets a value indicating whether this <see cref="Slice{T}"/> operates in a reversed direction.
-		/// </summary>
-		/// <value>
-		///   <c>true</c> if this <see cref="Slice{T}"/> operates in a reversed direction; otherwise, <c>false</c>.
-		/// </value>
-		public bool Reversed
-		{
-			get { return m_Reversed; }
 		}
 
 		/// <summary>
@@ -94,14 +71,7 @@ namespace MoonSharp.Interpreter.DataStructs
 			if (index < 0 || index >= m_Length)
 				throw new ArgumentOutOfRangeException("index");
 
-			if (m_Reversed)
-			{
-				return m_From + m_Length - index - 1;
-			}
-			else
-			{
-				return m_From + index;
-			}
+			return m_From + index;
 		}
 
 		/// <summary>
@@ -126,32 +96,6 @@ namespace MoonSharp.Interpreter.DataStructs
 		{
 			for (int i = 0; i < m_Length; i++)
 				yield return m_SourceList[CalcRealIndex(i)];
-		}
-
-		/// <summary>
-		/// Converts to an array.
-		/// </summary>
-		public T[] ToArray()
-		{
-			T[] array = new T[m_Length];
-
-			for (int i = 0; i < m_Length; i++)
-				array[i] = m_SourceList[CalcRealIndex(i)];
-
-			return array;
-		}
-
-		/// <summary>
-		/// Converts to an list.
-		/// </summary>
-		public List<T> ToList()
-		{
-			List<T> list = new List<T>(m_Length);
-
-			for (int i = 0; i < m_Length; i++)
-				list.Add(m_SourceList[CalcRealIndex(i)]);
-
-			return list;
 		}
 
 

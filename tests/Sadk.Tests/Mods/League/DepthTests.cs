@@ -3,9 +3,7 @@ using Core.Game.Rendering.FogOfWar;
 using League;
 using League.Client;
 using League.Client.Depth;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -45,10 +43,9 @@ public sealed class DepthTests
     /// The hero stops where it is, stands for the recall's ticks and is then at its spawn point; the beginning and the end are
     /// announced, and the screen's question tells of it. A dead hero, one that recalls already and one that is rooted cannot begin.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARecallBringsTheHeroHome()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Refused(0, new RecallHero(), "no-hero");
         var hero = m.Hero(0, "league.garibald", Field);
@@ -81,7 +78,7 @@ public sealed class DepthTests
     /// A hit, a root, a taunt and each of the player's other orders end a recall where the hero stands, and it is not home later; life
     /// regained does not.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("hit")]
     [InlineData("root")]
     [InlineData("taunt")]
@@ -93,7 +90,6 @@ public sealed class DepthTests
     [InlineData("buy")]
     public void WhatEndsARecall(string by)
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         // beside its shop, where it can buy, and not at home
         var place = new MapPos(HeroKit.Shops[0].X, HeroKit.Shops[0].Y + 2);
@@ -127,10 +123,9 @@ public sealed class DepthTests
     /// A match saved in the middle of a recall, with a ward out, plays on as the one that was never saved: the recall ends in the
     /// same tick, the state is the same all the way, and the loaded match announces the standing ward's sight anew.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASaveInTheMiddleOfARecallPlaysOn()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match(computer: true);
         var hero = m.Hero(0, "league.olympus", Field);
         m.Do(0, new PlaceWard(Field.X + 2, Field.Y));
@@ -162,10 +157,9 @@ public sealed class DepthTests
     /// <summary>
     /// A hero regains a little life everywhere and much at its spawn point, up to its full life.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHeroHealsAtHome()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         hero.Life = 100;
@@ -188,10 +182,9 @@ public sealed class DepthTests
     /// An enemy that dies near the hero teaches it, more when the hero struck the last blow, more still when it was a hero; one of its
     /// own team, one far away and one that dies while the hero is dead teach nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHeroLearnsFromDyingEnemies()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var rival = m.Hero(1, "league.moppet", East(2));
@@ -218,10 +211,9 @@ public sealed class DepthTests
     /// Each level has its stats on top of the champ's, its goods' and items'; the new life is there at once, the level is announced
     /// with the stats and told with the way to the next, and a dead hero of a higher level is away longer and keeps its level.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void LevelsRaiseTheChampsStats()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", HeroKit.Shops[0]);
         var champ = Champ("league.garibald");
@@ -278,10 +270,9 @@ public sealed class DepthTests
     /// The items whose own values are stats: the Turban's cooldown, the Trophy's coin, the Glasses' reach, the Crown's bit of
     /// everything (the sums of all items: <see cref="HeroTests.AnItemHasItsGoodsStatsAndMore"/>).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheStatItemsWork()
     {
-        if (!HeroKit.Available) return;
         LeagueGoodDef Good(string key) => HeroKit.Registry.Get<LeagueGoodDef>(key);
         LeagueItemDef Item(string key) => HeroKit.Registry.Get<LeagueItemDef>(key);
         var m = HeroKit.Match();
@@ -308,10 +299,9 @@ public sealed class DepthTests
     /// The Hippie glasses add to what the wearer regains anywhere; the Skull gives back a share of what a hit does after the
     /// target's armour.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheHippieGlassesAndTheSkullGiveLifeBack()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         Wear(m, 0, "league.hippieGlasses");
@@ -341,10 +331,9 @@ public sealed class DepthTests
     /// <summary>
     /// The Flower heals the wearer's soldiers around him and nobody else, the red one the wearer too.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheFlowersHealAround()
     {
-        if (!HeroKit.Available) return;
         foreach (var (item, key) in new[] { ("league.flower", "league.effect.flower"), ("league.redFlower", "league.effect.redFlower") })
         {
             var effect = Effect(key);
@@ -364,10 +353,9 @@ public sealed class DepthTests
     /// <summary>
     /// The Orb widens the numbers of every champ's ability by its cells and changes nothing else of them, nor the definition.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOrbWidensTheAbility()
     {
-        if (!HeroKit.Available) return;
         foreach (var e in HeroKit.Registry.Entries(LeagueNames.ChampKind))
         {
             string key = e.As<LeagueChampDef>().Ability;
@@ -388,10 +376,9 @@ public sealed class DepthTests
     /// <summary>
     /// With the Orb a Thunderbolt hits an enemy that stands outside its own area.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnAbilityCastWithTheOrbHitsAWiderArea()
     {
-        if (!HeroKit.Available) return;
         var bolt = HeroKit.Registry.Get<LeagueAbilityDef>("league.ability.thunderbolt");
         foreach (bool orb in new[] { false, true })
         {
@@ -411,10 +398,9 @@ public sealed class DepthTests
     /// <summary>
     /// The Lamp's wearer explores farther around itself as it walks.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheLampShowsMore()
     {
-        if (!HeroKit.Available) return;
         foreach (bool lamp in new[] { false, true })
         {
             var m = HeroKit.Match();

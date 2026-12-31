@@ -13,10 +13,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class MilitaryEnemyDistanceIndexTests
 {
-    [Fact]
+    [MatchFact]
     public void TheIndexAnswersAsTheWalkOverEveryTerritoryBuilding()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var host = MatchKit.Host(world);
         host.Step(3000);

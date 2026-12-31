@@ -1,9 +1,5 @@
-using Core.Game;
 using Core.Game.AI.Economy;
 using Core.Game.AI.Needs;
-using Core.Game.Map;
-using Core.Game.Map.Kernels;
-using Core.Game.Net;
 using Core.Game.Rules;
 using Core.Game.Sacrifices;
 using Core.Game.Settlers;
@@ -189,10 +185,9 @@ public sealed class WorkBehaviourTests
     // the view the info box reads (SelectionRules.BuildingKind) gives what the working mode tests gave: sacrifice 9, mine
     // size 8 with 6, scholar 11, and the woodcutter's work object 1, for every shipped building type; the traits the rules and the
     // computer players ask likewise (farm 2, fisher 3, hunter 7, forester 0, producing 6)
-    [Fact]
+    [MatchFact]
     public void TheInfoBoxViewGivesTheWorkingModesKinds()
     {
-        if (!MatchKit.Available) return;
         var village = VillageOf(SimKit.Catalog(SimKit.CoreGame));
         int n = 0;
         foreach (var e in MatchKit.Registry.Entries(BaseKinds.Building))
@@ -226,20 +221,9 @@ public sealed class WorkBehaviourTests
         var setup = MatchKit.Setup(map) with { GodPlayers = new[] { 0 } };
         var world = new World(catalog, setup, new WorldInputs(registry, map.Map));
         Assert.Contains(world.Identity.Named!, p => p.Name == "workBehaviour:test.neverWorks");
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var type = registry.Entries(BaseKinds.Building).First(x => x.Key == "woodCutter");
-        var def = type.As<BuildingDef>();
-        Assert.IsType<NeverWorks>(village.WorkOf(def));
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 12).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)
-            && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-        var site = village.BuildingAt(cell)!;
+        Assert.IsType<NeverWorks>(world.System<VillageSystem>().WorkOf(type.As<BuildingDef>()));
+        var site = MatchKit.PlaceByCastle(world, type)!;
         int before = NeverWorks.Starts, worked = 0;
         for (int i = 0; i < 2500; i++)
         {

@@ -2,7 +2,7 @@ using System.Net;
 using Core.Game.Rendering.Hud;
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -13,17 +13,6 @@ namespace Sadk.Tests.Session;
 public sealed class NetInfoTests
 {
     static readonly UdpNodeOptions Network = new() { DisconnectTimeoutMs = 2000, PingIntervalMs = 100, MaxConnectAttempts = 4, ReconnectDelayMs = 100 };
-
-    static void PumpUntil(Func<bool> done, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!done() && DateTime.UtcNow < deadline)
-        {
-            foreach (var s in sessions) s.Pump();
-            Thread.Sleep(1);
-        }
-        Assert.True(done(), "the sessions did not reach the expected state");
-    }
 
     [Fact]
     public void TheRoomsPlayersKnowHowEachPlayerCameInToTheHost()

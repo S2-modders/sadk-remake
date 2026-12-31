@@ -52,9 +52,7 @@ public sealed class SlotColumnTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(RegistrySet scope)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { Id });
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, kit.Order(Id));
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         Assert.Equal(Id, scope.Get(SlotControlKinds.Registry).Find("slotcolumnmod.stance")!.Owner);
         return set;
@@ -224,10 +222,9 @@ public sealed class SlotColumnTests : IDisposable
     /// A free-game row's value goes with the row to its start position and into <c>core.game.match</c>'s slot list; the default
     /// leaves the slot without one, so a set-up of the defaults keeps its bytes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AFreeGameRowsValueGoesWithTheRow()
     {
-        if (!MatchKit.Available) return;
         var setup = new FreeGameSetup(MatchKit.Registry);
         var map = MatchKit.Map("MP_4P_icicles");
         setup.SetMap(map.Ref.Path, map.Map);
@@ -252,10 +249,9 @@ public sealed class SlotColumnTests : IDisposable
     /// whose computer had a chosen profile and that turns human or closed holds no value, back to a computer it shows the default,
     /// and the start's set-up and the match's identity are the plain ones byte for byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AComputersValueGoesWhenItsRowStopsBeingAComputers()
     {
-        if (!MatchKit.Available) return;
         const string profile = "core.game.aiProfile";
         var declared = new ModSettings();
         declared.DeclareMod("core.game", new[] { typeof(Core.Game.PlayerTable).Assembly });

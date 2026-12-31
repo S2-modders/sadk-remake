@@ -1,5 +1,4 @@
 using Sadk.Presentation.Diagnostics;
-using Sadk.Presentation.Ui;
 
 namespace Sadk.Tests.Ui;
 
@@ -11,8 +10,6 @@ namespace Sadk.Tests.Ui;
 /// </summary>
 public sealed class LoadingScreenTests
 {
-    static string Repo() => TestPaths.Repository;
-
     [Fact]
     public void TheStartsBarMovesForwardAndStopsShortOfTheEnd()
     {
@@ -25,7 +22,7 @@ public sealed class LoadingScreenTests
     [Fact]
     public void EveryStatusLineOfTheStartHasATextInEveryEngineLanguage()
     {
-        var folder = Path.Combine(Repo(), "src", "Sadk.Presentation", "assets", "game", "language");
+        var folder = Path.Combine(TestPaths.Repository, "src", "Sadk.Presentation", "assets", "game", "language");
         var languages = Directory.GetDirectories(folder).Where(d => File.Exists(Path.Combine(d, "engine.txt"))).ToList();
         Assert.True(languages.Count >= 2, "the engine's tables: English and German");
         var keys = Enum.GetValues<StartStages.Stage>().Select(StartStages.Status).Distinct().ToList();

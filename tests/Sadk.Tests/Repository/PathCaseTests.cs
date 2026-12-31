@@ -7,17 +7,10 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class PathCaseTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     [Fact]
     public void NoTwoPathsDifferOnlyInCase()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         // the build and editor folders are each system's own and not synced (.stignore-shared)
         static bool Skipped(string name) => name is ".git" or "bin" or "obj" or ".godot";
         var clashes = new List<string>();

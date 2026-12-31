@@ -2,8 +2,6 @@ using System.Text;
 using System.Xml.Linq;
 using Core.Game;
 using Core.Game.Entities;
-using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Rendering;
 using Core.Game.Rendering.Characters;
 using Core.Game.Settlers;
@@ -52,7 +50,7 @@ public sealed class FacingTests(ITestOutputHelper output)
     static float Apart(float a, float b) => MathF.Abs(Mathf.AngleDifference(a, b));
 
     // a figure's yaw as the feed turns it from what the logic shows each tick: the render logic's target (null: none), then
-    // a running step's direction, the wrap, the turn (CharacterEvasion.Motion and UpdateLogic)
+    // a running step's direction, the wrap, the turn (CharacterEvasion.MotionAndSample and UpdateLogic)
     static void Turn(ref CharacterTurn turn, MotionSample m, float? target)
     {
         if (target is { } t)
@@ -66,30 +64,17 @@ public sealed class FacingTests(ITestOutputHelper output)
         turn.Update();
     }
 
-    [Fact]
+    [MatchFact]
     public void ABuilderHammersFacingTheEntranceOfItsSite()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var geometry = Geometry(map);
         var world = MatchKit.Build(map);
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         var type = tribe.Buildings.Select(r => r.Entry!).First(e => e.Definition is BuildingDef { Construction.ConstructionTime: > 0, Size: 7 } d
             && d.Construction.FrameCost.Count > 0 && d.Construction.Cost.Count > 0);
-        var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 7).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)
-            && queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        var site = village.BuildingAt(cell)!;
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        var site = MatchKit.PlaceByCastle(world, type, 7)!;
         var settlers = world.System<SettlerSystem>();
         CharacterTurn turn = default;
         bool seen = false;
@@ -136,32 +121,20 @@ public sealed class FacingTests(ITestOutputHelper output)
         Assert.True(turned >= hammering - 8 * strokes, $"{turned} of {hammering}");
     }
 
-    [Fact]
+    [MatchFact]
     public void AnIdleWorkerOutsideFacesTheFlagOfHisWorkplace()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var geometry = Geometry(map);
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map) with { GodPlayers = new[] { 0 } });
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
-        if (tribe.Buildings.Select(r => r.Entry).FirstOrDefault(e => e?.OriginalId == StonePit)?.Definition is not BuildingDef def) return;
+        if (tribe.Buildings.Select(r => r.Entry).FirstOrDefault(e => e?.OriginalId == StonePit) is not { Definition: BuildingDef def } type) return;
         var resources = world.System<ResourceSystem>();
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
+        var village = world.System<VillageSystem>();
         // a stone pit without stone in its radius: its worker finds no work and idles outside (IdleOutside, look-at = its flag)
-        var cell = HexGrid.Spiral(castle.Cell, 12).FirstOrDefault(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)
-            && def.Production.Product.Good?.Entry is { } stone && resources.FindNearestFreeDeposit(c, stone, def.Production.WorkingRadius) is null
-            && queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2, MapPos.None);
-        if (cell.IsNone) return;
-        Assert.True(world.Execute(new PlaceBuilding(StonePit, cell.X, cell.Y), 0).Accepted);
-        var pit = village.BuildingAt(cell)!;
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        if (MatchKit.PlaceByCastle(world, type, fits: c => def.Production.Product.Good?.Entry is { } stone
+            && resources.FindNearestFreeDeposit(c, stone, def.Production.WorkingRadius) is null) is not { } pit) return;
         var settlers = world.System<SettlerSystem>();
         var turns = new Dictionary<EntityId, CharacterTurn>();
         var states = new SortedSet<string>();
@@ -190,7 +163,7 @@ public sealed class FacingTests(ITestOutputHelper output)
             worstBefore = MathF.Max(worstBefore, Apart(CharacterTurn.HexYaw(v.Motion.Heading), t));
             if (Apart(turn.Current, t) < 1e-5f) turned++;
         }
-        output.WriteLine($"stone pit at {cell}: {idles} ticks looking at the flag {village.EntranceFlagCell(pit)}; standing with a " +
+        output.WriteLine($"stone pit at {pit.Cell}: {idles} ticks looking at the flag {village.EntranceFlagCell(pit)}; standing with a " +
                          $"look-at cell {standing} ticks, the last step up to {worstBefore * 180 / MathF.PI:0}° off; the turned yaw on the target in {turned}");
         output.WriteLine("states/look-at seen: " + string.Join(" ", states));
         Assert.True(idles > 0, "the worker never idled outside");

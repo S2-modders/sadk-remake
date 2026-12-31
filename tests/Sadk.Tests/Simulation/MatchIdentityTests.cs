@@ -231,10 +231,9 @@ public sealed class MatchIdentityTests
         return c;
     }
 
-    [Fact]
+    [MatchFact]
     public void ASaveAndALogRecordTheModSetAndAnotherOneWarns()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = Catalog(Mods);
         var world = MatchKit.Build(map, MatchKit.Setup(map), catalog);

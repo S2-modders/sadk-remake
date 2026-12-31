@@ -3,7 +3,6 @@ using Core.Game.Rendering.Objects;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -34,10 +33,9 @@ public sealed class RouteBuoyFireTests
         Take(world, fires);
     }
 
-    [Fact]
+    [MatchFact]
     public void ABuoyBurnsWhileItsRouteHasALiveShipAndAfterALoad()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var fires = Fires();
         Take(world, fires);

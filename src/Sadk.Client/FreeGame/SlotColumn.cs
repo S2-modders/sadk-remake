@@ -459,6 +459,16 @@ public sealed class SlotColumnRow(Control container, IReadOnlyList<Control> cont
     public IReadOnlyList<Control> Controls => controls;
 
     /// <summary>
+    /// Works the control <paramref name="setting"/> as the player does (unattended runs): a combo's entry, an edit field's text.
+    /// </summary>
+    internal void Set(int setting, int entry, string? text)
+    {
+        var control = controls.ElementAtOrDefault(setting);
+        if (control is UiCombo combo && entry >= 0) combo.Choose(entry);
+        else if (control is UiEdit edit && text is not null) edit.SetText(text);
+    }
+
+    /// <summary>
     /// The settings of <see cref="Controls"/>, in the same order.
     /// </summary>
     public IReadOnlyList<OptionsItem> Items { get; init; } = Array.Empty<OptionsItem>();

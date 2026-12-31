@@ -13,14 +13,7 @@ namespace Sadk.Tests.Rendering;
 /// </summary>
 public sealed partial class SkyCloudTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Sadk.Presentation", "assets"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
-    static string Shader(string logical) => File.ReadAllText(Path.Combine(Repo(), "src", "Sadk.Presentation", "assets", logical));
+    static string Shader(string logical) => File.ReadAllText(Path.Combine(TestPaths.Repository, "src", "Sadk.Presentation", "assets", logical));
 
     [GeneratedRegex(@"const\s+vec2\s+SKY_SCROLL\s*=\s*vec2\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)\s*;")]
     private static partial Regex Scroll();

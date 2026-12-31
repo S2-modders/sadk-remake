@@ -1,6 +1,5 @@
 using System.Text;
 using MoonSharp.Interpreter;
-using MoonSharp.Interpreter.CoreLib;
 using Sadk.Formats.Lua;
 
 namespace Sadk.Engine.Lua;
@@ -17,8 +16,7 @@ static class LuaStandardLibraries
     const double GcCountKb = 100, GcThresholdKb = 200;
 
     /// <summary>
-    /// MoonSharp's modules per profile. Never <c>io</c>, <c>os</c>, <c>debug</c>, <c>bit32</c>, <c>dynamic</c>, <c>json</c>, nor MoonSharp's load
-    /// methods (replaced below).
+    /// The interpreter's modules per profile. It has no <c>io</c>, <c>os</c> or <c>debug</c> and no load methods (written below).
     /// </summary>
     public static CoreModules ModulesFor(LuaProfile profile)
     {
@@ -28,34 +26,17 @@ static class LuaStandardLibraries
         return modules;
     }
 
-    /// <summary>
-    /// Compiles a chunk of source text. MoonSharp would also take its own bytecode dumps (<c>string.dump</c> output); the
-    /// remake loads source only.
-    /// </summary>
-    public static DynValue Load(Script script, string text, Table? env, string chunkName)
-    {
-        if (text.StartsWith(StringModule.BASE64_DUMP_HEADER, StringComparison.Ordinal))
-            throw new ScriptRuntimeException($"{chunkName}: binary chunks are not loaded");
-        return script.LoadString(text, env, chunkName);
-    }
-
     public static void Install(LuaState state)
     {
         var script = state.Script;
         var g = script.Globals;
         var math = g.Get("math").Table;
 
-        // `_MOONSHARP` holds machine-dependent figures (platform, runtime); scripts must not see them. `package` is
-        // MoonSharp's registry of its modules for `require`, which no state has
-        g.Remove("_MOONSHARP");
-        g.Remove("package");
         // a Lua function that calls a function with the VM's full call protocol (tail calls, continuations), for
         // host code calling CLR functions such as `tostring`
         state.Trampoline = script.DoString("return function(fn, ...) return fn(...) end", null, "=(host)");
 
         g["print"] = Callback("print", (ctx, args) => Print(state, ctx, args));
-        math.Remove("random");
-        math.Remove("randomseed");
 
         if (state.Profile == LuaProfile.Original)
             InstallOriginal(state, g, math);
@@ -132,7 +113,6 @@ static class LuaStandardLibraries
     {
         var script = state.Script;
         var str = g.Get("string").Table;
-        foreach (var name in new[] { "dump", "unicode", "startsWith", "endsWith", "contains" }) str.Remove(name);
         str["gfind"] = str.Get("gmatch");
         g.Get("table").Table["getn"] = Callback("getn", (ctx, args) => DynValue.NewNumber(GetN(CheckTable(args, 0, "getn"))));
 
@@ -144,7 +124,7 @@ static class LuaStandardLibraries
             var env = args[3];
             try
             {
-                return Load(script, ReadChunk(state, args, "load"), env.Type == DataType.Table ? env.Table : null,
+                return script.LoadString(ReadChunk(state, args, "load"), env.Type == DataType.Table ? env.Table : null,
                     name.Type == DataType.String ? name.String : "=(load)");
             }
             catch (InterpreterException e)
@@ -223,7 +203,7 @@ static class LuaStandardLibraries
             return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(converted.Errors[0].ToString()));
         try
         {
-            return Load(state.Script, Encoding.Latin1.GetString(converted.Output!), null, chunkName);
+            return state.Script.LoadString(Encoding.Latin1.GetString(converted.Output!), null, chunkName);
         }
         catch (InterpreterException e)
         {

@@ -1,7 +1,5 @@
-using Core.Game;
 using Core.Game.AI;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Simulation;
@@ -11,16 +9,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class AiSearchAllocationTests
 {
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
     static World? Match()
     {
         if (!MatchKit.Available) return null;
@@ -39,7 +27,7 @@ public sealed class AiSearchAllocationTests
     public void TheSearchesAllocateNothingOnceWarm()
     {
         if (Match() is not { } world) return;
-        Run(world, 600);
+        world.Step(600);
         var ai = world.ComputerPlayer(1)!;
         var flag = world.System<Core.Game.Net.StreetNetSystem>().FlagsOf(1)[0];
         var tried = new List<MapPos>();

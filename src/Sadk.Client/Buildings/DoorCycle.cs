@@ -42,13 +42,4 @@ public sealed class DoorCycle
         Pending = false;
         return true;
     }
-
-    /// <summary>
-    /// The clips stop (the building is under construction again): no cycle pending.
-    /// </summary>
-    public void Reset()
-    {
-        Pending = false;
-        CloseTime = -1f;
-    }
 }

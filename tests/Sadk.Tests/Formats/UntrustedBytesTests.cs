@@ -2,9 +2,7 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Container;
 using Sadk.Formats.Map;
 using Sadk.Session.Net;
-using Sadk.Tests.Lua;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Formats;
 
@@ -73,10 +71,9 @@ public sealed class UntrustedBytesTests
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
-    [Fact]
+    [MatchFact]
     public void ADamagedSaveLoadsOrIsRefused()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), catalog);

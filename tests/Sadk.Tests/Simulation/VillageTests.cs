@@ -10,7 +10,6 @@ using Core.Game.Village.Orders;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
 using Cell = Sadk.Formats.Map.Cell;
@@ -139,27 +138,6 @@ public sealed class VillageTests
         h.Call("tp_addBuilding", G("bavarians"), G(key));
     }
 
-    static S2mMap Fixture()
-    {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Repeat(GridBits.Buildable | GridBits.Mining, W * H).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        m.Info.StartPositions.Add(new Cell(Start.X, Start.Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
-        return m;
-    }
-
     sealed class Run(World world)
     {
         public World World { get; } = world;
@@ -169,14 +147,7 @@ public sealed class VillageTests
         public Building Place(string type, MapPos cell) =>
             Village.PlaceBuilding(World.System<PlayerTable>()[0], World.Registry!.Get(BaseKinds.Building, type), cell);
 
-        public void Tick(int n = 1)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-            }
-        }
+        public void Tick(int n = 1) => World.StepKeeping(n);
 
         // the packages made since the last call, in creation order: their goods
         public string[] NewPackages() => World.TakeEvents().OfType<EntityAdded>().Where(e => e.Kind == EntityKind.Package).Select(e => e.Type!.Key).ToArray();
@@ -185,11 +156,7 @@ public sealed class VillageTests
     static Run Make(int startResources = 1, int flagPackageLimit = 8, params SimulationSource[] mods)
     {
         FlagPackageLimit = flagPackageLimit;
-        var world = new World(MatchKit.Catalog(mods), new MatchSetup
-        {
-            Map = new MapRef("maps/fixture.sadkmap", ""), StartResources = startResources,
-            Slots = Enumerable.Range(0, 8).Select(i => i == 0 ? new MatchSlot(SlotKind.LocalHuman, 0x101, Name: "p0") : new MatchSlot(Colour: i)).ToArray(),
-        }, new WorldInputs(Types().Registry, Fixture()));
+        var world = TestMaps.World(Types(), TestMaps.Flat(W, H, [Start], GridBits.Buildable | GridBits.Mining), startResources, MatchKit.Catalog(mods));
         world.TakeEvents();
         return new Run(world);
     }

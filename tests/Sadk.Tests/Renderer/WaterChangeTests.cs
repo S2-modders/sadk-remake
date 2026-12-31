@@ -11,10 +11,9 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class WaterChangeTests
 {
-    [Fact]
+    [MatchFact]
     public void TheOverlayOverAChangesColumnsIsTheWholeOverlayMadeAgain()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var g = new MapGeometry(map.Map, (1.5f, 0.001f, 1.2990375f));
         var m = g.Map;

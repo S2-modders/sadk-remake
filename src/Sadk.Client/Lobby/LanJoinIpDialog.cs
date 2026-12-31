@@ -13,7 +13,7 @@ namespace Core.Game.Rendering.Lobby;
 /// by its IP. Okay (Enter) joins a well-formed address and closes; a wrong one stays with <c>!Invalid IP address</c>; Cancel
 /// (Esc) closes.
 /// </summary>
-public sealed partial class LanJoinIpDialog : Control
+public sealed partial class LanJoinIpDialog : LobbyModal
 {
     /// <summary>
     /// The layout (core.game's assets).
@@ -27,12 +27,7 @@ public sealed partial class LanJoinIpDialog : Control
 
     public LanJoinIpDialog(UiBuilder ui, XDocument? layout, int? bodySize = null)
     {
-        Name = "LanJoinIpDialog";
-        Visible = false;
-        MouseFilter = MouseFilterEnum.Ignore;
-
-        var (dialog, _) = LobbyDialogHelper.BuildNormalDialog(ui, this, layout, bodySize);
-        if (dialog is null)
+        if (Build("LanJoinIpDialog", ui, layout, bodySize) is not { } dialog)
         {
             GD.PrintErr($"core.game.lan: {LayoutFile} missing; no Join with IP");
             return;
@@ -49,8 +44,6 @@ public sealed partial class LanJoinIpDialog : Control
             errorLabel.HorizontalAlignment = HorizontalAlignment.Center;
             errorLabel.SelfModulate = new Color(1f, 0.35f, 0.35f, 1f);
         }
-        if (dialog.FindChild("OkayButton", true, false) is UiButton okay) okay.Pressed += Confirm;
-        if (dialog.FindChild("AbortButton", true, false) is UiButton abort) abort.Pressed += Cancel;
         if (addressEdit is not null) addressEdit.TextChanged += _ => ShowError("");
     }
 
@@ -80,14 +73,13 @@ public sealed partial class LanJoinIpDialog : Control
     {
         Address = address;
         ShowError("");
-        Visible = true;
-        GetParent()?.MoveChild(this, -1);
+        Raise();
     }
 
     /// <summary>
     /// Okay's press: a well-formed <c>&lt;ip&gt;:&lt;port&gt;</c> joins and closes the dialog, anything else is named wrong.
     /// </summary>
-    public void Confirm()
+    public override void Confirm()
     {
         if (!Visible) return;
         if (!LanAddress.TryParse(Address, out var ip, out int port))
@@ -111,7 +103,7 @@ public sealed partial class LanJoinIpDialog : Control
     /// <summary>
     /// Cancel's press.
     /// </summary>
-    public void Cancel()
+    public override void Cancel()
     {
         if (!Visible) return;
         Visible = false;
@@ -121,20 +113,5 @@ public sealed partial class LanJoinIpDialog : Control
     void ShowError(string text)
     {
         if (errorLabel is not null) errorLabel.Text = text;
-    }
-
-    public override void _UnhandledKeyInput(InputEvent e)
-    {
-        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k) return;
-        if (k.Keycode is Key.Enter or Key.KpEnter)
-        {
-            GetViewport().SetInputAsHandled();
-            Confirm();
-        }
-        else if (k.Keycode == Key.Escape)
-        {
-            GetViewport().SetInputAsHandled();
-            Cancel();
-        }
     }
 }

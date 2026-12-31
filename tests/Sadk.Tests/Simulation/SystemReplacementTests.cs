@@ -25,12 +25,7 @@ public sealed class SystemReplacementTests
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.SavedCounter)),
             SimulationSource.Of("replacer", typeof(SimTestTypes.CounterReplacement))));
-        for (int i = 0; i < 7; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
+        world.Step(7);
         var counter = world.System<SimTestTypes.SavedCounter>();
         Assert.Equal(0, counter.Ticks);                                  // its own tick no longer runs
         Assert.Equal(7, world.System<SimTestTypes.CounterReplacement>().Calls);

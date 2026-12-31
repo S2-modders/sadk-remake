@@ -39,22 +39,11 @@ public sealed class BuildingRemovalFlagTests(ITestOutputHelper output)
         return (world, b, HexGrid.Step(Cell, 1));
     }
 
-    static void Tick(World world, int n)
-    {
-        for (int i = 0; i < n; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
-    [Fact]
+    [MatchFact]
     public void AnUnconnectedConstructionSiteTakesItsFlagWithIt()
     {
-        if (!MatchKit.Available) return;
         var (world, b, flagCell) = Place(god: false);
-        Tick(world, 600);
+        world.Step(600);
         Assert.True(b.Construction.IsUnderConstruction);
         Assert.Equal((1f, 1f), (b.Construction.RemainingA, b.Construction.RemainingB));
         var streets = world.System<StreetNetSystem>();
@@ -66,10 +55,9 @@ public sealed class BuildingRemovalFlagTests(ITestOutputHelper output)
         Assert.Null(streets.FindFlagAt(0, flagCell));
     }
 
-    [Fact]
+    [MatchFact]
     public void AConnectedConstructionSiteLeavesItsFlagOnTheStreet()
     {
-        if (!MatchKit.Available) return;
         var (world, b, flagCell) = Place(god: false);
         var castleFlag = HexGrid.Step(world.System<VillageSystem>().Buildings.First(x => x.Owner == 0 && x != b).Cell, 1);
         Assert.True(world.Execute(new StartStreet(flagCell.X, flagCell.Y, false), 0).Accepted);
@@ -80,10 +68,9 @@ public sealed class BuildingRemovalFlagTests(ITestOutputHelper output)
         Assert.NotNull(streets.FindFlagAt(0, flagCell));
     }
 
-    [Fact]
+    [MatchFact]
     public void AFinishedUnconnectedBuildingSpillsItsRefundOntoItsFlagWhichStays()
     {
-        if (!MatchKit.Available) return;
         // a god's building is finished in the tick it is placed (core.game's god mode), so its refund is the whole cost
         var (world, b, flagCell) = Place(god: true);
         Assert.False(b.Construction.IsUnderConstruction);

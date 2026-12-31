@@ -1,11 +1,9 @@
 using System.Net;
-using System.Xml.Linq;
 using Core.Game.Rendering.Lobby;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Session;
 using Sadk.Session.Net;
-using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Net;
 
@@ -64,14 +62,11 @@ public sealed class RoomChatTests
         Assert.Equal(0f, LobbySetupGameDialog.ShiftFor(500, 588, 328));
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void TheLayoutIsTheWorldScreensChatOverLobbyChat()
     {
-        if (Converted(RoomChat.LayoutFile) is not { } doc) return;
-        var chat = new UiTemplates(Converted(UiLayout.TemplatesFile)).Element(doc.Root!).Child("Chat");
+        if (TestPaths.Document(RoomChat.LayoutFile) is not { } doc) return;
+        var chat = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile)).Element(doc.Root!).Child("Chat");
         Assert.True(chat.Exists);
         var screen = new Vector2(1024, 768);
         Assert.Equal(new Rect2(4, 0, 320, 384), chat.Rect(screen, screen));

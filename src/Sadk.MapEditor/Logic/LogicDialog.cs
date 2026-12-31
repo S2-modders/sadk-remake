@@ -125,12 +125,7 @@ public sealed class LogicDialog : EditDialog
         return box;
     }
 
-    static void Button(string text, Container into, Action pressed)
-    {
-        var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        b.Pressed += pressed;
-        into.AddChild(b);
-    }
+    static void Button(string text, Container into, Action pressed) => into.AddChild(DialogRows.Button(text, pressed));
 
     LogicRule? Chosen() => chosen >= 0 && chosen < list.Rules.Count ? list.Rules[chosen] : null;
 
@@ -163,7 +158,7 @@ public sealed class LogicDialog : EditDialog
             var text = $"{i + 1}. {r.Name}" + (r.EndProcessing ? "  ■" : "");
             if (counts is not null && i < counts.Count) text += "  " + string.Format(Locale.Fetch("!core.mapeditor.logic.places"), counts[i]);
             rules.AddItem(text);
-            rules.SetItemCustomFgColor(i, LogicEditor.ColourOf(r.Colour, 1));
+            rules.SetItemCustomFgColor(i, LogicEditor.TextColourOf(r.Colour));
         }
         if (chosen >= 0 && chosen < list.Rules.Count) rules.Select(chosen);
     }

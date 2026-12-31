@@ -33,9 +33,7 @@ public partial class SimulationNamespaceTests
 
     static string Project()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return Path.Combine(dir ?? throw new DirectoryNotFoundException("the repository root"), "src", "Sadk.Simulation");
+        return Path.Combine(TestPaths.Repository, "src", "Sadk.Simulation");
     }
 
     static string Namespace(string folder) => folder.Length == 0 ? "Core.Game" : "Core.Game." + folder.Replace('/', '.');

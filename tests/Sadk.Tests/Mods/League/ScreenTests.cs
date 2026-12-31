@@ -1,10 +1,7 @@
 using League;
 using League.Client;
-using League.Client.Figures;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Session;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -26,10 +23,9 @@ public sealed class ScreenTests
     /// A unit is full while nothing said its life, has the life its events say, and goes with its death, which the world removes
     /// only later.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AUnitLivesOnTheScreenFromItsAppearanceToItsDeath()
     {
-        if (!HeroKit.Available) return;
         var s = new ScreenState();
         s.Apply(Added(Minion, LeagueNames.MinionGood, 1));
         s.Apply(Added(Hero, LeagueNames.HeroGood, 0));
@@ -57,10 +53,9 @@ public sealed class ScreenTests
     /// The questions answer from a running and from a loaded match: the lane's buildings with their life, the shops, the living
     /// units but the ward, and why each ware cannot be bought, which is the heroes' own answer.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheQuestionsTellAMatchThatHasBegunWithoutTheScreen()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", HeroKit.Shops[0]);
         m.Do(0, new PlaceWard(hero.Cell.X + 1, hero.Cell.Y));
@@ -95,10 +90,9 @@ public sealed class ScreenTests
     /// A unit is dressed in the record that adds it: a hero in the look of its champ, a wave's soldier in that of a soldier of its tribe;
     /// so the settlers' feed never draws it as anything else.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AUnitIsDressedAsItAppears()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Do(0, new PickChamp("league.moppet"));
         int heroes = 0, soldiers = 0;

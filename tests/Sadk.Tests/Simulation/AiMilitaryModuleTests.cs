@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.AI;
 using Core.Game.AI.Military;
 using Core.Game.Village;
@@ -18,10 +17,9 @@ namespace Sadk.Tests.Simulation;
 public sealed class AiMilitaryModuleTests(ITestOutputHelper output)
 {
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheMilitaryModulesRunForEveryComputerPlayer()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map, MatchKit.Setup(map, (_, s) => s.Kind == SlotKind.Computer ? s with { AiLevel = 1 } : s));
         var host = MatchKit.GameSpeedHost(world);

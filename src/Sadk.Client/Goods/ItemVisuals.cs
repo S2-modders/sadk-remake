@@ -59,12 +59,12 @@ public sealed class ItemVisuals
     readonly string fxName, noun;
     readonly ObjectPass pass;
     readonly Dictionary<int, ItemVisual?> byType = new();
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
+    readonly ProblemLog problems = new();
 
     /// <summary>
     /// Problems, each once.
     /// </summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log => problems.Lines;
 
     public IEnumerable<ItemVisual> Resolved => byType.Values.OfType<ItemVisual>();
 
@@ -116,17 +116,8 @@ public sealed class ItemVisuals
         string what = $"{noun} {type.Name}";
         if (shaders.Find(fxName, null) is not { } fx) { Report($"{what}: {fxName} is not in shaders/fx-map.xml"); return null; }
         if (fx.ShaderFor(pass) is not { } shaderPath) { Report($"{what}: the shader map's {fxName} has no shader"); return null; }
-        Shader shader;
-        try { shader = rc.Assets.Load<Shader>(shaderPath, AssetKinds.Shader); }
-        catch (AssetLoadException x) { Report($"{what}: {shaderPath}: {x.Message}"); return null; }
-        if (rc.Find(type.Mesh, AssetKinds.Model) is not { } entry) { Report($"{what}: model {type.Mesh} not found"); return null; }
-        ModelAsset model;
-        try
-        {
-            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is not ModelAsset m) { Report($"{what}: {entry.Path} is not a model"); return null; }
-            model = m;
-        }
-        catch (AssetLoadException x) { Report($"{what}: {entry.Path}: {x.Message}"); return null; }
+        if (rc.Shader(shaderPath, Report, what) is not { } shader) return null;
+        if (rc.Model(type.Mesh, Report, what) is not { } model) return null;
 
         // the type's one texture: the DiffuseColor of subset 0
         var texturePath = textureOverride ?? model.Data.Meshes.SelectMany(m => m.Primitives).Select(p => p.Material?.Texture(SadkTextureUsage.DiffuseColor)?.Path)
@@ -166,12 +157,7 @@ public sealed class ItemVisuals
     /// <summary>
     /// Adds a line to the log, once, and to the game's.
     /// </summary>
-    public void Report(string line)
-    {
-        if (!reported.Add(line)) return;
-        Log.Add(line);
-        rc.LogProblems(line);
-    }
+    public void Report(string line) => problems.Report(line, rc);
 
     /// <summary>
     /// Frees every visual's rendering-server resources.

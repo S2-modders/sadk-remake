@@ -99,21 +99,14 @@ public sealed class DefaultLibrary : MapScriptLibrary
     /// <c>Default.CallScript(path)</c> S 005cdfb0: <see cref="MapScriptSystem"/> resolves and runs the file; no value.
     /// </summary>
     [LuaFunction("CallScript", Class = BindingClass.Sim)]
-    public LuaResult CallScript(LuaArgs a)
-    {
-        Script.CallScript(a.String(0));
-        return LuaResult.None;
-    }
+    public void CallScript(LuaArgs a) => Script.CallScript(a.String(0));
 
     /// <summary>
     /// <c>Default.WriteToLog(text)</c> S 005cdde0: nothing in the original; the remake writes the line to the log.
     /// </summary>
     [LuaFunction("WriteToLog", Class = BindingClass.Ui)]
-    public LuaResult WriteToLog(LuaArgs a)
-    {
+    public void WriteToLog(LuaArgs a) =>
         Script.Log($"Default.WriteToLog: {(a.Raw(0) is string or double ? a.String(0) : "")}");
-        return LuaResult.None;
-    }
 
     /// <summary>
     /// <c>Default.Break()</c> S 005cdf10: an optional debugger DLL's break, else nothing.

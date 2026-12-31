@@ -72,8 +72,7 @@ public sealed class ModLifecycleTests : IDisposable
     {
         SourceMod("ready", Ready);
         SourceMod("other", Other);
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "ready", "other" });
-        Assert.Empty(errors);
+        var order = kit.Order("ready", "other");
         var set = ModSet.Load(Host(("ready.depth", "5")), order);
         try
         {

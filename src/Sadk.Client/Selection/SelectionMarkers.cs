@@ -195,13 +195,7 @@ public sealed partial class StreetPreviewNode : Node3D
         var gfx = map.Settings.Street!;
         var path = gfx.Shader is { } fx ? ShaderMap.Of(rc).Find(fx, null)?.ShaderFor(ObjectPass.Blend) : null;
         if (path is null) return false;
-        Shader shader;
-        try { shader = rc.Assets.Load<Shader>(path, Sadk.Engine.Assets.AssetKinds.Shader); }
-        catch (Sadk.Engine.Assets.AssetLoadException x)
-        {
-            GD.PrintErr($"street preview: {path}: {x.Message}");
-            return false;
-        }
+        if (rc.Shader(path, GD.PrintErr, "street preview") is not { } shader) return false;
         var tex = rc.Texture(gfx.Texture0);
         if (tex is null) return false;
         var normal = rc.Texture(gfx.Normal0);

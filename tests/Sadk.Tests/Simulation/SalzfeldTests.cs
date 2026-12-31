@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using Core.Game;
 using Core.Game.AI;
 using Core.Game.AI.Construction;
 using Core.Game.Entities;
@@ -56,10 +55,8 @@ public sealed class SalzfeldTests
     {
         if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return null;
         var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, mods, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, enabled);
-        Assert.Empty(errors);
         var host = new ModHost { Vfs = Install(conversion), AssetLoaders = new AssetLoaders(), Log = _ => { } };
-        return ModSet.Load(cache is null ? host : new ModHost { Vfs = host.Vfs, AssetLoaders = host.AssetLoaders, Log = host.Log, Sources = new SourceCompiler(cache) }, order);
+        return ModSet.Load(cache is null ? host : new ModHost { Vfs = host.Vfs, AssetLoaders = host.AssetLoaders, Log = host.Log, Sources = new SourceCompiler(cache) }, ModTestKit.Order(catalog, enabled));
     }
 
     /// <summary>
@@ -392,10 +389,9 @@ public sealed class SalzfeldTests
     /// cycle; the set unloads and its code is collected.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AsASourceModItsWorkerRunsTheSameCycle()
     {
-        if (!MatchKit.Available) return;
         var scratch = Path.Combine(Path.GetTempPath(), "sadk-salzfeld-sources-" + Guid.NewGuid().ToString("N"));
         try
         {

@@ -34,12 +34,29 @@ static class LuaBinder
             .Select(x =>
             {
                 var p = x.Method.GetParameters();
-                if (x.Method.ReturnType != typeof(LuaResult) || p.Length != 1 || p[0].ParameterType != typeof(LuaArgs))
+                if ((x.Method.ReturnType != typeof(LuaResult) && x.Method.ReturnType != typeof(void))
+                    || p.Length != 1 || p[0].ParameterType != typeof(LuaArgs))
                     throw new InvalidOperationException(
-                        $"{t.Name}.{x.Method.Name}: a [LuaFunction] must be `LuaResult {x.Method.Name}(LuaArgs a)`");
+                        $"{t.Name}.{x.Method.Name}: a [LuaFunction] must be `LuaResult {x.Method.Name}(LuaArgs a)`, "
+                        + "or void when it returns nothing to the script");
                 return new Binding(x.Attr!.Name, x.Attr.Class, x.Method);
             })
             .ToArray());
+
+    /// <summary>
+    /// A binding method of a library as the call the interpreter makes; a void method gives <c>LuaResult.None</c>.
+    /// </summary>
+    static Func<LuaArgs, LuaResult> CallOf(MethodInfo method, LuaLibrary library)
+    {
+        var target = method.IsStatic ? null : library;
+        if (method.ReturnType != typeof(void)) return method.CreateDelegate<Func<LuaArgs, LuaResult>>(target);
+        var call = method.CreateDelegate<Action<LuaArgs>>(target);
+        return a =>
+        {
+            call(a);
+            return LuaResult.None;
+        };
+    }
 
     /// <summary>
     /// Refuses a library with a binding whose class may not be installed into a state of the context
@@ -75,9 +92,7 @@ static class LuaBinder
         string libraryName = library.GetType().Name;
         foreach (var binding in BindingsOf(library.GetType()))
         {
-            var fn = (Func<LuaArgs, LuaResult>)(binding.Method.IsStatic
-                ? binding.Method.CreateDelegate(typeof(Func<LuaArgs, LuaResult>))
-                : binding.Method.CreateDelegate(typeof(Func<LuaArgs, LuaResult>), library));
+            var fn = CallOf(binding.Method, library);
             string fullName = tableName + "." + binding.Name;
             if (installedBy.TryGetValue(fullName, out var previous))
                 state.Log($"Lua binding {fullName} of {previous} replaced by {libraryName}");

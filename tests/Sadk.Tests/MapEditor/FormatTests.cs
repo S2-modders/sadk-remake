@@ -10,7 +10,6 @@ using Sadk.Formats.Images;
 using Sadk.Formats.Map;
 using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -111,13 +110,12 @@ public sealed class FormatTests(ITestOutputHelper output) : IDisposable
     /// installation's free-game folder and converted by the converter's map job as the installation's maps are, gives the same
     /// world part (the <c>.s2m</c> decrypted to the byte), the same environment and the preview's pixels back.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_6P_ship_ahoi")]
     [InlineData("MP_4P_butterfly_isle")]
     [InlineData("sp05_icebound")]
     public async Task TheOriginalFilesConvertBackToTheSameMap(string shipped)
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(shipped));
         var map = s.World.System<MapSystem>();
         s.Edit.Begin("raise");
@@ -164,10 +162,9 @@ public sealed class FormatTests(ITestOutputHelper output) : IDisposable
     /// The package records its format (<c>mapFormat</c>), an Original-format package says it is for the original's clients, and
     /// a converted map without the attribute opens in the Original format; a new map is a Remake one.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APackageKeepsItsFormat()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_oases"));
         var converted = MapFormats.Manifest(MatchKit.Vfs.ReadAllBytes(MatchKit.Vfs.Find(s.Loaded.Ref.Path)!));
         Assert.Null(converted!.Attribute(MapFormats.Attribute));
@@ -208,10 +205,9 @@ public sealed class FormatTests(ITestOutputHelper output) : IDisposable
     /// <summary>
     /// The converted installation's entries are the Original format's; an entry a mod defines is not.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheBaseGamesEntriesAreTheOriginals()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         foreach (var kind in MapContentKinds.All().Select(k => k.RegistryKind).Append(BaseKinds.Tribe))
             Assert.All(MatchKit.Registry.Entries(kind), e => Assert.True(MapFormats.InOriginal(e, catalog), $"{e} of {e.Owner}"));
@@ -224,10 +220,9 @@ public sealed class FormatTests(ITestOutputHelper output) : IDisposable
     /// A mod's texture on the map: the survey lists it with its count, Set map format's replacement swaps it for a base texture
     /// of the same ground flags as one undo step, and the undo gives the map part back to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsTextureIsReplacedAsOneUndoStep()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.RegistryWith(r => r.Define(BaseKinds.Pattern, "testmod.meadow",
             new PatternDef { Name = "Mod meadow", ForBuilding = true }, "testmod"))!;
         var catalog = MatchKit.Catalog();
@@ -262,10 +257,9 @@ public sealed class FormatTests(ITestOutputHelper output) : IDisposable
     /// the original loads); the rules run only in the Original format; a map with a mod's texture, a stale id counter, a dotted
     /// name and a colour past the original's eight gets its errors.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShippedMapsPassTheOriginalRules()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         using var own = TestRegistrar.To.Register(MapChecks.Registry, new MapCheck("test.original", 500, OriginalChecks.Run) { RunsIn = f => f.OriginalClients });
         foreach (var name in MatchKit.FreeGameMaps)

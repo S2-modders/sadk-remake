@@ -1,10 +1,9 @@
 using System.Net;
-using Core.Game.Village;
 using Sadk.Engine.Simulation;
-using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -16,22 +15,6 @@ namespace Sadk.Tests.Session;
 public sealed class UdpLockstepTests
 {
     static readonly SimulationCatalog TestCatalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
-
-    sealed class Peer(string name, UdpLink link, NetSession session) : IDisposable
-    {
-        public readonly string Name = name;
-        public readonly UdpLink Link = link;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
-        public bool Stopped;
-
-        public void Dispose()
-        {
-            Session.Shutdown();
-            Link.Dispose();
-        }
-    }
 
     static IPEndPoint Loopback(int port) => new(IPAddress.Loopback, port);
 
@@ -130,91 +113,26 @@ public sealed class UdpLockstepTests
         Await(refused, "a peer the filter refuses", NetLinkEventKind.Disconnected);
     }
 
-    static MatchSetup TestSetup(int humans)
-    {
-        var slots = new MatchSlot[MatchSetup.SlotCount];
-        for (int i = 0; i < slots.Length; i++)
-            slots[i] = i < humans ? new MatchSlot(i == 0 ? SlotKind.LocalHuman : SlotKind.RemoteHuman, Colour: i, Team: i, Name: $"p{i}") : new MatchSlot();
-        return new MatchSetup { Players = Enumerable.Range(0, humans).ToArray(), Slots = slots };
-    }
-
-    static void PumpUntil(IReadOnlyList<Peer> peers, Func<bool> done, int timeoutMs = 8000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var p in peers) p.Session.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the UDP session did not reach the expected state in time");
-    }
-
-    static Peer[] StartTestMatch(int humans, NetSessionOptions options, UdpNodeOptions? network = null, LoadedMap? map = null, SimulationCatalog? catalog = null, MatchSetup? setup = null)
+    static MatchPeer[] StartTestMatch(int humans, NetSessionOptions options, UdpNodeOptions? network = null, LoadedMap? map = null, SimulationCatalog? catalog = null, MatchSetup? setup = null)
     {
         catalog ??= TestCatalog;
         var hostLink = UdpLink.Listen(IPAddress.Loopback, 0, network);
-        var peers = new List<Peer>
+        var peers = new List<MatchPeer>
         {
-            new("host", hostLink, NetSession.Host(hostLink, catalog.Commands, options with { Name = "host" }, setup ?? TestSetup(humans), Array.Empty<(string, string)>())),
+            new("host", NetSession.Host(hostLink, catalog.Commands, options with { Name = "host" }, setup ?? Humans(humans), Array.Empty<(string, string)>())),
         };
         for (int i = 1; i < humans; i++)
         {
             var link = UdpLink.Connect(Loopback(hostLink.Port), options: network);
-            peers.Add(new Peer($"join{i}", link, NetSession.Join(link, catalog.Commands, options with { Name = $"join{i}", Guid = NetGuid.New() })));
+            peers.Add(new MatchPeer($"join{i}", NetSession.Join(link, catalog.Commands, options with { Name = $"join{i}", Guid = NetGuid.New() })));
         }
         var all = peers.ToArray();
-        PumpUntil(all, () => all.Skip(1).All(p => p.Session.LocalSlot >= 0) && all[0].Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == humans);
-        Assert.True(all[0].Session.StartLoading());
-        PumpUntil(all, () => all.All(p => p.Session.LoadingRequested));
-        foreach (var p in all)
-        {
-            p.World = map is null
-                ? new World(catalog, p.Session.LocalSetup, new WorldInputs { MatchSettings = p.Session.MatchSettings })
-                : new World(catalog, p.Session.LocalSetup, new WorldInputs(MatchKit.Registry, map.Map) { MatchSettings = p.Session.MatchSettings });
-            double interval = map is null ? SimKit.Options().TickInterval : p.World.System<VillageSystem>().GameConfig.GameSpeed;
-            p.Host = new SimHost(p.World, p.Session, SimKit.Options(interval) with { LocalPlayer = p.Session.LocalPlayer });
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(all, () => all.All(p => p.Session.State == NetSessionState.GameRunning));
+        PumpUntil(all, () => all.Skip(1).All(p => p.Session.LocalSlot >= 0) && HumansIn(all[0].Session) == humans);
+        StartMatch(all, p => Open(p, catalog, map));
         return all;
     }
 
-    /// <summary>
-    /// Steps the peers until each reached <paramref name="targetTick"/>; fails when no peer ran a tick for
-    /// <paramref name="stallMs"/>.
-    /// </summary>
-    static void Run(Peer[] peers, int targetTick, Action<Peer, int>? beforeStep = null, int stallMs = 20_000)
-    {
-        // the limit follows the machine: the run counts as stuck only when no peer ran a tick for stallMs, so a slow (capped)
-        // processor runs the match to its end; a run that keeps going without end stops at the ceiling
-        var ceiling = DateTime.UtcNow.AddMilliseconds(Math.Max(stallMs, RunCeilingMs));
-        var lastTick = DateTime.UtcNow;
-        long ticks = peers.Sum(p => (long)p.World!.Tick);
-        while (DateTime.UtcNow < ceiling && (DateTime.UtcNow - lastTick).TotalMilliseconds < stallMs)
-        {
-            bool allDone = true;
-            foreach (var p in peers)
-            {
-                if (p.Stopped || p.World!.Tick >= targetTick) continue;
-                allDone = false;
-                beforeStep?.Invoke(p, p.World.Tick);
-                p.Host!.Step(1);
-            }
-            if (allDone) return;
-            long now = peers.Sum(p => (long)p.World!.Tick);
-            if (now != ticks) (ticks, lastTick) = (now, DateTime.UtcNow);
-            if (peers.All(p => p.Stopped || p.World!.Tick >= targetTick || !string.IsNullOrEmpty(p.Session.Waiting)))
-                Thread.Sleep(1);
-        }
-        Assert.Fail($"UDP peers did not reach tick {targetTick} ({((DateTime.UtcNow - lastTick).TotalMilliseconds >= stallMs ? $"no tick for {stallMs / 1000} s" : "the ceiling")}): " +
-                    $"{string.Join(", ", peers.Select(p => $"{p.Name}@{p.World?.Tick} ({p.Session.Waiting})"))}");
-    }
-
-    // the longest a run may take while its peers keep ticking
-    const int RunCeilingMs = 15 * 60_000;
-
-    static void AssertInSync(Peer[] peers)
+    static void AssertInSync(MatchPeer[] peers)
     {
         foreach (var p in peers.Skip(1))
         {
@@ -260,7 +178,7 @@ public sealed class UdpLockstepTests
                 if (tick % 37 == 0 && sent.Add((p.Name, tick))) Assert.True(p.Host!.Submit(new Note(Array.IndexOf(peers, p) * 10_000 + tick)).Queued);
             }, stallMs: 30_000);
             AssertInSync(peers);
-            var (seen, dropped) = peers[0].Link.Node.Loss!.Counts;
+            var (seen, dropped) = ((UdpLink)peers[0].Session.Link).Node.Loss!.Counts;
             Assert.True(dropped > 0 && seen > dropped, $"{dropped} of {seen} dropped");
         }
         finally { foreach (var p in peers) p.Dispose(); }
@@ -270,7 +188,7 @@ public sealed class UdpLockstepTests
     public void JoinGatesRefuseOverUdp()
     {
         using var hostLink = UdpLink.Listen(IPAddress.Loopback, 0);
-        var hostSession = NetSession.Host(hostLink, TestCatalog.Commands, new NetSessionOptions { Name = "host", ContentHash = 7, Password = "secret", PingSeconds = null }, TestSetup(2), Array.Empty<(string, string)>());
+        var hostSession = NetSession.Host(hostLink, TestCatalog.Commands, new NetSessionOptions { Name = "host", ContentHash = 7, Password = "secret", PingSeconds = null }, Humans(2), Array.Empty<(string, string)>());
         var held = new List<(UdpLink, NetSession)>();
         try
         {
@@ -318,7 +236,7 @@ public sealed class UdpLockstepTests
             Run(peers, 40);
             // the client's process ends without a word: its socket goes, no disconnect is sent
             peers[1].Stopped = true;
-            peers[1].Link.Node.Manager.Stop(false);
+            ((UdpLink)peers[1].Session.Link).Node.Manager.Stop(false);
             Run(new[] { peers[0] }, 120);
             Assert.Contains(peers[0].Session.Notices, n => n.Kind == SessionNoticeKind.Left);
             Assert.Equal(SlotState.Left, peers[0].Session.Description.Slots[1].State);
@@ -327,10 +245,9 @@ public sealed class UdpLockstepTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void RealMapOverALossyNetworkStaysInSync()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var catalog = MatchKit.Catalog();
         var setup = MatchKit.Setup(map, (i, s) => i == 1 ? s with { Kind = SlotKind.RemoteHuman } : s);

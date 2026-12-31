@@ -4,10 +4,10 @@ using Core.Game.Military;
 using Core.Game.Net;
 using Core.Game.Village;
 using Sadk.Engine.Simulation;
-using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -18,130 +18,17 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class TcpLockstepTests
 {
-    sealed class Peer(string name, TcpLink link, NetSession session) : IDisposable
-    {
-        public readonly string Name = name;
-        public readonly TcpLink Link = link;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
-        public bool Stopped;
-
-        public void Dispose()
-        {
-            Session.Shutdown();
-            Link.Dispose();
-        }
-    }
-
     static readonly SimulationCatalog TestCatalog = SimKit.Catalog(SimKit.CoreGame, SimKit.Test);
 
-    static MatchSetup TestSetup(int humans)
+    static (MatchPeer Host, MatchPeer Client) StartTcpTestMatch(NetSessionOptions hostOptions, NetSessionOptions clientOptions)
     {
-        var slots = new MatchSlot[MatchSetup.SlotCount];
-        for (int i = 0; i < slots.Length; i++)
-            slots[i] = i < humans ? new MatchSlot(i == 0 ? SlotKind.LocalHuman : SlotKind.RemoteHuman, Colour: i, Team: i, Name: $"p{i}") : new MatchSlot();
-        return new MatchSetup { Players = Enumerable.Range(0, humans).ToArray(), Slots = slots };
+        var (host, client) = TcpRoom(TestCatalog, Humans(2), hostOptions, clientOptions);
+        StartMatch([host, client], p => Open(p, TestCatalog));
+        return (host, client);
     }
 
     static MatchSetup RemoteSetup(LoadedMap map, int remoteSlots) =>
         MatchKit.Setup(map, (i, s) => i > 0 && i <= remoteSlots ? s with { Kind = SlotKind.RemoteHuman } : s);
-
-    static void PumpUntil(IReadOnlyList<Peer> peers, Func<bool> done, int timeoutMs = 5000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var p in peers) p.Session.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the TCP session did not reach the expected state in time");
-    }
-
-    static (Peer Host, Peer Client) StartTcpTestMatch(NetSessionOptions hostOptions, NetSessionOptions clientOptions)
-    {
-        var hostLink = TcpLink.Listen(IPAddress.Loopback, 0);
-        var hostSession = NetSession.Host(hostLink, TestCatalog.Commands, hostOptions, TestSetup(2), Array.Empty<(string, string)>());
-        var clientLink = TcpLink.Connect("127.0.0.1", hostLink.Port, TimeSpan.FromSeconds(5));
-        var clientSession = NetSession.Join(clientLink, TestCatalog.Commands, clientOptions);
-        var host = new Peer("host", hostLink, hostSession);
-        var client = new Peer("join", clientLink, clientSession);
-        var peers = new[] { host, client };
-        PumpUntil(peers, () => client.Session.LocalSlot >= 0 && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
-        Assert.True(host.Session.StartLoading());
-        PumpUntil(peers, () => peers.All(p => p.Session.LoadingRequested));
-        foreach (var p in peers)
-        {
-            p.World = new World(TestCatalog, p.Session.LocalSetup, new WorldInputs { MatchSettings = p.Session.MatchSettings });
-            p.Host = new SimHost(p.World, p.Session, SimKit.Options() with { LocalPlayer = p.Session.LocalPlayer });
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-        }
-        PumpUntil(peers, () => peers.All(p => p.Session.State == NetSessionState.GameRunning));
-        return (host, client);
-    }
-
-    static (Peer Host, Peer Client) StartTcpMapMatch(
-        LoadedMap map, SimulationCatalog catalog, MatchSetup setup,
-        double? pingSeconds = 2.5, IReadOnlyList<(string, string)>? matchSettings = null)
-    {
-        var identity = NetSession.ContentHash(MatchIdentity.Of(catalog, MatchKit.Registry));
-        var hostLink = TcpLink.Listen(IPAddress.Loopback, 0);
-        var hostOptions = new NetSessionOptions { Name = "host", ContentHash = identity, PingSeconds = pingSeconds };
-        var clientOptions = new NetSessionOptions { Name = "join", ContentHash = identity, PingSeconds = pingSeconds };
-        var hostSession = NetSession.Host(hostLink, catalog.Commands, hostOptions, setup, matchSettings ?? Array.Empty<(string, string)>());
-        var clientLink = TcpLink.Connect("127.0.0.1", hostLink.Port, TimeSpan.FromSeconds(5));
-        var clientSession = NetSession.Join(clientLink, catalog.Commands, clientOptions);
-        var host = new Peer("host", hostLink, hostSession);
-        var client = new Peer("join", clientLink, clientSession);
-        var peers = new[] { host, client };
-        PumpUntil(peers, () => client.Session.LocalSlot >= 0 && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
-        Assert.True(host.Session.StartLoading());
-        PumpUntil(peers, () => peers.All(p => p.Session.LoadingRequested));
-        foreach (var p in peers)
-        {
-            p.World = new World(catalog, p.Session.LocalSetup, new WorldInputs(MatchKit.Registry, map.Map) { MatchSettings = p.Session.MatchSettings });
-            double interval = p.World.System<VillageSystem>().GameConfig.GameSpeed;
-            p.Host = new SimHost(p.World, p.Session, SimKit.Options(interval) with { LocalPlayer = p.Session.LocalPlayer });
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(peers, () => peers.All(p => p.Session.State == NetSessionState.GameRunning));
-        return (host, client);
-    }
-
-    /// <summary>
-    /// Steps the peers until each reached <paramref name="targetTick"/>; fails when no peer ran a tick for
-    /// <paramref name="stallMs"/>.
-    /// </summary>
-    static void RunTcp(Peer[] peers, int targetTick, Action<Peer, int>? beforeStep = null, int stallMs = 15_000)
-    {
-        // the limit follows the machine: the run counts as stuck only when no peer ran a tick for stallMs, so a slow (capped)
-        // processor runs the match to its end; a run that keeps going without end stops at the ceiling
-        var ceiling = DateTime.UtcNow.AddMilliseconds(Math.Max(stallMs, RunCeilingMs));
-        var lastTick = DateTime.UtcNow;
-        long ticks = peers.Sum(p => (long)p.World!.Tick);
-        while (DateTime.UtcNow < ceiling && (DateTime.UtcNow - lastTick).TotalMilliseconds < stallMs)
-        {
-            bool allDone = true;
-            foreach (var p in peers)
-            {
-                if (p.Stopped || p.World!.Tick >= targetTick) continue;
-                allDone = false;
-                beforeStep?.Invoke(p, p.World.Tick);
-                p.Host!.Step(1);
-            }
-            if (allDone) return;
-            long now = peers.Sum(p => (long)p.World!.Tick);
-            if (now != ticks) (ticks, lastTick) = (now, DateTime.UtcNow);
-            if (peers.All(p => p.Stopped || p.World!.Tick >= targetTick || !string.IsNullOrEmpty(p.Session.Waiting)))
-                Thread.Sleep(1);
-        }
-        Assert.Fail($"TCP peers did not reach tick {targetTick} ({((DateTime.UtcNow - lastTick).TotalMilliseconds >= stallMs ? $"no tick for {stallMs / 1000} s" : "the ceiling")}): " +
-                    $"{string.Join(", ", peers.Select(p => $"{p.Name}@{p.World?.Tick} ({p.Session.Waiting})"))}");
-    }
-
-    // the longest a run may take while its peers keep ticking
-    const int RunCeilingMs = 15 * 60_000;
 
     [Fact]
     public void TcpLinkRelaysBidirectionalCommandsAndAdaptsNetTickLength()
@@ -153,14 +40,14 @@ public sealed class TcpLockstepTests
         using var _c = client;
         var peers = new[] { host, client };
 
-        RunTcp(peers, 120, (p, tick) =>
+        Run(peers, 120, (p, tick) =>
         {
             if (tick is 10 or 50)
                 Assert.True(p.Host!.Submit(new Note(p == host ? tick : 1000 + tick)).Queued);
             if (tick == 30) Thread.Sleep(70);
         });
         // the pings come by the clock, the ticks as fast as the machine runs them: on until enough pings were answered
-        for (int target = 200; target <= 4000 && peers.Any(p => p.World!.Session.NetTickLength != 1); target += 80) RunTcp(peers, target);
+        for (int target = 200; target <= 4000 && peers.Any(p => p.World!.Session.NetTickLength != 1); target += 80) Run(peers, target);
 
         Assert.Equal(host.Host!.Log.Checksums, client.Host!.Log.Checksums);
         Assert.Equal(host.World!.ComputeStateHash(), client.World!.ComputeStateHash());
@@ -180,7 +67,7 @@ public sealed class TcpLockstepTests
         using var _c = client;
         var peers = new[] { host, client };
 
-        RunTcp(peers, 80, (_, tick) =>
+        Run(peers, 80, (_, tick) =>
         {
             if (tick == 20) Thread.Sleep(40);
         });
@@ -204,7 +91,7 @@ public sealed class TcpLockstepTests
 
         using var hostLink = TcpLink.Listen(IPAddress.Loopback, 0);
         var hostOpts = new NetSessionOptions { Name = "host", ContentHash = contentHash, Password = "secret", PingSeconds = null };
-        var hostSession = NetSession.Host(hostLink, TestCatalog.Commands, hostOpts, TestSetup(2), Array.Empty<(string, string)>());
+        var hostSession = NetSession.Host(hostLink, TestCatalog.Commands, hostOpts, Humans(2), Array.Empty<(string, string)>());
         TcpLink? heldLink = null;
         NetSession? heldSession = null;
         try
@@ -257,10 +144,10 @@ public sealed class TcpLockstepTests
             var (host, client) = StartTcpTestMatch(NoPing("host"), NoPing("join"));
             using var _h = host;
             using var _c = client;
-            RunTcp(new[] { host, client }, 40);
+            Run(new[] { host, client }, 40);
             client.Stopped = true;
-            client.Link.Dispose();
-            RunTcp(new[] { host }, 100);
+            client.Session.Link.Dispose();
+            Run(new[] { host }, 100);
             Assert.Contains(host.Session.Notices, n => n.Kind == SessionNoticeKind.Left);
             Assert.Equal(SlotState.Left, host.Session.Description.Slots[1].State);
             Assert.True(host.Session.InSync, host.Session.ChecksumReport);
@@ -271,9 +158,9 @@ public sealed class TcpLockstepTests
             var (host, client) = StartTcpTestMatch(NoPing("host"), NoPing("join"));
             using var _h = host;
             using var _c = client;
-            RunTcp(new[] { host, client }, 40);
+            Run(new[] { host, client }, 40);
             host.Stopped = true;
-            host.Link.Dispose();
+            host.Session.Link.Dispose();
             var deadline = DateTime.UtcNow.AddSeconds(5);
             while (DateTime.UtcNow < deadline && client.Session.Failure is null)
             {
@@ -292,7 +179,7 @@ public sealed class TcpLockstepTests
             var peers = new[] { host, client };
             // the recorder's hash goes with one net tick of each round of the check's parts: run a round and the packages' delay on
             int round = host.World!.CheckParts.Count * host.World.Session.TicksPerNetTick;
-            RunTcp(peers, 40 + round + 4 * host.World.Session.TicksPerNetTick, (p, tick) =>
+            Run(peers, 40 + round + 4 * host.World.Session.TicksPerNetTick, (p, tick) =>
             {
                 if (p == host && tick == 40) p.World!.System<Recorder>().Journal.Add("perturbed-tcp");
             });
@@ -307,10 +194,9 @@ public sealed class TcpLockstepTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void RealMapTcpLockstepWithBidirectionalGameplayCommandsStaysInSync()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.Catalog();
         var setup = RemoteSetup(map, remoteSlots: 1);
@@ -320,7 +206,7 @@ public sealed class TcpLockstepTests
         var peers = new[] { host, client };
 
         int initialBuildings = host.World!.System<VillageSystem>().Buildings.Count;
-        RunTcp(peers, 2500, (p, tick) =>
+        Run(peers, 2500, (p, tick) =>
         {
             if (p == host)
             {
@@ -369,10 +255,9 @@ public sealed class TcpLockstepTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void RealMapTcpLockstepWithComputerPlayersRunsLongMatchInSync()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_4P_icicles");
         var catalog = MatchKit.Catalog();
         var setup = RemoteSetup(map, remoteSlots: 1);
@@ -381,7 +266,7 @@ public sealed class TcpLockstepTests
         using var _c = client;
         var peers = new[] { host, client };
 
-        RunTcp(peers, 4000, stallMs: 30_000);
+        Run(peers, 4000, stallMs: 30_000);
 
         Assert.True(host.Session.InSync && client.Session.InSync, host.Session.ChecksumReport);
         Assert.Equal(host.World!.ComputeStateHash(), client.World!.ComputeStateHash());

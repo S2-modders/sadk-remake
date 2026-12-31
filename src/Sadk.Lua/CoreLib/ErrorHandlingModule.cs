@@ -125,7 +125,7 @@ namespace MoonSharp.Interpreter.CoreLib
 				args.AsType(1, "xpcall", DataType.Function, false);
 			}
 
-			return SetErrorHandlerStrategy("xpcall", executionContext, new CallbackArguments(a, false), handler);
+			return SetErrorHandlerStrategy("xpcall", executionContext, new CallbackArguments(a), handler);
 		}
 
 	}

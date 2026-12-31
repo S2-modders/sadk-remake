@@ -53,8 +53,7 @@ public sealed class CoreGameDataStageEndToEndTests : IDisposable
                 Origin = ModOrigin.BuiltIn, Location = Path.Combine(kit.Root, "core.game"),
             },
         }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "brewery-tweak", "core.game" });
-        Assert.Empty(errors);
+        var order = ModTestKit.Order(catalog, "brewery-tweak", "core.game");
         Assert.Equal(new[] { "core.game", "brewery-tweak" }, order.Select(m => m.Id));
         var set = ModSet.Load(kit.Host(Install(conversion), new AssetLoaders()), order);
         var registry = set.Registry;
@@ -105,8 +104,7 @@ public sealed class CoreGameDataStageEndToEndTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet LoadRuleLayers(string conversion)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(ModTestKit.CoreGame()), new[] { "rulelayers" });
-        Assert.Empty(errors);
+        var order = ModTestKit.Order(kit.Catalog(ModTestKit.CoreGame()), "rulelayers");
         Assert.Equal(new[] { "core.game", "rulelayers" }, order.Select(m => m.Id));
         Assert.True(order[1].ChangesSimulation);
         var host = new ModHost
@@ -137,9 +135,7 @@ public sealed class CoreGameDataStageEndToEndTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet LoadTribes(string conversion)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(ModTestKit.CoreGame()), new[] { "tribemod" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(Install(conversion), new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(Install(conversion), new AssetLoaders()), ModTestKit.Order(kit.Catalog(ModTestKit.CoreGame()), "tribemod"));
         var tribes = set.Registry.Entries("tribe");
         Assert.Equal(4, tribes.Count);
         var vikings = set.Registry.Get("tribe", "tribemod_vikings");
@@ -159,9 +155,7 @@ public sealed class CoreGameDataStageEndToEndTests : IDisposable
     ModSet LoadAndCheck(string conversion)
     {
         // an enabled list that still names the built-in core.game (an old profile or replay) loads the same set
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(ModTestKit.CoreGame()), new[] { "core.game", "brewery-tweak" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(Install(conversion), new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(Install(conversion), new AssetLoaders()), ModTestKit.Order(kit.Catalog(ModTestKit.CoreGame()), "core.game", "brewery-tweak"));
         Assert.Equal(177, set.Registry.Entries("good").Count);
         Assert.Equal("core.game", set.Registry.Get("building", "brauhaus").Owner);
         Assert.Equal("brewery-tweak", set.Registry.Get("good", "yeast").Owner);

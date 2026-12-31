@@ -91,13 +91,9 @@ namespace MoonSharp.Interpreter
 		/// <param name="keys">The keys to access the table and subtables</param>
 		public object this[params object[] keys]
 		{
-			get
-			{
-				return Get(keys).ToObject();
-			}
 			set
 			{
-				Set(keys, DynValue.FromObject(OwnerScript, value));
+				Set(keys, DynValue.FromObject(value));
 			}
 		}
 
@@ -112,13 +108,9 @@ namespace MoonSharp.Interpreter
 		/// <returns></returns>
 		public object this[object key]
 		{
-			get
-			{
-				return Get(key).ToObject();
-			}
 			set
 			{
-				Set(key, DynValue.FromObject(OwnerScript, value));
+				Set(key, DynValue.FromObject(value));
 			}
 		}
 
@@ -280,7 +272,7 @@ namespace MoonSharp.Interpreter
 			else if (key is int)
 				Set((int)key, value);
 			else
-				Set(DynValue.FromObject(OwnerScript, key), value);
+				Set(DynValue.FromObject(key), value);
 		}
 
 		/// <summary>
@@ -421,7 +413,7 @@ namespace MoonSharp.Interpreter
 			if (key is int)
 				return RawGet((int)key);
 
-			return RawGet(DynValue.FromObject(OwnerScript, key));
+			return RawGet(DynValue.FromObject(key));
 		}
 
 		/// <summary>
@@ -509,7 +501,7 @@ namespace MoonSharp.Interpreter
 			if (key is int)
 				return Remove((int)key);
 
-			return Remove(DynValue.FromObject(OwnerScript, key));
+			return Remove(DynValue.FromObject(key));
 		}
 
 		/// <summary>

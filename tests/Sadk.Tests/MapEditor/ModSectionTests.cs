@@ -30,10 +30,10 @@ public sealed class ModSectionTests : IDisposable
     public void Dispose() => kit.Dispose();
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AModsLayerGoesTheWholeWay()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var set = Load(conversion);
         Play(set);
         Assert.Null(ObjectParts.Sections.Get("beacons.section"));
@@ -44,20 +44,8 @@ public sealed class ModSectionTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(string conversion)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "BeaconMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "beacons", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(ModTestKit.CoreGame()), ["beacons"]);
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
-        return set;
+        kit.Package("BeaconMod", "beacons");
+        return kit.LoadOnGame("beacons");
     }
 
     // the client part into the mod's load context, its section registered as its entry does (core.game's client entry needs a

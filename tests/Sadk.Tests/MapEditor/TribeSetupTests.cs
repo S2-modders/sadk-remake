@@ -1,7 +1,5 @@
 using System.Xml.Linq;
 using Core.Game.Editing;
-using Core.Game.Entities;
-using Core.Game.Map;
 using Core.Game;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
@@ -14,7 +12,6 @@ using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -28,7 +25,7 @@ public sealed class TribeSetupTests
     static TribeSetup Shipped()
     {
         var setup = new TribeSetup();
-        setup.Add(XDocument.Load(Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "newmap.xml")).Root, Assert.Fail);
+        setup.Add(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "newmap.xml")).Root, Assert.Fail);
         return setup;
     }
 
@@ -38,14 +35,13 @@ public sealed class TribeSetupTests
     /// Both lists are set, refused when they name what is not there or a thing twice, kept in the saved map, and undone to the
     /// byte; a match on the saved map starts with the goods and offers the sacrifices.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheListsAreSavedAndPlayed()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, map);
         var edit = new MapEditing(world);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         int wood = Entry(BaseKinds.Good, "wood").Id, water = Entry(BaseKinds.Good, "water").Id;
         edit.Begin("tribes");
         foreach (var tribe in TribeSetup.Tribes(MatchKit.Registry))
@@ -64,7 +60,7 @@ public sealed class TribeSetupTests
         Assert.False(edit.SetInitialGoods(12345, []));
         var record = edit.End();
         Assert.False(record.IsEmpty);
-        var after = LogicTests.Export(world);
+        var after = EditorKit.Export(world);
 
         var saved = S2mReader.Parse(S2mWriter.Write(EditorWorlds.ExportMap(world, map.Map)), StoredDoodads);
         var played = map with { Map = saved };
@@ -85,9 +81,9 @@ public sealed class TribeSetupTests
         Assert.Equal(2, seen);
 
         edit.Undo(record);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
         edit.Redo(record);
-        Assert.Equal(after, LogicTests.Export(world));
+        Assert.Equal(after, EditorKit.Export(world));
     }
 
     static readonly Func<int, bool> StoredDoodads = id =>
@@ -97,10 +93,9 @@ public sealed class TribeSetupTests
     /// A new map gives every tribe its own lists, but the Egyptians 12 wood (the maintainer's tester, 2026-12-12) where their
     /// list says 11, as every shipped free map does; what another mod's file adds counts after it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ANewMapsDefaults()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         int wood = Entry(BaseKinds.Good, "wood").Id, ground = NewMaps.Grounds(registry)[0].Id;
         var plain = NewMaps.Create(registry, "plain", 16, 16, ground).Info;
@@ -132,13 +127,12 @@ public sealed class TribeSetupTests
     /// each list holds at most 4 without research, then at most 8 with research (DnG's limits); Standard gives the Bavarians what
     /// DnG's export writes for its <c>.dams</c> lines <c>0,1,3</c> and <c>1,2,4,7,8,9,13,14</c>, by DnG's own ids.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShippedSacrificePresets()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         using var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("core.mapeditor", Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "assets")));
+        vfs.Mount(new DirectoryLayer("core.mapeditor", Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets")));
         var store = EditorPresets.Load(vfs, SacrificePresets.Kind, Path.Combine(Path.GetTempPath(), "sadk-nopresets-" + Guid.NewGuid().ToString("N")), Assert.Fail);
         var ids = new[] { "standard", "standard_close", "corridors", "naval", "empty" }.Select(n => "core.mapeditor.sacrifices.dng." + n).ToList();
         Assert.Equal(ids.Order(), store.All.Select(p => p.Id).Order());
@@ -168,14 +162,13 @@ public sealed class TribeSetupTests
     /// A sacrifice preset gives each tribe it names its list in the preset's order, each sacrifice once, and leaves the tribes it
     /// does not name; what is not there is reported and left out; one undo step takes it back. A preset written is read the same.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASacrificePresetSetsTheTribesItNames()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var world = EditorWorlds.Build(MatchKit.Catalog(), registry, MatchKit.Map("MP_2P_steinfjord"));
         var edit = new MapEditing(world);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         RegistryEntry bavarians = Entry(BaseKinds.Tribe, "bavarians"), scots = Entry(BaseKinds.Tribe, "scots");
         var scotsBefore = edit.SacrificesOf(scots.Id).ToList();
         var two = bavarians.As<TribeDef>().Sacrifices.Select(s => s.Entry!).Take(2).ToList();
@@ -199,17 +192,16 @@ public sealed class TribeSetupTests
         for (int i = 0; i < all.Count; i++) Assert.Equal(all[i].Item2, again[i].Sacrifices);
 
         edit.Undo(record);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
     }
 
     /// <summary>
     /// What a tribe can be given holds its defaults and what the shipped maps give it, each thing once, and no group of goods;
     /// one amount changed keeps the others and their order.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void WhatATribeCanBeGiven()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var setup = Shipped();
         foreach (var map in new[] { "MP_2P_steinfjord", "C08" })

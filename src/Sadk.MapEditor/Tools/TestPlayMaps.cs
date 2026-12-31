@@ -128,10 +128,12 @@ internal static class TestPlayMaps
     }
 
     /// <summary>
-    /// The intent that starts the test play's match on a mounted package.
+    /// The intent that starts the test play's match on a mounted package: with the local player a god (his buildings complete, his
+    /// stores full) and without the fog of war, so that the author sees at once how the map plays out; a match as players have it is
+    /// the test play with setup.
     /// </summary>
     public static string MatchIntent(string path, string slots) =>
-        $"core.game.match?map={Uri.EscapeDataString(path)}&slots={Uri.EscapeDataString(slots)}&back={Back}&loading=true";
+        $"core.game.match?map={Uri.EscapeDataString(path)}&slots={Uri.EscapeDataString(slots)}&god=true&reveal=true&back={Back}&loading=true";
 
     /// <summary>
     /// The way back from a test play's match into the editor.

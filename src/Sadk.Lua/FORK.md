@@ -16,29 +16,27 @@ one is marked `Sadk.Lua fork`.
 
 ## Build
 
-- The repository's framework (`SadkTargetFramework`, `net10.0`), built as upstream's .NET Core build (`DOTNET_CORE`
-  defined; `NETFX_CORE`, the Windows Store variant, left out: .NET has the full reflection and threading API, so the
-  processor's thread check works).
+- The repository's framework (`SadkTargetFramework`, `net10.0`) and no other: no `#if` for a platform is left.
 - `Nullable` and implicit usings off: the code predates both. It builds without warnings; no `NoWarn` list.
 - `InternalsVisibleTo("Sadk.Tests")`.
 
 ## Not carried
 
+The fork carries the language, its virtual machine and the libraries the remake's states open (lua.md §2.4). The rest of
+upstream is left out:
+
 | Left out | Why |
 |---|---|
-| `REPL/` | interactive console; `debug.debug` (its only user in the interpreter) now raises "not supported" |
-| `Loaders/UnityAssetsScriptLoader.cs`, the Unity branch in `PlatformAutoDetector.GetDefaultScriptLoader` | Unity only |
-| `Compatibility/Frameworks/FrameworkCLR.cs`, `FrameworkPCL.cs`, `FrameworkWin8.cs`, `Platforms/StandardPlatformAccessor.cs` | the .NET Framework, portable and Windows Store variants; `DOTNET_CORE` selects `FrameworkCore` and `DotNetCorePlatformAccessor` |
-| `AsyncExtensions.cs` | `Task` wrappers the game does not use |
-| `Properties/AssemblyInfo.cs`, `_Projects/`, the `.diagsession` file | the SDK project generates the assembly info |
-| the other upstream projects (`MoonSharp.RemoteDebugger`, `MoonSharp.VsCodeDebugger`, `MoonSharp.Hardwire`, tests, tools) | never imported |
-
-Kept although the game does not use them, because they are woven into the interpreter: the debugger hook
-(`IDebugger`, `Processor_Debugger.cs`), the performance counters, the `io` / `os` / `debug` / `json` modules (no
-state of the remake opens them, lua.md §2.4) and the serializer.
-
-One build fix: `EventMemberDescriptor` names `DataStructs.ReferenceEqualityComparer`, which .NET's
-`System.Collections.Generic.ReferenceEqualityComparer` made ambiguous.
+| the other upstream projects (`MoonSharp.RemoteDebugger`, `MoonSharp.VsCodeDebugger`, `MoonSharp.Hardwire`, tests, tools), `Properties/AssemblyInfo.cs`, `_Projects/`, the `.diagsession` file | never imported; the SDK project generates the assembly info |
+| `REPL/`, `SyntaxErrorException.IsPrematureStreamTermination`, `AsyncExtensions.cs` | an interactive console and `Task` wrappers |
+| the `io`, `os`, `debug`, `json`, `bit32`, `dynamic` and `load` modules (`CoreLib/`), `package`, `_MOONSHARP`, `math.random` / `randomseed`, `string.unicode` / `startsWith` / `endsWith` / `contains` / `dump` | no state may have them (lua.md §2.4), or the engine writes its own (`load`, the random numbers) |
+| `Loaders/`, `Platforms/`, `Compatibility/`, `Script.LoadFile` / `DoFile` / `LoadStream` / `RequireModule`, the standard streams | a script gets its text from the engine, which reads the virtual file system; the interpreter opens no file and has one platform |
+| `Serialization/` (tables as Lua source, JSON) | no caller; saves have their own format |
+| the binding of .NET objects by reflection (`Interop/` but `IUserDataDescriptor` and `LuaStateInterop/`; the converters; `UserData.RegisterType`; delegates to and from closures; coroutines as enumerators) | the bindings are callbacks over `DynValue` (`LuaBinder`), and a script must not reach a .NET object by its members. `UserData` stays as an object with a descriptor written by hand, `DynValue.FromObject` as a list of the plain types |
+| the debugger hook (`IDebugger`, `Processor_Debugger.cs`, breakpoints, the `Debug` instruction) and the performance counters (`Diagnostics/`) | no debugger is attached to a state; without them the loop asks for none at each instruction |
+| dynamic expressions (`DynamicExpression`, `Expression.Eval`) | a second evaluator of the language beside the VM, for the debugger's watches and the `dynamic` module |
+| precompiled chunks (`IO/`, `Processor_BinaryDump.cs`, `Script.Dump`, the `Meta` instruction) | no state loads bytecode, which is not checked; a dumped chunk is a syntax error like any other text |
+| the flag for a method call of a CLR function (`ColonOperatorClrCallbackBehaviour`, `ThisCall`) | it had meaning for userdata bound by reflection only |
 
 ## Changes
 
@@ -55,9 +53,8 @@ rounded once to a 24-bit significand, with the double's exponent range, stored a
   returned unchanged; overflow goes to infinity.
 - `ScriptOptions.NumberModel` (copied from the defaults like the other options): `Double` by default, as upstream;
   the remake's states choose `Single24`.
-- The VM instructions `ExecAdd`, `ExecSub`, `ExecMul`, `ExecDiv`, `ExecMod`, `ExecPower`, the numeric `for` step
-  (`ExecIncr`) and `BinaryOperatorExpression.Eval` (dynamic expressions, which also lacked `^`) go through
-  `LuaArithmetic`. Unary minus (`ExecNeg`) is exact and unchanged. Literals are not rounded (the original's `strtod`
+- The VM instructions `ExecAdd`, `ExecSub`, `ExecMul`, `ExecDiv`, `ExecMod`, `ExecPower`, and the
+  numeric `for` step (`ExecIncr`) go through `LuaArithmetic`. Unary minus (`ExecNeg`) is exact and unchanged. Literals are not rounded (the original's `strtod`
   gives doubles).
 - `%`: the floored modulo taken exactly (`fmod`, then `+ b` when the signs differ, rounded once), Lua 5.3's definition
   of what 5.2 computes as `a - floor(a/b)*b`. Upstream used `Math.IEEERemainder(a, b)` plus `b` when negative, which
@@ -87,12 +84,11 @@ rounded once to a 24-bit significand, with the double's exponent range, stored a
   `LuaNumberFormat.Format`; booleans without `ToLower()`.
 - `DynValue.CastToNumber` (arithmetic on strings) and `tonumber` parse with `LuaNumberFormat.TryParse` (upstream
   `NumberStyles.Any` took `"1,000"`, `"(5)"`, `"Infinity"`).
-- String comparison (`<`, `<=` in the VM and in dynamic expressions, `table.sort`'s default) by ordinal, as C's
+- String comparison (`<`, `<=` in the VM, `table.sort`'s default) by ordinal, as C's
   `strcmp` / `strcoll` in the "C" locale; upstream's `string.CompareTo` used the culture's collation, which differs
   between cultures and between Windows (NLS) and Linux (ICU), so peers could sort differently.
 - `string.lower` / `string.upper` change only A–Z (`Sadk/LuaCType.cs`), as C's `tolower` in the "C" locale; upstream's
   `ToLower()` / `ToUpper()` depended on the culture (Turkish `I`).
-- The serializer and the JSON converter write numbers with the invariant culture.
 
 ### 4. `tostring` of tables and functions (lua.md §2.1)
 

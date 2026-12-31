@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using Core.Game;
 using Core.Game.Editing;
 using Core.Game.Map;
@@ -10,7 +9,6 @@ using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -118,10 +116,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// A headquarters, a tower and a hut placed, the hut on the land they hold; each is the game's building, complete, with its
     /// flag and cells and nobody in it; undone and redone, and removed and undone, the world is as it was.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABuildingIsTheGamesOwnAndUndoesToTheByte()
     {
-        if (!MatchKit.Available) return;
         var s = OpenWithTribes();
         var (edit, map) = (s.Edit, s.Edit.Map);
         var tribe = Tribes[0];
@@ -175,10 +172,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// <see cref="AddReason.Reannounced"/>), never a demolition or a placement, and the presentation's feed handles them in the
     /// arm of a removal and a placement: the model goes and comes back.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheEditorsReasonsReachThePresentationAsARemovalAndAPlacement()
     {
-        if (!MatchKit.Available) return;
         var s = OpenWithTribes();
         var edit = s.Edit;
         var tribe = Tribes[0];
@@ -221,10 +217,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// The exported map part with buildings is that of the same map with the same ground and no building, and the world keeps its
     /// own; the buildings are in their section, and an opened map has them again.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMapPartHoldsOnlyTheGround()
     {
-        if (!MatchKit.Available) return;
         var s = OpenWithTribes();
         var plain = OpenWithTribes();
         var (edit, map) = (s.Edit, s.Edit.Map);
@@ -277,10 +272,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// A match on the map: the headquarters of slot 0 is the map's, slot 1 gets the game's; the other buildings stand complete with
     /// a soldier or a worker; the ground is the map's; two worlds agree over the first ticks, and so does one loaded from a save.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMatchStartsWithTheMapsBuildings()
     {
-        if (!MatchKit.Available) return;
         var s = OpenWithTribes();
         var edit = s.Edit;
         var start = edit.StartPositions[0];
@@ -341,10 +335,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// <summary>
     /// Two players' buildings whose lands meet: a match starts with the border they make, and nobody is told of land lost.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void NobodyLosesLandAtTheStart()
     {
-        if (!MatchKit.Available) return;
         var s = OpenWithTribes();
         var edit = s.Edit;
         var (one, two) = (edit.StartPositions[0], edit.StartPositions[1]);
@@ -367,10 +360,9 @@ public sealed class PlacedBuildingTests : IDisposable
     /// A player's tribe stays while its buildings stand, a type the registry lacks is named and kept, and the refusals are told
     /// apart.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheRulesOfPlacementAndTheUnknownType()
     {
-        if (!MatchKit.Available) return;
         var s = Open();
         var edit = s.Edit;
         var start = edit.StartPositions[0];

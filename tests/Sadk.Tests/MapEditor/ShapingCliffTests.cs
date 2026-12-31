@@ -1,12 +1,11 @@
 using System.Xml.Linq;
-using Core.Game.Editing;
 using Core.Game.Map;
 using Core.MapEditor;
 using Core.MapEditor.Resize;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -17,7 +16,6 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class ShapingCliffTests
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     /// <summary>
     /// An edge is one edge seen from either side: marking a cell's west edge marks its western neighbour's east edge.
@@ -43,13 +41,12 @@ public sealed class ShapingCliffTests
     /// outside never reaches them; without marks, or with Cliffs stop the tools off, the reach is the whole disc in the hex
     /// walk's order. Drawing the ring changes nothing in the world. Undone, the marks are gone.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void MarksAroundACellStopTheTools()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var marks = new CliffMarks(map.Width, map.Height);
         var reach = new CliffReach(marks, map);
         var cell = new MapPos(map.Width / 2, map.Height / 2);
@@ -58,7 +55,7 @@ public sealed class ShapingCliffTests
 
         var change = new CliffChange(marks);
         for (int dir = 0; dir < 6; dir++) marks.Set(cell, dir, true, change);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
         var inside = reach.Vertices(centre, 8).ToList();
         Assert.NotEmpty(inside);
         Assert.All(inside, v => Assert.Equal(cell, reach.CellOf(v)));
@@ -83,10 +80,9 @@ public sealed class ShapingCliffTests
     /// the maintainer's tester, 2026-12-13): every neighbouring pair of vertices across the ring around a cell is not joined, every
     /// pair inside it is, and the whole disc joins everything.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void NeighboursAcrossACliffAreNotJoined()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var marks = new CliffMarks(map.Width, map.Height);
@@ -120,10 +116,9 @@ public sealed class ShapingCliffTests
     /// <summary>
     /// With the coast as a cliff, a disc on land does not reach the water.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheCoastStopsTheToolsWhenItCountsAsACliff()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var shore = Enumerable.Range(0, map.Width * map.Height).Select(i => new MapPos(i % map.Width, i / map.Width))
@@ -221,10 +216,9 @@ public sealed class ShapingCliffTests
     /// <summary>
     /// A resize carries the session's drawn cliffs onto the new session.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResizeCarriesTheCliffs()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var cell = new MapPos(40, 40);
         for (int d = 0; d < 6; d++) s.Cliffs.Set(cell, d, true);

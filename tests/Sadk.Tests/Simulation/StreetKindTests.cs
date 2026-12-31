@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using Core.Game;
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Net;
@@ -150,10 +148,9 @@ public sealed class StreetKindTests(ITestOutputHelper output)
     /// A shipped map after computer play: from every flag of every player the land search to the cells around it, and the
     /// water and sea searches from its shore and harbour flags, equal to the old code's in state and path.
     /// </summary>
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void TheSearchesAnswerAsTheOldCodeOnAShippedMap()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         MatchKit.Host(world).Step(6000);
         var map = world.System<MapSystem>();
@@ -257,61 +254,6 @@ public sealed class StreetKindTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>
-    /// The old code against the kinds' searches on one shipped map after computer play: the land, water and sea searches from
-    /// every flag to the cells around it; three seconds of both first, then nine pairs, each code first in every other pair.
-    /// Runs only with <c>SADK_BENCH</c> set (in Release); prints the medians and the spread of each and asserts nothing.
-    /// </summary>
-    [Fact]
-    public void TheSearchesAreTimedAgainstTheOldCode()
-    {
-        if (Environment.GetEnvironmentVariable("SADK_BENCH") is null || !MatchKit.Available) return;
-        var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
-        MatchKit.Host(world).Step(6000);
-        var map = world.System<MapSystem>();
-        var net = world.System<StreetNetSystem>();
-        var old = new OriginalStreetSearch(net);
-        var now = new StreetSearch(net);
-        var search = new AStar(map.Grid);
-        var jobs = new List<(int Player, StreetType Mode, MapPos From, MapPos To)>();
-        for (int player = 0; player < 6; player++)
-            foreach (var flag in net.FlagsOf(player))
-                foreach (var mode in Modes)
-                    foreach (var target in HexGrid.Ring(flag.Cell, mode == StreetType.Sea ? 9 : 5).Where(map.InMap).Where((_, i) => i % 5 == 0))
-                        jobs.Add((player, mode, flag.Cell, target));
-        var paths = jobs.Select(j => (IReadOnlyList<MapPos>)new List<MapPos> { j.From }).ToArray();
-        long Pass(bool newCode)
-        {
-            var sw = Stopwatch.StartNew();
-            int n = 0;
-            for (int i = 0; i < jobs.Count; i++)
-            {
-                var (player, mode, from, to) = jobs[i];
-                IAStarStepCost costs;
-                if (newCode) { now.SetFrom(player, mode, paths[i], EntityId.None); costs = now; }
-                else { old.SetFrom(player, mode, paths[i], EntityId.None); costs = old; }
-                if (search.FindPath(MapGrid.Of(from), MapGrid.Of(to), costs, 0) == AStarState.Found) n++;
-            }
-            GC.KeepAlive(n);
-            return sw.ElapsedTicks;
-        }
-        var warm = Stopwatch.StartNew();
-        while (warm.ElapsedMilliseconds < 3000)
-        {
-            Pass(false);
-            Pass(true);
-        }
-        var oldRuns = new List<double>();
-        var newRuns = new List<double>();
-        for (int run = 0; run < 9; run++)
-            foreach (bool newCode in run % 2 == 0 ? new[] { false, true } : new[] { true, false })
-                (newCode ? newRuns : oldRuns).Add(Pass(newCode) * 1000.0 / Stopwatch.Frequency);
-        double Median(List<double> r) => r.Order().ElementAt(r.Count / 2);
-        output.WriteLine($"street searches ({jobs.Count}): old {Median(oldRuns):F2} ms ({oldRuns.Min():F2}..{oldRuns.Max():F2}), new {Median(newRuns):F2} ms " +
-            $"({newRuns.Min():F2}..{newRuns.Max():F2}), new/old {Median(newRuns) / Median(oldRuns):F3}; runs old {string.Join(" ", oldRuns.Select(r => r.ToString("F2")))}, " +
-            $"new {string.Join(" ", newRuns.Select(r => r.ToString("F2")))}");
-    }
-
     // ── A mod's kind ────────────────────────────────────────────────────────────────────────────────────────────────
 
     static SimulationCatalog WithCauseway() =>
@@ -386,10 +328,9 @@ public sealed class StreetKindTests(ITestOutputHelper output)
     /// carrier's steps over it, each that starts on one of its cells 1.25 times as fast on the mod's, the first from its flag
     /// among them; his steps before and, when he is sent past its end, those behind it are as they were.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACarrierWalksHisStreetAtTheFactorOfItsKind()
     {
-        if (!MatchKit.Available) return;
         var land = Walk(StreetType.Land);
         var causeway = Walk((StreetType)4);
         Assert.Equal(land.Select(s => (s.From, s.To, s.OnStreet)), causeway.Select(s => (s.From, s.To, s.OnStreet)));

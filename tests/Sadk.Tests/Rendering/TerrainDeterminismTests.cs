@@ -1,54 +1,27 @@
-using System.Numerics;
+using Sadk.Tests.Base;
 using Core.Game.Rendering.Terrain;
 using Sadk.Formats.Map;
-using Sadk.Formats.Settings;
 
 namespace Sadk.Tests.Rendering;
 
 /// <summary>
-/// The terrain mesher gives the same block meshes however its work is ordered: one block after the other, or many at
-/// once on workers (the batch and the dense levels are built in parallel, renderer.md §10.2).
+/// The terrain's surface gives the same ground however it is read: by one reader after the other or by many workers at once (the
+/// first of which makes the smooth normals), and after a height change as a surface of the new heights.
 /// </summary>
 public class TerrainDeterminismTests
 {
-    static readonly (float X, float H, float Z) Scaling = (1.5f, 0.001f, 1.2990375f);
-
-    static S2mMap Map(int w, int h)
-    {
-        var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        for (int vy = 0; vy < m.VertexHeight; vy++)
-            for (int vx = 0; vx < m.VertexWidth; vx++)
-                m.Heights[vy * m.VertexWidth + vx] = (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + (vx % 7 == 0 ? 1500 : 0);
-        m.Patterns = new int[w * h];
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) m.Patterns[y * w + x] = (x * 7 + y * 3) % 5 == 0 ? 2 : 1;
-        return m;
-    }
-
-    static TerrainMesher Mesher(S2mMap m)
-    {
-        var grass = new TerrainPattern { Name = "grass", Rank = 0 };
-        var rock = new TerrainPattern { Name = "rock", Rank = 1 };
-        return new TerrainMesher(m, Scaling, TerrainMesher.BuildRecords(new (int, string?)[] { (1, "grass"), (2, "rock") }, new[] { grass, rock }));
-    }
+    static TerrainMesher Mesher(S2mMap m) => new(m, TestMaps.Scaling, []);
 
     static string Digest(TerrainBlockMesh b)
     {
         using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         void All<T>(List<T> values) where T : unmanaged =>
             sha.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values)));
-        foreach (var p in b.Parts)
-        {
-            sha.AppendData(BitConverter.GetBytes(p.Pattern)); sha.AppendData(BitConverter.GetBytes(p.Blend));
-            All(p.Pos);
-            All(p.Nrm);
-            All(p.Col);
-            All(p.Morph);
-            All(p.MorphNormal);
-            All(p.Uv2);
-            All(p.Idx);
-        }
+        All(b.Positions);
+        All(b.Normals);
+        All(b.Morph);
+        All(b.MorphNormal);
+        All(b.Indices);
         return System.Convert.ToHexString(sha.GetHashAndReset());
     }
 
@@ -59,8 +32,8 @@ public class TerrainDeterminismTests
     [InlineData(TerrainDetail.VeryHigh)]
     public void BlocksAreTheSameInSequenceAndInParallel(TerrainDetail detail)
     {
-        var map = Map(48, 48);
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var map = TestMaps.Ground(48, 48, TestMaps.Hills);
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var a = Mesher(map);
         var jobs = Enumerable.Range(0, a.Grid.Count).SelectMany(b => Enumerable.Range(0, chain.Count).Select(l => (b, l))).ToArray();
         var seq = jobs.ToDictionary(j => j, j => Digest(a.BuildBlock(j.b, chain, j.l)));
@@ -80,8 +53,8 @@ public class TerrainDeterminismTests
     [InlineData(TerrainDetail.VeryHigh)]
     public void AnUpdatedSurfaceGivesTheBlocksOfAFreshOne(TerrainDetail detail)
     {
-        var map = Map(48, 48);
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var map = TestMaps.Ground(48, 48, TestMaps.Hills);
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var a = Mesher(map);
         var jobs = Enumerable.Range(0, a.Grid.Count).SelectMany(b => Enumerable.Range(0, chain.Count).Select(l => (b, l))).ToArray();
         foreach (var j in jobs) a.BuildBlock(j.b, chain, j.l);      // the lazy smooth normals made before the change
@@ -91,7 +64,7 @@ public class TerrainDeterminismTests
         for (int vy = y0; vy <= y1; vy++)
             for (int vx = x0; vx <= x1; vx++) heights[vy * map.VertexWidth + vx] -= 3000;
         a.Surface.UpdateHeights(heights, x0, y0, x1, y1);
-        var fresh = Map(48, 48);
+        var fresh = TestMaps.Ground(48, 48, TestMaps.Hills);
         fresh.Heights = heights;
         var b2 = Mesher(fresh);
         var differing = jobs.Where(j => Digest(a.BuildBlock(j.b, chain, j.l)) != Digest(b2.BuildBlock(j.b, chain, j.l))).ToArray();

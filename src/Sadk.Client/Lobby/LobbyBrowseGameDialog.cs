@@ -91,19 +91,7 @@ public sealed partial class LobbyBrowseGameDialog : Control
         if (createButton is not null) createButton.Pressed += () => CreateRequested?.Invoke();
 
         // Status line between containerJoin (its bottom 96 above the dialog's) and the bottom buttons (60 above it).
-        statusLabel = new Label
-        {
-            Name = "Status",
-            Position = new Vector2(36, dialog.Size.Y - 88),
-            Size = new Vector2(Math.Max(100, dialog.Size.X - 72), 22),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Pass,
-            AutoTranslateMode = AutoTranslateModeEnum.Disabled,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        UiFonts.StyleLayout(statusLabel, "Body_Arial");
-        if (bodySize is { } fs) statusLabel.AddThemeFontSizeOverride("font_size", fs);
-        dialog.AddChild(statusLabel);
+        statusLabel = LobbyDialogHelper.StatusLine(dialog, new Vector2(36, dialog.Size.Y - 88), 22, bodySize);
 
         passwordDialog = new LobbyPasswordDialog(ui, passwordLayout, bodySize);
         passwordDialog.Submitted += OnPasswordSubmitted;
@@ -150,12 +138,7 @@ public sealed partial class LobbyBrowseGameDialog : Control
         UpdateDetails();
     }
 
-    public void SetStatus(string text, bool isError = false)
-    {
-        if (statusLabel is null) return;
-        statusLabel.Text = statusLabel.TooltipText = text;
-        statusLabel.SelfModulate = isError ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(0.95f, 0.92f, 0.78f, 1f);
-    }
+    public void SetStatus(string text, bool isError = false) => LobbyDialogHelper.SetStatus(statusLabel, text, isError);
 
     public void SelectRow(int index)
     {
@@ -210,7 +193,7 @@ public sealed partial class LobbyBrowseGameDialog : Control
         {
             if (gameSettingsLabel is not null) gameSettingsLabel.Text = "";
             if (playerListLabel is not null) playerListLabel.Text = "";
-            LobbyDialogHelper.SetButtonEnabled(joinButton, false);
+            DialogParts.SetEnabled(joinButton, false);
             return;
         }
 
@@ -230,7 +213,7 @@ public sealed partial class LobbyBrowseGameDialog : Control
             gameSettingsLabel.Text = string.Join('\n', lines);
         }
 
-        LobbyDialogHelper.SetButtonEnabled(joinButton, game.CanJoin);
+        DialogParts.SetEnabled(joinButton, game.CanJoin);
     }
 
     static void FillRow(UiButton row, LobbyGameInfo g)

@@ -4,11 +4,8 @@ using Core.Game.Editing;
 using Core.Game.Map;
 using Core.MapEditor;
 using Sadk.Engine.Assets;
-using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -57,10 +54,9 @@ public sealed class SaveTests(ITestOutputHelper output) : IDisposable
     /// names the map (a new version 1 under a new name, the player count, the size, s2m), its environment and texts came along,
     /// the editor's file reads back, and the content hash is the converter's rule.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASavedMapReadsBackAsEdited()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = s.World.System<MapSystem>();
         s.Edit.Begin("raise");
@@ -113,10 +109,9 @@ public sealed class SaveTests(ITestOutputHelper output) : IDisposable
     /// The same map saved twice gives the same bytes (entries in name order with a fixed time), so a save that changed nothing
     /// changes no file.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void SavingTwiceGivesTheSameBytes()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         Assert.Equal(Save(s, "again"), Save(s, "again"));
     }
@@ -125,10 +120,9 @@ public sealed class SaveTests(ITestOutputHelper output) : IDisposable
     /// The game starts a free game on a saved, edited map: the world builds from the package (headquarters at the start positions,
     /// the map's script) and runs 50 ticks.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheGameStartsAMatchOnASavedMap()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = s.World.System<MapSystem>();
         s.Edit.Begin("lower");
@@ -154,10 +148,9 @@ public sealed class SaveTests(ITestOutputHelper output) : IDisposable
     /// File, New: an empty map of the meadow is consistent at once (the save's passes change none of its bits), carries every
     /// tribe's starting goods and sacrifices (a version-15 map info must) and its own identity, and reads back as written.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ANewMapIsConsistentAndReadsBack()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         int ground = NewMaps.Grounds(registry)[0].Id;
         var created = NewMaps.Create(registry, "blank", 64, 48, ground);
@@ -190,10 +183,9 @@ public sealed class SaveTests(ITestOutputHelper output) : IDisposable
     /// New, both in the saved maps' folder as the editor mounts it, are in the list the free game's Select map shows
     /// (<see cref="Core.Game.Rendering.FreeGame.FreeGameMaps.List"/>), with their player counts and sizes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASavedMapIsOfferedByTheFreeGame()
     {
-        if (!MatchKit.Available) return;
         var edited = Save(EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord")), "steinfjord_mine");
         var registry = MatchKit.Registry;
         var created = NewMaps.Create(registry, "blank_mine", 64, 48, NewMaps.Grounds(registry)[0].Id);

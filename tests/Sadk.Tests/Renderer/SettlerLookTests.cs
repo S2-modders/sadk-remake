@@ -80,14 +80,7 @@ public sealed class SettlerLookTests
         Assert.Equal(3, looks.Problems.Count);
         Assert.Null(looks.Of("test.plain"));
         // the base game's document has no entry
-        Assert.Empty(SettlerLooks.Parse(XDocument.Load(Path.Combine(Root(), "src/Base/core.game/assets", SettlerLooks.Path))).All);
-    }
-
-    static string Root()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir!, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir!;
+        Assert.Empty(SettlerLooks.Parse(XDocument.Load(Path.Combine(TestPaths.Repository, "src/Base/core.game/assets", SettlerLooks.Path))).All);
     }
 
     [Fact]

@@ -25,30 +25,27 @@ namespace Sadk.Tests.Simulation.ReadModel;
 /// </summary>
 public sealed class WorldStreamTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void TheGoodsFollowAFreeGameRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var goods = new GoodsProbe();
         Short(goods);
         output.WriteLine($"MP_2P_steinfjord: {goods}");
         Assert.True(goods.Carried > 0 && goods.Lying > 0 && goods.StockChanges > 0 && goods.SitesCompared > 0, goods.ToString());
     }
 
-    [Fact]
+    [MatchFact]
     public void TheBuildingsFollowAFreeGameRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var buildings = new BuildingsProbe();
         Short(buildings);
         output.WriteLine($"MP_2P_steinfjord: {buildings}");
         Assert.True(buildings.Changes > 0 && buildings.Compared > 0 && buildings.WithEntrance > 0 && buildings.Flags > 0, buildings.ToString());
     }
 
-    [Fact]
+    [MatchFact]
     public void TheAnimalsAndDepositsFollowAFreeGameRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var animals = new AnimalsProbe();
         var growth = new GrowthProbe();
         Short(animals, growth);
@@ -62,10 +59,9 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
     /// (the course's start, its steps and its end), one is harvested (a next stage, or its removal) and a grown and a growing
     /// one are killed (the removal counter's course, the removal).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheDepositsGrowthAndRemovalFollowRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var resources = world.System<ResourceSystem>();
@@ -103,10 +99,9 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
     /// castle shows as a buff (the armour of military buildings, or the territory's range) runs from the first tick, so the buff
     /// comes to hold with a record.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheBuildingsBuffsFollowASacrificeRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var sacrifices = world.System<Core.Game.Sacrifices.SacrificeSystem>();
@@ -136,10 +131,9 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
         Assert.True(ended >= 0 && buildings.Buffed < buildings.BuffTests, buildings.ToString());
     }
 
-    [Fact]
+    [MatchFact]
     public void TheShipsAndRoutesFollowAFerryRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var ships = new ShipsProbe();
         var run = SeaCargo([ships], _ => false, 400);
         output.WriteLine($"sea cargo: tick {run.World.Tick}: {ships}");
@@ -168,10 +162,9 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
     /// nothing and allocates nothing, source by source; the time of one announcement per source is reported (Debug or Release
     /// as the test runs).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnnouncingAnUnchangedTickAnnouncesNothingAndAllocatesNothing()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var host = MatchKit.GameSpeedHost(world);
         host.Step(2500);
@@ -232,13 +225,12 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
     };
 
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", 9000)]
     [InlineData("MP_6P_ship_ahoi", 9000)]
     [InlineData("C01", 12000)]
     public void TheWorldsDrawingFollowsLongMatchesRecordByRecord(string map, int maxTicks)
     {
-        if (!MatchKit.Available) return;
         var goods = new GoodsProbe();
         var buildings = new BuildingsProbe();
         var ships = new ShipsProbe();
@@ -261,10 +253,9 @@ public sealed class WorldStreamTests(ITestOutputHelper output)
     /// its goods by ship; the packages' holders in the hold and the site's stock follow record by record.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheDrawingFollowsGoodsOverTheSeaRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var goods = new GoodsProbe();
         var buildings = new BuildingsProbe();
         var ships = new ShipsProbe();

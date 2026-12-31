@@ -1194,7 +1194,7 @@ minutes each and carry `[Heavy]` (`tests/Sadk.Tests/HeavyAttribute.cs`, trait `C
 `tools/test-times.py <path>` prints how many tests ran at once over the run and the time by namespace, class and test, and
 `--write` writes `timings.txt` from a full run.
 
-The integration tests (light and heavy) read `~/sadk_game` (or `SADK_INSTALL`, `TestPaths`) and its conversion (`~/.local/share/sadk-remake/converted`, or `SADK_CONVERTED`) and pass without checking anything when one is missing. `GameDataTests` fails a run that finds no conversion with maps, so such a run is not taken for a checked one; `SADK_NO_GAME_DATA=1` says a run is meant to have none (the Claude action's runner).
+The integration tests (light and heavy) read `~/sadk_game` (or `SADK_INSTALL`, `TestPaths`) and its conversion (`~/.local/share/sadk-remake/converted`, or `SADK_CONVERTED`) and are skipped (`MatchFact`, `InstallationFact`) or pass without checking when one is missing. `GameDataTests` fails a run that finds no conversion with maps, so such a run is not taken for a checked one; `SADK_NO_GAME_DATA=1` says a run is meant to have none (the Claude action's runner).
 
 **The ladder through NATs.** `tools/nat-test.sh [case ...]` proves the connection ladder (docs/remake/multiplayer.md §3) through
 real NATs on one Linux machine, without root, in about a minute: it builds a network of kernel namespaces per case (the host's
@@ -1370,7 +1370,7 @@ The File, View, Tools, Move to and Help menus as intents (each one a menu entry;
 | `core.mapeditor.save`, `.saveas {name?}` | the package into the user folder's `maps/` (the layer `core.mapeditor:maps`) |
 | `core.mapeditor.recent {index}` | one of the four maps opened last |
 | `core.mapeditor.render {width?, height?, file?, overlays?}` | Render map (§3.1) into a PNG |
-| `core.mapeditor.testplay`, `.resume` | test play (§8, F5) and the way back from the match |
+| `core.mapeditor.testplay`, `.resume` | test play (§8, F5; in god mode and without the fog of war) and the way back from the match |
 | `core.mapeditor.testplay.setup` | test play with the free game's setup first (§8, Shift + F5); its Start emits `core.mapeditor.testplay.start` with `core.game.match`'s parameters |
 | `core.mapeditor.mapdata` | the window of the map's data layers |
 | `core.mapeditor.dialog {id}` | opens an Edit or Generate dialog (`MapEditorParts.Dialogs`: `core.mapeditor.swap`, `.logic`, `.heightmap`, …) |

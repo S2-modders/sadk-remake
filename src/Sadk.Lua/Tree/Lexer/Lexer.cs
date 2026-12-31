@@ -238,10 +238,7 @@ namespace MoonSharp.Interpreter.Tree
 				case '\'':
 					return ReadSimpleStringToken(fromLine, fromCol);
 				case '\0':
-					throw new SyntaxErrorException(CreateToken(TokenType.Invalid, fromLine, fromCol), "unexpected symbol near '{0}'", CursorChar())
-					{
-						IsPrematureStreamTermination = true
-					};
+					throw new SyntaxErrorException(CreateToken(TokenType.Invalid, fromLine, fromCol), "unexpected symbol near '{0}'", CursorChar());
 				default:
 					{
 						if (char.IsLetter(c) || c == '_')
@@ -273,7 +270,7 @@ namespace MoonSharp.Interpreter.Tree
 					{
 						throw new SyntaxErrorException(
 							CreateToken(TokenType.Invalid, fromLine, fromCol),
-							"unfinished long {0} near '<eof>'", subtypeforerrors) { IsPrematureStreamTermination = true };
+							"unfinished long {0} near '<eof>'", subtypeforerrors);
 					}
 					else if (c == '=')
 					{
@@ -288,7 +285,7 @@ namespace MoonSharp.Interpreter.Tree
 					{
 						throw new SyntaxErrorException(
 							CreateToken(TokenType.Invalid, fromLine, fromCol),
-							"invalid long {0} delimiter near '{1}'", subtypeforerrors, c) { IsPrematureStreamTermination = true };
+							"invalid long {0} delimiter near '{1}'", subtypeforerrors, c);
 					}
 				}
 			}
@@ -307,7 +304,7 @@ namespace MoonSharp.Interpreter.Tree
 				{
 					throw new SyntaxErrorException(
 							CreateToken(TokenType.Invalid, fromLine, fromCol),
-							"unfinished long {0} near '{1}'", subtypeforerrors, text.ToString()) { IsPrematureStreamTermination = true };
+							"unfinished long {0} near '{1}'", subtypeforerrors, text.ToString());
 				}
 				else if (c == ']' && CursorMatches(end_pattern))
 				{
@@ -522,7 +519,7 @@ namespace MoonSharp.Interpreter.Tree
 
 			throw new SyntaxErrorException(
 				CreateToken(TokenType.Invalid, fromLine, fromCol),
-				"unfinished string near '{0}'", text.ToString()) { IsPrematureStreamTermination = true };
+				"unfinished string near '{0}'", text.ToString());
 		}
 
 

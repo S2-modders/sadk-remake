@@ -42,10 +42,9 @@ public sealed class QueryTests
         return ids.First(id => world.TryGet<IBuildingView>(id, out var b) && b.Owner == player);
     }
 
-    [Fact]
+    [MatchFact]
     public void QueriesBetweenTicksChangeNothing()
     {
-        if (!MatchKit.Available) return;
         var (world, host) = Game(120);
         var flag = FlagOf(world, 0);
         var building = BuildingOf(world, 0);
@@ -84,10 +83,9 @@ public sealed class QueryTests
     /// stock view answers at that tick, for every good of a player's tribe over a running game, and watching draws nothing
     /// from the simulation.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheGoodsBarsFiguresAreTheStockViewsAtEveryPublication()
     {
-        if (!MatchKit.Available) return;
         var (world, host) = Game(60);
         var stock = world.View<IPlayerStockView>()!;
         // both players of the map (the second a computer, whose economy gives the trends)
@@ -119,10 +117,9 @@ public sealed class QueryTests
         Assert.Equal(default, new PlayerGoodBalance(-1, asked[0].Good).Answer(world));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheStreetCursorsAnswerIsTheLiveQueries()
     {
-        if (!MatchKit.Available) return;
         var (world, host) = Game(60);
         var flag = FlagOf(world, 0);
         var live = world.View<IStreetNetQueries>()!;
@@ -146,10 +143,9 @@ public sealed class QueryTests
         Assert.Contains(watched, w => w.Expected.CursorPasses);
     }
 
-    [Fact]
+    [MatchFact]
     public void ThePlannersAnswersOnTheSimulationThreadAreTheLiveQueries()
     {
-        if (!MatchKit.Available) return;
         var (world, host) = Game(60);
         var flag = FlagOf(world, 0);
         var live = world.View<IStreetNetQueries>()!;
@@ -203,10 +199,9 @@ public sealed class QueryTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void AStreetClickWaitsForItsPlanOnTheSimulationThread()
     {
-        if (!MatchKit.Available) return;
         var (world, host) = Game(60);
         var flag = FlagOf(world, 0);
         var live = world.View<IStreetNetQueries>()!;
@@ -253,10 +248,9 @@ public sealed class QueryTests
     /// needs the world asks it, and its command goes out with the answer. The main thread reads no live world on the way: the
     /// host refuses it (<c>SimKit.Options</c>).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AClickSelectsAndItsBoxIsReadOnTheSimulationThread()
     {
-        if (!MatchKit.Available) return;
         var clock = new ManualClock();
         var (world, host) = Game(60, clock);
         var flag = FlagOf(world, 0);

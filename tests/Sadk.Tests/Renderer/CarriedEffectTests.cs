@@ -299,10 +299,9 @@ public sealed class CarriedEffectTests
     /// The ship feed hands the effects what the records say of a ship: under way from its motion samples, its cell, its buffs
     /// from its render inputs, and that it went.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShipFeedTellsTheEffectsTheShipsState()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var particles = new FakeParticles();
         var asked = MapPos.None;

@@ -22,13 +22,9 @@ namespace MoonSharp.Interpreter.Execution.VM
 			else
 				ip -= 1;
 
-			ex.InstructionPtr = ip;
-
 			SourceRef sref = GetCurrentSourceRef(ip);
 
 			ex.DecorateMessage(m_Script, sref, ip);
-
-			ex.CallStack = Debugger_GetCallStack(sref);
 		}
 
 

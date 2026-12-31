@@ -2,7 +2,7 @@ using Core.Game.Rendering.Messages;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Text;
 using Sadk.Session.Net;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -14,13 +14,6 @@ namespace Sadk.Tests.Renderer;
 public sealed class SessionLetterTests
 {
     static readonly CommandRegistry Commands = new();
-
-    static void PumpUntil(Func<bool> done, params NetSession[] sessions)
-    {
-        for (int i = 0; i < 200 && !done(); i++)
-            foreach (var s in sessions) s.Pump();
-        Assert.True(done(), "the session did not reach the expected state");
-    }
 
     static PlayerMessage Letter(MessageStore store, SessionNotice notice, int player)
     {
@@ -37,7 +30,7 @@ public sealed class SessionLetterTests
         var guid = new NetGuid(new Guid("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"));
         using var host = NetSession.HostRoom(hub.Host(), Commands, new NetSessionOptions { Name = "host", PingSeconds = null }, "MP_x", guid, maxPlayers: 2);
         using var client = NetSession.Join(hub.Join(), Commands, new NetSessionOptions { Name = "Ada", PingSeconds = null, FindMap = (_, _) => null });
-        PumpUntil(() => client.Failure is not null, host, client);
+        PumpRounds(() => client.Failure is not null, host, client);
 
         var store = new MessageStore();
         // the host's: "<name> tr(!Player joined game)", slot 0 of the sink

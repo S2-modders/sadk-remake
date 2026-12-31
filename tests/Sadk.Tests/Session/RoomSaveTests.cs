@@ -1,6 +1,6 @@
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -24,13 +24,6 @@ public sealed class RoomSaveTests
         new(3, true, "Bob", 0, 3, 1),
     });
 
-    static void PumpUntil(Func<bool> done, params NetSession[] sessions)
-    {
-        for (int i = 0; i < 400 && !done(); i++)
-            foreach (var s in sessions) s.Pump();
-        Assert.True(done(), "the session did not reach the expected state");
-    }
-
     static NetSession Join(LoopbackHub hub, string name) =>
         NetSession.Join(hub.Join(), Commands, new NetSessionOptions { Name = name, Guid = NetGuid.New(), PingSeconds = null });
 
@@ -43,9 +36,9 @@ public sealed class RoomSaveTests
         var hub = new LoopbackHub();
         using var ann = NetSession.HostRoom(hub.Host(), Commands, new NetSessionOptions { Name = "Ann", PingSeconds = null }, "maps/x.sadkmap", MapGuid, maxPlayers: 4);
         using var bob = Join(hub, "Bob");
-        PumpUntil(() => bob.LocalSlot >= 0, ann, bob);
+        PumpRounds(() => bob.LocalSlot >= 0, ann, bob);
         Assert.True(ann.SetRoomSave(Save(), Plain));
-        PumpUntil(() => bob.Description.Save is not null && SeatOf(bob, "Ann") == 2, ann, bob);
+        PumpRounds(() => bob.Description.Save is not null && SeatOf(bob, "Ann") == 2, ann, bob);
         // one human slot per human of the save; the save's computer player takes none
         Assert.Equal(3, ann.Description.MaxPlayers);
         Assert.Equal(3, SeatOf(bob, "Bob"));
@@ -54,7 +47,7 @@ public sealed class RoomSaveTests
 
         // a later joiner finds its player by name
         using var cid = Join(hub, "Cid");
-        PumpUntil(() => cid.LocalSlot >= 0 && cid.Description.Slots.Any(s => s.Name == "Cid" && s.PlayerIndex == 0), ann, bob, cid);
+        PumpRounds(() => cid.LocalSlot >= 0 && cid.Description.Slots.Any(s => s.Name == "Cid" && s.PlayerIndex == 0), ann, bob, cid);
         // a joiner's own seat choice is the save's: refused
         cid.SendPlayerInformation(0, 0, 0, 2);
         for (int i = 0; i < 20; i++) foreach (var s in new[] { ann, bob, cid }) s.Pump();
@@ -62,7 +55,7 @@ public sealed class RoomSaveTests
 
         // the host swaps Ann and Bob: the choice stands before the names
         Assert.True(ann.SetSaveSeat(ann.LocalSlot, 3));
-        PumpUntil(() => SeatOf(bob, "Ann") == 3 && SeatOf(bob, "Bob") == 2, ann, bob, cid);
+        PumpRounds(() => SeatOf(bob, "Ann") == 3 && SeatOf(bob, "Bob") == 2, ann, bob, cid);
         // Bob's machine: Cid on 0, the save's computer player on 1, Bob itself on 2, Ann on 3
         Assert.Equal(new[] { SlotKind.RemoteHuman, SlotKind.Computer, SlotKind.LocalHuman, SlotKind.RemoteHuman },
             bob.SaveSeats!.Value.Kinds.Take(4).ToArray());
@@ -75,15 +68,15 @@ public sealed class RoomSaveTests
         var hub = new LoopbackHub();
         using var ann = NetSession.HostRoom(hub.Host(), Commands, new NetSessionOptions { Name = "Ann", PingSeconds = null }, "maps/x.sadkmap", MapGuid, maxPlayers: 4);
         using var bob = Join(hub, "Bob");
-        PumpUntil(() => bob.LocalSlot >= 0, ann, bob);
+        PumpRounds(() => bob.LocalSlot >= 0, ann, bob);
         Assert.True(ann.SetRoomSave(Save(), Plain));
-        PumpUntil(() => bob.Description.Save is not null, ann, bob);
+        PumpRounds(() => bob.Description.Save is not null, ann, bob);
         // the open slot of Cid does not hold the room back
         ann.SendPlayerReady(true);
         bob.SendPlayerReady(true);
-        PumpUntil(() => ann.Description.AreAllSlotsReady(), ann, bob);
+        PumpRounds(() => ann.Description.AreAllSlotsReady(), ann, bob);
         Assert.True(ann.StartLoading());
-        PumpUntil(() => bob.LoadingRequested, ann, bob);
+        PumpRounds(() => bob.LoadingRequested, ann, bob);
         Assert.Equal(Plain, bob.StartSave);
         Assert.True(ann.LoadingRequested);
         var seats = bob.SaveSeats!.Value;

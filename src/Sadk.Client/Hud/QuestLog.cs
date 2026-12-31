@@ -49,24 +49,13 @@ public sealed class QuestBook
     public QuestChanged? Slot(int slot) => slots.GetValueOrDefault(slot);
 
     /// <summary>
-    /// <c>QuestLog::RebuildList</c> S 005ea100: the slots in use (kind ≠ 2) that are visible, taken in slot order and sorted by
-    /// <c>std::_Sort_QuestByKindOrder</c> S 005e9bc0 (<see cref="MsvcSort"/>) with <c>less(a, b)</c> = kind 0 against any
-    /// other kind decides (main quests first), else the tick they were filled, unsigned (<c>Quest +0x54</c>). [known] With 32 or
-    /// fewer the sort is the stable insertion sort, so ties stay in slot order; with more the partition reorders ties as the
-    /// original's does.
+    /// <c>QuestLog::RebuildList</c> S 005ea100: the slots in use (kind ≠ 2) that are visible, in the order of the comparator
+    /// inlined in <c>_Med3</c> S 005e94b0 and <c>_Insertion_sort</c> S 005e9710: kind 0 before every other kind (main quests
+    /// first), then the tick they were filled, unsigned (<c>Quest +0x54</c>), ties in slot order. [known] The original's
+    /// <c>std::sort</c> S 005e9bc0 keeps ties in slot order up to 32 quests and shuffles them above; here they always stay.
     /// </summary>
-    public IReadOnlyList<QuestChanged> Listed()
-    {
-        var list = slots.Values.Where(s => s.Kind != 2 && s.Visible).OrderBy(s => s.Slot).ToList();
-        MsvcSort.Sort(list, ListedBefore);
-        return list;
-    }
-
-    /// <summary>
-    /// The quest log's order (the comparator inlined in <c>_Med3</c> S 005e94b0 and <c>_Insertion_sort</c> S 005e9710).
-    /// </summary>
-    public static bool ListedBefore(QuestChanged a, QuestChanged b) =>
-        (a.Kind == 0) != (b.Kind == 0) ? a.Kind == 0 : (uint)a.StartTick < (uint)b.StartTick;
+    public IReadOnlyList<QuestChanged> Listed() => slots.Values.Where(s => s.Kind != 2 && s.Visible)
+        .OrderBy(s => s.Kind != 0).ThenBy(s => (uint)s.StartTick).ThenBy(s => s.Slot).ToList();
 
     /// <summary>
     /// <c>QuestInfoPanel::Update</c> S 00627650: the quests of the quest lines, the slots in use and visible that were filled more

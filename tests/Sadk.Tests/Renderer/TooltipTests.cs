@@ -1,5 +1,3 @@
-using System.Xml.Linq;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Panels;
 using Core.Game.Rendering.Selection;
 using Godot;
@@ -53,13 +51,10 @@ public sealed class TooltipTests
         Assert.Equal(0.5f, UiFader.Smootherstep(0.5f), 5);
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void DefaultTipIsTheTemplatesFrame()
     {
-        var doc = Converted(UiLayout.TemplatesFile);
+        var doc = TestPaths.Document(UiLayout.TemplatesFile);
         if (doc is null) return;
         var tip = UiTipLayout.Read(doc, new UiTemplates(doc))!;
         Assert.Equal(new Vector2(20, 12), tip.Border);
@@ -83,7 +78,7 @@ public sealed class TooltipTests
     {
         // the castle's flag: the world tip shows "Hauptquartier" and then, without closing, "Fahne" in the same popup; the
         // text block is made for each text alone (S 004c5e30), never wider for the text shown before it
-        var doc = Converted(UiLayout.TemplatesFile);
+        var doc = TestPaths.Document(UiLayout.TemplatesFile);
         if (doc is null) return;
         var tip = UiTipLayout.Read(doc, new UiTemplates(doc))!;
         var fahne = new Vector2(37, 21);
@@ -119,7 +114,7 @@ public sealed class TooltipTests
         // the shipped box: two buttons of 110 with 24 between them, centred on the container
         Assert.Equal(new[] { -122f, 12f }, UiMessageBoxRules.ButtonX(2, 110, 24));
         Assert.Equal(new[] { -55f }, UiMessageBoxRules.ButtonX(1, 110, 24));
-        var doc = Converted(UiLayout.TemplatesFile);
+        var doc = TestPaths.Document(UiLayout.TemplatesFile);
         if (doc is null) return;
         var box = new UiTemplates(doc).Template(UiMessageBoxRules.Template)!;
         Assert.Equal((int)UiMessageBoxMode.YesNo, box.Int("type", -1));
@@ -162,10 +157,9 @@ public sealed class TooltipTests
         Assert.Equal(0.66f, HoverPicks.DonkeyShare);
     }
 
-    [Fact]
+    [MatchFact]
     public void WorldTipNamesTheFlagAndTheBuilding()
     {
-        if (!MatchKit.Available) return;
         BaseSelection.Ensure();
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         string Text(string key) => $"[{key}]";
@@ -257,10 +251,9 @@ public sealed class TooltipTests
 
     static IEnumerable<(string, int)> Pairs(IEnumerable<GoodAmount> list) => list.Select(c => (c.Good!.Entry!.Key, c.Amount));
 
-    [Fact]
+    [MatchFact]
     public void BuildingTipListsCostsProductionAndNeeds()
     {
-        if (!MatchKit.Available) return;
         // buildings.lua: the Scots' sawmill makes planks, frame cost 2 planks, cost 2 Scots stones; Goods.lua: a plank costs a log
         var sawMill = Get<BuildingDef>(BaseKinds.Building, "sawMill");
         Assert.Equal(new[] { ("plank", 2), ("stoneScots", 2) }, Pairs(RichTipRules.AllCosts(sawMill)));
@@ -278,10 +271,9 @@ public sealed class TooltipTests
         Assert.Equal(dependants.OrderBy(d => d.Entry!.IdIndex), dependants);
     }
 
-    [Fact]
+    [MatchFact]
     public void EitherGroupGoodsAreLookedIntoOnce()
     {
-        if (!MatchKit.Available) return;
         // Goods.lua: salt costs the either-group good "Food Salt Scots" (fish or bread)
         var salt = Get<GoodDef>(BaseKinds.Good, "saltScots");
         var bread = Get<GoodDef>(BaseKinds.Good, "bread");
@@ -312,7 +304,7 @@ public sealed class TooltipTests
     [Fact]
     public void RichTipTemplatesAreInTheLayouts()
     {
-        var doc = Converted(UiLayout.TemplatesFile);
+        var doc = TestPaths.Document(UiLayout.TemplatesFile);
         if (doc is null) return;
         var t = new UiTemplates(doc);
         foreach (var (kind, size) in new[] { (RichTipKinds.Good, new Vector2(260, 134)), (RichTipKinds.Building, new Vector2(246, 200)),

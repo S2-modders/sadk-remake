@@ -1,18 +1,15 @@
 using System.Reflection;
 using System.Xml.Linq;
 using Core.Game.Editing;
-using Core.Game.Entities;
-using Core.Game.Map;
 using Core.Game.Rendering.Objects;
 using Core.MapEditor;
 using Core.MapEditor.Objects;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -24,13 +21,6 @@ namespace Sadk.Tests.MapEditor;
 public sealed class GhostTests(ITestOutputHelper output)
 {
     const string Map = "MP_2P_steinfjord";
-
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 
     /// <summary>
     /// The generators looked at give what they then draw, and looking takes nothing.
@@ -72,10 +62,9 @@ public sealed class GhostTests(ITestOutputHelper output)
     /// <summary>
     /// A deposit of a type with a random offset is put down at the vertex the ghost stands on.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ADepositStandsWhereItsGhostStood()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(Map));
         var type = MatchKit.Registry.Entries(BaseKinds.Deposit).First(e => e.Definition is DepositDef { RandomFinePosOffsetState: true, TreeTypes.Count: > 0 });
         var cells = Enumerable.Range(0, s.Edit.Map.Width * s.Edit.Map.Height).Select(i => new MapPos(i % s.Edit.Map.Width, i / s.Edit.Map.Width))
@@ -99,10 +88,9 @@ public sealed class GhostTests(ITestOutputHelper output)
     /// <c>Fits</c> says is what <c>Place</c> does, and a place refused changes nothing (a replacement that does not fit leaves the old
     /// object). The buildings have their own test.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void FitsIsWhatAPlaceAnswers()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(Map));
         s.Format = MapFormat.Remake;
@@ -169,10 +157,9 @@ public sealed class GhostTests(ITestOutputHelper output)
     /// The buildings around a headquarters and a second player's: on free ground <c>Fits</c> is what <c>Place</c> does; over a building that
     /// would give way a yes is a sure one, and what it does not say yes to is counted (a larger building, one beside the old one's cell).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABuildingsYesIsSure()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(Map));
         s.Format = MapFormat.Remake;
         var c = EditorKit.Context(s);

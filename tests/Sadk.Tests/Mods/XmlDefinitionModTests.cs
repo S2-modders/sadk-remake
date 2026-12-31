@@ -18,9 +18,7 @@ public sealed class XmlDefinitionModTests : IDisposable
     ModSet Load(VirtualFileSystem vfs)
     {
         var catalog = kit.Catalog();
-        var (order, errors) = LoadOrder.Resolve(catalog, catalog.Mods.Select(m => m.Id).ToArray());
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, catalog.Mods.Select(m => m.Id).ToArray()));
     }
 
     static void CopyPackage(string from, string to)

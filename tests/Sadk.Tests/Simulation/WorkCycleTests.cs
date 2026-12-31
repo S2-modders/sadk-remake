@@ -2,14 +2,11 @@ using System.Text;
 using System.Xml.Linq;
 using Core.Game;
 using Core.Game.Entities;
-using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Rendering.Characters;
 using Core.Game.Rendering.Goods;
 using Core.Game.Settlers;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Settings;
 using Xunit.Abstractions;
@@ -49,25 +46,12 @@ public sealed class WorkCycleTests(ITestOutputHelper output)
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map) with { GodPlayers = new[] { 0 } });
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
-        if (tribe.Buildings.Select(r => r.Entry).FirstOrDefault(e => e?.OriginalId == type)?.Definition is not BuildingDef def) return null;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        foreach (var c in HexGrid.Spiral(castle.Cell, 12))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0) || !fits(world, def, c)) continue;
-            if (!queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) || path.Count < 2) continue;
-            Assert.True(world.Execute(new PlaceBuilding(type, c.X, c.Y), 0).Accepted);
-            Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-            var s = new Session(world, village.BuildingAt(c)!);
-            Take(s);
-            return s;
-        }
-        return null;
+        if (tribe.Buildings.Select(r => r.Entry).FirstOrDefault(e => e?.OriginalId == type) is not { Definition: BuildingDef def } entry) return null;
+        if (MatchKit.PlaceByCastle(world, entry, fits: c => fits(world, def, c)) is not { } site) return null;
+        var s = new Session(world, site);
+        Take(s);
+        return s;
     }
 
     static void Take(Session s)
@@ -329,10 +313,9 @@ public sealed class WorkCycleTests(ITestOutputHelper output)
 
     // AnimationSet::HasSlotOverride S 006caa80 as HasSlotOverrideForCurrent S 006c61a0 asks it (key A passed as none): the door
     // of the workplace opens for a clip of the building (table C) or the profession (table B), not for one of the held good
-    [Fact]
+    [MatchFact]
     public void OnlyABuildingsOrAProfessionsClipCountsAsAnOverride()
     {
-        if (!MatchKit.Available) return;
         var set = CharacterSettings.Load(Document).SettlerAnimations;
         var slots = CharacterSettings.SettlerSlots;
         int scots = unchecked((int)0x497ffda3);

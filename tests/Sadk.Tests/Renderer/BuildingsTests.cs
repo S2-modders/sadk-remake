@@ -1,10 +1,8 @@
 using System.Xml.Linq;
 using Sadk.Formats.Settings;
-using Core.Game.Rendering;
 using Core.Game.Rendering.Buildings;
 using Godot;
 using Sadk.Formats.Container;
-using Sadk.Tests.Gltf;
 
 namespace Sadk.Tests.Renderer;
 
@@ -16,8 +14,7 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class BuildingsTests
 {
-    static string Repo() => TestPaths.Repository;
-    static string CoreGameAssets => Path.Combine(Repo(), "src", "Base", "core.game", "assets");
+    static string CoreGameAssets => Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets");
 
     // ── colour-map variation slots ──────────────────────────────────────────────────────────────────────────────
 
@@ -406,10 +403,10 @@ public sealed class BuildingsTests
     /// the root's values, the one type with its own enter distance and the one with its own LOD values; 36 of the 106
     /// distinct model files have a <c>LOD0</c> part, none a <c>LOD1</c>.
     /// </summary>
-    [InstallFact]
+    [InstallationFact]
     public void TheShippedDescriptorsHoldWhatTheReDocumentsSay()
     {
-        var data = Path.Combine(InstallFactAttribute.Root, "data", "game");
+        var data = Path.Combine(InstallationFactAttribute.Root, "data", "game");
         var text = System.Text.Encoding.Latin1.GetString(SadkContainer.ReadFile(Path.Combine(data, "settings", "buildings.xml")));
         if (text.StartsWith("ï»¿", StringComparison.Ordinal)) text = text[3..];
         var d = BuildingDescriptors.Parse(XDocument.Parse(text));

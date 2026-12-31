@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Xml.Linq;
 using Core.Game.Editing;
 using Core.Game.Map;
@@ -12,7 +11,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Container;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -39,7 +37,7 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     internal static DngImportRules Rules()
     {
         using var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("core.mapeditor", Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "assets")));
+        vfs.Mount(new DirectoryLayer("core.mapeditor", Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets")));
         return DngImportRules.Read(vfs, m => Assert.Fail(m));
     }
 
@@ -71,17 +69,16 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     /// The import leaves the object list's obsolete entries off the map and counts them: the geologist's water sign (the
     /// maintainer's tester, 2026-12-13).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheImportLeavesTheWaterSignsOff()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var m = DngLike(out _, out _);
         m.Doodads[0].Add(new Doodad { PropertyId = 0x121aa343, Id = 99998, FinePos = new Cell(165, 165), Lifetime = 0 });
         m.Doodads[0].Add(new Doodad { PropertyId = 0x121aa343, Id = 99997, FinePos = new Cell(169, 165), Lifetime = 0 });
         var dng = DngMapReader.Parse(DngTestMaps.Write(m), DngImport.LifetimeOf(registry));
         var data = new ObjectData();
-        data.Add(XDocument.Load(Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
+        data.Add(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
         var (s, report) = DngImport.Convert(dng, "steinfjord_dng", MatchKit.Catalog(), registry, Rules() with { Obsolete = data.Obsolete });
         Assert.Contains(new DngImportLeftOut(DngImportKinds.Doodads, DngImportReasons.Obsolete, 2, "Water"), report.LeftOut);
         var doodads = s.World.System<Core.Game.Entities.DoodadSystem>();
@@ -92,13 +89,12 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     /// A map in DnG's layout reads to its end with every section, in the map infos of versions 7, 8 and 9, plain and in DnG's
     /// container; AdK's container, an AdK map's layout and a saved game of DnG are refused.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(7)]
     [InlineData(8)]
     [InlineData(9)]
     public void AMapInDngsLayoutReadsToItsEnd(int version)
     {
-        if (!MatchKit.Available) return;
         var m = DngLike(out _, out _);
         m.Info.PlayerNames[1] = "Erik";
         m.Info.SaveGeneration = 4;
@@ -152,10 +148,9 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     /// flags derived from AdK's textures (the file's are not taken: the save's passes change none of them, the water is the
     /// shipped map's), the slots' nations left to the match setup, the portal target made none; no undo step before it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ADngMapBecomesANewMap()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var shipped = MatchKit.Map(Shipped).Map;
         var dng = DngMapReader.Parse(DngTestMaps.Write(DngLike(out int pavement, out var unknownCell)), DngImport.LifetimeOf(registry));
@@ -228,10 +223,9 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     /// The imported map passes Check map without an error, is saved as a remake package and in the Original format's files
     /// (which pass its rules), reads back, and a match starts on it and runs.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnImportedMapPassesCheckMapSavesAndPlays()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         var catalog = MatchKit.Catalog();
         var dng = DngMapReader.Parse(DngTestMaps.Write(DngLike(out _, out _)), DngImport.LifetimeOf(registry));
@@ -307,10 +301,9 @@ public sealed class DngImportTests(ITestOutputHelper output) : IDisposable
     /// kind (gemstones of the Scots in the Bavarians' list) become the tribe's own of the same mining good
     /// (<c>NormalizeInitialGoodsForTribes</c> S 0052a670), a good the tribe cannot use goes, the tribe's own stay.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnOlderMapInfoIsUpgradedAsTheOriginalDoes()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         int bav = Id(BaseKinds.Tribe, "bavarians");
         int gemsScots = Id(BaseKinds.Good, "gemstonesScots"), gemsBav = Id(BaseKinds.Good, "gemstonesBav");

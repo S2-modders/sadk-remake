@@ -7,10 +7,9 @@ using Core.MapEditor.Logic;
 using Core.MapEditor.Objects;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -26,14 +25,11 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     readonly IDisposable spawnKind = TestScope.With(new SpawnPointEditKind());
 
     public void Dispose() => spawnKind.Dispose();
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
-
-    internal static string Repo() => TestPaths.Repository;
 
     internal static LogicCatalog Catalog()
     {
         var data = new ObjectData();
-        data.Add(XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
+        data.Add(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "objects.xml")).Root);
         return LogicCatalog.Base(MatchKit.Registry, data.Resources);
     }
 
@@ -42,17 +38,10 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// </summary>
     internal static XElement Preset(string kind, string id)
     {
-        foreach (var f in Directory.GetFiles(Path.Combine(Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "presets", kind), "*.xml"))
+        foreach (var f in Directory.GetFiles(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "presets", kind), "*.xml"))
             foreach (var p in XDocument.Load(f).Descendants("Preset"))
                 if ((string?)p.Attribute("id") == id) return p;
         throw new InvalidOperationException($"no preset {id}");
-    }
-
-    internal static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
     }
 
     // runs a list on the whole map inside one edit; returns the result and the record
@@ -73,10 +62,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Collect's copy of the edited world is built on a worker while a dialog that collects is open (<c>LogicEditor.Follow</c>):
     /// a copy built so, from the map as Save would write it, is the copy built on the calling thread, and collects the same places.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyBuiltOnAWorkerCollectsWhatOneBuiltHereDoes()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var map = new LoadedMap(loaded.Ref, EditorWorlds.ExportMap(Open("MP_2P_steinfjord"), loaded.Map), false);
         var here = new MapEditing(EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, map));
@@ -116,10 +104,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// The rules run in their order at every place; End processing ends the place: rock on the first columns and nothing more
     /// there, meadow on every other cell.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EndProcessingEndsThePlace()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -149,10 +136,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// What a rule sees (§3.7): the other places as the map was before the run. Raising the vertices next to water does not spread
     /// over the land it makes: exactly the land vertices that had a water vertex next to them are raised.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void OtherPlacesAreReadAsTheMapWas()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -194,10 +180,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// <summary>
     /// A rule sees its own place as the rules before it left it: the second rule finds the texture the first one set.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARuleSeesItsPlaceAsTheRulesBeforeLeftIt()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -217,10 +202,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Probability draws from the seed: the same seed changes the same places in any order (Collect and Apply agree), another seed
     /// others, and the share is near the percentage.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSeedDecidesTheProbability()
     {
-        if (!MatchKit.Available) return;
         HashSet<MapPos> Places(int seed)
         {
             var world = Open("MP_2P_steinfjord");
@@ -247,10 +231,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Create Seaground (<c>MapEditor_Tool_PaintPatternAroundFlaggedCells</c> S 006021d0) as the preset: <c>pattern_seaground</c> on
     /// every water cell and on the cells one step away in directions 0..7, and on no other cell; undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSeagroundPresetIsTheOriginalsTool()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -276,10 +259,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Create Fish (<c>MapEditor_Tool_ReseedResourceOnFlaggedCells</c> S 006020e0) as the preset: every water cell emptied, then 1..7
     /// fish where the cell may hold fish; land untouched; undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheFishPresetIsTheOriginalsTool()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -314,10 +296,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Fill with gras (<c>MapEditor_FillAllCellsPattern</c> S 00601120) as the preset, on a selection: <c>pattern_meadow</c> on its
     /// cells and nowhere else.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheFillGrassPresetWorksOnTheSelection()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -335,10 +316,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// only where <c>tree_02</c> may stand, <c>pattern_meadow4</c> or <c>pattern_meadow5</c> under each new tree; undone to the
     /// byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheForestPresetPlantsTreesOnMeadow()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -367,15 +347,14 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Every shipped logic preset reads, names only known conditions and operations, and runs on a shipped map without a problem;
     /// undone, the map part is the one before to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EveryShippedPresetRunsAndUndoes()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var before = Export(world);
         var catalog = Catalog();
-        foreach (var f in Directory.GetFiles(Path.Combine(Repo(), "src", "Base", "core.mapeditor", "assets", "mapeditor", "presets", "logic"), "*.xml"))
+        foreach (var f in Directory.GetFiles(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "assets", "mapeditor", "presets", "logic"), "*.xml"))
             foreach (var p in XDocument.Load(f).Descendants("Preset"))
             {
                 var list = LogicRuleList.FromXml(p);
@@ -393,10 +372,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// <summary>
     /// A step whose type nobody registers (a mod's, not loaded) is a problem, and its rule changes nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnUnknownStepIsAProblem()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var list = LogicRuleList.FromXml(XElement.Parse("""
@@ -410,10 +388,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// <summary>
     /// Remove animals (DnG's RemoveAnimals) leaves no animal; Distance to the edge marks the outermost ring of cells.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RemoveAnimalsAndTheEdge()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -439,10 +416,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// map back; Deepen water, Shallower water, Raise land and Lower land scale the distance from the surface on their side only,
     /// and a vertex stays on its side.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheHeightPresetsWorkAroundTheWaterSurface()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -493,10 +469,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Remove wheat take the deposits of their good (wood, stone, the fields <c>field_01</c> and <c>field_egypt</c>), Remove deposits
     /// all three, and none of them the others (the tent).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheRemovePresetsTakeWhatTheyName()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -548,10 +523,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// grid bit 0x1, 0x80 or 0x400; or a cliff, 0x40, which the search does not reach) holds no resource afterwards; every other
     /// cell keeps its own.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void RemoveInaccessibleResourcesLeavesTheDiggableCells()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -574,10 +548,9 @@ public sealed class LogicTests(ITestOutputHelper output) : IDisposable
     /// Contains object names ground resources too (the maintainer's tester, 2026-12-13, for DnG-AdK-Mapedit's presets): one good
     /// marks exactly its cells, every resource marks every cell with one, and a list of resources alone names no object.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ContainsObjectFindsGroundResources()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);

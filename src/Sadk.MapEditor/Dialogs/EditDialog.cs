@@ -239,7 +239,7 @@ public abstract class EditDialog : IDisposable
         // it when no field of the dialog took them (a text field keeps its own Ctrl + Z)
         window.AddChild(new EditorKeys(Context));
         window.AddChild(new FullscreenKey());
-        var panel = new PanelContainer();
+        var panel = new PanelContainer { ThemeTypeVariation = EditorVariations.Window };
         panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         window.AddChild(panel);
         var margin = new MarginContainer();
@@ -261,10 +261,12 @@ public abstract class EditDialog : IDisposable
         Context.MapEdited += MapEdited;
         Context.Session.Selection.Changed += SelectionChanged;
         parent.AddChild(window);
-        // no larger than the screen leaves room for with the title bar on it: the content scrolls
+        // as wide as its rows need in the player's language (they do not scroll sideways), and no larger than the screen leaves
+        // room for with the title bar on it: the content scrolls
         int title = window.GetThemeConstant("title_height");
+        var size = Size.Max(new Vector2I(Mathf.CeilToInt(window.GetContentsMinimumSize().X), 0));
         window.PopupCentered(parent.GetViewport() is { } screen
-            ? Size.Min((Vector2I)screen.GetVisibleRect().Size - new Vector2I(16, 2 * title + 8)).Max(Vector2I.One) : Size);
+            ? size.Min((Vector2I)screen.GetVisibleRect().Size - new Vector2I(16, 2 * title + 8)).Max(Vector2I.One) : size);
         if (BesideTheView && parent.GetViewport() is { } view)
         {
             var area = view.GetVisibleRect().Size;
@@ -311,9 +313,7 @@ public abstract class EditDialog : IDisposable
             if (Presets?.Get(presetChoice.GetItemMetadata((int)i).AsString()) is { } p) TakePreset(p);
         };
         row.AddChild(presetChoice);
-        var save = new Button { Text = Locale.Fetch("!core.mapeditor.dialog.preset.save"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        save.Pressed += AskPresetName;
-        row.AddChild(save);
+        row.AddChild(DialogRows.Button("!core.mapeditor.dialog.preset.save", AskPresetName));
         deletePreset = new Button { Text = Locale.Fetch("!core.mapeditor.dialog.preset.delete"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
         deletePreset.Pressed += () =>
         {
@@ -422,19 +422,13 @@ public abstract class EditDialog : IDisposable
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         if (CanCollect)
         {
-            var collect = new Button { Text = Locale.Fetch("!core.mapeditor.dialog.collect"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-            collect.Pressed += () => CollectNow();
-            row.AddChild(collect);
+            row.AddChild(DialogRows.Button("!core.mapeditor.dialog.collect", () => CollectNow()));
         }
         if (HasApply)
         {
-            var apply = new Button { Text = Locale.Fetch(ApplyText), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-            apply.Pressed += () => ApplyNow();
-            row.AddChild(apply);
+            row.AddChild(DialogRows.Button(ApplyText, () => ApplyNow()));
         }
-        var close = new Button { Text = Locale.Fetch("!core.mapeditor.dialog.close"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        close.Pressed += Close;
-        row.AddChild(close);
+        row.AddChild(DialogRows.Button("!core.mapeditor.dialog.close", Close));
         return row;
     }
 

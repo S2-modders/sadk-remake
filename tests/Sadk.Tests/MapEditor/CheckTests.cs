@@ -6,7 +6,6 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -32,12 +31,11 @@ public sealed class CheckTests(ITestOutputHelper output)
     /// <summary>
     /// The shipped multiplayer maps are played as they are: no check finds an error on them.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord")]
     [InlineData("MP_6P_ship_ahoi")]
     public void ShippedMapsHaveNoErrors(string name)
     {
-        if (!MatchKit.Available) return;
         var (_, _, input) = Open(name);
         var problems = RunOwn(input);
         foreach (var p in problems) output.WriteLine($"{p.Level}: {p.Text} {p.Cell}");
@@ -47,10 +45,9 @@ public sealed class CheckTests(ITestOutputHelper output)
     /// <summary>
     /// A start position moved into the water, and a second one onto the first one's cell, are errors at their cells.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void StartsInWaterAndTwiceAreErrors()
     {
-        if (!MatchKit.Available) return;
         var (world, map, _) = Open("MP_2P_steinfjord");
         MapPos? water = null;
         for (int y = 0; y < map.Height && water is null; y++)
@@ -73,10 +70,9 @@ public sealed class CheckTests(ITestOutputHelper output)
     /// texture, blocked heights, under water), each with its reason and a fix; nothing is taken away until Fix runs on the ticked
     /// ones, in one edit that undo takes back whole.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CheckMapListsMisplacedObjectsAndFixesTheTicked()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var (world, map, _) = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
@@ -137,10 +133,9 @@ public sealed class CheckTests(ITestOutputHelper output)
     /// Validate Map's refresh in an edit: a cell whose pattern bits were spoilt gets them back, and undo brings the spoilt state
     /// back (the record keeps every cell's values).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ValidateMapRefreshesAndUndoes()
     {
-        if (!MatchKit.Available) return;
         var (world, map, _) = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var cell = new MapPos(map.Width / 2, map.Height / 2);
@@ -159,10 +154,9 @@ public sealed class CheckTests(ITestOutputHelper output)
     /// <summary>
     /// The statistics add up: land and water are the map's cells, and every per-area column of a cell row sums to the whole map.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void StatisticsAddUp()
     {
-        if (!MatchKit.Available) return;
         var (_, map, input) = Open("MP_6P_ship_ahoi");
         var rows = MapStatistics.Compute(input.Map, map, MatchKit.Registry);
         foreach (var r in rows) output.WriteLine($"{r.Group} {r.Name}: {string.Join(" ", r.Counts)}");

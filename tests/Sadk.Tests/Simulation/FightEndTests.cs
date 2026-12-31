@@ -19,50 +19,7 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class FightEndTests(ITestOutputHelper output)
 {
-    sealed class Match(World world)
-    {
-        public World World { get; } = world;
-        public VillageSystem Village => World.System<VillageSystem>();
-        public MilitarySystem Military => World.System<MilitarySystem>();
-        public readonly List<(int Tick, SimEvent Event)> Events = new();
-
-        public void Run(int ticks, Func<bool>? until = null)
-        {
-            for (int i = 0; i < ticks; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                foreach (var e in World.TakeEvents()) Events.Add((World.Tick, e));
-                if (until?.Invoke() == true) return;
-            }
-        }
-
-        public Building? Place(int player, string type, IEnumerable<MapPos> cells, Func<MapPos, bool>? accept = null)
-        {
-            var entry = World.Registry!.Get(BaseKinds.Building, type);
-            var q = World.System<MapSystem>().Query;
-            foreach (var cell in cells)
-            {
-                if (accept is not null && !accept(cell)) continue;
-                if (!q.CanPlaceBuildingTypeAt((BuildingDef)entry.Definition!, cell, player)) continue;
-                if (!World.Execute(new PlaceBuilding(entry.OriginalId!.Value, cell.X, cell.Y), player).Accepted) continue;
-                return Village.BuildingAt(cell);
-            }
-            return null;
-        }
-
-        public bool Connect(int player, Building b, MapPos to)
-        {
-            var flag = World.System<StreetNetSystem>().FlagById(b.EntranceFlag)!;
-            return World.Execute(new StartStreet(flag.Cell.X, flag.Cell.Y, false), player).Accepted
-                && World.Execute(new ExtendStreet(to.X, to.Y), player).Accepted;
-        }
-    }
-
-    static IEnumerable<MapPos> Around(MapPos centre, int max) =>
-        Enumerable.Range(0, max + 1).SelectMany(d => d == 0 ? new[] { centre } : HexGrid.Ring(centre, d));
-
-    string Describe(Match m, Fight f)
+    string Describe(FightMatch m, Fight f)
     {
         var lines = new List<string> { $"fight {f.Id} phase {m.Military.FightController.PhaseOf(f)} target {f.Target} ending {f.Ending} end {f.EndCountdown} start {f.StartCountdown}" };
         for (int side = 0; side < 2; side++)
@@ -138,7 +95,7 @@ public sealed class FightEndTests(ITestOutputHelper output)
     {
         if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
-        var m = new Match(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = variant == "castle" ? new[] { 0 } : new[] { 0, 1 } }));
+        var m = new FightMatch(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = variant == "castle" ? new[] { 0 } : new[] { 0, 1 } }));
         const string type = "guardHouse";
         m.World.TakeEvents();
         // the military's moments, made while wanted (docs/remake/mod-api.md M5, api-27)
@@ -148,14 +105,14 @@ public sealed class FightEndTests(ITestOutputHelper output)
         var net = m.World.System<StreetNetSystem>();
         var castle0 = m.Village.Buildings.First(b => b.Owner == 0);
         var castle1 = m.Village.Buildings.First(b => b.Owner == 1);
-        var guard1 = variant == "castle" ? castle1 : m.Place(1, type, Around(new MapPos(62, 56), 3))!;
+        var guard1 = variant == "castle" ? castle1 : m.Place(1, type, FightMatch.Around(new MapPos(62, 56), 3))!;
         if (guard1 != castle1) Assert.True(m.Connect(1, guard1, net.FlagById(castle1.EntranceFlag)!.Cell));
-        var helper1 = variant == "castle" ? null : m.Place(1, type, Around(new MapPos(64, 52), 4), c => HexGrid.Distance(c, guard1.Cell) >= 4);
+        var helper1 = variant == "castle" ? null : m.Place(1, type, FightMatch.Around(new MapPos(64, 52), 4), c => HexGrid.Distance(c, guard1.Cell) >= 4);
         if (helper1 is not null) m.Connect(1, helper1, net.FlagById(castle1.EntranceFlag)!.Cell);
         var own = new List<Building>();
         foreach (var centre in new[] { new MapPos(52, 56), new MapPos(53, 60), new MapPos(53, 52) }.Take(attackerBuildings))
         {
-            var b = m.Place(0, type, Around(centre, 3), c => own.All(o => HexGrid.Distance(o.Cell, c) >= 3));
+            var b = m.Place(0, type, FightMatch.Around(centre, 3), c => own.All(o => HexGrid.Distance(o.Cell, c) >= 3));
             Assert.NotNull(b);
             Assert.True(m.Connect(0, b!, net.FlagById(castle0.EntranceFlag)!.Cell));
             own.Add(b!);
@@ -286,7 +243,7 @@ public sealed class FightEndTests(ITestOutputHelper output)
     }
 
     // every FightEnded of the match, each checked to come right before the EntityRemoved of its fight
-    static List<(int Tick, FightEnded Ended)> EndsOf(Match m)
+    static List<(int Tick, FightEnded Ended)> EndsOf(FightMatch m)
     {
         var ends = new List<(int, FightEnded)>();
         for (int i = 0; i < m.Events.Count; i++)
@@ -307,14 +264,13 @@ public sealed class FightEndTests(ITestOutputHelper output)
     /// over; every fight must end.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", 1, 40000)]
     [InlineData("MP_4P_luscious_green", 3, 50000)]
     public void FightsAgainstTheComputerEnd(string mapName, int bowEvery, int ticks)
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map(mapName);
-        var m = new Match(MatchKit.Build(loaded, MatchKit.Setup(loaded) with { GodPlayers = new[] { 0 } }));
+        var m = new FightMatch(MatchKit.Build(loaded, MatchKit.Setup(loaded) with { GodPlayers = new[] { 0 } }));
         m.World.TakeEvents();
         var net = m.World.System<StreetNetSystem>();
         var map = m.World.System<MapSystem>();
@@ -387,12 +343,11 @@ public sealed class FightEndTests(ITestOutputHelper output)
     /// A sea attack on MP_6P_ship_ahoi (the setup of <see cref="SeaAttackTests"/>): player 0's guard house by its harbour sends
     /// its soldiers by ship against a castle of player 1 beside the far harbour; the fight must end.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASeaAttackEnds()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_6P_ship_ahoi");
-        var m = new Match(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } }));
+        var m = new FightMatch(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } }));
         m.World.TakeEvents();
         var navy = m.World.System<NavySystem>();
         var map = m.World.System<MapSystem>();
@@ -407,7 +362,7 @@ public sealed class FightEndTests(ITestOutputHelper output)
         var cell = far.Cell;
         for (int i = 0; i < 6; i++) cell = HexGrid.Step(cell, 3);
         var target = m.Village.PlaceBuilding(m.World.System<PlayerTable>()[1], castle1.Type!, cell);
-        var guard = m.Place(0, MatchKit.GuardHouseOf(m.World, 0).Key, Around(home.Cell, 8), c => HexGrid.Distance(c, home.Cell) >= 3)!;
+        var guard = m.Place(0, MatchKit.GuardHouseOf(m.World, 0).Key, FightMatch.Around(home.Cell, 8), c => HexGrid.Distance(c, home.Cell) >= 3)!;
         Assert.NotNull(guard);
         Assert.True(m.Connect(0, guard, net.FlagById(castle0.EntranceFlag)!.Cell));
         var ship = navy.CreateShip(0, home.Exits[0].Cell);

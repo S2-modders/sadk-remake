@@ -7,7 +7,6 @@ using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Container;
-using Xunit;
 
 namespace Sadk.Tests.Simulation;
 
@@ -54,10 +53,9 @@ public class ChestTests
         Assert.Equal(StateOf(world), StateOf(again));
     }
 
-    [Fact]
+    [MatchFact]
     public void AChestInAPlayersTerritoryOpensAfterTheOwningTimeAndPaysIntoTheHeadquarters()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var (player, hq, cell) = CellInTerritory(world);
@@ -103,10 +101,9 @@ public class ChestTests
         Assert.Equal(7, hq.OutputStock.GetCount(good));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheCinematicsEnabledByteStopsTheOpening()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var (player, _, cell) = CellInTerritory(world);
@@ -126,10 +123,9 @@ public class ChestTests
         Assert.Equal((player, 2), (again.System<ChestSystem>().Chests.Single().Owner, again.System<ChestSystem>().Chests.Single().OpenProgress));
     }
 
-    [Fact]
+    [MatchFact]
     public void MapCreateChestPlacesAChestWithGoods()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var start = loaded.Map.Info.StartPositions[0];
         int x = start.X + 4, y = start.Y + 2;
@@ -147,10 +143,9 @@ public class ChestTests
         Assert.Same(chest, world.System<ChestSystem>().FindAt(new MapPos(x, y)));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheNetworkDistributionPlacesTheSameChestsOnEveryRun()
     {
-        if (!MatchKit.Available) return;
         var name = MatchKit.FreeGameMaps.First(n => MatchKit.Map(n).Map.Info is var i && i.StartPositions.Count > 0
                                                          && i.ChestPositions.Count >= i.StartPositions.Count);
         var map = MatchKit.Map(name);

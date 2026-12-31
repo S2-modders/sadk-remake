@@ -3,51 +3,23 @@ using Core.Game.Rendering.Hud;
 using Core.Game.Rendering.Panels;
 using Godot;
 using Sadk.Engine.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
 /// <summary>
-/// The HUD's and the panels' rules checked against the original's code: the MSVC sort of the quest log, the index slider and
+/// The HUD's and the panels' rules checked against the original's code: the order of the quest log, the index slider and
 /// the list box of the layouts, the combo box's caption, the statistics curves' colours.
 /// </summary>
 public class HudPanelRulesTests
 {
     [Fact]
-    public void TheMsvcSortSortsAndKeepsTiesInOrderUpToThirtyTwo()
+    public void TheQuestLogPutsKindZeroFirstAndTheStartUnsigned()
     {
-        // _Sort S 005e9bc0: 32 or fewer elements go through the insertion sort alone, which is stable
-        var rng = new Random(7);
-        for (int n = 0; n <= 32; n++)
-        {
-            var items = Enumerable.Range(0, n).Select(i => (Key: rng.Next(4), Index: i)).ToList();
-            MsvcSort.Sort(items, (a, b) => a.Key < b.Key);
-            Assert.Equal(items.OrderBy(x => x.Key).ThenBy(x => x.Index), items);
-        }
-        // above 32 the partition runs: still sorted
-        for (int n = 33; n <= 200; n += 7)
-        {
-            var items = Enumerable.Range(0, n).Select(i => (Key: rng.Next(10), Index: i)).ToList();
-            MsvcSort.Sort(items, (a, b) => a.Key < b.Key);
-            for (int i = 1; i < n; i++) Assert.True(items[i - 1].Key <= items[i].Key);
-            Assert.Equal(Enumerable.Range(0, n), items.Select(x => x.Index).OrderBy(x => x));
-        }
-    }
-
-    [Fact]
-    public void TheQuestLogComparesKindZeroAgainstAnyOtherAndTheStartUnsigned()
-    {
-        // the comparator of S 005e94b0: kind 0 first; kinds 1 and 3 are equal, ordered by the unsigned start
+        // the comparator of S 005e94b0: kind 0 first; kinds 1 and 3 are equal, ordered by the unsigned start; ties in slot order
         QuestChanged Q(int slot, int kind, int start) => new(slot, kind, $"q{slot}", false, false, MapPos.None, "", true, StartTick: start);
-        Assert.True(QuestBook.ListedBefore(Q(0, 0, 100), Q(1, 1, 5)));
-        Assert.True(QuestBook.ListedBefore(Q(0, 3, 5), Q(1, 1, 6)));
-        Assert.False(QuestBook.ListedBefore(Q(0, 3, 6), Q(1, 1, 6)));
-        Assert.True(QuestBook.ListedBefore(Q(0, 1, 5), Q(1, 1, -1)));
         var book = new QuestBook();
-        book.Note(Q(0, 3, 20), 30);
-        book.Note(Q(1, 1, 10), 30);
-        book.Note(Q(2, 1, 20), 30);
-        Assert.Equal(new[] { "q1", "q0", "q2" }, book.Listed().Select(q => q.Id));
+        foreach (var q in new[] { Q(5, 1, -1), Q(4, 0, 100), Q(3, 1, 5), Q(2, 1, 20), Q(1, 1, 10), Q(0, 3, 20) }) book.Note(q, 30);
+        Assert.Equal(new[] { "q4", "q3", "q1", "q0", "q2", "q5" }, book.Listed().Select(q => q.Id));
     }
 
     [Fact]

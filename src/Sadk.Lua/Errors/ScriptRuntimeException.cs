@@ -1,6 +1,5 @@
 ﻿using System;
 using MoonSharp.Interpreter.Interop;
-using MoonSharp.Interpreter.Interop.BasicDescriptors;
 
 namespace MoonSharp.Interpreter
 {
@@ -8,9 +7,7 @@ namespace MoonSharp.Interpreter
 	/// Exception for all runtime errors. In addition to constructors, it offers a lot of static methods
 	/// generating more "standard" Lua errors.
 	/// </summary>
-#if !(PCL || ((!UNITY_EDITOR) && (ENABLE_DOTNET)) || NETFX_CORE)
 	[Serializable]
-#endif
 	public class ScriptRuntimeException : InterpreterException
 	{
 		/// <summary>
@@ -21,17 +18,6 @@ namespace MoonSharp.Interpreter
 			: base(ex)
 		{
 		}       
-
-		/// <summary>
-		/// Initializes a new instance of the <see cref="ScriptRuntimeException"/> class.
-		/// </summary>
-		/// <param name="ex">The ex.</param>
-		public ScriptRuntimeException(ScriptRuntimeException ex)
-			: base(ex, ex.DecoratedMessage)
-		{
-			this.DecoratedMessage = Message;
-			this.DoNotDecorateMessage = true;
-		}
 
 
 		/// <summary>
@@ -134,29 +120,6 @@ namespace MoonSharp.Interpreter
 
 		/// <summary>
 		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// a function was called with a bad userdata argument
-		/// </summary>
-		/// <param name="argNum">The argument number (0-based).</param>
-		/// <param name="funcName">Name of the function generating this error.</param>
-		/// <param name="expected">The expected System.Type.</param>
-		/// <param name="got">The object which was used.</param>
-		/// <param name="allowNil">True if nils were allowed in this call.</param>
-		/// <returns>
-		/// The exception to be raised.
-		/// </returns>
-		public static ScriptRuntimeException BadArgumentUserData(int argNum, string funcName, Type expected, object got, bool allowNil)
-		{
-			return new ScriptRuntimeException("bad argument #{0} to '{1}' (userdata<{2}>{3} expected, got {4})", 
-				argNum + 1, 
-				funcName,
-				expected.Name,
-				allowNil ? "nil or " : "",
-				got != null ? "userdata<" + got.GetType().Name + ">" : "null"
-				);
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
 		/// a function was called with a bad argument
 		/// </summary>
 		/// <param name="argNum">The argument number (0-based).</param>
@@ -221,21 +184,6 @@ namespace MoonSharp.Interpreter
 		public static ScriptRuntimeException BadArgumentIndexOutOfRange(string funcName, int argNum)
 		{
 			return new ScriptRuntimeException("bad argument #{0} to '{1}' (index out of range)", argNum + 1, funcName);
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// a function was called with a negative number when a positive one was expected.
-		/// </summary>
-		/// <param name="argNum">The argument number (0-based).</param>
-		/// <param name="funcName">Name of the function generating this error.</param>
-		/// <returns>
-		/// The exception to be raised.
-		/// </returns>
-		public static ScriptRuntimeException BadArgumentNoNegativeNumbers(int argNum, string funcName)
-		{
-			return new ScriptRuntimeException("bad argument #{0} to '{1}' (not a non-negative number in proper range)",
-				argNum + 1, funcName);
 		}
 
 		/// <summary>
@@ -373,47 +321,6 @@ namespace MoonSharp.Interpreter
 
 		/// <summary>
 		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// a conversion of a Lua type to a CLR type has failed.
-		/// </summary>
-		/// <param name="t">The Lua type.</param>
-		/// <returns>
-		/// The exception to be raised.
-		/// </returns>
-		public static ScriptRuntimeException ConvertObjectFailed(DataType t)
-		{
-			return new ScriptRuntimeException("cannot convert a {0} to a clr type", t.ToString().ToLowerInvariant());
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// a constrained conversion of a Lua type to a CLR type has failed.
-		/// </summary>
-		/// <param name="t">The Lua type.</param>
-		/// <param name="t2">The expected CLR type.</param>
-		/// <returns>
-		/// The exception to be raised.
-		/// </returns>
-		public static ScriptRuntimeException ConvertObjectFailed(DataType t, Type t2)
-		{
-			return new ScriptRuntimeException("cannot convert a {0} to a clr type {1}", t.ToString().ToLowerInvariant(), t2.FullName);
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// a userdata of a specific CLR type was expected and a non-userdata type was passed.
-		/// </summary>
-		/// <param name="t">The Lua type.</param>
-		/// <param name="clrType">The expected CLR type.</param>
-		/// <returns>
-		/// The exception to be raised.
-		/// </returns>
-		public static ScriptRuntimeException UserDataArgumentTypeMismatch(DataType t, Type clrType)
-		{
-			return new ScriptRuntimeException("cannot find a conversion from a MoonSharp {0} to a clr {1}", t.ToString().ToLowerInvariant(), clrType.FullName);
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
 		/// an attempt to index an invalid member of a userdata was done.
 		/// </summary>
 		/// <param name="typename">The name of the userdata type.</param>
@@ -483,38 +390,6 @@ namespace MoonSharp.Interpreter
 				return new ScriptRuntimeException("attempt to call a {0} value", functype);
 		}
 
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// an attempt to access a non-static member from a static userdata was made
-		/// </summary>
-		/// <param name="desc">The member descriptor.</param>
-		public static ScriptRuntimeException AccessInstanceMemberOnStatics(IMemberDescriptor desc)
-		{
-			return new ScriptRuntimeException("attempt to access instance member {0} from a static userdata", desc.Name);
-		}
-
-		/// <summary>
-		/// Creates a ScriptRuntimeException with a predefined error message specifying that
-		/// an attempt to access a non-static member from a static userdata was made
-		/// </summary>
-		/// <param name="typeDescr">The type descriptor.</param>
-		/// <param name="desc">The member descriptor.</param>
-		/// <returns></returns>
-		public static ScriptRuntimeException AccessInstanceMemberOnStatics(IUserDataDescriptor typeDescr, IMemberDescriptor desc)
-		{
-			return new ScriptRuntimeException("attempt to access instance member {0}.{1} from a static userdata", typeDescr.Name, desc.Name);
-		}
-
-		/// <summary>
-		/// Rethrows this instance if 
-		/// </summary>
-		/// <returns></returns>
-		public override void Rethrow()
-		{
-			if (Script.GlobalOptions.RethrowExceptionNested)
-				throw new ScriptRuntimeException(this);
-		}
 
 	}
 }

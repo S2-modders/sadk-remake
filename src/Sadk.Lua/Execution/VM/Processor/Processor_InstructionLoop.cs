@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using MoonSharp.Interpreter.DataStructs;
 using MoonSharp.Interpreter.Debugging;
-using MoonSharp.Interpreter.Interop;
 
 namespace MoonSharp.Interpreter.Execution.VM
 {
@@ -28,11 +27,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 				{
 					Instruction i = m_RootChunk.Code[instructionPtr];
 
-					if (m_Debug.DebuggerAttached != null)
-					{
-						ListenDebugger(i, instructionPtr);
-					}
-
 					++executedInstructions;
 
 					if (canAutoYield && executedInstructions > AutoYieldCounter)
@@ -46,8 +40,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 					switch (i.OpCode)
 					{
 						case OpCode.Nop:
-						case OpCode.Debug:
-						case OpCode.Meta:
 							break;
 						case OpCode.Pop:
 							m_ValueStack.RemoveLast(i.NumVal);
@@ -110,8 +102,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 							if (instructionPtr == YIELD_SPECIAL_TRAP) goto yield_to_calling_coroutine;
 							break;
 						case OpCode.Call:
-						case OpCode.ThisCall:
-							instructionPtr = Internal_ExecCall(i.NumVal, instructionPtr, null, null, i.OpCode == OpCode.ThisCall, i.Name);
+							instructionPtr = Internal_ExecCall(i.NumVal, instructionPtr, null, null, i.Name);
 							if (instructionPtr == YIELD_SPECIAL_TRAP) goto yield_to_calling_coroutine;
 							break;
 						case OpCode.Scalar:
@@ -198,9 +189,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 						case OpCode.IterUpd:
 							ExecIterUpd(i);
 							break;
-						case OpCode.ExpTuple:
-							ExecExpTuple(i);
-							break;
 						case OpCode.Local:
 							m_ValueStack.Push(m_ExecutionStack.Peek().GetLocal(i.Symbol.i_Index));	// Sadk.Lua fork: the value itself, no copy
 							break;
@@ -231,8 +219,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 							instructionPtr = ExecIndexSet(i, instructionPtr);
 							if (instructionPtr == YIELD_SPECIAL_TRAP) goto yield_to_calling_coroutine;
 							break;
-						case OpCode.Invalid:
-							throw new NotImplementedException(string.Format("Invalid opcode : {0}", i.Name));
 						default:
 							throw new NotImplementedException(string.Format("Execution for {0} not implented yet!", i.OpCode));
 					}
@@ -256,19 +242,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 				if (!(ex is ScriptRuntimeException))
 				{
-					ex.Rethrow();
 					throw;
-				}
-
-				if (m_Debug.DebuggerAttached != null)
-				{
-					if (m_Debug.DebuggerAttached.SignalRuntimeException((ScriptRuntimeException)ex))
-					{
-						if (instructionPtr >= 0 && instructionPtr < this.m_RootChunk.Code.Count)
-						{
-							ListenDebugger(m_RootChunk.Code[instructionPtr], instructionPtr);
-						}
-					}
 				}
 
 				for (int i = 0; i < m_ExecutionStack.Count; i++)
@@ -304,12 +278,10 @@ namespace MoonSharp.Interpreter.Execution.VM
 					}
 					else if ((csi.Flags & CallStackItemFlags.EntryPoint) != 0)
 					{
-						ex.Rethrow();
 						throw;
 					}
 				}
 
-				ex.Rethrow();
 				throw;
 			}
 
@@ -432,7 +404,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 				return;
 			}
 
-			Slice<DynValue> slice = new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - count, count, false);
+			Slice<DynValue> slice = new Slice<DynValue>(m_ValueStack, m_ValueStack.Count - count, count);
 
 			var v = Internal_AdjustTuple(slice);
 
@@ -483,7 +455,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 			m_ValueStack.Push(f);
 			m_ValueStack.Push(s);
 			m_ValueStack.Push(var);
-			return Internal_ExecCall(2, instructionPtr, null, null, false, i.Name);
+			return Internal_ExecCall(2, instructionPtr, null, null, i.Name);
 		}
 
 		private DynValue StepResult(DynValue key, DynValue value)
@@ -498,22 +470,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			DynValue v = m_ValueStack.Peek(0);
 			DynValue t = m_ValueStack.Peek(1);
 			t.Tuple[2] = v;
-		}
-
-		private void ExecExpTuple(Instruction i)
-		{
-			DynValue t = m_ValueStack.Peek(i.NumVal);
-
-			if (t.Type == DataType.Tuple)
-			{
-				for (int idx = 0; idx < t.Tuple.Length; idx++)
-					m_ValueStack.Push(t.Tuple[idx]);
-			}
-			else
-			{
-				m_ValueStack.Push(t);
-			}
-
 		}
 
 		private void ExecIterPrep(Instruction i)
@@ -531,7 +487,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 			// MoonSharp additions - given f, s, var
 			// 1) if f is not a function and has a __iterator metamethod, call __iterator to get the triplet
-			// 2) if f is a table with no __call metamethod, use a default table iterator
+			// (upstream names a default iterator over a table too, but its result never reached the loop)
 
 			if (f.Type != DataType.Function && f.Type != DataType.ClrFunction)
 			{
@@ -549,15 +505,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 					var = v.Tuple.Length >= 3 ? v.Tuple[2] : DynValue.Nil;
 
 					m_ValueStack.Push(DynValue.NewTuple(f, s, var));
-				}
-				else if (f.Type == DataType.Table)
-				{
-					DynValue callmeta = this.GetMetamethod(f, "__call");
-
-					if (callmeta == null || callmeta.IsNil())
-					{
-						m_ValueStack.Push(EnumerableWrapper.ConvertTable(f.Table));
-					}
 				}
 			}
 
@@ -629,7 +576,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		{
 			CallStackItem cur = m_ExecutionStack.Peek();
 
-			cur.Debug_Symbols = i.SymbolList;
 			cur.BeginLocals(i.NumVal);
 		}
 
@@ -639,15 +585,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			if (csi.BasePointer >= 0)
 				m_ValueStack.CropAtCount(csi.BasePointer);
 			return csi;
-		}
-
-		private int PopExecStackAndCheckVStack(int vstackguard)
-		{
-			var xs = m_ExecutionStack.Pop();
-			if (vstackguard != xs.BasePointer)
-				throw new InternalErrorException("StackGuard violation");
-
-			return xs.ReturnAddress;
 		}
 
 		/// <summary>
@@ -724,10 +661,10 @@ namespace MoonSharp.Interpreter.Execution.VM
 
 
 		private int Internal_ExecCall(int argsCount, int instructionPtr, CallbackFunction handler = null,
-			CallbackFunction continuation = null, bool thisCall = false, string debugText = null, DynValue unwindHandler = null)
+			CallbackFunction continuation = null, string debugText = null, DynValue unwindHandler = null)
 		{
 			DynValue fn = m_ValueStack.Peek(argsCount);
-			CallStackItemFlags flags = (thisCall ? CallStackItemFlags.MethodCall : CallStackItemFlags.None);
+			CallStackItemFlags flags = CallStackItemFlags.None;
 
 			// if TCO threshold reached
 			if ((m_ExecutionStack.Count > this.m_Script.Options.TailCallOptimizationThreshold && m_ExecutionStack.Count > 1)
@@ -766,7 +703,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 				CallStackItem frame = m_ExecutionStack.Push();
 				frame.ClrFunction = fn.Callback;
 				frame.ReturnAddress = instructionPtr;
-				frame.CallingSourceRef = sref;
 				frame.BasePointer = -1;
 				frame.ErrorHandler = handler;
 				frame.Continuation = continuation;
@@ -776,8 +712,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 				// Sadk.Lua fork: the context and the argument list are the frame's, valid during the call (FORK.md 8)
 				ScriptExecutionContext context = frame.ClrContext(this, fn.Callback, sref);
 				IList<DynValue> args = CreateArgsListForClrCall(frame, argsCount);
-				bool methodCall = CallbackFunction.IsMethodCall(context, args, thisCall);
-				var ret = fn.Callback.ClrCallback(context, frame.ClrArguments(args, methodCall));
+				var ret = fn.Callback.ClrCallback(context, frame.ClrArguments(args));
 				m_ValueStack.RemoveLast(argsCount + 1);
 				m_ValueStack.Push(ret);
 
@@ -791,8 +726,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 				CallStackItem frame = m_ExecutionStack.Push();
 				frame.BasePointer = m_ValueStack.Count;
 				frame.ReturnAddress = instructionPtr;
-				frame.Debug_EntryPoint = fn.Function.EntryPointByteCodeLocation;
-				frame.CallingSourceRef = GetCurrentSourceRef(instructionPtr);
 				frame.ClosureScope = fn.Function.ClosureContext;
 				frame.ErrorHandler = handler;
 				frame.Continuation = continuation;
@@ -900,7 +833,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 				for (int ii = 0; ii < tcd.Args.Length; ii++)
 					m_ValueStack.Push(tcd.Args[ii]);
 
-				return Internal_ExecCall(tcd.Args.Length, instructionPtr, tcd.ErrorHandler, tcd.Continuation, false, null, tcd.ErrorHandlerBeforeUnwind);
+				return Internal_ExecCall(tcd.Args.Length, instructionPtr, tcd.ErrorHandler, tcd.Continuation, null, tcd.ErrorHandlerBeforeUnwind);
 			}
 			else if (tail.Type == DataType.YieldRequest)
 			{

@@ -21,19 +21,15 @@ public sealed class ModSetTests : IDisposable
     (ModSet Set, VirtualFileSystem Vfs, AssetLoaders Loaders) Load(params string[] enabled)
     {
         var vfs = new VirtualFileSystem();
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        return (ModSet.Load(kit.Host(vfs, loaders), order), vfs, loaders);
+        var loaders = ModTestKit.CoreAssets();
+        return (ModSet.Load(kit.Host(vfs, loaders), kit.Order(enabled)), vfs, loaders);
     }
 
     [Fact]
     public void PatchesComeAndGoAndTheCodeIsCollected()
     {
         kit.CodeMod("patcher", "PatchMod");
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
+        var loaders = ModTestKit.CoreAssets();
         using var own = NamedTarget.Values.Register("value", () => 1);
         for (int round = 0; round < 3; round++)
         {
@@ -54,9 +50,7 @@ public sealed class ModSetTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet LoadAndCheckPatcher(AssetLoaders loaders)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "patcher" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), loaders), order);
+        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), loaders), kit.Order("patcher"));
         Assert.Equal(42, PatchTarget.Value());
         Assert.Contains("harmony patcher: postfix Sadk.TestTargets.PatchTarget.Value() [unmarked, simulation]", set.PatchReport);
         // the survey (mod-surface.md §3.2 P7): the owner is the mod whose code holds the postfix; a test target is outside the
@@ -75,8 +69,7 @@ public sealed class ModSetTests : IDisposable
     public void APatchMadeWithTheModsOwnHarmonyGoesWithIt()
     {
         kit.CodeMod("patcher", "PatchMod");
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
+        var loaders = ModTestKit.CoreAssets();
         var set = LoadAndPatchWithOwnHarmony(loaders);
         var result = set.Unload();
         Assert.Equal(2, FailTarget.Run(1));   // the postfix that the mod's own Harmony instance made is gone too
@@ -87,9 +80,7 @@ public sealed class ModSetTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet LoadAndPatchWithOwnHarmony(AssetLoaders loaders)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "patcher" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), loaders), order);
+        var set = ModSet.Load(kit.Host(new VirtualFileSystem(), loaders), kit.Order("patcher"));
         var postfix = set.Mods.Single().Code.Single().GetType("PatchMod.Entry")!.GetMethod("Postfix")!;
         new HarmonyLib.Harmony("patcher.own").Patch(typeof(FailTarget).GetMethod(nameof(FailTarget.Run))!, postfix: new HarmonyLib.HarmonyMethod(postfix));
         Assert.Equal(42, FailTarget.Run(1));
@@ -155,9 +146,7 @@ public sealed class DataStageTests : IDisposable
 
     ModSet Load(params string[] enabled)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(new VirtualFileSystem(), new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(new VirtualFileSystem(), new AssetLoaders()), kit.Order(enabled));
     }
 
     [Fact]
@@ -234,11 +223,7 @@ public sealed class DataStageTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet LoadSplit()
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "split" });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true }, order);
+        var set = ModSet.Load(new ModHost { Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = true }, kit.Order("split"));
         var m = set.Mods.Single();
         Assert.Equal(new[] { "SplitMod.Simulation", "SplitMod.Client" }, m.Code.Select(a => a.GetName().Name));
         var client = m.ClientEntries.Single();

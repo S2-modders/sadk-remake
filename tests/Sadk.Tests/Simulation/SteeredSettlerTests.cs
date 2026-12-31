@@ -1,5 +1,4 @@
 using Core.Game.Map;
-using Core.Game.Military;
 using Core.Game.Settlers;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -35,25 +34,13 @@ public sealed class SteeredSettlerTests
         return (world, made, save => World.Load(catalog, registry, SaveGame.Parse(save, registry)));
     }
 
-    static List<SimEvent> Run(World world, int ticks)
-    {
-        var events = new List<SimEvent>();
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            events.AddRange(world.TakeEvents());
-        }
-        return events;
-    }
-
     // the ticks a runner takes to its goal, at most the limit
     static int TicksTo(World world, Runner runner, FinePos goal, int limit = 4000)
     {
         runner.Goal = goal;
         for (int i = 1; i <= limit; i++)
         {
-            Run(world, 1);
+            world.StepEvents(1);
             if (runner.FinePos == goal && !runner.Walks) return i;
         }
         return limit;
@@ -71,7 +58,7 @@ public sealed class SteeredSettlerTests
         var start = runner.FinePos;
         var goal = Far(world, runner, 12);
         runner.Goal = goal;
-        Run(world, 20);
+        world.StepEvents(20);
         Assert.True(runner.Walks);
         Assert.Equal(Runner.Running, runner.State);
         Assert.Equal(goal, runner.SteersTo);
@@ -80,7 +67,7 @@ public sealed class SteeredSettlerTests
         // back again in the middle of the way: a tick or two later it steps the other way
         int turns = runner.Turns, before = HexGrid.Distance(runner.FinePos, goal);
         runner.Goal = start;
-        Run(world, 1);
+        world.StepEvents(1);
         Assert.Equal(turns + 1, runner.Turns);
         Assert.Equal(start, runner.SteersTo);
 
@@ -89,8 +76,8 @@ public sealed class SteeredSettlerTests
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
         for (int i = 0; i < 60; i++)
         {
-            Run(world, 1);
-            Run(loaded, 1);
+            world.StepEvents(1);
+            loaded.StepEvents(1);
             Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
         }
         Assert.Equal(start, runner.FinePos);
@@ -125,7 +112,7 @@ public sealed class SteeredSettlerTests
         var runner = runners[0];
         var home = runner.Cell;
         runner.Goal = Far(world, runner, 12);
-        Run(world, 25);
+        world.StepEvents(25);
         Assert.True(runner.Walks);
         Assert.False(runner.Stopping);
         runner.Goal = new(-1, -1);
@@ -133,20 +120,20 @@ public sealed class SteeredSettlerTests
         {
             var stop = runner.Stop;
             runner.Do = r => r.Rest();
-            Run(world, 1);
+            world.StepEvents(1);
             if (!runner.Walks) Assert.Equal(stop, runner.FinePos);
             // it only finishes its step: where that ends is where it goes
             else Assert.Equal((true, runner.StepEnd), (runner.Stopping, runner.SteersTo));
         }
-        for (int i = 0; i < 6 && runner.Walks; i++) Run(world, 1);
+        for (int i = 0; i < 6 && runner.Walks; i++) world.StepEvents(1);
         Assert.False(runner.Walks || runner.Stopping);
 
         runner.Goal = Far(world, runner, 12);
-        Run(world, 5);
+        world.StepEvents(5);
         runner.Goal = new(-1, -1);
         Assert.True(runner.PlaceAt(home));
         Assert.Equal((home, home.SampleVertex, false), (runner.Cell, runner.FinePos, runner.Walks));
-        var events = Run(world, 1);
+        var events = world.StepEvents(1);
         Assert.Contains(events, e => e is SettlerPlaced placed && placed.Settler == runner.Id && placed.Cell == home);
         Assert.Equal(home, runner.Cell);
         Assert.False(runner.PlaceAt(new MapPos(-3, 0)));
@@ -158,16 +145,16 @@ public sealed class SteeredSettlerTests
         if (Start(1) is not var (world, runners, _)) return;
         var runner = runners[0];
         runner.Wave(30);
-        Run(world, 2);
+        world.StepEvents(2);
         runner.Do = r => r.StopWaving();
-        Assert.Contains(Run(world, 1), e => e is ActionTimerCut cut && cut.Entity == runner.Id);
+        Assert.Contains(world.StepEvents(1), e => e is ActionTimerCut cut && cut.Entity == runner.Id);
         // one that ran out on its own is not cut
         runner.Wave(3);
-        Assert.DoesNotContain(Run(world, 5), e => e is ActionTimerCut);
+        Assert.DoesNotContain(world.StepEvents(5), e => e is ActionTimerCut);
         runner.Wave(30);
         var goal = Far(world, runner, 6);
         runner.Do = r => r.Steer(goal);
-        Assert.Contains(Run(world, 1), e => e is ActionTimerCut cut && cut.Entity == runner.Id);
+        Assert.Contains(world.StepEvents(1), e => e is ActionTimerCut cut && cut.Entity == runner.Id);
     }
 
     [Fact]
@@ -183,8 +170,8 @@ public sealed class SteeredSettlerTests
         Assert.True(shooter.Remove());
         var loaded = load(world.Save(world.CurrentClock));
         Assert.Equal(world.ComputeStateHashes(), loaded.ComputeStateHashes());
-        var events = Run(world, p.FlightTicks + 1);
-        Run(loaded, p.FlightTicks + 1);
+        var events = world.StepEvents(p.FlightTicks + 1);
+        loaded.StepEvents(p.FlightTicks + 1);
         Assert.Contains(events, e => e is ProjectileEnded { Hit: true } ended && ended.Id == p.Id);
         Assert.Null(world.Settler(target.Id));
         Assert.Null(loaded.Settler(target.Id));
@@ -195,12 +182,12 @@ public sealed class SteeredSettlerTests
     public void ASettlerRemovedInAnothersTickLeavesEveryOtherItsOneUpdate()
     {
         if (Start(5) is not var (world, runners, _)) return;
-        Run(world, 1);
+        world.StepEvents(1);
         foreach (var (by, gone) in new[] { (3, 1), (3, 4), (2, 2) })
         {
             var before = runners.Select(r => r.Updates).ToArray();
             runners[by].Do = _ => Assert.True(runners[gone].Remove());
-            Run(world, 1);
+            world.StepEvents(1);
             for (int i = 0; i < runners.Count; i++)
                 if (i != gone && world.Settler(runners[i].Id) is not null) Assert.Equal(before[i] + 1, runners[i].Updates);
             Assert.Null(world.Settler(runners[gone].Id));

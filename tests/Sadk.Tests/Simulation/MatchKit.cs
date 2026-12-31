@@ -1,4 +1,6 @@
 using Core.Game;
+using Core.Game.Map;
+using Core.Game.Net;
 using Core.Game.Village;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
@@ -138,6 +140,38 @@ static class MatchKit
         return tribe.Buildings.Select(r => r.Entry!).Where(e => e.Definition is BuildingDef d && d.Military.SoldierLimit > 0
                 && d.Military.TerritoryRange > 0 && !VillageSystem.IsHeadquartersType(d) && !d.Depot)
             .OrderBy(e => ((BuildingDef)e.Definition!).Military.SoldierLimit).ThenBy(e => e.Key, StringComparer.Ordinal).First();
+    }
+
+    /// <summary>
+    /// The first cell 4 to <paramref name="radius"/> cells from player 0's castle where the type may stand,
+    /// <paramref name="fits"/> holds and a land street of at least <paramref name="minPath"/> cells runs from the castle's flag to
+    /// its flag; the street starts with the castle's flag, then the preview's path, which starts there too.
+    /// </summary>
+    public static (MapPos Cell, List<MapPos> Street)? SiteByCastle(World world, BuildingDef def, int radius = 12, Func<MapPos, bool>? fits = null,
+        int minPath = 2)
+    {
+        var net = world.System<StreetNetSystem>();
+        var query = world.System<MapSystem>().Query;
+        var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 0);
+        var flag = net.FlagById(castle.EntranceFlag)!.Cell;
+        var path = new List<MapPos>();
+        foreach (var c in HexGrid.Spiral(castle.Cell, radius))
+            if (HexGrid.Distance(c, castle.Cell) >= 4 && query.CanPlaceBuildingTypeAt(def, c, 0) && fits?.Invoke(c) != false
+                && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { flag }, HexGrid.Step(c, 1), path) && path.Count >= minPath)
+                return (c, [flag, .. path]);
+        return null;
+    }
+
+    /// <summary>
+    /// The type placed by player 0's place command on the cell of <see cref="SiteByCastle"/>, its street built; null without a
+    /// cell.
+    /// </summary>
+    public static Building? PlaceByCastle(World world, Sadk.Engine.Registry.RegistryEntry type, int radius = 12, Func<MapPos, bool>? fits = null)
+    {
+        if (SiteByCastle(world, (BuildingDef)type.Definition!, radius, fits) is not var (cell, street)) return null;
+        Assert.True(world.Execute(new PlaceBuilding(type.Id, cell.X, cell.Y), 0).Accepted);
+        Assert.NotNull(world.System<StreetNetSystem>().BuildStreet(0, street, StreetType.Land));
+        return world.System<VillageSystem>().BuildingAt(cell)!;
     }
 
     /// <summary>

@@ -1,10 +1,7 @@
 using Core.Game.Editing;
 using Core.Game.Entities;
-using Core.MapEditor;
-using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.MapEditor;
-using Xunit;
 
 namespace Sadk.Tests.Simulation;
 
@@ -45,10 +42,9 @@ public sealed class EntityTableTests
     /// <summary>
     /// In a match whose animals walk, and after trees were felled and doodads made and removed.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AQueryFindsWhatAWalkFinds()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var host = MatchKit.Host(world);
         var resources = world.System<ResourceSystem>();
@@ -66,15 +62,14 @@ public sealed class EntityTableTests
     /// <summary>
     /// While deposits and doodads are put down and taken off in the map editor, undone and made again.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EditsKeepTheTables()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_4P_icicles"));
         var edit = new MapEditing(world);
         var resources = world.System<ResourceSystem>();
         var random = new Random(9);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var tree = resources.Deposits[0].Type!;
         edit.Begin("tables");
         for (int i = 0; i < 400; i++)
@@ -87,13 +82,13 @@ public sealed class EntityTableTests
         var record = edit.End();
         AssertPlaces();
         AssertFoundByCell(world, random);
-        var after = LogicTests.Export(world);
+        var after = EditorKit.Export(world);
         edit.Undo(record);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
         AssertPlaces();
         AssertFoundByCell(world, random);
         edit.Redo(record);
-        Assert.Equal(after, LogicTests.Export(world));
+        Assert.Equal(after, EditorKit.Export(world));
         AssertPlaces();
 
         void AssertPlaces()

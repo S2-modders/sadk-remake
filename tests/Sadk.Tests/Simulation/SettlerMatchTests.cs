@@ -36,10 +36,9 @@ public sealed class SettlerMatchTests(ITestOutputHelper output)
         return (world, host, records);
     }
 
-    [Fact]
+    [MatchFact]
     public void NpcsWalkTheMapInTheOriginalsStepTimesAndWorkersWithoutWorkGoHome()
     {
-        if (!MatchKit.Available) return;
         var (world, host, records) = Start();
         var settlers = world.System<SettlerSystem>();
         var map = world.System<MapSystem>();
@@ -103,10 +102,9 @@ public sealed class SettlerMatchTests(ITestOutputHelper output)
         output.WriteLine($"settlers left: {settlers.Count}; draws {world.Random.Draws}; ids up to {world.Ids.Next}");
     }
 
-    [Fact]
+    [MatchFact]
     public void TheSameSessionTwiceGivesTheSameNetTickChecksums()
     {
-        if (!MatchKit.Available) return;
         List<NetTickCheck> Once()
         {
             var (_, host, _) = Start();

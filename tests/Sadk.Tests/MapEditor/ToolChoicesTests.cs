@@ -3,7 +3,6 @@ using Core.MapEditor.Objects;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Mods;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -141,10 +140,9 @@ public sealed class ToolChoicesTests
     /// What core.mapeditor's modes were last set to belongs to the open editor (<see cref="EditorContext.Choices"/>): another editor
     /// open beside it does not see it, the next one gets it from the profile.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheModesChoicesBelongToTheOpenEditor()
     {
-        if (!MatchKit.Available) return;
         using var scope = new RegistrySet("test");
         using var used = RegistrySet.Use(scope);
         new MapEditorMod().RegisterEntries(scope.For("core.mapeditor"));

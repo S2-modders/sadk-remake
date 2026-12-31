@@ -383,13 +383,6 @@ public sealed class BuildOverlayLayer : IMapLayer, IMapChangeListener, IBuildOve
         else log.Add("graphics.xml: <Landscape iconOffset> missing; no offset");
     }
 
-    Shader? Shader(RenderContext rc, string path)
-    {
-        try { return rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException e)
-        {
-            log.Add($"{path}: {e.Message}; {(path == ShaderPath ? "no build overlay" : "the icons are drawn in the 3D scene, under the additive map objects")}");
-            return null;
-        }
-    }
+    Shader? Shader(RenderContext rc, string path) => rc.Shader(path, log.Add,
+        path == ShaderPath ? "no build overlay" : "the icons are drawn in the 3D scene, under the additive map objects");
 }

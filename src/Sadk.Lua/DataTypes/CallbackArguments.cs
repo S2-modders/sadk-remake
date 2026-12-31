@@ -16,10 +16,9 @@ namespace MoonSharp.Interpreter
 		/// Initializes a new instance of the <see cref="CallbackArguments" /> class.
 		/// </summary>
 		/// <param name="args">The arguments.</param>
-		/// <param name="isMethodCall">if set to <c>true</c> [is method call].</param>
-		public CallbackArguments(IList<DynValue> args, bool isMethodCall)
+		public CallbackArguments(IList<DynValue> args)
 		{
-			Set(args, isMethodCall);
+			Set(args);
 		}
 
 		/// <summary>
@@ -38,7 +37,7 @@ namespace MoonSharp.Interpreter
 			m_Args = null;
 		}
 
-		internal void Set(IList<DynValue> args, bool isMethodCall)
+		internal void Set(IList<DynValue> args)
 		{
 			m_Args = args;
 			m_LastIsTuple = false;
@@ -65,8 +64,6 @@ namespace MoonSharp.Interpreter
 			{
 				m_Count = 0;
 			}
-
-			IsMethodCall = isMethodCall;
 		}
 
 		/// <summary>
@@ -76,11 +73,6 @@ namespace MoonSharp.Interpreter
 		{
 			get { return m_Count; }
 		}
-
-		/// <summary>
-		/// Gets or sets a value indicating whether this is a method call.
-		/// </summary>
-		public bool IsMethodCall { get; private set; }
 
 
 		/// <summary>
@@ -161,46 +153,6 @@ namespace MoonSharp.Interpreter
 			return this[argNum].CheckType(funcName, type, argNum, allowNil ? TypeValidationFlags.AllowNil | TypeValidationFlags.AutoConvert : TypeValidationFlags.AutoConvert);
 		}
 
-		/// <summary>
-		/// Gets the specified argument as as an argument of the specified user data type. If not possible,
-		/// an exception is raised.
-		/// </summary>
-		/// <typeparam name="T">The desired userdata type</typeparam>
-		/// <param name="argNum">The argument number.</param>
-		/// <param name="funcName">Name of the function.</param>
-		/// <param name="allowNil">if set to <c>true</c> nil values are allowed.</param>
-		/// <returns></returns>
-		public T AsUserData<T>(int argNum, string funcName, bool allowNil = false)
-		{
-			return this[argNum].CheckUserDataType<T>(funcName, argNum, allowNil ? TypeValidationFlags.AllowNil : TypeValidationFlags.None);
-		}
-
-		/// <summary>
-		/// Gets the specified argument as an integer
-		/// </summary>
-		/// <param name="argNum">The argument number.</param>
-		/// <param name="funcName">Name of the function.</param>
-		/// <returns></returns>
-		public int AsInt(int argNum, string funcName)
-		{
-			DynValue v = AsType(argNum, funcName, DataType.Number, false);
-			double d = v.Number;
-			return (int)d;
-		}
-
-		/// <summary>
-		/// Gets the specified argument as a long integer
-		/// </summary>
-		/// <param name="argNum">The argument number.</param>
-		/// <param name="funcName">Name of the function.</param>
-		/// <returns></returns>
-		public long AsLong(int argNum, string funcName)
-		{
-			DynValue v = AsType(argNum, funcName, DataType.Number, false);
-			double d = v.Number;
-			return (long)d;
-		}
-
 
 		/// <summary>
 		/// Gets the specified argument as a string, calling the __tostring metamethod if needed, in a NON
@@ -230,19 +182,5 @@ namespace MoonSharp.Interpreter
 		}
 
 
-		/// <summary>
-		/// Returns a copy of CallbackArguments where the first ("self") argument is skipped if this was a method call,
-		/// otherwise returns itself.
-		/// </summary>
-		/// <returns></returns>
-		public CallbackArguments SkipMethodCall()
-		{
-			if (this.IsMethodCall)
-			{
-				Slice<DynValue> slice = new Slice<DynValue>(m_Args, 1, m_Args.Count - 1, false);
-				return new CallbackArguments(slice, false);
-			}
-			else return this;
-		}
 	}
 }

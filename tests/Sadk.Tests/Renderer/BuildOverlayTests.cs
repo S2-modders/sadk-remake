@@ -141,10 +141,9 @@ public sealed class BuildOverlayTests
     /// <see cref="BuildController.Apply"/> feeds it, draws the icon of every cell whose flags the predicate
     /// (<c>ConstructionMap_ComputeCellFlags</c> S 00675610) gives now. Needs the converted installation.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void OnAShippedMapEveryPlaceableCellKeepsItsIconThroughTheMaintainersFlow()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded);
         var map = world.System<MapSystem>();

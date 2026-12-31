@@ -77,50 +77,21 @@ public sealed partial class MatchView
     /// (docs/development.md "Allocation bench"). Null without the option; the folder for its results otherwise (empty: the
     /// user folder's <c>alloc-bench</c>).
     /// </summary>
-    internal static string? AllocBenchOption()
-    {
-        foreach (var a in OS.GetCmdlineUserArgs())
-        {
-            if (a == "--alloc-bench") return "";
-            if (a.StartsWith("--alloc-bench=", StringComparison.Ordinal)) return a["--alloc-bench=".Length..];
-        }
-        return null;
-    }
+    internal static string? AllocBenchOption() => LaunchOption.Value("--alloc-bench");
 
     // --alloc-bench-segments=<name,...>: only these measured segments, both groups (null: all)
-    static string? AllocBenchSegments()
-    {
-        foreach (var a in OS.GetCmdlineUserArgs())
-            if (a.StartsWith("--alloc-bench-segments=", StringComparison.Ordinal)) return a["--alloc-bench-segments=".Length..];
-        return null;
-    }
+    static string? AllocBenchSegments() => LaunchOption.Value("--alloc-bench-segments");
 
     // --alloc-bench-shots: pictures of the measured running segments' boxes and panels into the bench's folder (a look check:
     // the pictures' garbage falls into the measured frames)
-    static bool AllocBenchShots()
-    {
-        foreach (var a in OS.GetCmdlineUserArgs())
-            if (a == "--alloc-bench-shots") return true;
-        return false;
-    }
+    static bool AllocBenchShots() => LaunchOption.Has("--alloc-bench-shots");
 
     // --alloc-bench-cold-boxes: the info boxes the view keeps dropped as each segment is set up, so a segment's first selection of
     // a box type builds it (docs/remake/mod-api.md M12 "Kept info boxes"); without it every measured selection shows a kept box
-    static bool AllocBenchColdBoxes()
-    {
-        foreach (var a in OS.GetCmdlineUserArgs())
-            if (a == "--alloc-bench-cold-boxes") return true;
-        return false;
-    }
+    static bool AllocBenchColdBoxes() => LaunchOption.Has("--alloc-bench-cold-boxes");
 
     // the frames per measured segment: 300, or --alloc-bench-frames=<n> for a short run
-    static int AllocBenchFrames()
-    {
-        foreach (var a in OS.GetCmdlineUserArgs())
-            if (a.StartsWith("--alloc-bench-frames=", StringComparison.Ordinal) && int.TryParse(a["--alloc-bench-frames=".Length..], out int n) && n > 0)
-                return n;
-        return 300;
-    }
+    static int AllocBenchFrames() => int.TryParse(LaunchOption.Value("--alloc-bench-frames"), out int n) && n > 0 ? n : 300;
 
     /// <summary>
     /// The allocation bench (<c>--alloc-bench</c>): a scripted run over the loaded match that measures the managed garbage per

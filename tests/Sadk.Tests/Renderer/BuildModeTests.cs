@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using Core.Game.Rendering.BuildMode;
 using Core.Game.Village;
 using Godot;
@@ -188,10 +187,9 @@ public sealed class BuildModeTests
         Assert.Equal(new Vector2(6 + 7 * 71, 70), BuildMenuModel.ButtonPosition(14, o, s, 7));
     }
 
-    [Fact]
+    [MatchFact]
     public void MenuListsEachTribesConstructibleTypesInItsOrder()
     {
-        if (!MatchKit.Available) return;
         var tribes = MatchKit.Registry.Kind(BaseKinds.Tribe).Entries.Select(e => (TribeDef)e.Definition).ToList();
         Assert.Equal(3, tribes.Count);
         var lists = new List<string[]>();
@@ -214,10 +212,9 @@ public sealed class BuildModeTests
         Assert.NotEqual(lists[1], lists[2]);
     }
 
-    [Fact]
+    [MatchFact]
     public void FilterDisablesWhatDoesNotFitAndChoosesTheTab()
     {
-        if (!MatchKit.Available) return;
         var tribe = (TribeDef)MatchKit.Registry.Kind(BaseKinds.Tribe).Entries[0].Definition;
         // a medium plot with a flag, no military: small and medium types, nothing large, no mine, no military type
         var menu = BuildMenuModel.For(tribe, 0x23);
@@ -244,10 +241,9 @@ public sealed class BuildModeTests
         Assert.Equal(new float[] { 5, 5, 5, 5, 87 }, BuildMenuModel.TabX(5, w, new[] { false, false, false, true, true }));
     }
 
-    [Fact]
+    [MatchFact]
     public void MenuShowsOnlyTheTabsTheCellAllowsForEveryFlagValue()
     {
-        if (!MatchKit.Available) return;
         foreach (var tribe in MatchKit.Registry.Kind(BaseKinds.Tribe).Entries.Select(e => (TribeDef)e.Definition))
             for (uint f = 1; f < 0x80; f++)
             {
@@ -277,10 +273,9 @@ public sealed class BuildModeTests
         Assert.All(BuildMenuModel.VisibleTabs(BuildMenuModel.For(t0, 0)).Take(4), v => Assert.True(v));
     }
 
-    [Fact]
+    [MatchFact]
     public void ButtonSendsThePlacementWithTheOriginalIdAndCell()
     {
-        if (!MatchKit.Available) return;
         var tribe = (TribeDef)MatchKit.Registry.Kind(BaseKinds.Tribe).Entries[1].Definition;
         foreach (var m in BuildMenuModel.For(tribe, 0))
         {
@@ -296,15 +291,12 @@ public sealed class BuildModeTests
 
     // ── the layouts ─────────────────────────────────────────────────────────────────────────────────────────────
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void LayoutIsReadFromTheOriginalsFiles()
     {
-        var layout = Converted(UiLayout.IngameFile);
+        var layout = TestPaths.Document(UiLayout.IngameFile);
         if (layout is null) return;
-        var l = BuildMenuLayout.Read(layout, Converted(UiLayout.TemplatesFile));
+        var l = BuildMenuLayout.Read(layout, TestPaths.Document(UiLayout.TemplatesFile));
         Assert.Empty(l.Problems);
         Assert.Equal(new Vector2(518, 198), l.Size);
         Assert.Equal(new Vector2(6, 6), l.ItemsOffset);
@@ -322,7 +314,7 @@ public sealed class BuildModeTests
     [Fact]
     public void EveryMenuBuildingHasAnIcon()
     {
-        if (!MatchKit.Available || Converted(UiLayout.IconConfigFile) is not { } doc) return;
+        if (!MatchKit.Available || TestPaths.Document(UiLayout.IconConfigFile) is not { } doc) return;
         var icons = Core.Game.Rendering.Panels.IconConfig.Read(doc).Buildings;
         var missing = new List<string>();
         foreach (var tribe in MatchKit.Registry.Kind(BaseKinds.Tribe).Entries.Select(e => (TribeDef)e.Definition))

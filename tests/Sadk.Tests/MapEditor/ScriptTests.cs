@@ -29,10 +29,9 @@ public sealed class ScriptTests : IDisposable
 
     static string Text(EditorSession s, string name) => Encoding.UTF8.GetString(s.Scripts.Single(f => f.Name == name).Code);
 
-    [Fact]
+    [MatchFact]
     public void AnotherProgramsChangesComeInAndMakeTheMapUnsaved()
     {
-        if (!MatchKit.Available) return;
         var s = Open(File("script/Start.cs", "one"));
         s.UseScriptFolder(folder, keep: false);
         Assert.Equal("one", System.IO.File.ReadAllText(Path.Combine(folder, "Start.cs")));
@@ -54,10 +53,9 @@ public sealed class ScriptTests : IDisposable
         Assert.False(ScriptFiles.ComesFrom(folder, [File("script/Start.cs", "another map's")]));
     }
 
-    [Fact]
+    [MatchFact]
     public void AddingAndRemovingAFileIsUndoneWithWhatWasWrittenInItSince()
     {
-        if (!MatchKit.Available) return;
         var s = Open();
         s.UseScriptFolder(folder, keep: false);
         s.PutScript(File("script/Start.cs", "one"));
@@ -73,10 +71,9 @@ public sealed class ScriptTests : IDisposable
         Assert.Equal("two", System.IO.File.ReadAllText(Path.Combine(folder, "Start.cs")));
     }
 
-    [Fact]
+    [MatchFact]
     public void ThePackageHasTheSessionsFilesAndSaysSo()
     {
-        if (!MatchKit.Available) return;
         var s = Open(File("script/Old.cs", "old"));
         s.PutScript(File("script/Start.cs", "new"));
         s.RemoveScript("script/Old.cs");
@@ -99,10 +96,9 @@ public sealed class ScriptTests : IDisposable
         Assert.DoesNotContain("script/Start.cs", s.WithScripts(companions).Keys);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheTemplateCompilesWithoutAWarningAndItsQuestIsWon()
     {
-        if (!MatchKit.Available) return;
         foreach (string[] points in new[] { Array.Empty<string>(), ["the \"old\" bridge", "ford"] })
             Assert.Empty(MatchKit.MapCode.Check("3 valleys", [File("script/Start.cs", ScriptFiles.Template("3 valleys", points)), File("script/Waves.cs", ScriptFiles.Empty("Waves"))]));
         var map = MatchKit.Map("MP_2P_steinfjord") with { OwnFiles = [File("script/Start.cs", ScriptFiles.Template("steinfjord", []))] };
@@ -113,10 +109,9 @@ public sealed class ScriptTests : IDisposable
         Assert.Single(won);
     }
 
-    [Fact]
+    [MatchFact]
     public void CheckMapListsTheCompilersErrorsAndTheIdleLuaScript()
     {
-        if (!MatchKit.Available) return;
         var s = Open();
         var input = new MapCheckInput(s.World, s.Opened, MatchKit.Registry)
         {
@@ -129,20 +124,18 @@ public sealed class ScriptTests : IDisposable
         Assert.Empty(ScriptChecks.Run(input with { Scripts = [] }));
     }
 
-    [Fact]
+    [MatchFact]
     public void ResizeMapWarnsOfCellsByNumber()
     {
-        if (!MatchKit.Available) return;
         var s = Open(File("script/Start.cs", "// new MapPos(1, 2)\nint n = Math.Max(3, 4);\nvar at = Place(\"bridge\");"));
         Assert.Empty(MapResize.ScriptNotes(s.Loaded, s.Scripts));
         s.PutScript(File("script/Start.cs", "var at = new MapPos(55, 17);"));
         Assert.Single(MapResize.ScriptNotes(s.Loaded, s.Scripts));
     }
 
-    [Fact]
+    [MatchFact]
     public void AMapOfAnotherSizeKeepsTheFilesAndTheirFolder()
     {
-        if (!MatchKit.Available) return;
         var s = Open(File("script/Old.cs", "old"));
         s.UseScriptFolder(folder, keep: false);
         s.PutScript(File("script/Start.cs", "one"));
@@ -154,10 +147,9 @@ public sealed class ScriptTests : IDisposable
         Assert.Equal("script/Old.cs", Assert.Single(resized.ReadScriptFolder()).Name);
     }
 
-    [Fact]
+    [MatchFact]
     public void WhatTheAuthorWroteIsTheirOwnAndWhatCameWithTheMapIsNot()
     {
-        if (!MatchKit.Available) return;
         var theirs = File("script/Start.cs", "somebody else's");
         var s = Open(theirs);
         s.UseScriptFolder(folder, keep: false);
@@ -171,10 +163,9 @@ public sealed class ScriptTests : IDisposable
         static MapBrings Brings(IReadOnlyList<MapScriptFile> scripts) => MapBrings.Read("maps/valley.sadkmap", "valley", new Dictionary<string, byte[]>(), null, scripts);
     }
 
-    [Fact]
+    [MatchFact]
     public void AMapOfAnotherSizeKeepsItsModsAndItsAuthorsOwnCode()
     {
-        if (!MatchKit.Available) return;
         var s = Open(File("script/Start.cs", "one"));
         s.SetMods(MapMods.None.Require("well", VersionRange.Parse("^1.2")));
         s.PutScript(File("script/Start.cs", "two"));
@@ -185,23 +176,21 @@ public sealed class ScriptTests : IDisposable
     }
 
     // a map's name comes from its file: the script folder, its project and the package are named after it
-    [Theory]
+    [MatchTheory]
     [InlineData("../../elsewhere", ".._.._elsewhere")]
     [InlineData("..", "MP_2P_steinfjord")]
     [InlineData("C:/x", "C__x")]
     public void AMapsNameLeadsOutOfNoFolder(string inTheMap, string name)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         map.Map.Info.Name = inTheMap;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, map);
         Assert.Equal(name, s.Name);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheProjectHasWhatAScriptIsCompiledWith()
     {
-        if (!MatchKit.Available) return;
         Directory.CreateDirectory(folder);
         var project = XDocument.Load(MatchKit.MapCode.WriteProject(folder, "valley")).Root!;
         Assert.Contains(project.Descendants("Using"), u => (string?)u.Attribute("Include") == "Core.Game.MapScript");

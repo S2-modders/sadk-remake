@@ -10,12 +10,10 @@ namespace Sadk.Tests.Audio;
 /// </summary>
 public sealed class UiSoundRolesTests
 {
-    static string Repo() => TestPaths.Repository;
-
     [Fact]
     public void TheBaseDocumentNamesTheOriginalsSoundOfEveryRole()
     {
-        var roles = AudioService.ReadUiRoles(XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "assets", "audio", "ui.xml")));
+        var roles = AudioService.ReadUiRoles(XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", "audio", "ui.xml")));
         var constants = typeof(UiSounds).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.FieldType == typeof(string)).ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!);
         // the names of the original's code (UiResourceManager::PlaySoundByName S 00494180 and its callers)

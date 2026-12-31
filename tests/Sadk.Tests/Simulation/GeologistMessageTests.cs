@@ -2,7 +2,6 @@ using Core.Game;
 using Core.Game.Entities;
 using Core.Game.Map;
 using Core.Game.Rendering.Messages;
-using Core.Game.Settlers;
 using Core.Game.Village;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
@@ -120,10 +119,45 @@ public sealed class GeologistMessageTests(ITestOutputHelper output)
         return world;
     }
 
-    [Fact]
+    /// <summary>
+    /// An endless cell gets the sign the table lists for 1000 (the original counts it as 7 before the lookup, S 0077b2f0).
+    /// </summary>
+    [MatchFact]
+    public void AnEndlessFindGetsTheEndlessSign()
+    {
+        if (MatchKit.FreeGameMaps.Select(m => OpenHut(m, output)).FirstOrDefault(w => w is not null) is not { } world)
+        {
+            output.WriteLine("no place for a scholar hut near mining ground");
+            return;
+        }
+        var map = world.System<MapSystem>();
+        for (int y = 0; y < map.Height; y++)
+            for (int x = 0; x < map.Width; x++)
+                if (map.ResourceAt(new MapPos(x, y)) is { Type: not -1 } r)
+                    map.SetResource(new MapPos(x, y), r with { Amount = GroundResources.Unlimited });
+        var table = world.Config<SignTableDef>(BaseKinds.SignTableKey)!;
+        int found = 0;
+        for (int i = 0; i < 6000 && found < 2; i++)
+        {
+            world.BeginTick();
+            world.UpdateSystems();
+            foreach (var e in world.TakeEvents())
+            {
+                if (e is not EntityAdded { Kind.Name: "doodad", Type.Definition: DoodadDef { Type: DoodadType.Sign } sign } added) continue;
+                if (map.ResourceAt(added.Cell).Type is not (not -1 and var good)) continue;
+                Assert.True(world.Registry!.TryGetById(BaseKinds.Good, good, out var entry));
+                var signs = table.Goods.Single(l => ReferenceEquals(l.Good?.Entry?.Definition, entry.Definition)).Signs;
+                Assert.Same(signs.Single(s => s.Threshold == GroundResources.Unlimited).Doodad?.Entry?.Definition, sign);
+                output.WriteLine($"tick {world.Tick}: {sign.Name} at {added.Cell}");
+                found++;
+            }
+        }
+        Assert.Equal(2, found);
+    }
+
+    [MatchFact]
     public void AScholarHutsFindsRaiseOneMessagePerGroup()
     {
-        if (!MatchKit.Available) return;
         if (MatchKit.FreeGameMaps.Select(m => OpenHut(m, output)).FirstOrDefault(w => w is not null) is not { } world)
         {
             output.WriteLine("no place for a scholar hut near mining ground");

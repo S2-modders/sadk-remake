@@ -4,7 +4,6 @@ using Core.Game.Map.Kernels;
 using Core.MapEditor;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -62,10 +61,9 @@ public sealed class StatusTests
     /// A cell raised above its neighbours shows the height difference to the lowest of them and the game's slope class for it
     /// (<c>Elevation_HeightDiffToSlopeClass</c> S 00675d30).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSlopeIsTheSteepestNeighbour()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var cell = new MapPos(map.Width / 2, map.Height / 2);

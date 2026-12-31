@@ -32,17 +32,7 @@ public sealed class NavyTests(ITestOutputHelper output)
     // ticks the world directly: the tests place ships and territory between ticks, which the tick driver's fences refuse
     sealed class Ticker(World world)
     {
-        public List<SimEvent> Step(int n)
-        {
-            var events = new List<SimEvent>();
-            for (int i = 0; i < n; i++)
-            {
-                world.BeginTick();
-                world.UpdateSystems();
-                events.AddRange(world.TakeEvents());
-            }
-            return events;
-        }
+        public List<SimEvent> Step(int n) => world.StepEvents(n);
     }
 
     [Fact]
@@ -264,10 +254,9 @@ public sealed class NavyTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheNavyIsDeterministic()
     {
-        if (!MatchKit.Available) return;
         uint Run()
         {
             var world = MatchKit.Build(MatchKit.Map(Map));

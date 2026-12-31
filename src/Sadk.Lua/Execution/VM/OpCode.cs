@@ -5,7 +5,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 	{
 		// Meta-opcodes
 		Nop,		// Does not perform any operation.
-		Debug,		// Does not perform any operation. Used to help debugging.
 
 		// Stack ops and assignment
 		Pop,		// Discards the topmost n elements from the v-stack. 
@@ -26,11 +25,9 @@ namespace MoonSharp.Interpreter.Execution.VM
 		// Stack-frame ops and calls
 		Clean,		// Cleansup locals setting them as null
 
-		Meta,	// Injects function metadata used for reflection things (dumping, debugging)
 		BeginFn,	// Adjusts for start of function, taking in parameters and allocating locals
 		Args,		// Takes the arguments passed to a function and sets the appropriate symbols in the local scope
 		Call,		// Calls the function specified on the specified element from the top of the v-stack. If the function is a MoonSharp function, it pushes its numeric value on the v-stack, then pushes the current PC onto the x-stack, enters the function closure and jumps to the function first instruction. If the function is a CLR function, it pops the function value from the v-stack, then invokes the function synchronously and finally pushes the result on the v-stack.
-		ThisCall,	// Same as call, but the call is a ':' method invocation
 		Ret,		// Pops the top n values of the v-stack. Then pops an X value from the v-stack. Then pops X values from the v-stack. Afterwards, it pushes the top n values popped in the first step, pops the top of the x-stack and jumps to that location.
 
 		// Jumps
@@ -64,7 +61,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		Incr,		// Performs an add operation, without extracting the operands from the v-stack and assuming the operands are numbers.
 		ToNum,		// Converts the top of the stack to a number
 		ToBool,		// Converts the top of the stack to a boolean
-		ExpTuple,	// Expands a tuple on the stack
 
 
 		// Iterators
@@ -74,6 +70,5 @@ namespace MoonSharp.Interpreter.Execution.VM
 		// Meta
 		ForPrep,	// Sadk.Lua fork: Lua's FORPREP: replaces the start value on top of the v-stack by (start - step) + step under the number model; step is the value below it
 		IterStep,	// Sadk.Lua fork: calls the iterator (f, s, var) on top of the v-stack and pushes its result; the script's own pairs and ipairs functions run without a call
-		Invalid,	// Crashes the executor with an unrecoverable NotImplementedException. This MUST always be the last opcode in enum
 	}
 }

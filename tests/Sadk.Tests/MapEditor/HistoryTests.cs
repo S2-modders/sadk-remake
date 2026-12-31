@@ -2,7 +2,6 @@ using Core.Game.Map;
 using Sadk.Engine.Simulation;
 using Core.MapEditor;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -21,10 +20,9 @@ public sealed class HistoryTests
         public void Redo() => log.Add("redo " + name);
     }
 
-    [Fact]
+    [MatchFact]
     public void StepsAndEditsAreUndoneInTheirOrder()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = s.World.System<MapSystem>();
         var v = new FinePos(40, 40);
@@ -67,10 +65,9 @@ public sealed class HistoryTests
     /// A step made while an edit of the world is open (a Mirror's zones) joins that edit's entry: one Undo takes both back, in the
     /// reverse order, and one Redo makes both again.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AStepMadeInsideAnEditJoinsIt()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = s.World.System<MapSystem>();
         var v = new FinePos(40, 40);

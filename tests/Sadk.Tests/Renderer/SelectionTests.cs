@@ -1,6 +1,4 @@
-using System.Xml.Linq;
 using Core.Game.Net;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Selection;
 using Core.Game.Transport;
 using Core.Game.Village;
@@ -544,9 +542,9 @@ public sealed class SelectionTests
     [Fact]
     public void SmartCursorGoesToTheBoxesFocusedButton()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var l = SelectionLayout.Read(doc, Converted(UiLayout.TemplatesFile));
+        var l = SelectionLayout.Read(doc, TestPaths.Document(UiLayout.TemplatesFile));
         var panel = l.Panel!;
         // the panel's picture strips of ui_ingame3 (mapping 0 496 96 131)
         Assert.Equal(new Rect2(288, 496, 96, 131), ActionPanelRules.Picture(panel.Picture, 1)!.Region);
@@ -609,7 +607,7 @@ public sealed class SelectionTests
         Assert.Equal(0.5f, r.X, 5);
         Assert.Equal(0f, r.Y, 5);
         // the styles index decals.xml: 1 the green ring, 2 the enemy's
-        var decals = Converted(SelectionRing.DecalsFile);
+        var decals = TestPaths.Document(SelectionRing.DecalsFile);
         if (decals is null) return;
         var names = decals.Root!.Elements("Texture").Select(t => (string)t.Attribute("name")!).ToList();
         Assert.EndsWith("buildingselect.dds", names[1]);
@@ -666,15 +664,12 @@ public sealed class SelectionTests
         Assert.Equal("Action_Flag_Create", GameActions.Original.Single(a => a.Original == 29).Name);
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void BoxesAndPanelAreReadFromTheOriginalsFiles()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var l = SelectionLayout.Read(doc, Converted(UiLayout.TemplatesFile));
+        var l = SelectionLayout.Read(doc, TestPaths.Document(UiLayout.TemplatesFile));
         Assert.Empty(l.Problems);
         var flag = l.Box("infoboxFlag")!;
         Assert.Equal(new Vector2(340, 184), flag.Size);

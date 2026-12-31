@@ -235,7 +235,7 @@ public sealed partial class GoDigging : MoviePackage
 
     /// <summary>
     /// <c>GoDigging::PlaceResourceSignAndNotify</c> S 0077b2f0 at the settler's logic cell (movement <c>+0x128</c>): the ground
-    /// resource <c>{amount, good}</c>, 1000 counting as 7; a cell with the buildable bit (0x200) reports the good that is
+    /// resource <c>{amount, good}</c>; a cell with the buildable bit (0x200) reports the good that is
     /// <see cref="Logic.GoodRulesDef.FoundOnBuildableGround"/> (the original's literal <c>water</c>) with amount 1; the sign
     /// doodad of the sign table for the pair (<c>SignDoodadTable::GetDoodadId</c> S 00556d70) is added at the cell's sample
     /// vertex (<c>AddDoodadAtCell</c> S 00545150). For a good, the settler's player is told <c>!Found Resource</c> (type 2, the
@@ -245,6 +245,11 @@ public sealed partial class GoDigging : MoviePackage
     /// a message is added (<c>PlayerMessages_SendToPlayer</c> S 005c00e0). So the finds of one deposit raise one message, as
     /// long as each lies within 6 cells of the first find's message (a refresh keeps the message's cell) and that message is
     /// still listed; the message list is the presentation's (<see cref="MessagePosted"/>), so this changes no simulation state.
+    /// <para>
+    /// [original-bug] S 0077b2f0: an endless cell (<see cref="GroundResources.Unlimited"/>) counts as 7 before the lookup, so the
+    /// "endless" sign <c>signs.lua</c> lists for 1000 of every mined good can never be put down; here the amount goes into the
+    /// lookup as it is, and the geologist marks an endless cell with that sign.
+    /// </para>
     /// <para>
     /// [deviation: crash] S 00556d70, S 00556cb0: a good without a sign list, or an amount below its list's first threshold,
     /// gets no sign.
@@ -264,7 +269,7 @@ public sealed partial class GoDigging : MoviePackage
         var map = world.System<MapSystem>();
         var cell = MapGrid.Of(Owner.Movement.Cell);
         var r = map.ResourceAt(cell);
-        int good = r.Type, amount = r.Amount == GroundResources.Unlimited ? GroundResources.Cap : r.Amount;
+        int good = r.Type, amount = r.Amount;
         if (map.HasBits(cell, GridBits.Buildable) && FoundOnBuildableGround(world) is { } found)
         {
             good = found;

@@ -29,10 +29,9 @@ public sealed class MapPartSectionTests
     /// <summary>
     /// A mod set without the navy system keeps the map's sea routes and harbours in its saves.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASectionNoSystemWritesIsTheMapsOwn()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.FreeGameMaps.Select(MatchKit.Map).First(m => m.Map.Routes.Count > 0 && m.Map.Harbors.Count > 0);
         var withoutNavy = SimKit.Build(new[]
         {

@@ -36,9 +36,7 @@ public sealed class ModKindTests : IDisposable
     static ModSet Load(ModTestKit kit, VirtualFileSystem vfs)
     {
         var catalog = kit.Catalog();
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "traitkind", "traituser" });
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, "traitkind", "traituser"));
     }
 
     static object? Member(Def d, string name) => d.GetType().GetProperty(name)!.GetValue(d);

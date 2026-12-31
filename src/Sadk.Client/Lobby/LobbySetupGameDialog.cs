@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Godot;
+using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Engine.Content;
 using Sadk.Engine.Text;
@@ -70,14 +71,12 @@ public sealed partial class LobbySetupGameDialog : Control
     (Sadk.Engine.Registry.Registry Registry, IReadOnlyList<AiDifficulty> List)? difficulties;
     // the seats whose stored AI profile the list does not offer, said once in the log
     readonly HashSet<(int Slot, string Profile)> hiddenSaid = new();
-    readonly Label?[] markers = new Label?[8];
     readonly IReadOnlyList<FreeGameMap> maps = Array.Empty<FreeGameMap>();
     readonly Func<string, (S2mMap? Map, byte[]? Preview)> loadMap = _ => (null, null);
     readonly RoomEntry? entry;
     readonly SlotColumn? column;
 
-    Control? preview;
-    Rect2? previewMapping;
+    readonly MapPreviewBox? preview;
     Label? mapNameLabel, mapSizeLabel, maxPlayerLabel, statusLabel;
     UiButton? selectMapButton, loadSaveButton, betButton, privateButton, minimizeButton, leaveButton, readyButton;
     UiCombo? resourcesCombo, winCombo, fogCombo, rankedCombo;
@@ -158,16 +157,7 @@ public sealed partial class LobbySetupGameDialog : Control
         leaveButton = dialog.FindChild("LeaveButton", true, false) as UiButton;
         readyButton = dialog.FindChild("ReadyButton", true, false) as UiButton;
 
-        preview = dialog.FindChild("MapPreview", true, false) as Control;
-        if (preview is not null)
-        {
-            var mapping = settingsEl is { Exists: true }
-                ? UiLayout.Numbers(settingsEl.Child("MapPreviewFrame").Child("MapPreview").Child("shape").Attr("mapping"))
-                : Array.Empty<float>();
-            if (mapping.Length == 4) previewMapping = new Rect2(mapping[0], mapping[1], mapping[2], mapping[3]);
-            for (int i = 0; i < markers.Length; i++)
-                if (preview.FindChild($"start{i}", false, false) is UiNode m) markers[i] = m.Label;
-        }
+        preview = new MapPreviewBox(dialog.FindChild("MapPreview", true, false) as Control, settingsEl);
 
         if (selectMapButton is not null) selectMapButton.Pressed += () => selectMapDialog?.Open();
         // the remake's: a save instead of a map (docs/remake/multiplayer.md §9; the button is core.game's patch of the layout)
@@ -175,8 +165,8 @@ public sealed partial class LobbySetupGameDialog : Control
         if (loadSaveButton is not null) loadSaveButton.Pressed += () => savePicker?.Toggle();
         if (privateButton is not null) privateButton.Pressed += () => setPasswordDialog?.Open(currentPasswordText);
         // No 3D village wallet or minimize-to-village target in direct browser mode
-        if (betButton is not null) LobbyDialogHelper.SetButtonEnabled(betButton, false);
-        if (minimizeButton is not null) LobbyDialogHelper.SetButtonEnabled(minimizeButton, false);
+        if (betButton is not null) DialogParts.SetEnabled(betButton, false);
+        if (minimizeButton is not null) DialogParts.SetEnabled(minimizeButton, false);
         if (leaveButton is not null) leaveButton.Pressed += () => LeaveRequested?.Invoke();
         if (readyButton is not null) readyButton.Pressed += OnReadyClicked;
 
@@ -192,19 +182,7 @@ public sealed partial class LobbySetupGameDialog : Control
             BindRow(dialog, i, bodySize);
 
         // Status line above bottom buttons
-        statusLabel = new Label
-        {
-            Name = "Status",
-            Position = new Vector2(32, dialog.Size.Y - 82),
-            Size = new Vector2(Math.Max(100, dialog.Size.X - 64), 22),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Pass,
-            AutoTranslateMode = AutoTranslateModeEnum.Disabled,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        UiFonts.StyleLayout(statusLabel, "Body_Arial");
-        if (bodySize is { } bfs) statusLabel.AddThemeFontSizeOverride("font_size", bfs);
-        dialog.AddChild(statusLabel);
+        statusLabel = LobbyDialogHelper.StatusLine(dialog, new Vector2(32, dialog.Size.Y - 82), 22, bodySize);
 
         selectMapDialog = new LobbySelectMapDialog(ui, selectMapLayout, maps, bodySize, entry is null ? null : entry.Look);
         selectMapDialog.MapChosen += map =>
@@ -374,12 +352,7 @@ public sealed partial class LobbySetupGameDialog : Control
         Refresh();
     }
 
-    public void SetStatus(string text, bool isError = false)
-    {
-        if (statusLabel is null) return;
-        statusLabel.Text = statusLabel.TooltipText = text;
-        statusLabel.SelfModulate = isError ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(0.95f, 0.92f, 0.78f, 1f);
-    }
+    public void SetStatus(string text, bool isError = false) => LobbyDialogHelper.SetStatus(statusLabel, text, isError);
 
     /// <summary>
     /// The password of a room that opened with one (<see cref="RoomSettings"/>).
@@ -556,9 +529,9 @@ public sealed partial class LobbySetupGameDialog : Control
         }
         if (betButton?.Label is { } bl) bl.Text = desc.Wager.ToString();
 
-        LobbyDialogHelper.SetButtonEnabled(selectMapButton, isHost);
-        LobbyDialogHelper.SetButtonEnabled(loadSaveButton, isHost && savePicker is not null);
-        LobbyDialogHelper.SetButtonEnabled(privateButton, isHost);
+        DialogParts.SetEnabled(selectMapButton, isHost);
+        DialogParts.SetEnabled(loadSaveButton, isHost && savePicker is not null);
+        DialogParts.SetEnabled(privateButton, isHost);
         if (!isHost && privateButton?.Label is { } pl) pl.Text = Locale.Localize("!DUMMY_PASSWORD_STARS");
     }
 
@@ -690,7 +663,7 @@ public sealed partial class LobbySetupGameDialog : Control
         {
             row.Team.Visible = active;
             bool allowTeam = canEdit && desc.RankedGame == 0 && desc.Wager == 0;
-            LobbyDialogHelper.SetButtonEnabled(row.Team, allowTeam);
+            DialogParts.SetEnabled(row.Team, allowTeam);
             // a team without an emblem (TeamEmblems: the original's six, then the data's) shows its number in the button's text
             var (template, number) = Emblems.Look(slot.Team);
             if (row.TeamIcon is not null)
@@ -712,7 +685,7 @@ public sealed partial class LobbySetupGameDialog : Control
         if (row.Hq is not null)
         {
             row.Hq.Visible = active;
-            LobbyDialogHelper.SetButtonEnabled(row.Hq, canEdit);
+            DialogParts.SetEnabled(row.Hq, canEdit);
             if (row.Hq.Label is { } hl)
             {
                 hl.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
@@ -723,7 +696,7 @@ public sealed partial class LobbySetupGameDialog : Control
         if (row.Colour is not null)
         {
             row.Colour.Visible = active;
-            LobbyDialogHelper.SetButtonEnabled(row.Colour, canEdit);
+            DialogParts.SetEnabled(row.Colour, canEdit);
             if (row.ColourBlob?.GetNodeOrNull<Control>("Shape") is { } shape)
                 shape.SelfModulate = Swatch(slot.Colour);
         }
@@ -746,7 +719,7 @@ public sealed partial class LobbySetupGameDialog : Control
             desc.CountConnectedHumans() >= 1 &&
             parties &&
             !session.LoadingRequested;
-        LobbyDialogHelper.SetButtonEnabled(readyButton, canReady);
+        DialogParts.SetEnabled(readyButton, canReady);
 
         // SetupGameDialog::Update S 00457c4f: once every slot is ready, host immediately broadcasts StartLoading (0x30012).
         if (isHost && !session.LoadingRequested && desc.AreAllSlotsReady() && desc.ArePlayerIndicesUnique() && desc.AreColorsUnique() && parties)
@@ -934,8 +907,7 @@ public sealed partial class LobbySetupGameDialog : Control
     public void TriggerSlotSetting(int row, int setting, int entry, string? text)
     {
         if (row < 0 || row >= rows.Length || rows[row].Column is not { } c || setting < 0 || setting >= c.Controls.Count) return;
-        if (c.Controls[setting] is UiCombo combo && entry >= 0) combo.Choose(entry);
-        else if (c.Controls[setting] is UiEdit edit && text is not null) edit.SetText(text);
+        c.Set(setting, entry, text);
         GD.Print($"core.game.lobby: slot {row}'s values: {string.Join(", ", SlotValuesOf(row).Select(v => $"{v.Key}={v.Value}"))}");
     }
 
@@ -986,53 +958,8 @@ public sealed partial class LobbySetupGameDialog : Control
         var (s2m, png) = loadMap(mapName);
         previewedMap = s2m;
         fixedTribes = s2m is null ? new Dictionary<int, int>() : FixedTribes.Of(s2m);
-        if (preview is null) return;
-
-        if (png is not null)
-        {
-            var img = new Image();
-            if (img.LoadPngFromBuffer(png) == Error.Ok)
-            {
-                var tex = ImageTexture.CreateFromImage(img);
-                if (preview.GetNodeOrNull<Control>("Shape") is { } oldShape)
-                {
-                    preview.RemoveChild(oldShape);
-                    oldShape.QueueFree();
-                }
-                var region = previewMapping ?? new Rect2(Vector2.Zero, tex.GetSize());
-                var pic = new TextureRect
-                {
-                    Name = "Shape",
-                    Texture = new AtlasTexture { Atlas = tex, Region = region, FilterClip = true },
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.Scale,
-                    MouseFilter = MouseFilterEnum.Ignore,
-                };
-                pic.SetAnchorsPreset(LayoutPreset.FullRect);
-                preview.AddChild(pic);
-                preview.MoveChild(pic, 0);
-                preview.Visible = true;
-            }
-        }
-
-        // Place start markers (MapPreview_PlaceStartMarkers S 005e7cc0)
-        var starts = s2m?.Info.StartPositions;
-        for (int i = 0; i < markers.Length; i++)
-        {
-            if (markers[i]?.GetParent() is not Control holder) continue;
-            if (starts is null || s2m is null || i >= starts.Count || s2m.Width <= 0 || s2m.Height <= 0)
-            {
-                holder.Visible = false;
-                continue;
-            }
-            var sp = starts[i];
-            float x = sp.X / (float)s2m.Width * preview.Size.X;
-            float y = (s2m.Height - sp.Y - 1) / (float)s2m.Height * preview.Size.Y;
-            holder.Position = new Vector2(x, y);
-            holder.Visible = true;
-            markers[i]!.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-            markers[i]!.Text = (i + 1).ToString();
-        }
+        preview?.Show(png);
+        preview?.Place(s2m?.Info.StartPositions.Select(p => new MapPos(p.X, p.Y)).ToArray() ?? [], s2m?.Width ?? 0, s2m?.Height ?? 0);
     }
 
     static void AttachSettingsDescription(Control panel, UiElement panelEl, string childName)

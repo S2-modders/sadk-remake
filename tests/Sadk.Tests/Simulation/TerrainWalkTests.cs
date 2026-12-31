@@ -65,10 +65,9 @@ public class TerrainWalkTests
     /// With the flat layer a street on a slope is as long as one on level ground, a save of the world loads to the same state
     /// (the table is made again from the rule), and a free game with its computer players plays otherwise than the base game's.
     /// </summary>
-    [Fact, Trait("Category", "Heavy")]
+    [MatchFact, Trait("Category", "Heavy")]
     public void AFlatLayerShortensStreetsAndKeepsThroughASave()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.FlatTerrainWalk)));
         var map = MatchKit.Map("MP_6P_middle_of_nowhere");
         var flat = MatchKit.Build(map, catalog: catalog);

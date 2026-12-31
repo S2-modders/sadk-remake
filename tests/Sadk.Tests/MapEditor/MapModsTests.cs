@@ -33,7 +33,7 @@ public sealed class MapModsTests : IDisposable
         return z.Entries.Select(e => e.FullName).ToList();
     }
 
-    static byte[] Package(MapMods mods, string attributes = "")
+    internal static byte[] Package(MapMods mods, string attributes = "")
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))

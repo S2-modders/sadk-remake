@@ -77,12 +77,11 @@ public sealed partial class LogicLibrary : MapScriptLibrary
     /// store 0. Nothing while no map script is loaded.
     /// </summary>
     [LuaFunction("sd_setValue", Class = BindingClass.Sim)]
-    public LuaResult SetValue(LuaArgs a)
+    public void SetValue(LuaArgs a)
     {
         var script = Script;
-        if (!script.HasScript) return LuaResult.None;
+        if (!script.HasScript) return;
         script.Data[a.String(0)] = a.Int(1);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -116,29 +115,27 @@ public sealed partial class LogicLibrary : MapScriptLibrary
     /// (presentation, from the event).
     /// </summary>
     [LuaFunction("q_add", Class = BindingClass.Sim)]
-    public LuaResult Add(LuaArgs a)
+    public void Add(LuaArgs a)
     {
         int i = a.Int(0);
         var script = Script;
-        if (!QuestSlots.IsSlot(i) || script.Quests[i].InUse) return LuaResult.None;
+        if (!QuestSlots.IsSlot(i) || script.Quests[i].InUse) return;
         string name = a.String(1);
         int kind = a.Int(2);
         var marker = Cell(a, 3);
         bool visible = a.Bool(5);
         script.Quests.SetQuest(i, name, kind, marker, visible, World.Tick, World);
         if (World.Tick != -1 && visible) QuestMessage(kind == 0 ? "!New main quest" : "!New sub quest", name, marker);
-        return LuaResult.None;
     }
 
     /// <summary>
     /// <c>logic.q_remove(i)</c>: kind 2, the id cleared (<c>Quests::ClearQuestSlot</c> S 00536310).
     /// </summary>
     [LuaFunction("q_remove", Class = BindingClass.Sim)]
-    public LuaResult Remove(LuaArgs a)
+    public void Remove(LuaArgs a)
     {
         int i = a.Int(0);
         if (UsedSlot(i)) Script.Quests.Clear(i, World);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -178,11 +175,10 @@ public sealed partial class LogicLibrary : MapScriptLibrary
     /// <c>logic.q_hide(i)</c>: invisible.
     /// </summary>
     [LuaFunction("q_hide", Class = BindingClass.Sim)]
-    public LuaResult Hide(LuaArgs a)
+    public void Hide(LuaArgs a)
     {
         int i = a.Int(0);
         if (UsedSlot(i)) Script.Quests.Set(i, World, visible: false);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -213,11 +209,10 @@ public sealed partial class LogicLibrary : MapScriptLibrary
     /// <c>logic.q_updateInfo(i, text)</c>: a different text is stored with the tick of the change (<c>Quest::SetText</c> S 00536390).
     /// </summary>
     [LuaFunction("q_updateInfo", Class = BindingClass.Sim)]
-    public LuaResult UpdateInfo(LuaArgs a)
+    public void UpdateInfo(LuaArgs a)
     {
         int i = a.Int(0);
         if (UsedSlot(i)) Script.Quests.SetText(i, a.String(1), World.Tick, World);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -225,10 +220,9 @@ public sealed partial class LogicLibrary : MapScriptLibrary
     /// quests decide the match, and the victory code keeps away from slot 0 (players-victory.md §3.6).
     /// </summary>
     [LuaFunction("victory_setupQuests", Class = BindingClass.Sim)]
-    public LuaResult SetupQuests(LuaArgs a)
+    public void SetupQuests(LuaArgs a)
     {
         if (Sys<MapSystem>() is { } map) map.Info.WinCondition = WinConditions.Scenario;
-        return LuaResult.None;
     }
 
     /// <summary>

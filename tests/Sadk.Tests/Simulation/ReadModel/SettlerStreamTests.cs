@@ -33,10 +33,9 @@ namespace Sadk.Tests.Simulation.ReadModel;
 /// </summary>
 public sealed class SettlerStreamTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void TheSettlersFollowAFreeGameRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var run = new Run(world, output);
         for (int t = 0; t < 600; t++) run.Step();
@@ -61,10 +60,9 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
     /// allocates little, not in proportion to the settlers: the inputs are compared in place, as the samples are (measured on the
     /// test machine: 144 bytes with 32 settlers, 224 bytes with 158).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CollectingAnUnchangedTickAnnouncesNothingAndAllocatesLittle()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var host = MatchKit.GameSpeedHost(world);
         host.Step(2500);
@@ -104,13 +102,12 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", 9000)]
     [InlineData("MP_6P_ship_ahoi", 15000)]
     [InlineData("C01", 12000)]
     public void TheSettlersFollowLongMatchesRecordByRecord(string map, int maxTicks)
     {
-        if (!MatchKit.Available) return;
         var run = LongMatch(map, maxTicks, output);
         run.Report(map);
         var c = run.Coverage;
@@ -123,10 +120,9 @@ public sealed class SettlerStreamTests(ITestOutputHelper output)
     /// out for its street (the first notice carries no cells, its sample names the street), and the street goes later in the
     /// same tick. Then the second one of the tick carries the cells it walks.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACarriersPathIsSentAgainWhenItsStreetGoesInTheTickItSetsOut()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var net = world.System<StreetNetSystem>();
         var settlers = world.System<SettlerSystem>();

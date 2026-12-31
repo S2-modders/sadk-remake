@@ -10683,6 +10683,7 @@ const System.String Core.MapEditor.EditorVariations.IconButton = "MapEditorIconB
 const System.String Core.MapEditor.EditorVariations.MarkedIcon = "marked"
 const System.String Core.MapEditor.EditorVariations.Minimap = "MapEditorMinimap"
 const System.String Core.MapEditor.EditorVariations.Panel = "MapEditorPanel"
+const System.String Core.MapEditor.EditorVariations.Window = "MapEditorWindow"
 type sealed class Core.MapEditor.EditorWorldDrops
 Core.MapEditor.EditorWorldDrops.ctor(System.Func<Core.MapEditor.EditorSession?> putAside)
 System.Void Core.MapEditor.EditorWorldDrops.Forget(Core.MapEditor.EditorSession session)
@@ -12293,8 +12294,10 @@ static Core.MapEditor.Objects.ObjectArea Core.MapEditor.Objects.ObjectArea.Whole
 type sealed class Core.MapEditor.Objects.ObjectChoice
 Core.MapEditor.Objects.ObjectEntry? Core.MapEditor.Objects.ObjectChoice.Entry { get; }
 Core.MapEditor.Objects.ObjectSection? Core.MapEditor.Objects.ObjectChoice.Section { get; }
+System.Boolean Core.MapEditor.Objects.ObjectChoice.Endless { get; set; }
 System.Boolean Core.MapEditor.Objects.ObjectChoice.Replace { get; set; }
 System.Int32 Core.MapEditor.Objects.ObjectChoice.Amount { get; set; }
+System.Int32 Core.MapEditor.Objects.ObjectChoice.CellAmount { get; }
 System.Int32 Core.MapEditor.Objects.ObjectChoice.ChestAmount { get; set; }
 System.Int32 Core.MapEditor.Objects.ObjectChoice.Player { get; set; }
 System.String? Core.MapEditor.Objects.ObjectChoice.Biome { get; set; }

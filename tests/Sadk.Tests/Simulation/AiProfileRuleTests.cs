@@ -42,20 +42,18 @@ public sealed class AiProfileRuleTests
 
     static World BaseChosen(int level, string? chosen) => Build(level, chosen, setting: BaseChoice);
 
-    [Fact]
+    [MatchFact]
     public void TheLevelChoosesInTheBaseGame()
     {
-        if (!MatchKit.Available) return;
         Assert.Equal(IdOf("ai_weak"), ProfileOf(Build(0)));
         Assert.Equal(IdOf("ai_normal"), ProfileOf(Build(1)));
         Assert.Equal(IdOf("ai_strong"), ProfileOf(Build(2)));
         Assert.Equal(IdOf("ai_strong"), Build(2).System<ComputerPlayerSystem>().ProfileFor(1, 2));
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsLayerChoosesTheProfileBySlot()
     {
-        if (!MatchKit.Available) return;
         var catalog = LayeredCatalog();
         Assert.Equal(IdOf("ai_strong"), ProfileOf(Build(0, catalog: catalog)));
         Assert.Equal(IdOf("ai_normal"), ProfileOf(Build(1, catalog: catalog)));
@@ -65,10 +63,9 @@ public sealed class AiProfileRuleTests
         Assert.Contains(unknown.BuildWarnings, w => w.Contains("'test.nope'"));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheSetUpsChoiceForTheSlotChoosesInTheBaseGame()
     {
-        if (!MatchKit.Available) return;
         var chosen = BaseChosen(0, "ai_strong");
         Assert.Empty(chosen.BuildWarnings.Where(w => w.Contains("slot setting")));
         Assert.Equal(IdOf("ai_strong"), ProfileOf(chosen));
@@ -87,20 +84,18 @@ public sealed class AiProfileRuleTests
         Assert.NotEqual(plain.ComputeStateHash(), BaseChosen(2, "ai_strong").ComputeStateHash());
     }
 
-    [Fact]
+    [MatchFact]
     public void AKeyNoProfileHasIsWarnedAndTheSlotPlaysItsLevel()
     {
-        if (!MatchKit.Available) return;
         var world = BaseChosen(1, "test.nope");
         Assert.Contains(world.BuildWarnings, w => w.Contains($"the slot setting {BaseChoice}=test.nope of slot 1"));
         Assert.Equal(IdOf("ai_normal"), ProfileOf(world));
         Assert.Null(world.Identity.SlotSettings);
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsLayerHearsTheSetUpsChoice()
     {
-        if (!MatchKit.Available) return;
         // the layer passes a level-0 slot on to its strong profile; the base game's choice reaches it as the query's Chosen
         var catalog = LayeredCatalog();
         var map = MatchKit.Map(MapName);
@@ -108,10 +103,9 @@ public sealed class AiProfileRuleTests
         Assert.Equal(IdOf("ai_weak"), ProfileOf(MatchKit.Build(map, setup, catalog)));
     }
 
-    [Fact, Heavy]
+    [MatchFact, Heavy]
     public void ASaveKeepsTheChoiceAndTheLoadedWorldPlaysIt()
     {
-        if (!MatchKit.Available) return;
         var world = BaseChosen(0, "ai_strong");
         var host = MatchKit.Host(world);
         host.Step(20);
@@ -128,10 +122,9 @@ public sealed class AiProfileRuleTests
     /// without a warning (<see cref="MatchSlot.Applicable"/>), so its set-up (which its saves write), its identity and its state
     /// are the plain set-up's.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AComputersValueOnASlotThatIsNoComputersLeavesTheMatchAsItWas()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var plain = MatchKit.Setup(map);
         Assert.Equal(SlotKind.LocalHuman, plain.Slots[0].Kind);

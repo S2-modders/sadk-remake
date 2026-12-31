@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
-using Core.Game.Map;
 using Core.MapEditor;
 using Core.MapEditor.Mirror;
 using Core.MapEditor.Objects;
@@ -9,7 +8,6 @@ using Core.MapEditor.Shaping;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -83,10 +81,9 @@ public sealed class SectionRoundTripTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void ACopyCarriesTheSectionAndItsKeptFileToo()
     {
-        if (!MatchKit.Available) return;
         var (s, scope) = Open();
         using var _ = scope;
         var marks = MarkSection.Of(s.World);
@@ -115,10 +112,9 @@ public sealed class SectionRoundTripTests
         Assert.False(marks.ContainsKey(c));
     }
 
-    [Fact]
+    [MatchFact]
     public void RotateMirrorAndResizeCarryTheSection()
     {
-        if (!MatchKit.Available) return;
         var (s, scope) = Open();
         using var _ = scope;
         var map = s.Edit.Map;

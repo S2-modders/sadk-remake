@@ -1,5 +1,4 @@
 using League;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
 
@@ -29,10 +28,9 @@ public sealed class DepthComputerTests
     /// <summary>
     /// Every champ has a build; what a build names are items that can all be bought, the goods of one at a time in the bag.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EveryChampHasABuild()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         foreach (var e in HeroKit.Registry.Entries(LeagueNames.ChampKind))
         {
@@ -51,10 +49,9 @@ public sealed class DepthComputerTests
     /// At home with coin it walks to the shop and buys its build's goods, then the item from them; with coin for all of it, it
     /// buys on until it wears the whole build and its bag is full, and goes to the lane.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItShopsAtHome()
     {
-        if (!HeroKit.Available) return;
         var (m, hero, p) = Computer();
         var build = m.Heroes.BuildOf(p.Champ)!;
         string first = build.ItemKeys()[0];
@@ -75,10 +72,9 @@ public sealed class DepthComputerTests
     /// <summary>
     /// On the lane with coin for its next item it recalls to buy it, with less it stays; near an enemy it does not begin.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItRecallsToBuy()
     {
-        if (!HeroKit.Available) return;
         var (m, hero, p) = Computer();
         HeroMatch.Put(hero, HeroKit.Field);
         m.Tick(20);
@@ -96,10 +92,9 @@ public sealed class DepthComputerTests
     /// With little life it leaves the fight: on foot while an enemy is near, by a recall once none is, and it goes back to the lane only
     /// when it is healed.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItRetreatsAndHeals()
     {
-        if (!HeroKit.Available) return;
         var (m, hero, p) = Computer();
         HeroMatch.Put(hero, HeroKit.Field);
         var foe = m.Dummy(0, new(HeroKit.Field.X - 2, HeroKit.Field.Y), life: 100000);
@@ -125,10 +120,9 @@ public sealed class DepthComputerTests
     /// Alone it does not walk into the enemy tower's range, neither for a unit standing there nor for the tower; it does with one of
     /// its soldiers there.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ItKeepsOutOfTheTowersRangeAlone()
     {
-        if (!HeroKit.Available) return;
         var (m, hero, _) = Computer();
         var lane = m.World.System<LaneSystem>();
         var tower = lane.Tower(0)!;
@@ -155,10 +149,9 @@ public sealed class DepthComputerTests
     /// <summary>
     /// Two computer heroes with waves: the same match twice, and from a save in its middle, tick by tick the same state.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheSameDecisionsEveryTime()
     {
-        if (!HeroKit.Available) return;
         HeroMatch New()
         {
             var setup = MatchKit.Setup(HeroKit.Map, (_, slot) => slot with { Kind = SlotKind.Computer });

@@ -10,7 +10,6 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Intents;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Session;
 using Sadk.Tests.MapEditor;
 using Sadk.Tests.Simulation;
@@ -36,10 +35,10 @@ public sealed class WholeMapModTests : IDisposable
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AMapWithItsOwnTribeAndItsOwnLayerIsMadePackedAndPlayedByAPlayerWithoutTheMods()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         Author(conversion);
         Collect();
         var gate = new MapGate(Files(conversion), MapConsents.Load(player.Root)) { Installed = () => new InstalledMods(player.Catalog(ModTestKit.CoreGame()), [], "") };
@@ -92,9 +91,7 @@ public sealed class WholeMapModTests : IDisposable
 
     static ModSet Load(ModTestKit kit, VirtualFileSystem vfs, ModCatalog catalog, IReadOnlyList<string> enabled)
     {
-        var (order, errors) = LoadOrder.Resolve(catalog, enabled);
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, enabled));
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         return set;
     }
@@ -104,13 +101,7 @@ public sealed class WholeMapModTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     void Author(string conversion)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "BeaconMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(author.ModsFolder, "beacons", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
+        author.Package("BeaconMod", "beacons");
         var tribe = author.Mod("highlanders", "1.2.0", "<Dependencies><Requires id=\"core.game\"/></Dependencies>");
         author.File(tribe, "defs/tribe.xml", "<Defs><Tribe key=\"highlanders\" parent=\"scots\" Name=\"Highlander\"/></Defs>");
         var catalog = author.Catalog(ModTestKit.CoreGame());

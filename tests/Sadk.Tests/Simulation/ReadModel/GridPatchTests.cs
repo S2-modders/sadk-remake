@@ -15,20 +15,18 @@ namespace Sadk.Tests.Simulation.ReadModel;
 /// </summary>
 public sealed class GridPatchTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void TheMirrorFollowsAFreeGameRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         Run("MP_2P_steinfjord", scripted: false, ticks: 160, compareHash: true);
     }
 
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", false, 1500)]
     [InlineData("C01", true, 800)]
     public void TheMirrorFollowsLongMatchesRecordByRecord(string map, bool scripted, int ticks)
     {
-        if (!MatchKit.Available) return;
         Run(map, scripted, ticks, compareHash: false);
     }
 

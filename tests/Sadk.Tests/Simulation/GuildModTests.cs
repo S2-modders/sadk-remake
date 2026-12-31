@@ -1,5 +1,4 @@
 using Core.Game;
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -140,10 +139,9 @@ public sealed class GuildModTests(ITestOutputHelper output)
     /// the older order first, the guild the workshop's (<c>village.orders</c>'s <c>Select</c> over the workshops' orders, the
     /// base choice among them), counted from the <see cref="SettlerOrderServed"/> event.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheGuildsWorkshopGetsItsBuilderFirst()
     {
-        if (!MatchKit.Available) return;
         Assert.Equal("woodCutterBav", FirstBuilt(MatchKit.Catalog(), out _));
         Assert.Equal(Guilds.Sawmill, FirstBuilt(Guild(), out var world));
         Assert.True(world!.System<GuildLedger>().WorkshopOrdersServed > 0);

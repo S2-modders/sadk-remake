@@ -88,10 +88,9 @@ public sealed class ContentTextureTests
     /// The base game's terrain normal maps integrate best with green +1 (<see cref="TextureMaking.Green"/>).
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheBaseGamesNormalMapsHaveGreenUp()
     {
-        if (!MatchKit.Available) return;
         int checkedMaps = 0;
         foreach (var name in new[] { "z_meadow_00_n.dds", "l_meadow_00_n.dds", "h_rock_00_n.dds", "l_rock_00_n.dds", "s_rock_00_n.dds" })
         {

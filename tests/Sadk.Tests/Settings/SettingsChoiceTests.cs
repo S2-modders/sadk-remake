@@ -286,9 +286,7 @@ public sealed class SettingsChoiceTests : IDisposable
         };
         IReadOnlyList<ModSource> Order(params string[] ids)
         {
-            var (order, errors) = LoadOrder.Resolve(kit.Catalog(), ids);
-            Assert.Empty(errors);
-            return order;
+            return kit.Order(ids);
         }
 
         // both loaded: each registers its section, the player chooses alpha's density

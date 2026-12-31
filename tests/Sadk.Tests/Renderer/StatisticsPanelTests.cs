@@ -4,7 +4,6 @@ using Core.Game.Rendering.Hud;
 using Core.Game.Village;
 using Godot;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
 
@@ -210,11 +209,7 @@ public sealed class StatisticsPanelTests
     public void BuildingCountsComeFromThePlayersCache()
     {
         if (Open() is not { } world) return;
-        for (int i = 0; i < 30; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-        }
+        world.StepKeeping(30);
         var p = world.System<PlayerTable>()[0];
         var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 0);
         var castleType = p.TribeDef!.Buildings.Select(r => r.Entry!).First(e => ReferenceEquals(e.Definition, castle.Definition));

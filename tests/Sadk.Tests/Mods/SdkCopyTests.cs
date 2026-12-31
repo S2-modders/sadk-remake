@@ -25,17 +25,10 @@ public sealed class SdkCopyTests : IDisposable
     const string Configuration = "Release";
 #endif
 
-    static string Repository()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Sdk", "example"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("src/Sdk/example");
-    }
-
     [Fact]
     public void TheSdkCopiesTheModsDataFolderAndDropsAStaleFile()
     {
-        var project = Path.Combine(Repository(), "src", "Sdk", "example", "Example.Tribe.csproj");
+        var project = Path.Combine(TestPaths.Repository, "src", "Sdk", "example", "Example.Tribe.csproj");
         var mod = Path.Combine(root, "mod");
         var game = Path.Combine(root, "game");
         Directory.CreateDirectory(Path.Combine(mod, "data", "lib"));
@@ -65,7 +58,7 @@ public sealed class SdkCopyTests : IDisposable
     {
         var game = Path.Combine(root, "game");
         Directory.CreateDirectory(game);
-        void Copy(params string[] project) => MsBuild(Path.Combine(new[] { Repository(), "src", "Mods" }.Concat(project).ToArray()),
+        void Copy(params string[] project) => MsBuild(Path.Combine(new[] { TestPaths.Repository, "src", "Mods" }.Concat(project).ToArray()),
             "-t:CopyModToGame", $"-p:GameFolder={game}", $"-p:Configuration={Configuration}");
         Copy("Alchemy", "AlchemyMod.csproj");
         Copy("BalancePatch", "BalancePatch.csproj");
@@ -134,7 +127,7 @@ public sealed class SdkCopyTests : IDisposable
     static string WriteProject(string folder, string id, string properties)
     {
         Directory.CreateDirectory(folder);
-        var props = Path.Combine(Repository(), "src", "Sdk", "Mod.props");
+        var props = Path.Combine(TestPaths.Repository, "src", "Sdk", "Mod.props");
         var path = Path.Combine(folder, id + ".csproj");
         File.WriteAllText(path, $"""
             <Project Sdk="Microsoft.NET.Sdk">

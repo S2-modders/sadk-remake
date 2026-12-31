@@ -1,4 +1,3 @@
-using Core.Game.Map;
 using Core.Game.Military;
 using Core.Game.Net;
 using Core.Game.Net.Kernels;
@@ -281,10 +280,9 @@ public sealed class StreetNetTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AStreetIsUpgradedAfterTheMeasuringPeriodOnlyWhenItsTribeHasASecondCarrier()
     {
-        if (!MatchKit.Available) return;
         var seen = new HashSet<bool>();
         foreach (var tribe in MatchKit.Registry.Entries(BaseKinds.Tribe))
         {
@@ -522,10 +520,9 @@ public sealed class StreetNetTests
         return host.FinishLog().EndStateHash ?? 0;
     }
 
-    [Fact]
+    [MatchFact]
     public void AScriptedSessionGivesEqualChecksumsTwice()
     {
-        if (!MatchKit.Available) return;
         uint a = ScriptedSession(), b = ScriptedSession();
         Assert.Equal(a, b);
         Assert.NotEqual(0u, a);
@@ -536,10 +533,9 @@ public sealed class StreetNetTests
     /// flag's removal with reason 3 (the tooltip <c>Action_Flag_Destroy_3</c>), tested before the building's other reasons; the
     /// command 0x20005 is refused. The attack session of SaveLoadTests (a guard house, its street, the attack at tick 1400).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABuildingUnderAttackBlocksItsFlagsRemovalWithReasonThree()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var host = MatchKit.Host(world);
         var military = world.System<MilitarySystem>();
@@ -565,12 +561,11 @@ public sealed class StreetNetTests
         Assert.Equal(CommandResult.Refused("flag-blocked"), world.Execute(new CoreRemoveFlag(flag.Id.Value), target.Owner));
         Assert.Same(flag, net.FlagById(flag.Id));
     }
-    [Fact]
+    [MatchFact]
     // the carrier test of a link's cost asks only the hooks that answer it themselves: the same answer as all of them, for every
     // carrier of every street on a map whose computer players have built and carried
     public void TheCarrierTestAsksTheHooksThatAnswerIt()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         MatchKit.Host(world).Step(2500);
         var net = world.System<StreetNetSystem>();

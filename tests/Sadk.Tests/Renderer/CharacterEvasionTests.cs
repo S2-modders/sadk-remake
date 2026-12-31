@@ -5,7 +5,6 @@ using Sadk.Convert;
 using Sadk.Formats.Gltf;
 using Sadk.Formats.Kex;
 using Sadk.Formats.Settings;
-using Sadk.Tests.Gltf;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.Renderer;
@@ -199,10 +198,10 @@ public sealed class CharacterEvasionTests
     /// The evade attributes of <c>settler_config.xml</c> and the radii of the carrier, the Egyptians' helper and the ox as
     /// <c>CCharacter::Init</c> S 00690760 computes them (printed for the record).
     /// </summary>
-    [InstallFact]
+    [InstallationFact]
     public void TheShippedEvadeSettingsAndRadii()
     {
-        var install = Installation.Open(InstallFactAttribute.Root);
+        var install = Installation.Open(InstallationFactAttribute.Root);
         var settings = CharacterSettings.Load(p => p.StartsWith("game/character/", StringComparison.Ordinal)
             ? XDocument.Parse(System.Text.Encoding.Latin1.GetString(install.Read(p)).TrimStart('﻿')) : null);
         Assert.Equal(1f, settings.EvadeRadiusScale);

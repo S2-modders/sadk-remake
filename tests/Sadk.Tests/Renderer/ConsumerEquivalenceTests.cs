@@ -136,10 +136,9 @@ public sealed class ConsumerEquivalenceTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void TheKeptLookupsCallAsThePlainPathOverAMatch()
     {
-        if (!MatchKit.Available) return;
         var (records, frames) = Compare(ticks: 1500, seed: 7);
         Assert.True(records > 1500 && frames > 150, $"{records} records in {frames} frames");
     }

@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Village;
@@ -331,10 +330,9 @@ public sealed class ComponentStoreTests
     /// A save made with components loads in a mod set without their types: the match goes on without them, with a warning
     /// per component.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASaveLoadsWithoutTheComponentsMod()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), MatchKit.Catalog(SimulationSource.Of("comptest", typeof(MarkType))));
         var host = MatchKit.Host(world);

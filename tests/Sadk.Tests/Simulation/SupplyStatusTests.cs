@@ -17,10 +17,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class SupplyStatusTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void ASoldierGoodFallsBackToTheDepotList()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } });
         world.TakeEvents();

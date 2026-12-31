@@ -55,10 +55,9 @@ public sealed class ReadModelDifferentialTests(ITestOutputHelper output)
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void AFreeGamesFrameEqualsTheWorld()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var clock = new ManualClock();
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(clock, world.System<VillageSystem>().GameConfig.GameSpeed))

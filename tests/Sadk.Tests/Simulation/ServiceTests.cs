@@ -15,10 +15,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class ServiceTests
 {
-    [Fact]
+    [MatchFact]
     public void CoreGamesSystemsServeTheNamedServices()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         Assert.Same(world.System<SacrificeSystem>(), world.Service<IVillageSacrifices>());
         Assert.Same(world.System<NavySystem>(), world.Service<IVillageNavy>());
@@ -38,10 +37,9 @@ public sealed class ServiceTests
         Assert.Throws<InvalidOperationException>(() => world.Service<IDisposable>());
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsSystemReplacesAServiceAndCoversTheOneBelowThroughSaveAndLoad()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(FastProduction)));
         var world = MatchKit.Build(map, catalog: catalog);

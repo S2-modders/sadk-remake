@@ -72,18 +72,17 @@ public sealed partial class LogicLibrary
     /// callbacks, which remove nothing.
     /// </summary>
     [LuaFunction("vi_forEachBuilding", Class = BindingClass.Sim)]
-    public LuaResult ForEachBuilding(LuaArgs a)
+    public void ForEachBuilding(LuaArgs a)
     {
         int player = a.Int(0);
-        if (!ValidPlayer(player) || Sys<VillageSystem>() is not { } village) return LuaResult.None;
+        if (!ValidPlayer(player) || Sys<VillageSystem>() is not { } village) return;
         int type = a.Int(1);
         string name = a.String(2);
-        if (name.Length == 0) return LuaResult.None;
+        if (name.Length == 0) return;
         var script = Script;
         foreach (var b in village.Buildings.ToArray())
             if (village.ById(b.Id) == b && b.Owner == player && b.Finished && b.Type?.Id == type)
                 script.CallIfDefined(name, (double)b.Cell.X, (double)b.Cell.Y);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -138,11 +137,10 @@ public sealed partial class LogicLibrary
     /// (<c>NVillage::System::RemoveBuilding(unique, true)</c> S 00559db0), not through the fight-aware destroy command.
     /// </summary>
     [LuaFunction("vi_destroyBuilding", Class = BindingClass.Sim)]
-    public LuaResult DestroyBuilding(LuaArgs a)
+    public void DestroyBuilding(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
         if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is { } b) Sys<VillageSystem>()!.RemoveBuilding(b, true);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -150,15 +148,14 @@ public sealed partial class LogicLibrary
     /// bounding rectangle of the two corners, x outer, y inner, ascending.
     /// </summary>
     [LuaFunction("vi_destroyBuildingsInArea", Class = BindingClass.Sim)]
-    public LuaResult DestroyBuildingsInArea(LuaArgs a)
+    public void DestroyBuildingsInArea(LuaArgs a)
     {
         int player = a.Int(0);
-        if (!ValidPlayer(player) || !ValidCell(a.Int(1), a.Int(2)) || !ValidCell(a.Int(3), a.Int(4))) return LuaResult.None;
+        if (!ValidPlayer(player) || !ValidCell(a.Int(1), a.Int(2)) || !ValidCell(a.Int(3), a.Int(4))) return;
         var village = Sys<VillageSystem>();
-        if (village is null) return LuaResult.None;
+        if (village is null) return;
         foreach (var c in HexGrid.Rectangle(Cell(a, 1), Cell(a, 3)))
             if (OwnBuildingAt(player, c) is { } b) village.RemoveBuilding(b, true);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -166,12 +163,11 @@ public sealed partial class LogicLibrary
     /// the cell, whoever owns it, is conquered for the new owner (<c>NVillage::System::ConquerBuilding</c> S 0055a890).
     /// </summary>
     [LuaFunction("vi_changePlayerOfBuilding", Class = BindingClass.Sim)]
-    public LuaResult ChangePlayerOfBuilding(LuaArgs a)
+    public void ChangePlayerOfBuilding(LuaArgs a)
     {
-        if (!ValidCell(a.Int(0), a.Int(1)) || !ValidPlayer(a.Int(2))) return LuaResult.None;
+        if (!ValidCell(a.Int(0), a.Int(1)) || !ValidPlayer(a.Int(2))) return;
         if (Sys<VillageSystem>() is { } village && village.BuildingAt(Cell(a, 0)) is { Finished: true } b)
             village.ConquerBuilding(b, a.Int(2));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -181,12 +177,11 @@ public sealed partial class LogicLibrary
     /// resolves).
     /// </summary>
     [LuaFunction("vi_addGoodsToDepot", Class = BindingClass.Sim)]
-    public LuaResult AddGoodsToDepot(LuaArgs a)
+    public void AddGoodsToDepot(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
-        if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { } b || !b.Definition.Depot) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
+        if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { } b || !b.Definition.Depot) return;
         b.OutputStock.AddEntry(GoodOfId(a.Int(3)), a.Int(4));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -195,14 +190,13 @@ public sealed partial class LogicLibrary
     /// state differs (the toggle of command 0x2000a, <see cref="VillageSystem.SetProductionEnabled"/>).
     /// </summary>
     [LuaFunction("vi_enableProduction", Class = BindingClass.Sim)]
-    public LuaResult EnableProduction(LuaArgs a)
+    public void EnableProduction(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
-        if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { Finished: true } b) return LuaResult.None;
-        if (b.Definition.Production.Product.Good?.Entry is null || b.Definition.Military.Catapult) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
+        if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { Finished: true } b) return;
+        if (b.Definition.Production.Product.Good?.Entry is null || b.Definition.Military.Catapult) return;
         bool on = a.Bool(3);
         if (b.ProductionEnabled != on) Sys<VillageSystem>()!.SetProductionEnabled(b, on);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -210,13 +204,12 @@ public sealed partial class LogicLibrary
     /// <c>VillageSacrifice::CanOrder</c> (<see cref="SacrificeSystem.CheckCanOrder"/> is 0) → <c>Order(id, false)</c>.
     /// </summary>
     [LuaFunction("vi_orderSacrifice", Class = BindingClass.Sim)]
-    public LuaResult OrderSacrifice(LuaArgs a)
+    public void OrderSacrifice(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0))) return;
         if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { } b || Sys<SacrificeSystem>() is not { } sacrifices || !sacrifices.IsSacrificeBuilding(b))
-            return LuaResult.None;
+            return;
         if (sacrifices.CheckCanOrder(b, a.Int(3)) == 0) sacrifices.Order(b, a.Int(3));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -226,17 +219,16 @@ public sealed partial class LogicLibrary
     /// +0x0c) and the ordered sacrifice started (<c>VillageSacrifice::Start</c> S 005615e0).
     /// </summary>
     [LuaFunction("vi_startSacrifice", Class = BindingClass.Sim)]
-    public LuaResult StartSacrifice(LuaArgs a)
+    public void StartSacrifice(LuaArgs a)
     {
-        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0)) || !ValidPlayer(a.Int(3))) return LuaResult.None;
+        if (!ValidCell(a.Int(1), a.Int(2)) || !ValidPlayer(a.Int(0)) || !ValidPlayer(a.Int(3))) return;
         if (OwnBuildingAt(a.Int(0), Cell(a, 1)) is not { } b || Sys<SacrificeSystem>() is not { } sacrifices || !sacrifices.IsSacrificeBuilding(b))
-            return LuaResult.None;
+            return;
         if (sacrifices.CheckCanStart(b) == 0)
         {
             sacrifices.SetTarget(b, a.Int(3));
             sacrifices.StartOrdered(b);
         }
-        return LuaResult.None;
     }
 
     /// <summary>

@@ -4,7 +4,6 @@ using Core.Game.Editing;
 using Core.MapEditor;
 using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -166,10 +165,9 @@ public sealed class EnvironmentTests
         Assert.Equal(before, state.FileBytes());
     }
 
-    [Fact]
+    [MatchFact]
     public void ZoneSpaceConvertsVerticesBothWays()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var g = new Core.Game.Rendering.MapGeometry(s.Opened, (1.2f, 0.01f, 1.04f));
         var (x, z) = ZoneSpace.FromVertex(g, 40, 17);
@@ -178,10 +176,9 @@ public sealed class EnvironmentTests
         Assert.Equal(17f, vy, 3);
     }
 
-    [Fact]
+    [MatchFact]
     public void SaveWritesTheEditedEnvironment()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var state = s.StartEnvironment(Env(0.2f), own: false);
         var companions = new Dictionary<string, byte[]> { ["script/x.lua"] = [1] };
@@ -198,10 +195,9 @@ public sealed class EnvironmentTests
         Assert.False(s.WithReplacedFiles(companions).ContainsKey(EnvironmentState.FilePath));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheWaterPresetIsOneUndoStepAndSaved()
     {
-        if (!MatchKit.Available) return;
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         int before = s.Edit.WaterPreset;
         int other = before == 2 ? 1 : 2;

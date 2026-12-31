@@ -6,10 +6,8 @@ using Core.Game.AI.Streets;
 using Core.Game.Map;
 using Core.Game.Map.Kernels;
 using Core.Game.Net;
-using Core.Game.Net.Kernels;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -40,12 +38,7 @@ public sealed class AiHotPathEquivalenceTests(AiHotPathEquivalenceTests.Match ma
             var map = MatchKit.Map("MP_6P_ship_ahoi");
             var setup = MatchKit.Setup(map, (_, s) => s.Kind == SlotKind.LocalHuman ? s with { Kind = SlotKind.Computer } : s);
             World = MatchKit.Build(map, setup);
-            for (int i = 0; i < 5000; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                World.TakeEvents();
-            }
+            World.Step(5000);
         }
 
         public World? World { get; }

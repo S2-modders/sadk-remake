@@ -1,5 +1,3 @@
-using Core.Game;
-using Core.Game.Map;
 using Core.Game.Rendering.Selection;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
@@ -45,24 +43,10 @@ public sealed class SacrificeBoxTests
         return session;
     }
 
-    // an olympic flame of player 0 (a sacrifice building that stands finished at once, construction time −1), placed as
-    // SacrificeTests places it
-    static Building PlaceSite(World world)
+    // an olympic flame of player 0: a sacrifice building that stands finished at once
+    internal static Building PlaceSite(World world)
     {
-        var village = world.System<VillageSystem>();
-        var type = world.Registry!.Get(BaseKinds.Building, "sacrificeOlympicFlame");
-        var def = (BuildingDef)type.Definition;
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var map = world.System<MapSystem>();
-        bool Free(MapPos c) => HexGrid.Distance(c, castle.Cell) >= 4 && map.InMap(c) && map.TerritoryAt(c) == 0
-            && HexGrid.Spiral(c, 2).All(n => map.InMap(n) && map.TerritoryAt(n) == 0
-                && !map.HasBits(n, GridBits.Blocked | GridBits.Building | GridBits.Water)
-                && !map.ObjectAt(n, CellLayer.Flag).IsValid && !map.ObjectAt(n, CellLayer.Street).IsValid)
-            && !map.ObjectAt(HexGrid.Step(c, 1), CellLayer.Flag).IsValid;
-        var spiral = HexGrid.Spiral(castle.Cell, 16).ToList();
-        var cell = spiral.FirstOrDefault(c => map.Query.CanPlaceBuildingTypeAt(def, c, 0), MapPos.None);
-        if (cell.IsNone) cell = spiral.FirstOrDefault(Free, MapPos.None);
-        var site = village.PlaceBuilding(world.System<PlayerTable>()[0], type, cell);
+        var site = SacrificeTests.PlaceFlame(world, 0);
         world.TakeEvents();
         return site;
     }
@@ -73,10 +57,9 @@ public sealed class SacrificeBoxTests
     // ── the offers ───────────────────────────────────────────────────────────────────────────────────────────────
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EachTribesSiteOffersTheMapsListForThatTribe()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in new[] { "MP_2P_steinfjord", "MP_6P_ship_ahoi" })
         {
             var map = MatchKit.Map(name);

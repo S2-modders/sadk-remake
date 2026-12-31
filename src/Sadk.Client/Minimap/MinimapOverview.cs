@@ -88,6 +88,32 @@ public static class MinimapOverviewCamera
     }
 
     /// <summary>
+    /// Puts <paramref name="camera"/> over the whole map (<c>MapCamera::ctor</c> S 0067f9a0) with the match's environment, without
+    /// sky, fog and screen-space effects. The caller sizes the picture after the extent.
+    /// </summary>
+    public static (Vector3 Eye, Vector3 Target, float ExtentX, float ExtentZ) Over(MapRenderer renderer, MapData map, Camera3D camera)
+    {
+        var g = map.Geometry;
+        var (lowest, highest) = GroundRange(map);
+        var fitted = Fit(g.CellCenter(new MapPos(0, 0)),
+            g.CellCenter(new MapPos(map.Map.Width - 1, map.Map.Height - 1)), lowest, highest);
+        camera.Far = FarFor(fitted.Eye, fitted.Target);
+        // straight down; the original's up +z is Godot's -z (the far side of the map)
+        camera.LookAtFromPosition(fitted.Eye, fitted.Target, Vector3.Forward);
+        var env = (Godot.Environment)renderer.Environment.Environment.Duplicate();
+        var bg = renderer.Environment.WorldsOwn.Background;
+        env.BackgroundMode = Godot.Environment.BGMode.Color;
+        env.BackgroundColor = new Color(bg.X, bg.Y, bg.Z);
+        env.FogEnabled = false;
+        env.VolumetricFogEnabled = false;
+        env.SsaoEnabled = false;
+        env.SsrEnabled = false;
+        env.GlowEnabled = false;
+        camera.Environment = env;
+        return fitted;
+    }
+
+    /// <summary>
     /// The size in pixels of a render target that shows the box's sizes on a picture of <paramref name="side"/> pixels as the
     /// original's 512 × 512 target does: <c>OrthoLH</c> maps each size to the whole side, a square target stretches a
     /// box that is not square. Godot's orthographic camera keeps the target's aspect, so the remake renders into a target of the
@@ -281,28 +307,12 @@ public sealed partial class MinimapOverview : SubViewport
     // the camera over the map (MapCamera::ctor S 0067f9a0), the target of the box's aspect, the environment without sky or fog
     void Place()
     {
-        var g = map.Geometry;
-        var (lowest, highest) = MinimapOverviewCamera.GroundRange(map);
-        var (eye, target, ex, ez) = MinimapOverviewCamera.Fit(g.CellCenter(new MapPos(0, 0)),
-            g.CellCenter(new MapPos(map.Map.Width - 1, map.Map.Height - 1)), lowest, highest);
-        camera.Far = MinimapOverviewCamera.FarFor(eye, target);
+        var (eye, target, ex, ez) = MinimapOverviewCamera.Over(renderer, map, camera);
         var (size, keepHeight) = MinimapOverviewCamera.Target(ex, ez, MinimapPixels.DefaultBaseSize);
         Size = size;
         World3D = renderer.GetWorld3D();
         camera.KeepAspect = keepHeight ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
         camera.Size = keepHeight ? ez : ex;
-        // straight down; the original's up +z is Godot's -z (the far side of the map)
-        camera.LookAtFromPosition(eye, target, Vector3.Forward);
-        var env = (Godot.Environment)renderer.Environment.Environment.Duplicate();
-        var bg = renderer.Environment.WorldsOwn.Background;
-        env.BackgroundMode = Godot.Environment.BGMode.Color;
-        env.BackgroundColor = new Color(bg.X, bg.Y, bg.Z);
-        env.FogEnabled = false;
-        env.VolumetricFogEnabled = false;
-        env.SsaoEnabled = false;
-        env.SsrEnabled = false;
-        env.GlowEnabled = false;
-        camera.Environment = env;
         GD.Print($"core.game.minimap: overview camera eye {eye}, at {target}, extent {ex:0.##} x {ez:0.##}, target {size.X} x {size.Y}");
     }
 }

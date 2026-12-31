@@ -36,11 +36,7 @@ public sealed class NoResourcesMessageTests(ITestOutputHelper output)
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map) with { GodPlayers = new[] { 0 } });
         // past tick 0, which is a decay tick (Statistics::Update S 00537ba0: (uint)tick % 600 == 0): a building finished before
         // it would start at 0.45
-        for (int i = 0; i < 10; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-        }
+        world.StepKeeping(10);
         world.TakeEvents();
         var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 0);
         var resources = world.System<ResourceSystem>();
@@ -74,19 +70,17 @@ public sealed class NoResourcesMessageTests(ITestOutputHelper output)
         return (b, posts, linked);
     }
 
-    [Fact]
+    [MatchFact]
     public void AGathererWithADepositInReachLinksOneAndIsNeverWarned()
     {
-        if (!MatchKit.Available) return;
         if (Run(withDeposit: true, ticks: 2400) is not { } r) return;
         Assert.True(r.Linked);
         Assert.Empty(r.Posts);
     }
 
-    [Fact]
+    [MatchFact]
     public void AGathererWithoutADepositInReachIsWarnedOnlyAfterTheFirstDecay()
     {
-        if (!MatchKit.Available) return;
         if (Run(withDeposit: false, ticks: 1400) is not { } r)
         {
             output.WriteLine("no place without a deposit in reach");

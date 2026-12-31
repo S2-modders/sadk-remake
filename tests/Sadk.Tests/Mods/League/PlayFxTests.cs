@@ -1,9 +1,7 @@
 using System.Xml.Linq;
 using League;
 using League.Client.Fx;
-using Sadk.Engine;
 using Sadk.Engine.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -151,10 +149,9 @@ public sealed class PlayFxTests
     /// The repository's table: each of its sounds is a record of the game or of the mod with a file there is, each effect one of the
     /// game's, each moment one the code knows, each ability and effect one of the definitions; every ability is heard.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheTableNamesWhatThereIs()
     {
-        if (!HeroKit.Available) return;
         var table = new FxTable(XDocument.Load(Path.Combine(HeroKit.ModFolder, "assets", FxTable.File)));
         Assert.NotEmpty(table.Looks);
         var own = Sadk.Presentation.Audio.SoundLibrary.ReadDocument(new XDocument(new XElement("Sounds", XDocument.Load(Path.Combine(HeroKit.ModFolder, "patches", "league.xml")).Descendants("Sound"))))

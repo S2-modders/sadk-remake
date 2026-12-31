@@ -326,15 +326,7 @@ public sealed partial class MapViewStats : Node
     /// match is recorded (<see cref="Sadk.Presentation.Diagnostics.FrameLog"/>) and written to the file as comma-separated
     /// lines; null without it.
     /// </summary>
-    public static string? FrameLogFromLaunch
-    {
-        get
-        {
-            foreach (var a in OS.GetCmdlineUserArgs())
-                if (a.StartsWith("--frame-log=", StringComparison.Ordinal) && a.Length > "--frame-log=".Length) return a["--frame-log=".Length..];
-            return null;
-        }
-    }
+    public static string? FrameLogFromLaunch => LaunchOption.Value("--frame-log") is { Length: > 0 } file ? file : null;
 
     Sadk.Presentation.Diagnostics.FrameLog? frameLog;
     // the values at the last sample: collections per generation, bytes allocated, the main thread's compile time, the host's

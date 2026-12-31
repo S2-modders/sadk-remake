@@ -21,11 +21,9 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed partial class UiCoverageTests
 {
-    static string Repo() => TestPaths.Repository;
+    static string InventoryFile => Path.Combine(TestPaths.Repository, "tests", "Sadk.Tests", "Data", "ui-coverage.tsv");
 
-    static string InventoryFile => Path.Combine(Repo(), "tests", "Sadk.Tests", "Data", "ui-coverage.tsv");
-
-    static string DocumentFile => Path.Combine(Repo(), "docs", "ui-coverage.md");
+    static string DocumentFile => Path.Combine(TestPaths.Repository, "docs", "ui-coverage.md");
 
     /// <summary>
     /// The folders of the converted data whose every <c>.xml</c> file is inventoried.

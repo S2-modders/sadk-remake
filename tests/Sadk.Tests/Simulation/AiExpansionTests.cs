@@ -19,26 +19,14 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class AiExpansionTests(ITestOutputHelper output)
 {
-    static void Run(World world, int ticks, Func<bool>? until = null)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-            if (until?.Invoke() == true) return;
-        }
-    }
-
     /// <summary>
     /// <c>NAI::ResourceMap::UpdateCell</c> S 00587e90 recomputed by hand for every 4 x 4 cell (a deposit gives kind 2 with its
     /// chain's stage count, else the map table kind 1 with 1000 as 7 and the buildable-ground good skipped, merged by id, kind and
     /// continent); the sizes of <c>ResizeForMap</c> S 00588aa0 / S 00589220; every low-res cell the merge of its 16 cells.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheResourceMapsSummariseTheMapsResources()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var ai = world.System<ComputerPlayerSystem>();
@@ -134,10 +122,9 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// <c>aiThreat</c>); the own 3 x 3 sum weighs the castle's cell 1.0 at the castle's cell and 0.5 at its neighbours (the
     /// original's S 00584d80 gives the 1.0 to the cell up and left of the castle).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheMilitaryMapWeighsTheCastles()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var ai = world.System<ComputerPlayerSystem>();
@@ -145,7 +132,7 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
         var mm = ai.MilitaryMaps[0];
         Assert.True(mm.Initialized);
         int cells = mm.Width * mm.Height;
-        Run(world, cells);
+        world.Step(cells);
         Assert.Equal(new GridPos(0, 0), mm.Cursor);
         foreach (var castle in village.Buildings.Where(b => b.Definition.Depot && b.Definition.Military.TerritoryBuilding))
         {
@@ -182,10 +169,9 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// buildings through MilitaryBuildingCreation (owner id 3), and every resource-bound need it placed holds a claim on a
     /// resource cell of its mining good inside its cell. (The sites are finished only once the street group connects them.)
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AComputerPlayerExpandsWithMilitaryBuildings()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded);
         var ai = world.System<ComputerPlayerSystem>();
@@ -196,7 +182,7 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
         int startTerritory = Enumerable.Range(0, map.Width * map.Height).Count(i => map.TerritoryAt(new MapPos(i % map.Width, i / map.Width)) == slot);
         bool Military(Building b) => b.Owner == slot && b.Definition.Military.TerritoryBuilding && !b.Definition.Depot && b.Definition.Military.SoldierLimit > 0;
         int firstOrder = -1, firstPlaced = -1;
-        Run(world, 3000, () =>
+        world.Step(3000, () =>
         {
             if (firstOrder < 0 && computer.Military.MilitaryCreation.Order.IsValid) firstOrder = world.Tick;
             if (firstPlaced < 0 && village.Buildings.Any(Military)) firstPlaced = world.Tick;
@@ -229,10 +215,9 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// group), is finished and garrisoned: the territory grows, the AI's cell validator adds cells on the new land, and the
     /// military map of the new building's block counts its <c>aiScore</c>.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheFirstMilitaryBuildingGrowsTheTerritory()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded);
         var ai = world.System<ComputerPlayerSystem>();
@@ -244,7 +229,7 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
         int Territory() => Enumerable.Range(0, map.Width * map.Height).Count(i => map.TerritoryAt(new MapPos(i % map.Width, i / map.Width)) == slot);
         int startTerritory = Territory(), startCells = computer.Cells.All.Count;
         Building? guard = null;
-        Run(world, 3000, () => (guard = village.Buildings.FirstOrDefault(b => b.Owner == slot && b.Definition.Military.TerritoryBuilding
+        world.Step(3000, () => (guard = village.Buildings.FirstOrDefault(b => b.Owner == slot && b.Definition.Military.TerritoryBuilding
                                                                              && !b.Definition.Depot && b.Definition.Military.SoldierLimit > 0)) is not null);
         Assert.NotNull(guard);
         var castle = village.Buildings.First(b => b.Owner == slot && b.Definition.Depot);
@@ -252,7 +237,7 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
         var to = net.FlagById(castle.EntranceFlag)!;
         Assert.True(world.Execute(new StartStreet(from.Cell.X, from.Cell.Y, false), slot).Accepted);
         Assert.True(world.Execute(new ExtendStreet(to.Cell.X, to.Cell.Y), slot).Accepted);
-        Run(world, 12000, () => guard.TerritoryActive && computer.Cells.All.Count > startCells);
+        world.Step(12000, () => guard.TerritoryActive && computer.Cells.All.Count > startCells);
         int territory = Territory();
         output.WriteLine($"{guard.Definition.Name} at {guard.Cell}: finished {guard.Finished}, territory active {guard.TerritoryActive} at tick {world.Tick}; " +
                          $"territory {startTerritory} -> {territory}; cells {startCells} -> {computer.Cells.All.Count}");
@@ -265,12 +250,11 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// <c>NAI::Player::Refresh</c> (S 005830d0, after a map script's blocking doodad): the conquered continents are those the
     /// cells read now, where the original keeps the ids of before the change until its next rebuild.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AfterAScriptsMapChangeTheConqueredContinentsAreTheCellsNewOnes()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        Run(world, 400);
+        world.Step(400);
         var ai = world.System<ComputerPlayerSystem>();
         var computer = ai.AiPlayers.First(p => p.Active);
         var id = typeof(AiCell).GetProperty(nameof(AiCell.ContinentId))!;
@@ -288,17 +272,16 @@ public sealed class AiExpansionTests(ITestOutputHelper output)
     /// player's modules) included in the state hash.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TwoIdenticalWorldsStayIdentical()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var a = MatchKit.Build(loaded);
         var b = MatchKit.Build(loaded);
         for (int step = 0; step < 6; step++)
         {
-            Run(a, 1000);
-            Run(b, 1000);
+            a.Step(1000);
+            b.Step(1000);
             Assert.Equal(a.ComputeStateHash(), b.ComputeStateHash());
         }
         var ai = a.System<ComputerPlayerSystem>();

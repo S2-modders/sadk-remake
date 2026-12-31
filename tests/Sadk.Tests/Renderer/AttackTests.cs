@@ -1,7 +1,5 @@
-using System.Xml.Linq;
 using Core.Game.Military;
 using Core.Game.Net;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
 using Sadk.Engine.Simulation;
@@ -163,9 +161,9 @@ public sealed class AttackTests(ITestOutputHelper output)
         Assert.Equal(SelectionKind.TerritoryBuilding, s.Kind);
         Assert.False(s.AttackSlider.Visible);
 
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var l = SelectionLayout.Read(doc, Converted(UiLayout.TemplatesFile));
+        var l = SelectionLayout.Read(doc, TestPaths.Document(UiLayout.TemplatesFile));
         var slider = l.Panel!.AttackSlider!;
         Assert.Equal("slider2", (string?)slider.Element("container")!.Element("slider")!.Attribute("controltype"));
         Assert.Equal("0.5", (string?)slider.Element("container")!.Element("slider")!.Attribute("value"));
@@ -184,6 +182,4 @@ public sealed class AttackTests(ITestOutputHelper output)
         Assert.Equal(0.5f, InfoBoxFight.PulseSeconds);
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
 }

@@ -485,6 +485,23 @@ public sealed class ObjectChoice
     }
 
     /// <summary>
+    /// Whether a cell gets an endless ground resource (<see cref="GroundResources.Unlimited"/>) instead of <see cref="Amount"/>:
+    /// a mine or a fisher never empties it, and a geologist puts the resource's "endless" sign on it.
+    /// </summary>
+    [ModApi(Since = "0.4.3")]
+    public bool Endless
+    {
+        get => Value(ResourceSection.SectionId, "endless", false);
+        set => SetValue(ResourceSection.SectionId, "endless", value);
+    }
+
+    /// <summary>
+    /// What a cell gets of the ground resource: <see cref="Amount"/>, or the original's marker of an endless one.
+    /// </summary>
+    [ModApi(Since = "0.4.3")]
+    public int CellAmount => Endless ? GroundResources.Unlimited : Amount;
+
+    /// <summary>
     /// The choice changed.
     /// </summary>
     public event Action? Changed;

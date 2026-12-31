@@ -88,12 +88,10 @@ internal sealed class TerrainNormals
 
     /// <summary>
     /// Every frame: the bake put in place once the worker has it, a finished patch's layers put in, the next patch started.
-    /// Returns the worker and main-thread milliseconds of a patch put in now.
     /// </summary>
-    public (double Work, double Upload)? Frame()
+    public void Frame()
     {
         Place();
-        (double, double)? uploaded = null;
         if (patch is { IsCompleted: true } done)
         {
             patch = null;
@@ -104,7 +102,6 @@ internal sealed class TerrainNormals
                 for (int i = 0; i < done.Result.Tiles.Length; i++) texture.Put(done.Result.Tiles[i], done.Result.Layers[i]);
                 GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                     $"terrain: normals patched in {done.Result.Milliseconds:0.0} ms on a worker, {done.Result.Tiles.Length} tiles uploaded in {sw.Elapsed.TotalMilliseconds:0.0} ms"));
-                uploaded = (done.Result.Milliseconds, sw.Elapsed.TotalMilliseconds);
             }
             else
             {
@@ -113,9 +110,8 @@ internal sealed class TerrainNormals
                 foreach (var layer in done.Result.Layers) layer.Dispose();
             }
         }
-        if (patch is not null || (pending.Count == 0 && owed.Count == 0) || texels is not { } t) return uploaded;
+        if (patch is not null || (pending.Count == 0 && owed.Count == 0) || texels is not { } t) return;
         StartPatch(t);
-        return uploaded;
     }
 
     // the next patch on a worker: the waiting rectangles and the owed tiles. A method of its own: the worker's lambda makes its

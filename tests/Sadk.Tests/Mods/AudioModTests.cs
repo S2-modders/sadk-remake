@@ -47,15 +47,11 @@ public sealed class AudioModTests : IDisposable
         var audio = new HostAudio();
         CopyClient("audiobase", "AudioBaseMod", "");
         using var scope = new RegistrySet("test");
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "audiobase" });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
         var set = ModSet.Load(new ModHost
         {
-            Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true, Registries = scope,
+            Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope,
             ProvideServices = services => services.Provide(audio),
-        }, order);
+        }, kit.Order("audiobase"));
         Assert.Same(audio, set.Services.Get<HostAudio>());
         Assert.Same(audio, set.Mods.Single().Context.Services.Get<HostAudio>());
         set.Unload();
@@ -71,14 +67,10 @@ public sealed class AudioModTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     ModSet Load(RegistrySet scope)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "audiobase", "audiomod" });
-        Assert.Empty(errors);
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
         var set = ModSet.Load(new ModHost
         {
-            Vfs = new VirtualFileSystem(), AssetLoaders = loaders, Log = kit.Log.Add, LoadClientCode = true, Registries = scope,
-        }, order);
+            Vfs = new VirtualFileSystem(), AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope,
+        }, kit.Order("audiobase", "audiomod"));
         Assert.Equal(new[] { "audiobase", "audiomod" }, set.Mods.Select(m => m.Source.Manifest.Id));
         return set;
     }

@@ -12,10 +12,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class CommandHandlerTests
 {
-    [Fact]
+    [MatchFact]
     public void ModsHandlersOfACommandStackOverTheRecordsOwnCode()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("first", typeof(SimTestTypes.NoEvenColumns)),
             SimulationSource.Of("second", typeof(SimTestTypes.NoThirdColumns)));
         Assert.Empty(catalog.Diagnostics.Errors);

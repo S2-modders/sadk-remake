@@ -120,13 +120,6 @@ public sealed class RenderServicesTests
         Assert.Equal(40.0 - 0.25, at, 9);
     }
 
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     /// <summary>
     /// The folders of core.game's map layers and what they share (the clip events, the scene's effects).
     /// </summary>
@@ -145,7 +138,7 @@ public sealed class RenderServicesTests
 
     static IEnumerable<string> Hits(IEnumerable<string> folders, Regex pattern, string[] allowed)
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         foreach (var folder in folders)
             foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {

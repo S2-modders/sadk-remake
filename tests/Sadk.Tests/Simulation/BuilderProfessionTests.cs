@@ -1,6 +1,5 @@
 using Core.Game;
 using Core.Game.Logic;
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Settlers.Kernels;
@@ -35,20 +34,8 @@ public sealed class BuilderProfessionTests(ITestOutputHelper output)
         var world = new World(MatchKit.BuilderProfessionCatalog(on), MatchKit.WithoutComputers(map), new WorldInputs(registry, map.Map));
         world.TakeEvents();
         prepare?.Invoke(world);
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
-        var type = tribe.Buildings.Select(r => r.Entry!).First(e => e.Key.StartsWith(typeKey, StringComparison.OrdinalIgnoreCase));
-        var def = (BuildingDef)type.Definition;
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 12).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)
-            && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-        var site = village.BuildingAt(cell)!;
+        var site = MatchKit.PlaceByCastle(world, tribe.Buildings.Select(r => r.Entry!).First(e => e.Key.StartsWith(typeKey, StringComparison.OrdinalIgnoreCase)))!;
         var events = new List<SimEvent>(world.TakeEvents());
         for (int i = 0; i < 3000 && !site.Builder.IsValid; i++) Step(world, events);
         Assert.True(site.Builder.IsValid, "the site got its builder");
@@ -302,10 +289,9 @@ public sealed class BuilderProfessionTests(ITestOutputHelper output)
     // (the world's and every system's state hash). The whole state hash differs by the mod set's fingerprint alone: the mod's
     // component type (its promise) is a named implementation of the set whether the switch is on or off.
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void SwitchedOffTheModRunsTheOriginalsStateHashes()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var original = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), MatchKit.Catalog()));
         var off = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), MatchKit.BuilderProfessionCatalog(false)));
@@ -332,10 +318,9 @@ public sealed class BuilderProfessionTests(ITestOutputHelper output)
     // with the mod on a match with a computer player runs a few thousand ticks: its builders become workers, its buildings
     // are manned and none holds more workers than slots or orders a worker for a full building
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AComputersEconomyRunsWithTheModOn()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var host = MatchKit.Host(MatchKit.Build(map, MatchKit.Setup(map), MatchKit.BuilderProfessionCatalog(true)));
         var world = host.World;

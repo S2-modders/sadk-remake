@@ -3,10 +3,9 @@ using Core.Game.Entities;
 using Core.Game.Map;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -16,18 +15,16 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class MapEditingTests(ITestOutputHelper output)
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     /// <summary>
     /// The water, shore and cliff passes over the whole map (<c>RefreshWaterAndCliffsAll</c> S 00672f30, which the original's
     /// editor runs before it saves) and the pattern bits (<c>MapModifier_RefreshPatternBitsAll</c> S 00673050) give every shipped
     /// free-game map's stored bits back: the passes are the original's.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [MemberData(nameof(FreeGameMaps))]
     public void PassesGiveTheShippedMapsBitsBack(string name)
     {
-        if (!MatchKit.Available) return;
         var world = Open(name);
         var map = world.System<MapSystem>();
         var stored = map.GridStates.ToArray();
@@ -65,11 +62,10 @@ public sealed class MapEditingTests(ITestOutputHelper output)
     /// the order of the pass). The output names how many cells it marks otherwise than the original and how many cells' building
     /// spots change.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [MemberData(nameof(FreeGameMaps))]
     public void TheSymmetricCliffRuleOnTheShippedMaps(string name)
     {
-        if (!MatchKit.Available) return;
         var world = Open(name);
         var map = world.System<MapSystem>();
         var stored = map.GridStates.ToArray();
@@ -126,10 +122,9 @@ public sealed class MapEditingTests(ITestOutputHelper output)
     /// animal: undone, the world's map part is the one before the edit to the byte (the id counter aside, which no undo takes
     /// back); redone, the one after it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void UndoAndRedoGiveTheMapPartBack()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
@@ -167,10 +162,9 @@ public sealed class MapEditingTests(ITestOutputHelper output)
     /// A height that crosses the water level sets the water bit of the cell whose sample vertex it is and the shore bits around,
     /// as <c>SetVertexElevation</c> S 006736a0 does; the edit's close updates the cliff bits and announces the heights.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void HeightBelowTheWaterLevelMakesWaterAndShore()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -194,10 +188,9 @@ public sealed class MapEditingTests(ITestOutputHelper output)
     /// A brush held down shows each application (<see cref="MapEditing.Show"/>, the original's <c>FlushDirtyRects()</c> after
     /// S 00601a40): the heights are announced while the edit stays open, and the edit still undoes as one step.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ShowAnnouncesTheHeightsAndKeepsOneUndoStep()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -222,14 +215,13 @@ public sealed class MapEditingTests(ITestOutputHelper output)
     /// flipped about the water level (nearly every vertex crosses it) and a disc raised across a coast, on four shipped maps, the
     /// map parts equal byte for byte; undone, the map as before.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord")]
     [InlineData("MP_6P_ship_ahoi")]
     [InlineData("MP_4P_icicles")]
     [InlineData("C01")]
     public void DeferredWaterBitsAreTheVertexByVertexOnes(string name)
     {
-        if (!MatchKit.Available) return;
         foreach (var change in new[] { "flip", "disc" })
         {
             byte[]? one = null;
@@ -262,10 +254,4 @@ public sealed class MapEditingTests(ITestOutputHelper output)
         }
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 }

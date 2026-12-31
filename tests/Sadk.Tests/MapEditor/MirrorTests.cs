@@ -6,12 +6,10 @@ using Core.MapEditor;
 using Core.MapEditor.Mirror;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -22,14 +20,6 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class MirrorTests(ITestOutputHelper output)
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
-
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 
     static readonly MirrorPreset[] Presets = Enum.GetValues<MirrorPreset>();
 
@@ -73,10 +63,9 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// copy on a cell; an exact fit leaves no cell without a partner; left and right is never exact; top and bottom is exact when
     /// the height is odd, the half turn when it is even; the recommended preset for two players is exact.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheFitsOfTheShippedSizes()
     {
-        if (!MatchKit.Available) return;
         var sizes = MatchKit.FreeGameMaps.Select(n => MatchKit.Map(n)).Select(m => (m.Map.Width, m.Map.Height)).Distinct().ToList();
         output.WriteLine("sizes: " + string.Join(", ", sizes.Select(s => $"{s.Width}×{s.Height}")));
         foreach (var (w, h) in sizes)
@@ -206,12 +195,11 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// the editor does when it opens one; a mark whose ground within three cells the map's edge cuts on one side aside), but where the original side has an object its placement rule refuses (a shipped
     /// map's deposit on a shore or mining cell, a logic object). One Undo gives the map back.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(MirrorPreset.Tilted30, true)]
     [InlineData(MirrorPreset.Tilted60, false)]
     public void TheTiltedMirrorMakesTheSidesTheSame(MirrorPreset preset, bool sameSpots)
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
@@ -297,10 +285,9 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// The half turn on a map of even height: every height and pattern of the copy is the original's at the turned place, the start
     /// positions are one per half numbered after the original's, and the Apply is one edit that undoes and redoes to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHalfTurnIsCopiedAndUndone()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
@@ -361,10 +348,9 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// turned place, a zone in the copy's part goes; made inside the mirror's edit, it is one step with it: one Undo gives the map
     /// and the environment back to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheZonesFollowAHalfTurnInOneStep()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var s = EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = s.World.System<MapSystem>();
@@ -413,13 +399,12 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// The quarters turned on a four-player map, cut upright or tilted: the opposite quarter is the exact half turn, the two beside it resampled; one start
     /// position per quarter; undone to the byte.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(0)]
     [InlineData(30)]
     [InlineData(60)]
     public void QuartersTurnedAreCopiedAndUndone(int angle)
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_4P_icicles");
         var map = world.System<MapSystem>();
@@ -453,10 +438,9 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// copy, turned to a facing whose exits land where the mirrored ones do, or are listed; the copied routes join copied harbours;
     /// undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void HarboursAndRoutesAreMirrored()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_6P_ship_ahoi");
         var map = world.System<MapSystem>();
@@ -498,13 +482,12 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// A mirrored harbour faces the mirrored way (the maintainer's tester, 2026-12-12): across the upright line east and west change
     /// places, across the level one north and south, and a half turn does both.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(MirrorPreset.LeftRight)]
     [InlineData(MirrorPreset.TopBottom)]
     [InlineData(MirrorPreset.HalfTurn)]
     public void AMirroredHarbourFacesTheMirroredWay(MirrorPreset preset)
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_6P_ship_ahoi");
         var map = world.System<MapSystem>();
@@ -592,10 +575,9 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// lacks, whatever the sign of a type's id. Undone to the byte.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheCopiesReplaceTheirPartsAlone()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_4P_icicles");
         var map = world.System<MapSystem>();
@@ -835,12 +817,11 @@ public sealed class MirrorTests(ITestOutputHelper output)
     /// Five parts turned on a real map: one start position per part, as many as the original part holds times five; undone to the
     /// byte.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(0)]
     [InlineData(90)]
     public void FivePartsTurnedAreCopiedAndUndone(int angle)
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_4P_icicles");
         var map = world.System<MapSystem>();

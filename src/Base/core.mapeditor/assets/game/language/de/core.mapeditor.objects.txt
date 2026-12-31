@@ -36,6 +36,8 @@
 !core.mapeditor.biome.lava	Lava
 !core.mapeditor.biome.unused	Als „nicht verwenden“ markiert
 !core.mapeditor.option.amount	Menge
+!core.mapeditor.option.endless	Unendlich
+!core.mapeditor.option.endless.tip	Der Bodenschatz geht nie aus, und der Geologe stellt dort das Schild für unendlich auf.
 !core.mapeditor.option.probability	Wahrscheinlichkeit %
 !core.mapeditor.add.help	Links: setzen · Umschalt + links: übernehmen, was dort liegt · rechts: den gewählten Eintrag entfernen · Strg + Rad: Radius · Umschalt + Rad: das Objekt unter dem Mauszeiger drehen
 !core.mapeditor.add.replace	Ersetzen erlauben

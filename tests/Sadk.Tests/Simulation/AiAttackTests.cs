@@ -5,7 +5,6 @@ using Core.Game.Map;
 using Core.Game.Military;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -89,10 +88,9 @@ public sealed class AiAttackTests(ITestOutputHelper output)
     /// recorded in both histories.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AComputerPlayerAttacksOnSteinfjord()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, TwoComputers(map, 2));
         var host = MatchKit.GameSpeedHost(world);
@@ -134,12 +132,11 @@ public sealed class AiAttackTests(ITestOutputHelper output)
     /// covered whatever the session's own roll is.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void AnOutnumberedComputerPlayerRollsToBurnItsBuilding(bool burnIt)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var setup = MatchKit.Setup(map, (i, s) => i == 1 ? s with { Kind = SlotKind.Computer, AiLevel = 2 } : s) with { GodPlayers = new[] { 0 } };
         var world = MatchKit.Build(map, setup);
@@ -238,10 +235,9 @@ public sealed class AiAttackTests(ITestOutputHelper output)
     /// uninterrupted world for 300 ticks.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheAttackStateRoundTripsThroughASave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(map, TwoComputers(map, 2), catalog);

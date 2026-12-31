@@ -32,10 +32,9 @@ public sealed class SaveFidelityTests
     /// leaves an inactive one's clear); <c>Stock::Store</c> S 00539850 saves it and <c>Player::StoreChecksum</c> S 005be6e0 hashes
     /// the goods stock's; <c>Stock::Load</c> S 00539fa0 takes the stored value, so a save written with the flag clear loads clear.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APlayersStocksKeepTheLoadFlagInitSetsThroughTheSaveAndTheChecksum()
     {
-        if (!MatchKit.Available) return;
         var world = Steinfjord();
         var players = world.System<PlayerTable>();
         Assert.True(players[0].Active && players[0].Stock.LoadFlag && players[0].MobileStock.LoadFlag);
@@ -58,10 +57,9 @@ public sealed class SaveFidelityTests
     /// their order, and <c>ReferencesProjectile::Remove</c> S 0053dff0 erases the first match by moving the last entry into its
     /// place.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABuildingsIncomingProjectilesAreHashedSavedInOrderAndErasedByMovingTheLast()
     {
-        if (!MatchKit.Available) return;
         var world = Steinfjord();
         var castle = world.System<VillageSystem>().Buildings.First(b => b.Owner == 1);
         uint checksum = world.ComputeStateHash();

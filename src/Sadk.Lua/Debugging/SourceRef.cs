@@ -37,15 +37,6 @@ namespace MoonSharp.Interpreter.Debugging
 		/// </summary>
 		public bool IsStepStop { get; private set; }
 
-		/// <summary>
-		/// Gets a value indicating whether this instance is a breakpoint
-		/// </summary>
-		public bool Breakpoint;
-		/// <summary>
-		/// Gets a value indicating whether this instance cannot be set as a breakpoint
-		/// </summary>
-		public bool CannotBreakpoint { get; private set; }
-
 		// Sadk.Lua fork: one for every call from the CLR (upstream: a new one per call)
 		private static readonly SourceRef s_ClrLocation = new SourceRef(0, 0, 0, 0, 0, false) { IsClrLocation = true };
 
@@ -87,89 +78,6 @@ namespace MoonSharp.Interpreter.Debugging
 				SourceIdx, IsStepStop ? "*" : " ",
 				FromLine, FromChar,
 				ToLine, ToChar);
-		}
-
-		internal int GetLocationDistance(int sourceIdx, int line, int col)
-		{
-			const int PER_LINE_FACTOR = 1600; // we avoid computing real lines length and approximate with heuristics..
-
-			if (sourceIdx != SourceIdx)
-				return int.MaxValue;
-
-			if (FromLine == ToLine)
-			{
-				if (line == FromLine)
-				{
-					if (col >= FromChar && col <= ToChar)
-						return 0;
-					else if (col < FromChar)
-						return FromChar - col;
-					else
-						return col - ToChar;
-				}
-				else
-				{
-					return Math.Abs(line - FromLine) * PER_LINE_FACTOR;
-				}
-			}
-			else if (line == FromLine)
-			{
-				if (col < FromChar)
-					return FromChar - col;
-				else
-					return 0;
-			}
-			else if (line == ToLine)
-			{
-				if (col > ToChar)
-					return col - ToChar;
-				else
-					return 0;
-			}
-			else if (line > FromLine && line < ToLine)
-			{
-				return 0;
-			}
-			else if (line < FromLine)
-			{
-				return (FromLine - line) * PER_LINE_FACTOR;
-			}
-			else
-			{
-				return (line - ToLine) * PER_LINE_FACTOR;
-			}
-		}
-
-		/// <summary>
-		/// Gets whether the source ref includes the specified location
-		/// </summary>
-		/// <param name="sourceIdx">Index of the source.</param>
-		/// <param name="line">The line.</param>
-		/// <param name="col">The column.</param>
-		/// <returns></returns>
-		public bool IncludesLocation(int sourceIdx, int line, int col)
-		{
-			if (sourceIdx != SourceIdx || line < FromLine || line > ToLine)
-				return false;
-
-			if (FromLine == ToLine)
-				return col >= FromChar && col <= ToChar;
-			if (line == FromLine)
-				return col >= FromChar;
-			if (line == ToLine)
-				return col <= ToChar;
-
-			return true;
-		}
-
-		/// <summary>
-		/// Sets the CannotBreakpoint flag.
-		/// </summary>
-		/// <returns></returns>
-		public SourceRef SetNoBreakPoint()
-		{
-			CannotBreakpoint = true;
-			return this;
 		}
 
 		/// <summary>

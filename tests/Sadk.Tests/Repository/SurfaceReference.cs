@@ -40,14 +40,7 @@ static class SurfaceReference
 
     const int Width = 120;
 
-    internal static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
-    internal static string FilePath => Path.Combine(Repo(), "src", "Sdk", "surface.md");
+    internal static string FilePath => Path.Combine(TestPaths.Repository, "src", "Sdk", "surface.md");
 
     static readonly Lazy<string> text = new(Make);
 
@@ -296,7 +289,7 @@ static class SurfaceReference
     {
         var found = new HashSet<string>(StringComparer.Ordinal);
         var pattern = new Regex(@"Wants<(\w+)>\(|Wants\(typeof\((\w+)\)\)");
-        var src = Path.Combine(Repo(), "src");
+        var src = Path.Combine(TestPaths.Repository, "src");
         foreach (var project in Directory.GetDirectories(src, "Sadk.*"))
             foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
                          .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")

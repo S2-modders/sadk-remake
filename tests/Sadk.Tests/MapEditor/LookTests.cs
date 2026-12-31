@@ -8,7 +8,6 @@ using Godot;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -19,7 +18,7 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class LookTests
 {
-    static string Assets(string mod) => Path.Combine(LogicTests.Repo(), "src", "Base", mod, "assets");
+    static string Assets(string mod) => Path.Combine(TestPaths.Repository, "src", "Base", mod, "assets");
 
     static readonly Regex ExtResource = new(@"^\[ext_resource type=""(?<type>\w+)"" path=""(?<path>[^""]+)""", RegexOptions.Multiline);
     static readonly Regex Region = new(@"^(?:region_rect|region) = Rect2\((?<x>[\d.]+), (?<y>[\d.]+), (?<w>[\d.]+), (?<h>[\d.]+)\)", RegexOptions.Multiline);
@@ -43,7 +42,7 @@ public sealed class LookTests
             {
                 Assert.Equal("FontFile", type);
                 Assert.StartsWith("vfs://fonts/", path);
-                Assert.True(File.Exists(Path.Combine(LogicTests.Repo(), "src", "Sadk.Presentation", "assets", path["vfs://".Length..])), path);
+                Assert.True(File.Exists(Path.Combine(TestPaths.Repository, "src", "Sadk.Presentation", "assets", path["vfs://".Length..])), path);
             }
         }
         var regions = Region.Matches(text).ToList();
@@ -69,6 +68,7 @@ public sealed class LookTests
                  {
                      (EditorVariations.Bar, "PanelContainer", "Hud"), (EditorVariations.Panel, "PanelContainer", "Hud"),
                      (EditorVariations.Minimap, "PanelContainer", "Hud"), (EditorVariations.IconButton, "Button", "Button"),
+                     (EditorVariations.Window, "PanelContainer", "PanelContainer"),
                  })
         {
             Assert.Contains($"{v}/base_type = &\"{plainBase}\"", plain);
@@ -101,7 +101,7 @@ public sealed class LookTests
     [Fact]
     public void TheViewMenuChoosesTheLook()
     {
-        var root = XDocument.Load(Path.Combine(LogicTests.Repo(), "src", "Base", "core.mapeditor", "intents.xml")).Root!;
+        var root = XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.mapeditor", "intents.xml")).Root!;
         string? Set(XElement on, string name) => on.Elements("Set").FirstOrDefault(e => (string?)e.Attribute("name") == name)?.Attribute("value")?.Value;
         var items = root.Descendants("On").Where(o => Set(o, "menu") == "view.look").ToList();
         Assert.Equal(2, items.Count);
@@ -156,10 +156,9 @@ public sealed class LookTests
     /// (<c>MapData.StreetKinds</c>, set by <see cref="MapEditorMode"/>) are those of the edited world's mod set, the base game's
     /// four where it has none.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheEditedMapsStreetKindsAreTheModSets()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.CausewayStreet), typeof(SimTestTypes.StraightStreetSearch)));
         var session = EditorSession.Open(catalog, MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var kinds = StreetKindSet.For(session.World.Named);

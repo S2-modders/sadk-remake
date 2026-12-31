@@ -1,7 +1,6 @@
 using Core.Game.Rendering;
 using Core.Game.Rendering.Terrain;
-using Sadk.Formats.Map;
-using Sadk.Formats.Settings;
+using Sadk.Tests.Base;
 
 namespace Sadk.Tests.Rendering;
 
@@ -13,20 +12,8 @@ namespace Sadk.Tests.Rendering;
 /// </summary>
 public class TerrainBlockRunTests
 {
-    static readonly (float X, float H, float Z) Scaling = (1.5f, 0.001f, 1.2990375f);
-
-    static (MapGeometry Geometry, TerrainMesher Mesher) Build(int w, int h)
-    {
-        var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        for (int i = 0; i < m.Heights.Length; i++) m.Heights[i] = 37 * (i % 11);
-        m.Patterns = new int[w * h];
-        Array.Fill(m.Patterns, 1);
-        var g = new MapGeometry(m, Scaling);
-        var grass = new TerrainPattern { Name = "grass", Rank = 0 };
-        var mesher = new TerrainMesher(g.Map, Scaling, TerrainMesher.BuildRecords(new (int, string?)[] { (1, "grass") }, new[] { grass }), g.Surface);
-        return (g, mesher);
-    }
+    static (MapGeometry Geometry, TerrainMesher Mesher) Build(int w, int h) =>
+        TestMaps.Grass(TestMaps.Ground(w, h, (vx, vy) => 37 * ((vy * (4 * w + 1) + vx) % 11)));
 
     // the walk of every block the two used to make
     static List<int> TouchingByWalk(TerrainMesher mesher, int vx0, int vy0, int vx1, int vy1)

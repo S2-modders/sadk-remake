@@ -51,15 +51,14 @@ public sealed partial class LogicLibrary
     /// (<c>mapInfo +0x04</c>, bounds-checked in the original); an active player always has one.
     /// </summary>
     [LuaFunction("ai_enable", Class = BindingClass.Sim)]
-    public LuaResult AiEnable(LuaArgs a)
+    public void AiEnable(LuaArgs a)
     {
         int p = a.Int(0);
         if (!ValidPlayer(p) || Sys<ComputerPlayerSystem>() is not { } ai || ai.AiPlayers.Count <= p || ai.AiPlayers[p].Active)
-            return LuaResult.None;
+            return;
         int profile = a.Int(1);
-        if (Sys<MapSystem>() is not { } map || p >= map.Info.StartPositions.Count) return LuaResult.None;
+        if (Sys<MapSystem>() is not { } map || p >= map.Info.StartPositions.Count) return;
         ai.ActivateComputer(Sys<PlayerTable>()![p], map.Info.StartPositions[p], profile);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -67,11 +66,7 @@ public sealed partial class LogicLibrary
     /// building mirrors, cells and harbours dropped; the player's buildings stay).
     /// </summary>
     [LuaFunction("ai_disable", Class = BindingClass.Sim)]
-    public LuaResult AiDisable(LuaArgs a)
-    {
-        ActiveAi(a.Int(0))?.Deactivate();
-        return LuaResult.None;
-    }
+    public void AiDisable(LuaArgs a) => ActiveAi(a.Int(0))?.Deactivate();
 
     /// <summary>
     /// <c>logic.ai_allowAttack(p, bool)</c> S 005add70: <c>attackAllowed</c> (+0x9c), which <c>AttackSystem::Update</c> S 00599a90
@@ -86,20 +81,18 @@ public sealed partial class LogicLibrary
     /// §3.12).
     /// </summary>
     [LuaFunction("ai_setAllowedAttackCount", Class = BindingClass.Sim)]
-    public LuaResult AiSetAllowedAttackCount(LuaArgs a)
+    public void AiSetAllowedAttackCount(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai) ai.Military.Attack.Budget = a.Int(1);
-        return LuaResult.None;
     }
 
     /// <summary>
     /// <c>logic.ai_setAttackEnable(p, bool)</c> S 005addd0: guard A, then the same budget, −1 (unlimited) for true, 0 for false.
     /// </summary>
     [LuaFunction("ai_setAttackEnable", Class = BindingClass.Sim)]
-    public LuaResult AiSetAttackEnable(LuaArgs a)
+    public void AiSetAttackEnable(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai) ai.Military.Attack.Budget = a.Bool(1) ? -1 : 0;
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -153,10 +146,9 @@ public sealed partial class LogicLibrary
     /// S 005824b0 appends the cell to the forbidden harbour positions (+0xb0), duplicates included.
     /// </summary>
     [LuaFunction("ai_forbidHarborPosition", Class = BindingClass.Sim)]
-    public LuaResult AiForbidHarborPosition(LuaArgs a)
+    public void AiForbidHarborPosition(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai && ValidCell(a.Int(1), a.Int(2))) ai.ForbidHarborPosition(new MapPos(a.Int(1), a.Int(2)));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -164,10 +156,9 @@ public sealed partial class LogicLibrary
     /// that list (<see cref="AiPlayer.AllowHarborPosition"/>).
     /// </summary>
     [LuaFunction("ai_allowHarborPosition", Class = BindingClass.Sim)]
-    public LuaResult AiAllowHarborPosition(LuaArgs a)
+    public void AiAllowHarborPosition(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai && ValidCell(a.Int(1), a.Int(2))) ai.AllowHarborPosition(new MapPos(a.Int(1), a.Int(2)));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -175,10 +166,9 @@ public sealed partial class LogicLibrary
     /// S 00584840 (<c>q</c> into the enemy exclusions, the game player's ignore-distance flag for <c>q</c> set).
     /// </summary>
     [LuaFunction("ai_forbidAttackingPlayer", Class = BindingClass.Sim)]
-    public LuaResult AiForbidAttackingPlayer(LuaArgs a)
+    public void AiForbidAttackingPlayer(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai && IsSlot(a.Int(1))) ai.AddEnemyExclusion(a.Int(1));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -186,9 +176,8 @@ public sealed partial class LogicLibrary
     /// S 00583650.
     /// </summary>
     [LuaFunction("ai_allowAttackingPlayer", Class = BindingClass.Sim)]
-    public LuaResult AiAllowAttackingPlayer(LuaArgs a)
+    public void AiAllowAttackingPlayer(LuaArgs a)
     {
         if (ActiveAi(a.Int(0)) is { } ai && IsSlot(a.Int(1))) ai.RemoveEnemyExclusion(a.Int(1));
-        return LuaResult.None;
     }
 }

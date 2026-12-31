@@ -66,9 +66,7 @@ public sealed class MapModTests : IDisposable
 
     ModHost Host(VirtualFileSystem vfs)
     {
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        return new ModHost { Vfs = vfs, AssetLoaders = loaders, Log = line => kit.Log.Add(line), Sources = new SourceCompiler(Path.Combine(kit.Root, "cache")) };
+        return new ModHost { Vfs = vfs, AssetLoaders = ModTestKit.CoreAssets(), Log = line => kit.Log.Add(line), Sources = new SourceCompiler(Path.Combine(kit.Root, "cache")) };
     }
 
     MapModSet SetFor(VirtualFileSystem vfs, bool withCode = true, params string[] enabled) =>

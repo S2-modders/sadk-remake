@@ -59,10 +59,7 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 					}
 					break;
 				default:
-					throw new SyntaxErrorException(lcontext.Lexer.Current, "function arguments expected")
-					{
-						IsPrematureStreamTermination = (lcontext.Lexer.Current.Type == TokenType.Eof)
-					};
+					throw new SyntaxErrorException(lcontext.Lexer.Current, "function arguments expected");
 			}
 		}
 
@@ -85,17 +82,12 @@ namespace MoonSharp.Interpreter.Tree.Expressions
 
 			if (!string.IsNullOrEmpty(m_Name))
 			{
-				bc.Emit_ThisCall(argslen, m_DebugErr);
+				bc.Emit_Call(argslen, m_DebugErr);
 			}
 			else
 			{
 				bc.Emit_Call(argslen, m_DebugErr);
 			}
-		}
-
-		public override DynValue Eval(ScriptExecutionContext context)
-		{
-			throw new DynamicExpressionException("Dynamic Expressions cannot call functions.");
 		}
 
 	}

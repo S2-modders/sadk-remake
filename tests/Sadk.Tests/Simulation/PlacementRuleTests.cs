@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.Entities;
 using Core.Game.Map;
 using Core.Game.Rules;
@@ -9,7 +8,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -29,15 +27,7 @@ public sealed class PlacementRuleTests
         h.Create("plank", "gp_create", "00000301");
         h.Create("bavarians", "tp_create", "00000101");
         h.Call("tp_setName", G("bavarians"), "Bavarian");
-        h.Create("castle", "bp_create", "00000201");
-        h.Call("bp_setSize", G("castle"), 4);
-        h.Call("bp_setDepot", G("castle"), 1);
-        h.Call("bp_setCasern", G("castle"), true);
-        h.Call("bp_setTerritoryBuilding", G("castle"), true);
-        h.Call("bp_setTerritoryRange", G("castle"), 9);
-        h.Call("bp_setExploreRadius", G("castle"), 12);
-        h.Call("bp_setWorkerLimit", G("castle"), 0);
-        h.Call("bp_setConstructionTime", G("castle"), -1);
+        h.CreateCastle();
         foreach (var (key, id) in new[] { ("hut", "00000202"), ("saltworks", "00000203") })
         {
             h.Create(key, "bp_create", id);
@@ -56,31 +46,12 @@ public sealed class PlacementRuleTests
     /// </summary>
     static S2mMap Fixture()
     {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Range(0, W * H).Select(i => GridBits.Buildable | (i % W == ShoreX ? GridBits.Shore : 0)).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        m.Info.StartPositions.Add(new Cell(Start.X, Start.Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
+        var m = TestMaps.Flat(W, H, [Start], GridBits.Buildable);
+        for (int y = 0; y < H; y++) m.GridStates[y * W + ShoreX] |= GridBits.Shore;
         return m;
     }
 
-    internal static World Build(int distance = 3) =>
-        new(MatchKit.Catalog(), new MatchSetup
-        {
-            Map = new MapRef("maps/fixture.sadkmap", ""),
-            Slots = Enumerable.Range(0, 8).Select(i => i == 0 ? new MatchSlot(SlotKind.LocalHuman, 0x101, Name: "p0") : new MatchSlot(Colour: i)).ToArray(),
-        }, new WorldInputs(Types(distance).Registry, Fixture()));
+    internal static World Build(int distance = 3) => TestMaps.World(Types(distance), Fixture());
 
     static BuildingDef Def(World w, string key) => w.Registry!.Get<BuildingDef>(BaseKinds.Building, key);
 

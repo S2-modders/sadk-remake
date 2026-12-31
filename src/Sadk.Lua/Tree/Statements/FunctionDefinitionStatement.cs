@@ -15,7 +15,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 		bool m_IsMethodCallingConvention = false;
 		string m_MethodName = null;
 
-		string m_FriendlyName;
 		List<string> m_TableAccessors;
 		FunctionDefinitionExpression m_FuncDef;
 
@@ -32,7 +31,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			{
 				Token name = CheckTokenType(lcontext, TokenType.Name);
 				m_FuncSymbol = lcontext.Scope.TryDefineLocal(name.Text);
-				m_FriendlyName = string.Format("{0} (local)", name.Text);
 				m_SourceRef = funcKeyword.GetSourceRef(name);
 			}
 			else
@@ -43,7 +41,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 				m_SourceRef = funcKeyword.GetSourceRef(name);
 
 				m_FuncSymbol = lcontext.Scope.Find(firstName);
-				m_FriendlyName = firstName;
 
 				if (lcontext.Lexer.Current.Type != TokenType.Brk_Open_Round)
 				{
@@ -60,7 +57,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 
 						Token field = CheckTokenType(lcontext, TokenType.Name);
 
-						m_FriendlyName += separator.Text + field.Text;
 						m_SourceRef = funcKeyword.GetSourceRef(field);
 
 						if (separator.Type == TokenType.Colon)
@@ -84,7 +80,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			}
 
 			m_FuncDef = new FunctionDefinitionExpression(lcontext, m_IsMethodCallingConvention, false);
-			lcontext.Source.Refs.Add(m_SourceRef);
 		}
 
 		public override void Compile(Execution.VM.ByteCode bc)
@@ -95,15 +90,15 @@ namespace MoonSharp.Interpreter.Tree.Statements
 				{
 					bc.Emit_Literal(DynValue.Nil);
 					bc.Emit_Store(m_FuncSymbol, 0, 0);
-					m_FuncDef.Compile(bc, () => SetFunction(bc, 2), m_FriendlyName);
+					m_FuncDef.Compile(bc, () => SetFunction(bc, 2));
 				}
 				else if (m_MethodName == null)
 				{
-					m_FuncDef.Compile(bc, () => SetFunction(bc, 1), m_FriendlyName);
+					m_FuncDef.Compile(bc, () => SetFunction(bc, 1));
 				}
 				else
 				{
-					m_FuncDef.Compile(bc, () => SetMethod(bc), m_FriendlyName);
+					m_FuncDef.Compile(bc, () => SetMethod(bc));
 				}
 			}
 		}

@@ -1,11 +1,5 @@
-using System.Xml.Linq;
-using Core.Game;
-using Core.Game.Map;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Hud.Sacrifices;
-using Core.Game.Rendering.Panels;
 using Core.Game.Sacrifices;
-using Core.Game.Village;
 using Godot;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
@@ -305,15 +299,12 @@ public sealed class SacrificeBarTests
 
     // ── the layout ───────────────────────────────────────────────────────────────────────────────────────────────
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     [Fact]
     public void TheShippedLayoutGivesTheBarsPlaces()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var root = t.Element(doc.Root!);
         var panel = root.Child("sacrificePanel");
         Assert.Equal(Shipped, SacrificeBarLayout.From(panel));
@@ -340,14 +331,13 @@ public sealed class SacrificeBarTests
 
     // ── the world ────────────────────────────────────────────────────────────────────────────────────────────────
 
-    [Fact]
+    [MatchFact]
     public void AnOrderedThenStartedSacrificeOfTheWorldGoesThroughTheBar()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         world.TakeEvents();
         var view = world.View<ISacrificesView>()!;
-        var site = PlaceSite(world);
+        var site = SacrificeBoxTests.PlaceSite(world);
         Assert.Contains(site.Id, view.SacrificeBuildings);
         int? OwnerOf(EntityId id) => world.TryGet<IBuildingView>(id, out var b) ? b.Owner : null;
         SacrificeBarFrame Bar() => SacrificeBarModel.Update(view, OwnerOf, 0, Shipped, 50, 61);
@@ -371,26 +361,5 @@ public sealed class SacrificeBarTests
         Assert.Contains(world.TakeEvents(), e => e is SacrificeState s && SacrificeStartedEffect.Concerns(s, 0));
         Assert.Equal(running.Building, site.Id);
         Assert.NotNull(view.ActiveAt(site.Id));
-    }
-
-    // an olympic flame of player 0 placed as SacrificeBoxTests places it
-    static Building PlaceSite(World world)
-    {
-        var village = world.System<VillageSystem>();
-        var type = world.Registry!.Get(BaseKinds.Building, "sacrificeOlympicFlame");
-        var def = (BuildingDef)type.Definition;
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var map = world.System<MapSystem>();
-        bool Free(MapPos c) => HexGrid.Distance(c, castle.Cell) >= 4 && map.InMap(c) && map.TerritoryAt(c) == 0
-            && HexGrid.Spiral(c, 2).All(n => map.InMap(n) && map.TerritoryAt(n) == 0
-                && !map.HasBits(n, GridBits.Blocked | GridBits.Building | GridBits.Water)
-                && !map.ObjectAt(n, CellLayer.Flag).IsValid && !map.ObjectAt(n, CellLayer.Street).IsValid)
-            && !map.ObjectAt(HexGrid.Step(c, 1), CellLayer.Flag).IsValid;
-        var spiral = HexGrid.Spiral(castle.Cell, 16).ToList();
-        var cell = spiral.FirstOrDefault(c => map.Query.CanPlaceBuildingTypeAt(def, c, 0), MapPos.None);
-        if (cell.IsNone) cell = spiral.FirstOrDefault(Free, MapPos.None);
-        var site = village.PlaceBuilding(world.System<PlayerTable>()[0], type, cell);
-        world.TakeEvents();
-        return site;
     }
 }

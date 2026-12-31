@@ -14,14 +14,7 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class ModReferenceTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
-    static string AllowListPath => Path.Combine(Repo(), "tests", "Sadk.Tests", "Repository", "ModReferences.allowed.txt");
+    static string AllowListPath => Path.Combine(TestPaths.Repository, "tests", "Sadk.Tests", "Repository", "ModReferences.allowed.txt");
 
     /// <summary>
     /// The compiled assembly of each shipped mod project that has code: the build of this test's own configuration
@@ -29,7 +22,7 @@ public class ModReferenceTests
     /// </summary>
     static IEnumerable<(string Project, string? Dll)> ModAssemblies()
     {
-        var root = Repo();
+        var root = TestPaths.Repository;
         // the test's own output folder below its bin/: <OS>/<configuration>/<framework>
         var own = Path.GetRelativePath(Path.Combine(root, "tests", "Sadk.Tests", "bin"), AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
         foreach (var csproj in Directory.EnumerateFiles(Path.Combine(root, "src", "Mods"), "*.csproj", SearchOption.AllDirectories)

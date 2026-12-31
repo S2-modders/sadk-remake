@@ -2,7 +2,6 @@ using Core.Game.Map;
 using Core.Game.Settlers;
 using League;
 using Sadk.Engine.Simulation;
-using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -29,10 +28,9 @@ public sealed class HeroTests
     /// A chosen champ appears at its team's spawn point with its stats, a choice is made once, and who makes none in time gets the
     /// first champ.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AChampIsPickedOnceOrGivenInTime()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         m.Refused(0, new PickChamp("league.nobody"), "no-champ");
         m.Refused(0, new MoveHero(Field.X, Field.Y), "no-hero");
@@ -57,10 +55,9 @@ public sealed class HeroTests
     /// An attack-move: the hero walks to its cell, fights the enemy that comes into its sight on the way until it is dead, and
     /// walks on; a plain move walks past the enemy.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnAttackMoveFightsWhatItMeetsAndWalksOn()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var foe = m.Dummy(1, new(Field.X + 12, Field.Y + 1), life: 60);
@@ -85,10 +82,9 @@ public sealed class HeroTests
     /// <summary>
     /// A hero walks to the middle of the cell of its order, turns to a new one, and a faster champ takes less time.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHeroWalksWhereItIsSent()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var garibald = m.Hero(0, "league.garibald", Field);
         var moppet = m.Hero(1, "league.moppet", new(Field.X, Field.Y + 6));
@@ -116,10 +112,9 @@ public sealed class HeroTests
     /// An attack order: the hero walks up, strikes every <see cref="LeagueChampDef.AttackTicks"/> ticks for its damage after the
     /// armour, follows its target, and the kill brings the bounty; a far champ strikes from its range.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHeroFollowsStrikesAndKills()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var champ = Champ("league.garibald");
@@ -163,10 +158,9 @@ public sealed class HeroTests
     /// <summary>
     /// The enemy's tower is a target too, its own team's is none.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHeroStrikesTheTower()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var lane = m.World.System<LaneSystem>();
         var hero = m.Hero(0, "league.garibald", new(HeroKit.Towers[1].X - 6, HeroKit.Towers[1].Y + 5));
@@ -182,10 +176,9 @@ public sealed class HeroTests
     /// An idle hero turns on the unit that hit it, but only as far as <see cref="LeagueHeroRulesDef.Chase"/> from where it stood; one with
     /// an order keeps to it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnIdleHeroStrikesBack()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var foe = m.Dummy(1, East(3), life: 5000);
@@ -204,10 +197,9 @@ public sealed class HeroTests
     /// A dead hero is announced, pays the bounty of a hero, and comes back at its spawn point after its wait, whole and with what it
     /// carried.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ADeadHeroReturns()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var victim = m.Hero(1, "league.moppet", HeroKit.Shops[1]);
         m.Do(1, new Buy("league.plank"));
@@ -237,10 +229,9 @@ public sealed class HeroTests
     /// Goods fill the bag and give their stats; an item takes its two goods and coin and gives their stats and its own; a new item
     /// in a slot replaces the old; a consumable heals and takes no place.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void GoodsAndItemsAddUp()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", Field);
         var p = m.Heroes.PlayerOf(0)!;
@@ -297,10 +288,9 @@ public sealed class HeroTests
     /// <summary>
     /// Every item's two goods and its own values are what it gives (the README's rule: nothing is lost by building).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnItemHasItsGoodsStatsAndMore()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var items = HeroKit.Registry.Entries(LeagueNames.ItemKind);
         Assert.Equal(17, items.Count);
@@ -320,10 +310,9 @@ public sealed class HeroTests
     /// <summary>
     /// The Ice slows what is hit, for a while that a new hit begins anew; the Sunglasses raise the dodge against the tower.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void WornEffectsWork()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var hero = m.Hero(0, "league.garibald", HeroKit.Shops[0]);
         m.Heroes.PlayerOf(0)!.Coin = 1000;
@@ -345,10 +334,9 @@ public sealed class HeroTests
     /// The coin of a match: the start's, the trickle's, the whole bounty for the hero's own kill and a share for another's, more with
     /// gold, and the fallen tower's.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CoinComesWithTimeAndKills()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var p = m.Heroes.PlayerOf(0)!;
         Assert.Equal(Numbers.StartCoin, p.Coin);
@@ -376,10 +364,9 @@ public sealed class HeroTests
     /// A ward announces the cells around itself to the screen when it is put down and when it goes, and explores none of them for good; a
     /// second one sends the first home, soldiers leave it alone, an enemy hero's hit or its time ends it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AWardKeepsAWatchfulEye()
     {
-        if (!HeroKit.Available) return;
         var m = HeroKit.Match();
         var map = m.World.System<MapSystem>();
         m.Hero(0, "league.garibald", Field);
@@ -418,10 +405,9 @@ public sealed class HeroTests
     /// A computer player draws a champ of the registry at once, the same one in the same match; its hero (here with a champ
     /// chosen for it) walks with its wave, attacks the enemy in sight and uses its ability.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AComputerPlayersHeroFights()
     {
-        if (!HeroKit.Available) return;
         string Drawn()
         {
             var match = HeroKit.Match(computer: true);

@@ -108,10 +108,9 @@ public sealed class DirectionTests : IDisposable
     /// <summary>
     /// What the shipped maps hold: no animal has begun a step, so a direction given in the editor shows.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShippedMapsAnimalsStand()
     {
-        if (!MatchKit.Available) return;
         var walking = new List<string>();
         foreach (var name in MatchKit.FreeGameMaps)
         {
@@ -126,10 +125,9 @@ public sealed class DirectionTests : IDisposable
     /// Given, turned on, taken back; a run of turns of one object is one change; an undo gives the map's bytes back, an object taken
     /// off takes its direction with it and an undo brings it back with it; nothing is left of a direction taken away.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void DirectionsAreGivenAndUndone()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         Assert.Equal("", Section(s.World, s.Opened));
         // the world's own line counts the ids given out, which an undo does not take back
@@ -178,10 +176,9 @@ public sealed class DirectionTests : IDisposable
     /// The objects of the saved map are announced with their directions in a match, whose checksums are those of the map without any;
     /// the match loaded from its save has the directions it had, an animal that walked none, and goes on alike.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMatchAndItsSaveHaveTheDirections()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         s.Edit.Begin("animals");
         foreach (var a in s.World.System<ResourceSystem>().Animals) s.Edit.Turn(a.Id, 45);
@@ -291,10 +288,9 @@ public sealed class DirectionTests : IDisposable
     /// A copy takes the directions along, put down turned over as its options say and kept in its file; a part turned about a place
     /// and one mirrored have theirs turned and mirrored; an object without one gets none. Each is undone whole.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CopyRotateAndMirrorTakeTheDirectionsAlong()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         var (world, edit, map) = (s.World, s.Edit, s.Edit.Map);
         // two doodads a few steps from a cell in the middle of a place without any, the first turned
@@ -355,10 +351,9 @@ public sealed class DirectionTests : IDisposable
     /// cleared). An object the view draws no turn for keeps none; a map in the Original format turns nothing; all of it is undone
     /// with the mirror.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMirrorKeepsTheWayTheSourceStands()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         var (world, edit, map) = (s.World, s.Edit, s.Edit.Map);
         var centre = Enumerable.Range(0, map.Width * map.Height).Select(i => new MapPos(i % map.Width, i / map.Width)).First(c =>
@@ -396,10 +391,9 @@ public sealed class DirectionTests : IDisposable
     /// Resize keeps the directions: each object at its new place when the map is placed freely, what is cut off gone with its
     /// direction; stretched to twice the size every turned object is there again, its copies turned alike.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResizeKeepsTheDirections()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         TurnSome(s);
         int w = s.Edit.Map.Width, h = s.Edit.Map.Height;
@@ -417,10 +411,9 @@ public sealed class DirectionTests : IDisposable
     /// The logical editor's Turn object: an angle, a drawn one in its range (over 0° too), downhill, and none; Replace object keeps
     /// the direction of the one it replaces. The edit's undo gives the map back.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheLogicalEditorTurnsObjects()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         var edit = s.Edit;
         var catalog = LogicTests.Catalog();
@@ -481,10 +474,9 @@ public sealed class DirectionTests : IDisposable
     /// <summary>
     /// The Original format has no directions: the part says how many objects have one and takes them away.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalFormatTakesTheDirections()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Map(Map));
         TurnSome(s);
         var part = MapSectionParts.Own.Single(p => p.Id == MapDirections.SectionId);

@@ -1,11 +1,8 @@
-using Core.Game;
-using Core.Game.Map;
 using Core.Game.Military;
 using Core.Game.Net;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -35,10 +32,9 @@ public sealed class MilitarySacrificeSaveTests(ITestOutputHelper output)
         return loaded;
     }
 
-    [Fact]
+    [MatchFact]
     public void AFightSavedAndLoadedSavesToTheSameBytes()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var host = MatchKit.Host(world);
@@ -76,15 +72,14 @@ public sealed class MilitarySacrificeSaveTests(ITestOutputHelper output)
         foreach (var p in m.Projectiles) Assert.Same(p, m.ProjectileList.ProjectileById(p.Id));
     }
 
-    [Fact]
+    [MatchFact]
     public void ARunningSacrificeAndResearchSaveAndLoad()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var sacrifices = world.System<SacrificeSystem>();
-        var flame = PlaceFlame(world, 0);
-        var second = PlaceFlame(world, 0);
+        var flame = SacrificeTests.PlaceFlame(world, 0);
+        var second = SacrificeTests.PlaceFlame(world, 0);
         var run = world.Registry!.Entries(BaseKinds.Sacrifice).First(e => e.Definition is SacrificeDef { ResearchDuration: <= 0, Duration: > 400 } d
             && d.Effects.Any(x => (int)x.Type < SacrificeModifierSet.BaseCount));
         var research = world.Registry!.Entries(BaseKinds.Sacrifice).First(e => e.Definition is SacrificeDef { ResearchDuration: > 400 });
@@ -92,12 +87,7 @@ public sealed class MilitarySacrificeSaveTests(ITestOutputHelper output)
         flame.Requests.ClearAll();
         foreach (var cost in ((SacrificeDef)run.Definition).Costs) flame.InputStock.AddEntry(cost.Good!.Entry!, cost.Amount);
         Assert.True(world.Execute(new StartSacrificeResearch(second.Id.Value, research.OriginalId!.Value), 0).Accepted);
-        for (int i = 0; i < 60; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
+        world.Step(60);
         Assert.Single(sacrifices.PlayerData(0).Sacrifices);
         Assert.True(sacrifices.PlayerData(0).Research.Running);
         var loaded = Reload(world.Save(world.CurrentClock), catalog);
@@ -105,22 +95,5 @@ public sealed class MilitarySacrificeSaveTests(ITestOutputHelper output)
         Assert.Equal(Section(world, "core.game.sacrifices"), Section(loaded, "core.game.sacrifices"));
         Assert.Equal(StateOf(world, "core.game.sacrifices"), StateOf(loaded, "core.game.sacrifices"));
         Assert.Equal(StateOf(world, "core.game.military"), StateOf(loaded, "core.game.military"));
-    }
-
-    internal static Building PlaceFlame(World world, int player)
-    {
-        var type = world.Registry!.Get(BaseKinds.Building, "sacrificeOlympicFlame");
-        var village = world.System<VillageSystem>();
-        var castle = village.Buildings.First(b => b.Owner == player);
-        var map = world.System<MapSystem>();
-        bool Free(MapPos c) => HexGrid.Distance(c, castle.Cell) >= 4 && map.InMap(c) && map.TerritoryAt(c) == player
-            && HexGrid.Spiral(c, 2).All(n => map.InMap(n) && map.TerritoryAt(n) == player
-                && !map.HasBits(n, GridBits.Blocked | GridBits.Building | GridBits.Water)
-                && !map.ObjectAt(n, CellLayer.Flag).IsValid && !map.ObjectAt(n, CellLayer.Street).IsValid)
-            && !map.ObjectAt(HexGrid.Step(c, 1), CellLayer.Flag).IsValid;
-        var spiral = HexGrid.Spiral(castle.Cell, 16).ToList();
-        var cell = spiral.FirstOrDefault(c => map.Query.CanPlaceBuildingTypeAt((BuildingDef)type.Definition, c, player), MapPos.None);
-        if (cell.IsNone) cell = spiral.FirstOrDefault(Free, MapPos.None);
-        return village.PlaceBuilding(world.System<PlayerTable>()[player], type, cell);
     }
 }

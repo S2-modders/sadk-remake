@@ -6,12 +6,10 @@ using Core.Game.Editing;
 using Core.Game.Map;
 using Core.MapEditor.Dialogs;
 using Core.MapEditor.Generate;
-using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -22,7 +20,6 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class GenerateTests(ITestOutputHelper output)
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     static float Bits(uint u) => BitConverter.UInt32BitsToSingle(u);
 
@@ -278,21 +275,13 @@ public sealed class GenerateTests(ITestOutputHelper output)
         Assert.Equal(500, Heightmap.HeightAt(small, 2, 1, 3, 3, 0, 1000));
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
-
     /// <summary>
     /// Apply heightmap sets every vertex in Where to its height, and only those; Collect names exactly the vertices that change; the
     /// edit undone gives the map part back to the byte, redone the heights again.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ApplyHeightmapIsOneUndoStep()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -325,10 +314,9 @@ public sealed class GenerateTests(ITestOutputHelper output)
     /// The noise generator on a map with its default parameters (the original's constructor, S 006b0e60) is Perlin noise of 8 octaves
     /// times 1000 on every vertex: fixed by its parameters, and one undo step.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheNoiseGeneratorRunsOnAMap()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -373,10 +361,9 @@ public sealed class GenerateTests(ITestOutputHelper output)
     /// ground at the water), coal under red, one start position per cell under white (the original adds one per pixel), the same map
     /// for the same seed; one undo step that gives the map part back to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheInfomapMakesAMapFromTwoPictures()
     {
-        if (!MatchKit.Available) return;
         byte[] Run(out World world, out EditRecord record, out MapEditing edit, out byte[] before)
         {
             world = Open("MP_2P_steinfjord");

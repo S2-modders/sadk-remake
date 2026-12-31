@@ -40,10 +40,9 @@ public sealed class ReplayTests
     /// (<see cref="CommandLog.StartTick"/>): its replay runs from that save and reaches the live end; without the save it is refused
     /// with a clear message rather than run from the map.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ALogFromALoadedWorldSaysWhereItBeginsAndReplaysFromItsSave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var first = MatchKit.Build(map);
         var firstHost = MatchKit.Host(first);

@@ -175,13 +175,8 @@ public sealed partial class IngameSettingsPanel : Control
     void Build(UiElement root)
     {
         var rect = root.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
+        DialogParts.Centre(this, rect.Size);
         CustomMinimumSize = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
         ui.Shape(this, root.Child("shape"), root);
         foreach (var child in root.Created()) ui.Build(child, this, rect.Size);
         tabs = Find<UiTabs>("tab");
@@ -616,40 +611,6 @@ public sealed partial class IngameSettingsPanel : Control
             hotkeyClick("btSettings");
             intents.Emit(SettingsAction);
         }
-    }
-
-    /// <summary>
-    /// <c>btSettings</c> of <c>menuingame.xml</c> (template <c>roundingamebutton</c>, its gear icon) at the right edge of the
-    /// selection picture; it emits <c>core.game.settings</c>. [known] <c>Game::SetupHud</c> S 005ed700 (005ee27d-005ee322)
-    /// creates <c>selectionPicture</c> under the HUD, <c>selectionBorder</c> under <c>selectionPicture</c>, and <c>btBack</c>,
-    /// <c>btForward</c>, <c>btSettings</c> and <c>btStatistics</c> under <c>selectionBorder</c>; here the button's parent is a holder
-    /// of <c>selectionBorder</c>'s rectangle (its deployment <c>anchor="center"</c>, the whole parent) in one of
-    /// <c>selectionPicture</c>'s (244 × 244 at the bottom left). The holders only place; the pictures themselves are not drawn
-    /// by this.
-    /// </summary>
-    public static Control? HudButton(UiBuilder ui, XDocument? game, Control parent, IntentEmitter intents)
-    {
-        if (game?.Root is not { } root || root.Element("btSettings") is not { } bt || root.Element("selectionPicture") is not { } pictureGroup
-            || root.Element("selectionBorder") is not { } borderElement) return null;
-        var group = ui.Templates.Element(pictureGroup);
-        var size = group.DeploymentPair("size") ?? Vector2.Zero;
-        var holder = new Control { Name = "SelectionPictureGroup", MouseFilter = MouseFilterEnum.Ignore, Size = size };
-        holder.SetAnchorsPreset(LayoutPreset.BottomLeft);
-        var offset = group.DeploymentPair("offset") ?? Vector2.Zero;
-        holder.OffsetLeft = offset.X;
-        holder.OffsetRight = offset.X + size.X;
-        holder.OffsetTop = -size.Y + offset.Y;
-        holder.OffsetBottom = offset.Y;
-        parent.AddChild(holder);
-        var borderRect = ui.Templates.Element(borderElement).Rect(size, ui.Screen);
-        var border = new Control
-        {
-            Name = "SelectionBorderGroup", MouseFilter = MouseFilterEnum.Ignore, Position = borderRect.Position, Size = borderRect.Size,
-        };
-        holder.AddChild(border);
-        var button = (UiButton)ui.Build(ui.Templates.Element(bt), border, borderRect.Size, "roundingamebutton");
-        button.Pressed += () => intents.Emit(SettingsAction);
-        return button;
     }
 }
 

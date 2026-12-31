@@ -12,6 +12,5 @@ namespace MoonSharp.Interpreter.Execution.VM
 		CallEntryPoint = 5,
 
 		TailCall = 0x10,
-		MethodCall = 0x20,
 	}
 }

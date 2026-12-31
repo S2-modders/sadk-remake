@@ -44,8 +44,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			m_RefEnd = CheckTokenType(lcontext, TokenType.End).GetSourceRef();
 			m_StackFrame = lcontext.Scope.PopBlock();
 
-			lcontext.Source.Refs.Add(m_RefFor);
-			lcontext.Source.Refs.Add(m_RefEnd);
 		}		
 
 
@@ -84,7 +82,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			bc.PopSourceRef();
 			bc.PushSourceRef(m_RefEnd);
 
-			bc.Emit_Debug("..end");
 			bc.Emit_Leave(m_StackFrame);
 			bc.Emit_Incr(1);
 			bc.Emit_Jump(OpCode.Jump, start);

@@ -9,7 +9,6 @@ using Core.Game.Settlers.Kernels;
 using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
-using Sadk.Presentation.Rendering;
 using Sadk.Tests.Mods;
 using Sadk.Tests.Simulation;
 
@@ -50,9 +49,7 @@ public sealed class LookProblemTests : IDisposable
         mod(kit.Mod("wrong"));
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "wrong" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        var set = ModSet.Load(kit.Host(vfs, new AssetLoaders()), kit.Order("wrong"));
         var registry = new Sadk.Engine.Registry.Registry();
         BaseKinds.Register(registry, "engine");
         int id = 100;
@@ -205,10 +202,9 @@ public sealed class LookProblemTests : IDisposable
     /// <summary>
     /// The base game's documents over a converted installation: every model, effect, sound and good they name is there.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShippedDocumentsNameOnlyWhatTheInstallationHas()
     {
-        if (!MatchKit.Available) return;
         XDocument Base(string doc) => XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", doc));
         var log = new List<string>();
         var bare = new RenderContext(MatchKit.Vfs, new AssetCache(MatchKit.Vfs, new AssetLoaders()), MatchKit.Registry, null) { LogLine = log.Add };

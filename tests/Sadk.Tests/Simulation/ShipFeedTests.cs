@@ -53,10 +53,9 @@ public sealed class ShipFeedTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void TheShipFeedShowsShips()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(Map));
         var target = new Recorder();
         var feed = new ShipFeed(target, Vertex, WaterY);
@@ -140,10 +139,9 @@ public sealed class ShipFeedTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void TheFeedHandsEachShipTheNextPhaseInTheOrderTheyCome()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(Map));
         var target = new Recorder();
         var seeds = new ShipSwell();

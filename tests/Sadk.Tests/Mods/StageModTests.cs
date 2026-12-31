@@ -1,7 +1,5 @@
 using System.Runtime.CompilerServices;
-using Core.Game.Rendering.Characters;
 using Core.Game.Settlers;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
@@ -21,13 +19,12 @@ public sealed class StageModTests : IDisposable
 
     public void Dispose() => kit.Dispose();
 
-    [Fact]
+    [MatchFact]
     public void TheActorsWalkAsTheyAreSentAndTheModUnloadsClean()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
         Copy("StageMod", "");
         Copy("StageMod.Client", "");
-        var set = Load(conversion);
+        var set = kit.LoadOnGame("stagemod");
         Play(set);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
@@ -48,26 +45,7 @@ public sealed class StageModTests : IDisposable
 
     void Copy(string project, string into)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", project);
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "stagemod", into, Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target, overwrite: true);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ModSet Load(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "stagemod" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
-        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
-        return set;
+        kit.Package(project, Path.Combine("stagemod", into));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -75,15 +53,7 @@ public sealed class StageModTests : IDisposable
     {
         var map = MatchMaps.Load(MatchKit.Vfs, set.Registry, "MP_2P_steinfjord");
         var world = new World(set.Simulation!, MatchKit.WithoutComputers(map), new WorldInputs(set.Registry, map.Map));
-        void Run(int ticks)
-        {
-            for (int i = 0; i < ticks; i++)
-            {
-                world.BeginTick();
-                world.UpdateSystems();
-                world.TakeEvents();
-            }
-        }
+        void Run(int ticks) => world.Step(ticks);
         Run(5);
         var actors = world.System<SettlerSystem>().All.OfType<SteeredSettler>().Where(a => a.Owner == 0).ToList();
         Assert.Equal(new[] { "stagemod.miner", "stagemod.queen", "stagemod.deer", "stagemod.guard" }, actors.Select(a => a.Profession.Key));

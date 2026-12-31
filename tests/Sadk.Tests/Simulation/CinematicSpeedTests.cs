@@ -12,10 +12,9 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class CinematicSpeedTests
 {
-    [Fact]
+    [MatchFact]
     public void GetSpeedReadsOneWhileACinematicRuns()
     {
-        if (!MatchKit.Available) return;
         const string script = """
             function onLogicTick(t)
               if t == 1 then

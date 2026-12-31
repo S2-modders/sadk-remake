@@ -109,12 +109,7 @@ public sealed class TribesDialog(EditorContext c) : EditDialog(c, "!core.mapedit
     static HBoxContainer Buttons(params (string Text, Action Do)[] buttons)
     {
         var row = new HBoxContainer();
-        foreach (var (text, act) in buttons)
-        {
-            var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-            b.Pressed += act;
-            row.AddChild(b);
-        }
+        foreach (var (text, act) in buttons) row.AddChild(DialogRows.Button(text, act));
         return row;
     }
 

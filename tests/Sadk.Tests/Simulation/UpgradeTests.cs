@@ -3,14 +3,11 @@ using Core.Game.Logic;
 using Core.Game.Map;
 using Core.Game.Village;
 using Core.Game.Village.Kernels;
-using Core.Game.Village.Orders;
 using Sadk.Engine.Content;
 using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -99,27 +96,6 @@ public sealed class UpgradeTests
         h.Call("tp_addBuilding", G("bavarians"), G(key));
     }
 
-    static S2mMap Fixture()
-    {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Repeat(GridBits.Buildable | GridBits.Mining, W * H).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        m.Info.StartPositions.Add(new Cell(Start.X, Start.Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
-        return m;
-    }
-
     sealed class Run(World world)
     {
         public World World { get; } = world;
@@ -129,14 +105,7 @@ public sealed class UpgradeTests
 
         public Building Place(string type, MapPos cell) => Village.PlaceBuilding(World.System<PlayerTable>()[0], Type(type), cell);
 
-        public void Tick(int n = 1)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-            }
-        }
+        public void Tick(int n = 1) => World.StepKeeping(n);
 
         public string[] NewPackages() => World.TakeEvents().OfType<EntityAdded>().Where(e => e.Kind == EntityKind.Package).Select(e => e.Type!.Key).ToArray();
 
@@ -164,11 +133,7 @@ public sealed class UpgradeTests
     static Run Make(int flagPackageLimit = 8, bool fortress = false, SimulationCatalog? catalog = null, bool lookout = false)
     {
         FlagPackageLimit = flagPackageLimit;
-        var world = new World(catalog ?? MatchKit.Catalog(), new MatchSetup
-        {
-            Map = new MapRef("maps/fixture.sadkmap", ""),
-            Slots = Enumerable.Range(0, 8).Select(i => i == 0 ? new MatchSlot(SlotKind.LocalHuman, 0x101, Name: "p0") : new MatchSlot(Colour: i)).ToArray(),
-        }, new WorldInputs(Types(fortress, lookout).Registry, Fixture()));
+        var world = TestMaps.World(Types(fortress, lookout), TestMaps.Flat(W, H, [Start], GridBits.Buildable | GridBits.Mining), catalog: catalog);
         world.TakeEvents();
         return new Run(world);
     }

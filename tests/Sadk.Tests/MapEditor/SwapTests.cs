@@ -7,7 +7,7 @@ using Core.MapEditor.Logic;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -18,7 +18,6 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class SwapTests
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     static (SwapResult Result, EditRecord Record) Run(MapEditing edit, params SwapLine[] lines)
     {
@@ -46,14 +45,13 @@ public sealed class SwapTests
     /// The most common texture swapped for another: every cell of it changes, the count before is the number of changed cells, the
     /// cells' bits follow the new pattern, and the cells that lost their ground resource are counted; undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATextureSwapDerivesTheFlagsAnew()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var catalog = LogicTests.Catalog();
         var counts = Swaps.Counts(edit, catalog, EditScope.WholeMap(map.Width, map.Height));
         var (from, n) = counts.Where(c => c.Key.Kind == Swaps.Textures).OrderByDescending(c => c.Value).Select(c => (c.Key.Key, c.Value)).First();
@@ -74,16 +72,15 @@ public sealed class SwapTests
         }
         Assert.Equal(lost, result.ResourcesLost[0]);
         edit.Undo(record);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
     }
 
     /// <summary>
     /// Lines run from top to bottom over the map the lines before left: A → B, then B → C gives C wherever A or B was.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void LinesBuildOnTheOnesBefore()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -101,16 +98,15 @@ public sealed class SwapTests
     /// rule lets it (the tree back where it does not); a resource swapped keeps its amount where the cell may hold the new good.
     /// Undone to the byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ObjectsAndResourcesSwapAcrossKinds()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open("MP_2P_steinfjord");
         var map = world.System<MapSystem>();
         var resources = world.System<ResourceSystem>();
         var edit = new MapEditing(world);
-        var before = LogicTests.Export(world);
+        var before = EditorKit.Export(world);
         var catalog = LogicTests.Catalog();
         var counts = Swaps.Counts(edit, catalog, EditScope.WholeMap(map.Width, map.Height));
         var tree = counts.Where(c => c.Key.Kind == LogicBase.Prefix + "trees").OrderByDescending(c => c.Value).First().Key.Key;
@@ -131,16 +127,15 @@ public sealed class SwapTests
             Assert.Equal(amounts[p.Cell].Amount, map.ResourceAt(p.Cell).Amount);
         }
         edit.Undo(record);
-        Assert.Equal(before, LogicTests.Export(world));
+        Assert.Equal(before, EditorKit.Export(world));
     }
 
     /// <summary>
     /// The shipped swap presets read and name known kinds and entries.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheShippedSwapPresetsNameKnownEntries()
     {
-        if (!MatchKit.Available) return;
         var catalog = LogicTests.Catalog();
         foreach (var id in new[] { "core.mapeditor.swap.preset.thaw", "core.mapeditor.swap.preset.stonestodeer" })
             foreach (var line in Swaps.FromXml(LogicTests.Preset("swap", id)))

@@ -163,9 +163,7 @@ public sealed class LeftOutModsTests : IDisposable
     // the engine's texts the message uses, alone: other tests that run beside this one look their keys up in Locale too
     static TextService Texts(string language)
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        var lines = File.ReadAllLines(Path.Combine(dir!, "src", "Sadk.Presentation", "assets", "game", "language", language, "engine.txt"))
+        var lines = File.ReadAllLines(Path.Combine(TestPaths.Repository, "src", "Sadk.Presentation", "assets", "game", "language", language, "engine.txt"))
             .Where(l => l.StartsWith("!engine.mods.LeftOutReason.") || l.StartsWith("!engine.modsleftout\t") || l.StartsWith("!engine.versions."));
         var bytes = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(bytes, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))

@@ -1,3 +1,4 @@
+using Core.MapEditor.Dialogs;
 using System.Globalization;
 using System.Text;
 using Godot;
@@ -9,13 +10,40 @@ using Sadk.Presentation.Settings;
 namespace Core.MapEditor;
 
 /// <summary>
+/// The shell of a tool window beside the map: a resizable window that stays above the game's without blocking it, its content in
+/// <see cref="Panel"/>.
+/// </summary>
+internal abstract partial class ToolWindow : Window
+{
+    protected PanelContainer Panel { get; } = null!;
+
+    protected ToolWindow() { }
+
+    protected ToolWindow(string title)
+    {
+        Title = Locale.Fetch(title);
+        AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        Transient = true;
+        Exclusive = false;
+        Unresizable = false;
+        CloseRequested += Close;
+        Panel = new PanelContainer { ThemeTypeVariation = EditorVariations.Window };
+        Panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(Panel);
+        AddChild(new FullscreenKey());
+    }
+
+    protected virtual void Close() => QueueFree();
+}
+
+/// <summary>
 /// Tools, Check map (docs/remake/map-editor.md §3): the problems the checks found (<see cref="MapChecks"/>), each one a line;
 /// a click on one moves the view to it, and every problem with a cell is marked on the map (red errors, yellow warnings, blue
 /// notes and the cells Validate Map changed) while the window is open. A problem Check map can fix (<see cref="MapProblem.Fix"/>)
 /// has a box to tick; Fix fixes the ticked ones in one undoable edit and checks the map again (the maintainer's tester, 2026-12-16:
 /// first show the problems, then let the map maker choose what to fix; nothing is fixed on its own). Check again runs it anew.
 /// </summary>
-internal sealed partial class CheckWindow : Window
+internal sealed partial class CheckWindow : ToolWindow
 {
     readonly EditorView view = null!;
     readonly Tree list = null!;
@@ -27,21 +55,11 @@ internal sealed partial class CheckWindow : Window
 
     public CheckWindow() { }
 
-    public CheckWindow(EditorView view)
+    public CheckWindow(EditorView view) : base("!core.mapeditor.check.title")
     {
         this.view = view;
-        Title = Locale.Fetch("!core.mapeditor.check.title");
-        AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        Transient = true;
-        Exclusive = false;
-        Unresizable = false;
-        CloseRequested += Close;
-        var panel = new PanelContainer();
-        panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(panel);
-        AddChild(new FullscreenKey());
         var box = new VBoxContainer();
-        panel.AddChild(box);
+        Panel.AddChild(box);
         summary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
         box.AddChild(summary);
         // two columns: the box to tick (for a problem Fix can fix), the problem
@@ -78,12 +96,8 @@ internal sealed partial class CheckWindow : Window
             if (ticked.Count > 0) view.FixProblems(ticked);
         };
         buttons.AddChild(fix);
-        var again = new Button { Text = Locale.Fetch("!core.mapeditor.check.again"), AutoTranslateMode = AutoTranslateModeEnum.Disabled };
-        again.Pressed += () => view.CheckMap();
-        buttons.AddChild(again);
-        var close = new Button { Text = Locale.Fetch("!core.mapeditor.check.close"), AutoTranslateMode = AutoTranslateModeEnum.Disabled };
-        close.Pressed += Close;
-        buttons.AddChild(close);
+        buttons.AddChild(DialogRows.Button("!core.mapeditor.check.again", () => view.CheckMap()));
+        buttons.AddChild(DialogRows.Button("!core.mapeditor.check.close", Close));
         box.AddChild(buttons);
     }
 
@@ -164,11 +178,11 @@ internal sealed partial class CheckWindow : Window
         view.AddChild(marks);
     }
 
-    void Close()
+    protected override void Close()
     {
         marks?.QueueFree();
         marks = null;
-        QueueFree();
+        base.Close();
     }
 }
 
@@ -177,25 +191,15 @@ internal sealed partial class CheckWindow : Window
 /// the modes' keys, the menus' shortcuts), so the list stays true when a mod or the player changes them. Help, Keys and mouse
 /// buttons; Help itself opens the handbook (<see cref="Handbook"/>).
 /// </summary>
-internal sealed partial class HelpWindow : Window
+internal sealed partial class HelpWindow : ToolWindow
 {
     public HelpWindow() { }
 
-    public HelpWindow(MapEditorMod mod)
+    public HelpWindow(MapEditorMod mod) : base("!core.mapeditor.help.title")
     {
-        Title = Locale.Fetch("!core.mapeditor.help.title");
-        AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        Transient = true;
-        Exclusive = false;
-        Unresizable = false;
-        CloseRequested += QueueFree;
-        var panel = new PanelContainer();
-        panel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(panel);
-        AddChild(new FullscreenKey());
         var text = new RichTextLabel { BbcodeEnabled = true, AutoTranslateMode = AutoTranslateModeEnum.Disabled, SelectionEnabled = true };
         text.Text = Keys(mod);
-        panel.AddChild(text);
+        Panel.AddChild(text);
     }
 
     /// <summary>

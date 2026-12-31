@@ -169,16 +169,19 @@ placed by their deployments; a press outside the round does nothing). It is a Go
 (`game/gfx/ui_ingame.dds`, `ui_ingame4`, `ui_ingame5`, `ui_menus`; the file names each region's layout element), its fonts
 the engine's, so the repository holds no picture of the original.
 
-The editor's screen root carries a theme of its own (`Core.MapEditor.EditorLook`): the game's theme (`UiTheme.Current`) with
-every layer's `ui/mapeditor.tres` laid over it, bottom to top (`UiTheme.Layered`). The editor's regions, a mod's regions and
-tabs, and the dialogs, windows, popup menus and tooltips, which all hang under that root, take it; the main menu and the
-in-match interface keep the game's theme. A mod's `ui/mapeditor.tres` holds only what it changes. The regions take type
-variations of the editor's own (`Core.MapEditor.EditorVariations`): `MapEditorBar` (the bars), `MapEditorPanel` (the
-panels), `MapEditorMinimap` (under the minimap's frame) and `MapEditorIconButton` (an icon, with the icon `marked` drawn over
-an active mode's), declared on the game theme's variations in core.mapeditor's part of the game's theme (`ui/theme.tres`)
-and styled anew in `ui/mapeditor.tres`; a mod restyles them in either. View, Look chooses the game's look (at first) or
-**Plain**: without `ui/mapeditor.tres`, Godot's controls as the game's theme draws them, flat icons and a square minimap;
-the choice is kept in the editor's settings (`core.mapeditor.look`) and shown at once (the screen is built again).
+The editor's screen root carries a theme of its own (`Core.MapEditor.EditorLook`): the game's theme
+(`UiTheme.Current`) with every layer's `ui/mapeditor.tres` laid over it, bottom to top (`UiTheme.Layered`). The
+editor's regions, a mod's regions and tabs, and the dialogs, windows, popup menus and tooltips, which all hang under
+that root, take it; the main menu and the in-match interface keep the game's theme. A window is a viewport of its own
+that Godot fills with grey, so the ground inside its frame is drawn by the content's panel (`MapEditorWindow`,
+`AcceptDialog`'s panel). A mod's `ui/mapeditor.tres` holds only what it changes. The regions take type variations of
+the editor's own (`Core.MapEditor.EditorVariations`): `MapEditorBar` (the bars), `MapEditorPanel` (the panels),
+`MapEditorWindow` (the ground of the dialogs and tool windows), `MapEditorMinimap` (under the minimap's frame) and
+`MapEditorIconButton` (an icon, with the icon `marked` drawn over an active mode's), declared on the game theme's
+variations in core.mapeditor's part of the game's theme (`ui/theme.tres`) and styled anew in `ui/mapeditor.tres`; a
+mod restyles them in either. View, Look chooses the game's look (at first) or **Plain**: without `ui/mapeditor.tres`,
+Godot's controls as the game's theme draws them, flat icons and a square minimap; the choice is kept in the editor's
+settings (`core.mapeditor.look`) and shown at once (the screen is built again).
 [implemented: `EditorLook`, `EditorVariations`, `ui/mapeditor.tres`, `core.mapeditor.look {look}`, `MinimapFrame`; tests
 `LookTests`]
 View, Interface size sets the game's own setting Interface size (Auto or 75 % to 300 %, the options' Interface tab;
@@ -215,7 +218,7 @@ the game runs). The numbers a mod may set for an open editor stand there too (`.
 | Set map format | Remake or Original: what Save writes, and what the editor offers and checks (§6.4) |
 | Save, Save as | the map in its format (§6.4); Ctrl + S, Ctrl + Shift + S |
 | Render map | an image of the whole map from above, made the way the map's preview is (§3.1), at a resolution and into a folder the user chooses |
-| Test play | the map started as a free game without saving it, and back into the editor where it was left (§8); F5 |
+| Test play | the map started as a free game without saving it, in god mode and without the fog of war, and back into the editor where it was left (§8); F5 |
 | Test play with setup | the same, after the free game's setup: the players, their tribes, teams and colours, the start resources, the win condition (§8); Shift + F5 |
 | the four maps opened last | |
 | Exit editor | back to the main menu; asks first what becomes of unsaved changes |
@@ -1376,7 +1379,10 @@ editor is the dialog `core.mapeditor.brusheditor` (`Core.MapEditor.Brushes.Brush
 
 - Options: **allow replacements** (an object already there is replaced; without it the place is skipped; not for
   textures, which always replace), **radius**, **probability** (%: each place in the radius gets the entry with this
-  chance); with a ground resource chosen, its **amount**, 1 to 7, at first 7 (the maintainer's tester, 2026-12-12).
+  chance); with a ground resource chosen, its **amount**, 1 to 7, at first 7 (the maintainer's tester, 2026-12-12), or
+  **endless** (the maintainer, 2026-12-31): the original's marker 1000 (`ConsumeResourceAtCell` S 00674650 takes nothing from such
+  a cell, so its mine or fisher never runs dry; both map formats store it), which the geologist marks with the good's own
+  "endless" sign (core.game's fix of S 0077b2f0, `docs/known-bugs.md`).
 - A **ground resource** goes only on an empty cell: one that holds a resource already, the same one with another amount too,
   stays as it is, unless "allow replacements" is on, which sets the chosen resource and amount. The right click empties a cell
   of the chosen resource at once (the maintainer's tester, 2026-12-12).
@@ -2327,7 +2333,9 @@ there, what DnG-AdK-Mapedit's "water type" is) and the slots' colour palette: th
   without saving it, and back into the editor where it was left. [implemented] The form: File, Test play, or F5; the map
   is written as Save would write it into a package in memory (no preview, nothing on disk) and started at once without the
   free game's setup: player 1 is the local human, the other start positions computer players, each with the map's tribe
-  for the slot or else the tribes dealt in the order of their ids; the match's way back returns to the editor with the
+  for the slot or else the tribes dealt in the order of their ids. The local player is a god (`god=true`: buildings complete,
+  stores full) and the fog of war is off (the maintainer, 2026-12-31); a match as players have it is the test play with
+  setup. The match's way back returns to the editor with the
   session, its undo history, the mode, the overlays and the camera as they were (without the history when the files of the map's own mod had
   changed, §6.2). **Test play with setup** (File, or Shift + F5;
   the maintainer's tester, 2026-12-13) [implemented: `EditorView.TestPlayWithSetup`]: the map written the same way, then the

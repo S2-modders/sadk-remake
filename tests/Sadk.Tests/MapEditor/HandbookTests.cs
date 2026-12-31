@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Core.MapEditor;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -11,15 +9,7 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed partial class HandbookTests
 {
-    static string Root
-    {
-        get
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Sadk.sln"))) dir = dir.Parent;
-            return dir?.FullName ?? throw new InvalidOperationException("the repository's root was not found");
-        }
-    }
+    static string Root => TestPaths.Repository;
 
     static string Page(string language) =>
         File.ReadAllText(Path.Combine(Root, "src/Base/core.mapeditor/assets/mapeditor/handbook", $"handbook.{language}.md"));

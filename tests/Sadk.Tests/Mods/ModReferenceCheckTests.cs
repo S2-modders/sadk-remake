@@ -18,9 +18,7 @@ public sealed class ModReferenceCheckTests : IDisposable
     ModSet Load(VirtualFileSystem vfs)
     {
         var catalog = ModCatalog.Scan(Array.Empty<ModSource>(), kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, catalog.Mods.Select(m => m.Id).ToArray());
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), order);
+        return ModSet.Load(kit.Host(vfs, new AssetLoaders()), ModTestKit.Order(catalog, catalog.Mods.Select(m => m.Id).ToArray()));
     }
 
     static string Built(string assembly) => Path.Combine(AppContext.BaseDirectory, "testmods", assembly, "bin", assembly + ".dll");

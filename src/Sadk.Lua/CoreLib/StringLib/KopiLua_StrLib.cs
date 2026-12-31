@@ -653,12 +653,6 @@ namespace MoonSharp.Interpreter.CoreLib.StringLib
 		}
 
 
-		private static int gfind_nodef(LuaState L)
-		{
-			return LuaLError(L, LUA_QL("string.gfind") + " was renamed to " +
-								 LUA_QL("string.gmatch"));
-		}
-
 
 		private static void add_s(MatchState ms, LuaLBuffer b, CharPtr s, CharPtr e)
 		{

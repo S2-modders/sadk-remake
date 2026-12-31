@@ -103,10 +103,9 @@ public sealed class ShipConstructionTests
         feed.Apply(new TickRecord(world.Tick, false, events, null, world.Tick, motion.ToArray()));
     }
 
-    [Fact]
+    [MatchFact]
     public void AShipOnTheSlipwayShowsItsFrameAndRisingHullUntilFinished()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var hulls = new Hulls();
         var frames = new Frames();

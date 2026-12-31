@@ -1,7 +1,9 @@
 using System.Reflection;
+using Core.Game.Editing;
 using Core.MapEditor;
 using Sadk.Engine.Mods;
-using Sadk.Presentation.Rendering;
+using Sadk.Engine.Simulation;
+using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.MapEditor;
@@ -11,6 +13,21 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 static class EditorKit
 {
+    /// <summary>
+    /// A shipped map's world as the editor opens it.
+    /// </summary>
+    public static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
+
+    /// <summary>
+    /// The map as the editor writes it, without its id counter: equal for equal maps.
+    /// </summary>
+    public static byte[] Export(World world)
+    {
+        var m = world.ExportMapPart(world.StartClock);
+        m.UidCounter = 0;
+        return S2mWriter.Write(m);
+    }
+
     /// <summary>
     /// The context of a session as the editor's parts get it, without a renderer, a camera and a screen: an object section, a
     /// dialog's work on the map, the undo history. A part that draws does not run on it.

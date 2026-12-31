@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using Core.Game.MapScript;
 using Core.Game.Rendering;
 using Core.Game.Rendering.LivingMap;
 using Core.Game.Rendering.Objects;
@@ -7,7 +6,6 @@ using Core.Game.Rendering.Particles;
 using Godot;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Rendering;
 using Sadk.Tests.Simulation;
 
 namespace Sadk.Tests.Renderer;
@@ -71,9 +69,7 @@ public sealed class MapEffectTests
 
     static XDocument Visuals(string name)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Sadk.sln"))) dir = dir.Parent;
-        return XDocument.Load(Path.Combine(dir!.FullName, "src", "Base", "core.game", "assets", "visuals", name));
+        return XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", "visuals", name));
     }
 
     [Fact]
@@ -306,10 +302,9 @@ public sealed class MapEffectTests
     /// Of what lies in a shipped map's ground only the gemstones sparkle, as in the original (kept by decision); with every good
     /// of a name iron ore, gold, coal and stone would too.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void OnTheShippedMapsOnlyGemstonesSparkle()
     {
-        if (!MatchKit.Available) return;
         var goods = MatchKit.Registry.EntriesById(BaseKinds.Good).Select(e => (e.Id, ((GoodDef)e.Definition).Name)).ToList();
         var looks = ResourceHintLooks.Parse(Visuals("resource-hints.xml"));
         var sparkling = looks.EffectsOf(goods);

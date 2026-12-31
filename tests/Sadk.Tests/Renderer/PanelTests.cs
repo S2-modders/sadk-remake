@@ -1,14 +1,11 @@
 using System.Xml.Linq;
 using Core.Game;
-using Core.Game.Rendering.BuildMode;
 using Core.Game.Rendering.Panels;
 using Core.Game.Rendering.Selection;
-using Core.Game.Military;
 using Core.Game.Statistics;
 using Core.Game.Village;
 using Godot;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
 
@@ -23,9 +20,6 @@ namespace Sadk.Tests.Renderer;
 public sealed class PanelTests
 {
     static readonly MapPos Castle = new(46, 56);
-
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
 
     // ── the layout reader ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -62,9 +56,9 @@ public sealed class PanelTests
     [Fact]
     public void BoxMembersAreReadFromTheOriginalsLayout()
     {
-        var doc = Converted(UiLayout.IngameFile);
+        var doc = TestPaths.Document(UiLayout.IngameFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var screen = new Vector2(1024, 768);
         var selection = doc.Root!.Element("selection")!;
         var production = t.Element(selection.Element("infoboxProduction")!);
@@ -105,9 +99,9 @@ public sealed class PanelTests
     [Fact]
     public void SettingsPanelIsReadFromTheOriginalsLayout()
     {
-        var doc = Converted(IngameSettingsPanel.LayoutFile);
+        var doc = TestPaths.Document(IngameSettingsPanel.LayoutFile);
         if (doc is null) return;
-        var t = new UiTemplates(Converted(UiLayout.TemplatesFile));
+        var t = new UiTemplates(TestPaths.Document(UiLayout.TemplatesFile));
         var root = t.Element(doc.Root!);
         Assert.Equal(new Rect2(0, 0, 1024, 768), root.Rect(new Vector2(1024, 768), new Vector2(1024, 768)));
         Assert.Equal(new[] { "closeButton", "tab" }, root.Created().Select(c => c.Name));
@@ -140,7 +134,7 @@ public sealed class PanelTests
     [Fact]
     public void GoodIconsAreFoundByTheNameWithUnderscores()
     {
-        var doc = Converted(UiLayout.IconConfigFile);
+        var doc = TestPaths.Document(UiLayout.IconConfigFile);
         if (doc is null) return;
         var icons = IconConfig.Read(doc).Goods;
         Assert.Equal(new UiPicture("game/gfx/ui_ingame.dds", new Rect2(640, 856, 40, 40)), icons.Of("Food Salt Scots"));
@@ -211,12 +205,12 @@ public sealed class PanelTests
         Assert.Equal(new long[] { 0x20013, 0x20014, 0x20015, 0x20021, 0x20011 }, ids);
     }
 
-    [Fact]
+    [MatchFact]
     public void DistributionOffersGroupsWithMoreThanOneUnlockedEntryAndSendsTheirWeights()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        var groups = SettingsRules.Groups(world.View<IPlayerSettingsView>()!.ArrangementOf(0), world.Registry!);
+        IReadOnlyList<Core.Game.Rendering.Panels.ArrangementGroup> Arrangement() => new PlayerSettingsQuestion(0).Answer(world).Arrangement;
+        var groups = SettingsRules.Groups(Arrangement(), world.Registry!);
         Assert.NotEmpty(groups);
         Assert.True(groups.Count <= SettingsRules.GroupButtons);
         foreach (var g in groups)
@@ -230,10 +224,11 @@ public sealed class PanelTests
         var command = SettingsRules.Weight(first, index, 0.75f);
         Assert.Equal(new SetDistributionWeight(first.GroupId, index, 0.75f), command);
         Assert.True(world.Execute(command, 0).Accepted);
-        Assert.Equal(0.75f, first.Entries[index].Weight);
+        float Weight() => SettingsRules.GroupOf(Arrangement(), first.GroupId)!.Entries[index].Weight;
+        Assert.Equal(0.75f, Weight());
         // the remake's reset button: 0x20020 for the group takes the default back
         Assert.True(world.Execute(new ResetDistribution(first.GroupId), 0).Accepted);
-        Assert.NotEqual(0.75f, first.Entries[index].Weight);
+        Assert.NotEqual(0.75f, Weight());
     }
 
     /// <summary>
@@ -242,12 +237,11 @@ public sealed class PanelTests
     /// test turned away, so the pairs kept the layout's picture (the kilt sewing's) and no tip (the maintainer's C01
     /// play-test, 2026-11-27).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EveryDistributionGroupIsFoundFromItsButtonWhateverItsIdsSign()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.BuildScripted(MatchKit.Map("C01"));
-        var arrangement = world.View<IPlayerSettingsView>()!.ArrangementOf(0);
+        var arrangement = new PlayerSettingsQuestion(0).Answer(world).Arrangement;
         var groups = SettingsRules.Groups(arrangement, world.Registry!);
         Assert.Contains(groups, g => g.GroupId < 0);
         for (int i = 0; i < groups.Count; i++)

@@ -22,10 +22,10 @@ public sealed class ContentPatternTests : IDisposable
 
     public void Dispose() => kit.Dispose();
 
-    [Fact]
+    [MatchFact]
     public void AModsTextureHasARecordAndTheBaseGamesKeepTheirs()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         using var vfs = new VirtualFileSystem();
         var set = Load(conversion, vfs);
         Check(set, vfs);
@@ -35,19 +35,11 @@ public sealed class ContentPatternTests : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     ModSet Load(string conversion, VirtualFileSystem vfs)
     {
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "GroundMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "groundmod", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
+        kit.Package("GroundMod", "groundmod");
         var catalog = kit.Catalog(ModTestKit.CoreGame());
         Assert.False(catalog.Find("groundmod")!.HasCode);
-        var (order, errors) = LoadOrder.Resolve(catalog, ["groundmod"]);
-        Assert.Empty(errors);
         vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
+        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, ModTestKit.Order(catalog, "groundmod"));
         Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
         return set;
     }

@@ -188,7 +188,7 @@ public sealed class CharacterLibrary
     /// The frames of the ships on the slipway by their tribe (<see cref="ShipFrames.LookOf"/>).
     /// </summary>
     internal Dictionary<string, ShipFrames.Look?> ShipFrameLooks { get; } = new(StringComparer.Ordinal);
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
+    readonly ProblemLog problems = new();
     readonly ShaderMap shaderMap;
     SettlerColours? colours;
     bool coloursLoaded;
@@ -216,7 +216,7 @@ public sealed class CharacterLibrary
     /// <summary>
     /// Problems, each once.
     /// </summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log => problems.Lines;
 
     /// <summary>
     /// The skeletons baked so far.
@@ -624,17 +624,7 @@ public sealed class CharacterLibrary
     /// <summary>
     /// A model by an original reference, through the asset cache; null (reported once) when missing or broken.
     /// </summary>
-    public ModelAsset? LoadModel(string reference)
-    {
-        if (Context.Find(reference, AssetKinds.Model) is not { } entry) { Report($"{reference}: not found"); return null; }
-        try
-        {
-            if (Context.Assets.Load<object>(entry.Path, AssetKinds.Model) is ModelAsset m) return m;
-            Report($"{reference}: not a model");
-        }
-        catch (AssetLoadException x) { Report($"{reference}: {x.Message}"); }
-        return null;
-    }
+    public ModelAsset? LoadModel(string reference) => Context.Model(reference, Report);
 
     /// <summary>
     /// A shader of core.game's assets by its path, once; null (reported once) when it does not load (the ship frames').
@@ -644,29 +634,18 @@ public sealed class CharacterLibrary
     Shader? LoadShader(string path)
     {
         if (shaders.TryGetValue(path, out var s)) return s;
-        try { s = Context.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException x) { Report($"{path}: {x.Message}"); s = null; }
-        shaders[path] = s;
-        return s;
+        return shaders[path] = Context.Shader(path, Report);
     }
 
     /// <summary>
     /// Adds a line to the log, once, and to the game's.
     /// </summary>
-    public void Report(string line)
-    {
-        if (Note(line)) Context.LogProblems(line);
-    }
+    public void Report(string line) => problems.Report(line, Context);
 
     /// <summary>
     /// Adds a line to the debug panel's log alone, once: a fact of the shipped data, which nobody can mend. False: it is known already.
     /// </summary>
-    internal bool Note(string line)
-    {
-        if (!reported.Add(line)) return false;
-        Log.Add(line);
-        return true;
-    }
+    internal bool Note(string line) => problems.Note(line);
 
     // ── the original's families ───────────────────────────────────────────────────────────────────────────────────────
 

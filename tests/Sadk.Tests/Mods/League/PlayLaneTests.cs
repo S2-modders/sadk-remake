@@ -1,7 +1,6 @@
 using Core.Game.Settlers;
 using League;
 using Sadk.Engine.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Mods.League;
 
@@ -33,10 +32,9 @@ public sealed class PlayLaneTests
     /// <summary>
     /// Each wave is stronger than the last until the one that grows no more; the heroes' levels go on past that.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheWavesStopGrowing()
     {
-        if (!HeroKit.Available) return;
         var (m, lane) = Match();
         int LifeAt(int wave)
         {
@@ -53,10 +51,9 @@ public sealed class PlayLaneTests
     /// <summary>
     /// The enemy's hero slain: one wave has more soldiers, the next none; his tower fallen: every wave has.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASlainHeroAndAFallenTowerSendMoreSoldiers()
     {
-        if (!HeroKit.Available) return;
         var (m, lane) = Match();
         int usual = Wave(m, lane, 0).Count;
         var hero = m.Hero(1, "league.garibald", HeroKit.Field);
@@ -83,10 +80,9 @@ public sealed class PlayLaneTests
     /// From its time on every wave that leaves takes a piece of both towers, down to the least, which only the enemy takes; of a team
     /// without a tower its headquarters.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void LateInAMatchTheBuildingsCrumble()
     {
-        if (!HeroKit.Available) return;
         var (m, lane) = Match();
         Assert.True(Numbers.CrumbleAfter > 0 && Numbers.Crumble > 0);
         var (tower, headquarters) = (lane.Tower(0)!.Id, lane.Headquarters(1)!.Id);
@@ -115,10 +111,9 @@ public sealed class PlayLaneTests
     /// <summary>
     /// A tower shoots with all its strength at its full life and with less the less of it stands.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AHurtTowerShootsWeaker()
     {
-        if (!HeroKit.Available) return;
         var (_, lane) = Match();
         Assert.Equal(Numbers.TowerDamage, lane.TowerDamageOf(0));
         lane.Sides[0].TowerLife = Numbers.TowerLife / 2;
@@ -133,10 +128,9 @@ public sealed class PlayLaneTests
     /// A soldier in the range of the enemy's tower goes for it past an enemy some cells off, which it would fight on the lane; one close by it
     /// fights there too.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void UnderTheTowersShotsASoldierGoesForTheTower()
     {
-        if (!HeroKit.Available) return;
         var (m, lane) = Match();
         var tower = lane.Tower(1)!;
         int row = tower.Cell.Y + 4;

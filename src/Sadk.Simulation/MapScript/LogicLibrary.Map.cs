@@ -48,13 +48,12 @@ public sealed partial class LogicLibrary
     /// player and its allies, <see cref="MapSystem.ExploreArea"/>).
     /// </summary>
     [LuaFunction("map_exploreArea", Class = BindingClass.Sim)]
-    public LuaResult ExploreArea(LuaArgs a)
+    public void ExploreArea(LuaArgs a)
     {
-        if (!ValidPlayer(a.Int(0)) || !ValidCell(a.Int(1), a.Int(2))) return LuaResult.None;
+        if (!ValidPlayer(a.Int(0)) || !ValidCell(a.Int(1), a.Int(2))) return;
         int radius = a.Int(3);
         if (radius < 0) throw new LuaBindingException($"negative radius {radius}");
         Sys<MapSystem>()?.ExploreArea(Cell(a, 1), radius, a.Int(0));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -64,14 +63,13 @@ public sealed partial class LogicLibrary
     /// the cells set deferred, then the modifier's own flush, outside the map-update batch).
     /// </summary>
     [LuaFunction("map_exchangePatternType", Class = BindingClass.Sim)]
-    public LuaResult ExchangePatternType(LuaArgs a)
+    public void ExchangePatternType(LuaArgs a)
     {
-        if (!ValidCell(a.Int(0), a.Int(1)) || !ValidCell(a.Int(2), a.Int(3))) return LuaResult.None;
-        if (Sys<ResourceSystem>() is not { } resources) return LuaResult.None;
+        if (!ValidCell(a.Int(0), a.Int(1)) || !ValidCell(a.Int(2), a.Int(3))) return;
+        if (Sys<ResourceSystem>() is not { } resources) return;
         int x0 = Math.Min(a.Int(0), a.Int(2)), x1 = Math.Max(a.Int(0), a.Int(2));
         int y0 = Math.Min(a.Int(1), a.Int(3)), y1 = Math.Max(a.Int(1), a.Int(3));
         resources.ExchangePatternInRect(x0, y0, x1, y1, a.Int(4), a.Int(5));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -83,10 +81,9 @@ public sealed partial class LogicLibrary
     /// original dereferences a null property).
     /// </summary>
     [LuaFunction("map_createDoodad", Class = BindingClass.Sim)]
-    public LuaResult CreateDoodad(LuaArgs a)
+    public void CreateDoodad(LuaArgs a)
     {
         if (ValidCell(a.Int(0), a.Int(1)) && Sys<DoodadSystem>() is { } doodads) doodads.Place(Entry(BaseKinds.Doodad, a.Int(2)), Cell(a, 0));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -97,10 +94,9 @@ public sealed partial class LogicLibrary
     /// <c>map_createDoodad</c> it leaves the construction flags and the streets alone [known].
     /// </summary>
     [LuaFunction("map_removeDoodads", Class = BindingClass.Sim)]
-    public LuaResult RemoveDoodads(LuaArgs a)
+    public void RemoveDoodads(LuaArgs a)
     {
         if (ValidCell(a.Int(0), a.Int(1))) Sys<DoodadSystem>()?.RemoveAround(a.Int(3), Cell(a, 0), Radius(a.Int(2)));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -108,17 +104,16 @@ public sealed partial class LogicLibrary
     /// spiral whose doodad (<c>FindDoodadAtCell(cell, 0)</c>) is of the type, in spiral order; nothing when the name is empty.
     /// </summary>
     [LuaFunction("map_forEachDoodad", Class = BindingClass.Sim)]
-    public LuaResult ForEachDoodad(LuaArgs a)
+    public void ForEachDoodad(LuaArgs a)
     {
-        if (!ValidCell(a.Int(0), a.Int(1))) return LuaResult.None;
+        if (!ValidCell(a.Int(0), a.Int(1))) return;
         string name = a.String(4);
-        if (name.Length == 0 || Sys<DoodadSystem>() is not { } doodads || Sys<MapSystem>() is not { } map) return LuaResult.None;
+        if (name.Length == 0 || Sys<DoodadSystem>() is not { } doodads || Sys<MapSystem>() is not { } map) return;
         int type = a.Int(3);
         var script = Script;
         foreach (var c in HexGrid.Spiral(Cell(a, 0), Radius(a.Int(2))))
             if (map.InMap(c) && doodads.FindAtCell(c, DoodadType.Landscape) is { } d && d.TypeId == type)
                 script.CallIfDefined(name, (double)c.X, (double)c.Y);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -144,11 +139,10 @@ public sealed partial class LogicLibrary
     /// follows <c>lua_toboolean</c>. A deposit type the registry lacks is a Lua error.
     /// </summary>
     [LuaFunction("map_createDeposit", Class = BindingClass.Rng)]
-    public LuaResult CreateDeposit(LuaArgs a)
+    public void CreateDeposit(LuaArgs a)
     {
-        if (!ValidCell(a.Int(0), a.Int(1)) || Sys<ResourceSystem>() is not { } resources) return LuaResult.None;
+        if (!ValidCell(a.Int(0), a.Int(1)) || Sys<ResourceSystem>() is not { } resources) return;
         resources.CreateDepositFromScript(Entry(BaseKinds.Deposit, a.Int(2)), Cell(a, 0), a.Bool(3));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -158,11 +152,10 @@ public sealed partial class LogicLibrary
     /// (<c>KillDepositAt</c> S 00540e60).
     /// </summary>
     [LuaFunction("map_killDeposits", Class = BindingClass.Sim)]
-    public LuaResult KillDeposits(LuaArgs a)
+    public void KillDeposits(LuaArgs a)
     {
         if (ValidCell(a.Int(0), a.Int(1)) && ValidCell(a.Int(2), a.Int(3)))
             Sys<ResourceSystem>()?.KillDepositsIn(Cell(a, 0), Cell(a, 2), a.Raw(4) is double ? a.Int(4) : -1);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -171,14 +164,13 @@ public sealed partial class LogicLibrary
     /// (<see cref="Chest.SetContentGood"/>), neither checked further; returns nothing.
     /// </summary>
     [LuaFunction("map_createChest", Class = BindingClass.Sim)]
-    public LuaResult CreateChest(LuaArgs a)
+    public void CreateChest(LuaArgs a)
     {
-        if (!ValidCell(a.Int(0), a.Int(1))) return LuaResult.None;
+        if (!ValidCell(a.Int(0), a.Int(1))) return;
         int good = a.Int(2);
-        if (good == -1 || Sys<ChestSystem>() is not { } chests) return LuaResult.None;
+        if (good == -1 || Sys<ChestSystem>() is not { } chests) return;
         int amount = a.Int(3);
         chests.AddChest(Chest.GoodsContent, new MapPos(a.Int(0), a.Int(1))).SetContentGood(good, amount);
-        return LuaResult.None;
     }
 
     /// <summary>

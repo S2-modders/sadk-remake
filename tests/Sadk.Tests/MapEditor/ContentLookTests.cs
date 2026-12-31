@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using Core.Game.Rendering.Terrain;
@@ -21,15 +20,7 @@ public sealed class ContentLookTests
 {
     static readonly Guid MapId = new("00112233445566778899aabbccddeeff");
 
-    static string Root
-    {
-        get
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Sadk.sln"))) dir = dir.Parent;
-            return dir?.FullName ?? throw new InvalidOperationException("the repository's root was not found");
-        }
-    }
+    static string Root => TestPaths.Repository;
 
     static string BaseTypes => File.ReadAllText(Path.Combine(Root, "src/Base/core.game/assets/shaders/terrain/types.xml"));
 
@@ -97,7 +88,7 @@ public sealed class ContentLookTests
     public void ALookTravelsInTheMapsPackageAndItsTextureDrawsThroughIt()
     {
         var content = Content();
-        var mods = MapMods.Read(Package(content.ApplyTo(MapMods.None)));
+        var mods = MapMods.Read(MapModsTests.Package(content.ApplyTo(MapMods.None)));
         var again = OwnContent.Of(mods)!;
         Assert.Equal(content.Looks.Single(), again.Looks.Single());
         Assert.True(Same(content.Files(), again.Files()));
@@ -266,22 +257,6 @@ public sealed class ContentLookTests
     {
         ["patches/looks.xml"] = Encoding.UTF8.GetBytes($"<Patches><Patch file=\"{TerrainTypes.Path}\"><Add xpath=\"/TerrainTypes\">{types}</Add></Patch></Patches>"),
     });
-
-    static byte[] Package(MapMods mods)
-    {
-        using var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            void Add(string path, byte[] bytes)
-            {
-                using var s = zip.CreateEntry(path).Open();
-                s.Write(bytes);
-            }
-            Add("map.xml", Encoding.UTF8.GetBytes($"<Map name=\"valley\">{mods.RequiredXml()}</Map>"));
-            foreach (var (path, bytes) in mods.Files) Add(path, bytes);
-        }
-        return ms.ToArray();
-    }
 
     static bool Same(IReadOnlyDictionary<string, byte[]> a, IReadOnlyDictionary<string, byte[]> b) =>
         a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && v.AsSpan().SequenceEqual(kv.Value));

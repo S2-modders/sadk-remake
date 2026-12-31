@@ -4,6 +4,7 @@ using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Settings;
 
@@ -163,10 +164,9 @@ public sealed class SlotSettingTests
         Assert.Throws<FormatException>(() => MatchSetups.ParseSlots("human;handicap", new Sadk.Engine.Registry.Registry(), MatchSetup.DefaultSlots));
     }
 
-    [Fact, Heavy]
+    [MatchFact, Heavy]
     public void ASaveKeepsTheSlotValuesAndTheLoadedWorldIsTheSavedOne()
     {
-        if (!MatchKit.Available) return;
         var catalog = SimKit.Build(new[] { SimKit.CoreGame, SimulationSource.Of("slots", typeof(SlotHandicap)) }, Declared());
         Assert.Empty(catalog.Diagnostics.Errors);
         var map = MatchKit.Map(MatchKit.FreeGameMaps[0]);
@@ -197,13 +197,6 @@ public sealed class SlotSettingTests
         Assert.Equal("50", info.Description.Setup!.Slots[0].Values[Handicap]);
     }
 
-    static void PumpUntil(NetSession[] sessions, Func<bool> done)
-    {
-        for (int i = 0; i < 200 && !done(); i++)
-            foreach (var s in sessions) s.Pump();
-        Assert.True(done(), "the session did not reach the expected state");
-    }
-
     [Fact]
     public void ALockstepPairTakesTheHostsSlotValuesAndAgreesOnEveryCheck()
     {
@@ -217,9 +210,9 @@ public sealed class SlotSettingTests
         using var host = NetSession.Host(hub.Host(), catalog.Commands, Options("host"), setup, Array.Empty<(string, string)>());
         using var guest = NetSession.Join(hub.Join(), catalog.Commands, Options("guest"));
         var sessions = new[] { host, guest };
-        PumpUntil(sessions, () => guest.LocalSlot >= 0 && host.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
+        PumpRounds(() => guest.LocalSlot >= 0 && HumansIn(host) == 2, sessions);
         Assert.True(host.StartLoading());
-        PumpUntil(sessions, () => sessions.All(s => s.LoadingRequested));
+        PumpRounds(() => sessions.All(s => s.LoadingRequested), sessions);
         // the guest builds its world from the host's set-up, with the host's slot values
         Assert.Equal("200", guest.LocalSetup.Slots[1].Values[Handicap]);
         Assert.Equal("3", guest.LocalSetup.Slots[1].Values["slots.bonus"]);
@@ -232,7 +225,7 @@ public sealed class SlotSettingTests
             sessions[i].StateHashes = worlds[i].ComputeStateHashes;
             sessions[i].CheckParts = worlds[i].CheckParts;
         }
-        PumpUntil(sessions, () => sessions.All(s => s.State == NetSessionState.GameRunning));
+        PumpRounds(() => sessions.All(s => s.State == NetSessionState.GameRunning), sessions);
         for (int round = 0; round < 100_000 && worlds.Any(w => w.Tick < 200); round++)
             for (int i = 0; i < 2; i++)
                 if (worlds[i].Tick < 200) drivers[i].Step(1);

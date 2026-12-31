@@ -42,27 +42,7 @@ public sealed class LivingMapTests
         return h;
     }
 
-    static S2mMap FlatMap(int w = 32, int h = 32)
-    {
-        var m = new S2mMap
-        {
-            Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1, UidCounter = 1000, MinHeight = -100,
-            NextTickTime = 0, AccumulatedTime = 0,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[w * h];
-        m.GridStates = new uint[w * h];
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), w * h).ToArray();
-        m.Territory = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[w * h]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, w * h).ToArray();
-        m.Info.Name = "flat";
-        m.Info.Width = w;
-        m.Info.Height = h;
-        m.Info.StartPositions.Add(new Cell(1, 1));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
-        return m;
-    }
+    static S2mMap FlatMap(int w = 32, int h = 32) => TestMaps.Flat(w, h, [new(1, 1)]);
 
     internal static World Flat(PropertiesHarness types, S2mMap? map = null, params Type[] mod) =>
         new(mod.Length == 0 ? MatchKit.Catalog() : MatchKit.Catalog(SimulationSource.Of("test", mod)), new MatchSetup
@@ -70,15 +50,6 @@ public sealed class LivingMapTests
             Map = new MapRef("maps/flat.sadkmap", ""),
             Slots = Enumerable.Range(0, 8).Select(i => new MatchSlot(Colour: i)).ToArray(),
         }, new WorldInputs(types.Registry, map ?? FlatMap()));
-
-    internal static void Tick(World w, int n = 1)
-    {
-        for (int i = 0; i < n; i++)
-        {
-            w.BeginTick();
-            w.UpdateSystems();
-        }
-    }
 
     internal static Sadk.Engine.Registry.RegistryEntry Entry(PropertiesHarness h, string kind, int id) => h.Registry.GetById(kind, id);
 
@@ -100,23 +71,23 @@ public sealed class LivingMapTests
         Assert.Contains(tree, resources.ActiveDeposits);
         var events = world.TakeEvents();
         Assert.Single(events.OfType<DepositShown>(), e => e.Id == tree.Id && e.Growth == 0.1f);
-        Tick(world, 500);
+        world.StepKeeping(500);
         Assert.Equal(0x3f0cccb4u, BitConverter.SingleToUInt32Bits(tree.Growth));
-        Tick(world, 500);
+        world.StepKeeping(500);
         Assert.True(tree.Growth < 1.0f);
         Assert.Contains(tree, resources.ActiveDeposits);
-        Tick(world);
+        world.StepKeeping();
         Assert.Equal(0x3f801cf6u, BitConverter.SingleToUInt32Bits(tree.Growth));   // 1.0008838
         Assert.True(tree.IsAvailable);
         Assert.DoesNotContain(tree, resources.ActiveDeposits);
 
         var field = resources.CreateDeposit(Entry(types, "deposit", 0x12), new MapPos(8, 8), full: false);
         Assert.Equal(-1.0f, field.Growth);                         // planted, not sown: does not grow
-        Tick(world, 5);
+        world.StepKeeping(5);
         Assert.Equal(-1.0f, field.Growth);
         resources.Sow(field);
         int updates = 0;
-        while (field.Growth < 1.0f) { Tick(world); updates++; }
+        while (field.Growth < 1.0f) { world.StepKeeping(); updates++; }
         Assert.Equal(1067, updates);
     }
 
@@ -136,20 +107,20 @@ public sealed class LivingMapTests
         Assert.Equal(3000, field.TtlWithoutOwner);
         Assert.Contains(field, resources.ActiveDeposits);           // grown, but counting down
         resources.Reserve(field, new EntityId(77));
-        Tick(world, 10);
+        world.StepKeeping(10);
         Assert.Equal(3000, field.TtlWithoutOwner);
         resources.Release(field);
         resources.SetDepositTtl(field, 3);
         world.TakeEvents();
-        Tick(world, 2);
+        world.StepKeeping(2);
         Assert.Equal(1, field.TtlWithoutOwner);
-        Tick(world);
+        world.StepKeeping();
         Assert.Equal(1, field.DepletedTicks);
         Assert.Contains(world.TakeEvents(), e => e is DepositDepleted { DepletedTicks: 1 } d && d.Id == field.Id);
-        Tick(world, 18);
+        world.StepKeeping(18);
         Assert.Equal(19, field.DepletedTicks);
         Assert.NotNull(resources.DepositById(field.Id));
-        Tick(world);
+        world.StepKeeping();
         Assert.Null(resources.DepositById(field.Id));
         Assert.Equal(21, field.DepletedTicks);                      // updated twice on its last update
         Assert.Contains(world.TakeEvents(), e => e is EntityRemoved r && r.Id == field.Id);
@@ -171,16 +142,16 @@ public sealed class LivingMapTests
         var tree = resources.CreateDepositFromScript(Entry(types, "deposit", 0x11), new MapPos(5, 5), full: false)!;
         float expected = 0.1f + (0.0009f + 0.1f - 0.1f) / 2;
         Assert.Equal(expected - 0.1f, resources.PerTickOf(tree).Growth);
-        Tick(world);
+        world.StepKeeping();
         Assert.Equal(expected, tree.Growth);
         var grown = Flat(types, null);
         var plain = grown.System<ResourceSystem>().CreateDepositFromScript(Entry(types, "deposit", 0x11), new MapPos(5, 5), full: false)!;
-        Tick(grown);
+        grown.StepKeeping();
         Assert.True(plain.Growth > tree.Growth);
 
         var refused = Flat(types, null, typeof(SimTestTypes.HiddenGrowth));
         refused.System<ResourceSystem>().CreateDepositFromScript(Entry(types, "deposit", 0x11), new MapPos(5, 5), full: false);
-        Assert.Throws<InvalidOperationException>(() => Tick(refused));
+        Assert.Throws<InvalidOperationException>(() => refused.StepKeeping());
     }
 
     /// <summary>
@@ -197,12 +168,12 @@ public sealed class LivingMapTests
         var resources = world.System<ResourceSystem>();
         var field = resources.CreateDeposit(Entry(types, "deposit", 0x12), new MapPos(4, 4), full: true);
         resources.SetDepositTtl(field, 1);
-        Tick(world);
+        world.StepKeeping();
         Assert.Equal(1, field.DepletedTicks);
-        Tick(world, 3);
+        world.StepKeeping(3);
         Assert.Equal(4, field.DepletedTicks);
         Assert.NotNull(resources.DepositById(field.Id));
-        Tick(world);
+        world.StepKeeping();
         Assert.Null(resources.DepositById(field.Id));
         // a mod removes a deposit by the transition (open since 0.4): out of the lists, the cell cleared, announced
         var tree = resources.CreateDeposit(Entry(types, "deposit", 0x11), new MapPos(6, 6), full: true);
@@ -238,7 +209,7 @@ public sealed class LivingMapTests
         Assert.Null(resources.HarvestDepositAt(cell));
         Assert.Equal(1, next.DepletedTicks);
         Assert.Contains(next, resources.ActiveDeposits);
-        Tick(world, 19);
+        world.StepKeeping(19);
         Assert.Equal(EntityId.None, map.ObjectAt(cell, CellLayer.Deposit));
         Assert.False(map.HasBits(cell, GridBits.Blocked));
     }
@@ -284,7 +255,7 @@ public sealed class LivingMapTests
         Assert.Equal((int)(1257492815u % 133u), a.Counter);
         Assert.Equal(1, world.Random.Draws);
         Assert.Equal(1, resources.AnimalsInBlock(home));
-        Tick(world);
+        world.StepKeeping();
         // state 6: a walk to (10, 9) (direction 1 from an even row), neighbouring ends: no path draw
         Assert.Equal(2, a.State);
         Assert.Equal(new MapPos(10, 9), a.Target);
@@ -296,7 +267,7 @@ public sealed class LivingMapTests
         for (int t = 0; t < 3000; t++)
         {
             var before = a.Cell;
-            Tick(world);
+            world.StepKeeping();
             if (a.Cell != before) moves++;
             cells.Add(a.Cell);
             Assert.True(HexGrid.Distance(home, a.Cell) <= 6 + 1, $"{a.Cell} left the range");
@@ -324,7 +295,7 @@ public sealed class LivingMapTests
             var resources = world.System<ResourceSystem>();
             for (int i = 0; i < 6; i++) resources.SpawnAnimalWalking(Entry(types, "animal", 0x21), new MapPos(5 + 3 * i, 8 + i));
             for (int i = 0; i < 10; i++) resources.CreateDepositFromScript(Entry(types, "deposit", 0x11), new MapPos(2 + i, 25), full: false);
-            Tick(world, 2000);
+            world.StepKeeping(2000);
             return world.ComputeStateHash() ^ (uint)world.Random.Draws;
         }
         Assert.Equal(Run(), Run());
@@ -342,17 +313,17 @@ public sealed class LivingMapTests
         map.Spawns.Add(new Spawn(0x41, 1790, new Cell(12, 12)));   // fires at tick 10, 610, 1210, ...
         var world = Flat(types, map);
         var resources = world.System<ResourceSystem>();
-        Tick(world, 10);
+        world.StepKeeping(10);
         Assert.Empty(resources.Animals);
         world.TakeEvents();
-        Tick(world);                                                       // tick 10
+        world.StepKeeping();                                                       // tick 10
         Assert.Single(resources.Animals);
         Assert.Equal(AnimalStates.JustSpawned, resources.Animals.Single().State);
         Assert.Contains(world.TakeEvents(), e => e is SpawnTriggered s && s.Id == new EntityId(1790));
         Assert.Equal(2, world.Random.Draws);                              // the type and the idle counter
         for (int i = 0; i < 4; i++) resources.SpawnAnimal(Entry(types, "animal", 0x21), new MapPos(1, 1));
         Assert.Equal(5, resources.AnimalsInBlock(new MapPos(12, 12)));
-        Tick(world, 600);                                                  // through tick 610: crowded
+        world.StepKeeping(600);                                                  // through tick 610: crowded
         Assert.Equal(5, resources.Animals.Count);
     }
 
@@ -453,18 +424,18 @@ public sealed class LivingMapTests
         resources.LinkHunter(a, new EntityId(500));
         Assert.Null(resources.FindHuntableAnimalAt(new MapPos(9, 9)));
         resources.Kill(a);
-        Tick(world, 54);
+        world.StepKeeping(54);
         Assert.Equal(5, a.State);
-        Tick(world);
+        world.StepKeeping();
         Assert.Equal(7, a.State);
         var tribe = Entry(types, "tribe", 0x101);
         Assert.False(ResourceSystem.IsStackFull(a, tribe));
         resources.PopStackGood(a, tribe);
         Assert.True(ResourceSystem.IsStackFull(a, tribe));
         resources.StartDisappearing(a);
-        Tick(world, 19);
+        world.StepKeeping(19);
         Assert.NotNull(resources.AnimalById(a.Id));
-        Tick(world);
+        world.StepKeeping();
         Assert.Null(resources.AnimalById(a.Id));
     }
 
@@ -516,9 +487,9 @@ public sealed class LivingMapTests
         Assert.Same(sign, doodads.FindAtCell(new MapPos(3, 3), DoodadType.Sign));
         Assert.Null(doodads.FindAtCell(new MapPos(3, 3), DoodadType.Landscape));
         world.TakeEvents();
-        Tick(world, 29);
+        world.StepKeeping(29);
         Assert.Equal(1, sign.Lifetime);
-        Tick(world);
+        world.StepKeeping();
         Assert.Null(doodads.ById(sign.Id));
         Assert.Contains(world.TakeEvents(), e => e is EntityRemoved { Reason: RemoveReason.Expired } r && r.Id == sign.Id);
         var v = new MapPos(6, 6).SampleVertex;
@@ -585,10 +556,9 @@ public sealed class LivingMapTests
     /// animals roam.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void EveryFreeGameMapLivesTheSameTwice()
     {
-        if (!MatchKit.Available) return;
         foreach (var name in MatchKit.FreeGameMaps)
         {
             var loaded = MatchKit.Map(name);
@@ -597,7 +567,7 @@ public sealed class LivingMapTests
                 var world = MatchKit.Build(loaded);
                 var resources = world.System<ResourceSystem>();
                 var start = resources.Animals.ToDictionary(a => a.Id, a => a.Cell);
-                Tick(world, 300);
+                world.StepKeeping(300);
                 int moved = resources.Animals.Count(a => start.TryGetValue(a.Id, out var c) && c != a.Cell);
                 return (world.ComputeStateHash(), world.Random.State, moved);
             }

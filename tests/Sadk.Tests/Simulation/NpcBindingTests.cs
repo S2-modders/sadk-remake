@@ -45,10 +45,9 @@ public sealed class NpcBindingTests
         end
         """;
 
-    [Fact]
+    [MatchFact]
     public void EachBindingActsOnThePlayersNpcOfTheProfessionAtTheCell()
     {
-        if (!MatchKit.Available) return;
         var goods = MatchKit.Registry.Entries(BaseKinds.Good);
         var npcGood = goods.First(e => e.Definition is GoodDef { SettlerType: SettlerType.Npc });
         var otherGood = goods.First(e => e.Definition is GoodDef { SettlerType: SettlerType.Npc } && e != npcGood);

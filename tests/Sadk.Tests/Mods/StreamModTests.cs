@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
 using Sadk.Engine.Simulation.ReadModel;
@@ -26,32 +25,14 @@ public sealed class StreamModTests : IDisposable
     public void Dispose() => kit.Dispose();
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AModsComponentStreamsToAStoreThatEqualsItsSourceAfterEveryTick()
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", "StreamMod");
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, "streammod", Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target);
-        }
-        var set = Load(conversion);
+        kit.Package("StreamMod", "streammod");
+        var set = kit.OpenOnGame(null, "streammod");
         Play(set);
         var result = set.Unload();
         Assert.True(result.Clean, $"still loaded: {string.Join(", ", result.StillLoaded)}");
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    ModSet Load(string conversion)
-    {
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { "streammod" });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
     }
 
     // the mod's types by name: the test does not reference the mod's assembly, which the set loads and unloads

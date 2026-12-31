@@ -1,5 +1,6 @@
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -10,18 +11,6 @@ namespace Sadk.Tests.Session;
 public sealed class SlotCountTests
 {
     static readonly CommandRegistry NoCommands = new();
-
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!condition())
-        {
-            foreach (var s in sessions) s.Pump();
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException("the sessions did not get there");
-            Thread.Sleep(2);
-        }
-        foreach (var s in sessions) s.Pump();
-    }
 
     [Fact]
     public void ASetupOfEightPlayersHostsEightSlotsAndAJoinerTakesTheLast()
@@ -36,7 +25,7 @@ public sealed class SlotCountTests
         var hub = new LoopbackHub();
         using var host = NetSession.Host(hub.Host(), NoCommands, new NetSessionOptions { Name = "Host", PingSeconds = null }, setup, Array.Empty<(string, string)>());
         using var client = NetSession.Join(hub.Join(), NoCommands, new NetSessionOptions { Name = "Last", PingSeconds = null });
-        PumpUntil(() => client.LocalSlot == 7, host, client);
+        PumpSettled(() => client.LocalSlot == 7, host, client);
 
         Assert.Equal(8, client.Description.Slots.Length);
         Assert.Equal(8, client.Description.MaxPlayers);

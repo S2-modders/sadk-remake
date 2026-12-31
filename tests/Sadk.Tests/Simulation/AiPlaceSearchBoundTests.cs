@@ -17,13 +17,12 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class AiPlaceSearchBoundTests(ITestOutputHelper output)
 {
-    [Theory]
+    [MatchTheory]
     [Trait("Category", "Heavy")]
     [InlineData("MP_2P_steinfjord")]
     [InlineData("MP_6P_ship_ahoi")]
     public void TheBoundedSearchDecidesAsTheSearchToTheEnd(string mapName)
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(mapName));
         var map = world.System<MapSystem>();
         var grid = map.Grid;

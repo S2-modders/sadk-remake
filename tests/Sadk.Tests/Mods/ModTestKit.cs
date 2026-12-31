@@ -44,6 +44,20 @@ sealed class ModTestKit : IDisposable
     }
 
     /// <summary>
+    /// A test mod's whole package (<c>testmods/&lt;project&gt;</c>) as the mod folder <paramref name="folder"/>.
+    /// </summary>
+    public void Package(string project, string folder)
+    {
+        var package = Path.Combine(AppContext.BaseDirectory, "testmods", project);
+        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(ModsFolder, folder, Path.GetRelativePath(package, f));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            System.IO.File.Copy(f, target, overwrite: true);
+        }
+    }
+
+    /// <summary>
     /// The mods folder's mods, with the given built-in mods (none unless named: most tests load test mods alone).
     /// </summary>
     public ModCatalog Catalog(params ModSource[] builtIns) => ModCatalog.Scan(builtIns, ModsFolder, Array.Empty<string>());
@@ -54,9 +68,52 @@ sealed class ModTestKit : IDisposable
     /// </summary>
     public static ModSource CoreGame()
     {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Base", "core.game"))) dir = Path.GetDirectoryName(dir);
-        return ModSource.BuiltIn(Path.Combine(dir ?? throw new DirectoryNotFoundException("src/Base/core.game"), "src", "Base", "core.game"));
+        return ModSource.BuiltIn(Path.Combine(TestPaths.Repository, "src", "Base", "core.game"));
+    }
+
+    /// <summary>
+    /// The load order of these mods, which must resolve without a message.
+    /// </summary>
+    public IReadOnlyList<ModSource> Order(params string[] ids) => Order(Catalog(), ids);
+
+    public static IReadOnlyList<ModSource> Order(ModCatalog catalog, params IEnumerable<string> ids)
+    {
+        var (order, errors) = LoadOrder.Resolve(catalog, ids);
+        Assert.Empty(errors);
+        return order;
+    }
+
+    /// <summary>
+    /// Loaders with the engine's own.
+    /// </summary>
+    public static AssetLoaders CoreAssets()
+    {
+        var loaders = new AssetLoaders();
+        CoreLoaders.Register(loaders);
+        return loaders;
+    }
+
+    /// <summary>
+    /// core.game with these mods over the converted installation, loaded without an error. In a frame of its own: nothing of the
+    /// mods may stay in a local when the set unloads.
+    /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public ModSet LoadOnGame(params string[] ids)
+    {
+        var set = OpenOnGame(null, ids);
+        Assert.False(set.Diagnostics.HasErrors, string.Join("\n", set.Diagnostics.Errors));
+        return set;
+    }
+
+    /// <summary>
+    /// <see cref="LoadOnGame"/> with setting values, the set's errors left to the test.
+    /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public ModSet OpenOnGame(IEnumerable<(string Name, string Value)>? settings, params string[] ids)
+    {
+        var vfs = new VirtualFileSystem();
+        vfs.Mount(new DirectoryLayer("install", Path.Combine(Simulation.MatchKit.Conversion!, "data")));
+        return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = Log.Add, SettingValues = settings ?? [] }, Order(Catalog(CoreGame()), ids));
     }
 
     public ModHost Host(VirtualFileSystem vfs, AssetLoaders loaders) => new()

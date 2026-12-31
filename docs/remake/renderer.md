@@ -1103,15 +1103,12 @@ number up to 1999 (`CharacterInstance.Glow`, `character_glow`), exact in a half 
 
 ### 10.1 The mesh
 
-- The mesh math is taken over from the retired testbed map viewer (`TerrainBuilder`; in git history), split into a pure builder (vertex and index arrays per region
-  and pattern, no Godot) and a thin Godot backend: the original's triangle tables, four-fold subdivision, solid and
-  blend patches per 4 × 4 block with transition-mask UVs, under-water tint, the pattern order of
-  `terrain_static_data.xml` (RE §3.3).
-- One mesh per region with one surface per pattern; materials per pattern with the pattern type's shader (§7.1).
-  Every pattern type keeps its own shader from `types.xml`, mods' types included; the levels change the patches'
-  geometry, not the layering. The patches are replaced by template meshes and one pass per run of layers (§10.6).
-- `MapChanged(Heights | Patterns, rect)` rebuilds the regions touched plus one block of margin on a worker thread;
-  the result replaces the region's mesh on the main thread. Ground decals, streets and object heights in the
+- `TerrainMesher` holds the terrain's rules without Godot: the original's triangle tables, the blocks of 4 × 4 cells, the
+  pattern records in the order of `terrain_static_data.xml` (RE §3.3) and the layers a cell triangle draws. The graphics
+  processor draws them with template meshes and one pass per run of layers (§10.6).
+- Every pattern type keeps its own shader from `types.xml` (§7.1), mods' types included; the levels change the triangles'
+  size, not the layering.
+- `MapChanged(Heights | Patterns, rect)` writes the changed texels (§10.6). Ground decals, streets and object heights in the
   rectangle are re-laid.
 - Unexplored blocks are drawn flat black by the fog include, with depth.
 - **One height function**: the renderer, the picking and object placement use the plane of the drawn terrain
@@ -1445,7 +1442,7 @@ products for the baked normal (§10.6 has the measured times).
 The terrain's data lives in textures on the graphics processor, its geometry is one fixed template mesh per level drawn
 instanced over the blocks' cell quads, and each cell triangle's layers are mixed and lit in one pass instead of one pass
 per pattern (maintainer, 2026-12-15). It replaced the patch meshes built on the CPU (`TerrainRebuilds`, the
-`<Terrain cache>` setting), which are gone; `TerrainMesher.BuildBlock` still builds a block's geometry on the CPU as the
+`<Terrain cache>` setting); `TerrainMesher.BuildBlock` builds a block's ground on the CPU as the
 tests' model of the drawn terrain (`DrawnTerrain`), which the vertex shader follows (`Terrain/TerrainGpu.cs`,
 `shaders/terrain/gpu.gdshaderinc`, `passes/run.gdshaderinc`).
 
@@ -1466,7 +1463,7 @@ chunk, pattern, pass and level), which the merged pass removes.
   of a chunk's vertices (`sadk_tg_tiles`).
 - **Layers** (`sadk_tg_layers`, RGBA32F): four texels per cell quad, two per cell triangle: its layers' dense patterns and
   per layer its kind, blend corner, run position and terrain type, worked out on the CPU by the original's rule
-  (`TerrainGpu.LayersOf`, below) when the cells change; in tiles of a chunk's cells (`sadk_tg_layer_tiles`). **Scales**
+  (`TerrainMesher.LayersOf`, below) when the cells change; in tiles of a chunk's cells (`sadk_tg_layer_tiles`). **Scales**
   (`sadk_tg_scales`, R32F): per block and level its blend scale (`TerrainLodScales`: kept ground, `Terrain lod="Shape"`),
   in tiles of a chunk's blocks (`sadk_tg_scale_tiles`).
 - **Tiles** (`TiledTexture`, `TileLayout`, `shaders/tiles.gdshaderinc`; the maintainer's design): every map-sized texture
@@ -1540,7 +1537,7 @@ per chunk, terrain type and run position one `MultiMesh` per level, whose buffer
 (`RenderingServer.MultimeshSetBuffer`) when one of its blocks changes. One instance per quad draws 1.17 times the
 triangles the drawn cells need on MP_6P_ship_ahoi at Very high, one per block 3.2 times (37 k, 102 k against 32 k).
 
-**Layers, one pass per run** (the original's rule unchanged, §10.4 / `TerrainMesher.PatchesOf`): a cell triangle's
+**Layers, one pass per run** (the original's rule unchanged, `TerrainMesher.LayersOf`): a cell triangle's
 layers are its solid pattern (the lowest rank among its corners; of equal ranks the last in record order, which the
 separate passes drew last) and then, in record order, a blend layer for each pattern holding one or two of its corners
 whose rank is not the block's lowest and which has a transition mask: four at most, since the solid pattern gets a blend
@@ -2486,8 +2483,7 @@ state is stored or integrated, there is no per-particle work on any CPU thread, 
 and is right again when it comes into view. The price is the original's draw sequence: the shader draws from a hash,
 one stream per emitter, instead of the original's seeded sequence and its reseed by the start position, which PA §8
 already gives up (two original clients show different particles). This is the Godot-first and CPU/GPU-balance rule:
-per-frame work on the GPU. The viewer keeps a CPU emitter of its own (`src/Sadk.Viewer/Particles/ParticleEmitter.cs`,
-an `ArrayMesh` per emitter per frame); the game does not use it.
+per-frame work on the GPU.
 
 - **Owners**: an emitter is a handle owned by a render object (building fires, buffs, clip events, effect movies,
   projectiles, a settler's speed and a soldier's buffs, a carrier's and a ship's wake, a gate's fire) or fire-and-forget

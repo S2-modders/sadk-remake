@@ -137,12 +137,7 @@ public sealed partial class LanBrowseGameDialog : Control
     /// <summary>
     /// The status line below the list (an error in red).
     /// </summary>
-    public void SetStatus(string text, bool isError = false)
-    {
-        if (statusLabel is null) return;
-        statusLabel.Text = text;
-        statusLabel.SelfModulate = isError ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(0.95f, 0.92f, 0.78f, 1f);
-    }
+    public void SetStatus(string text, bool isError = false) => LobbyDialogHelper.SetStatus(statusLabel, text, isError);
 
     /// <summary>
     /// Selects the row <paramref name="index"/> (unattended runs).
@@ -186,7 +181,7 @@ public sealed partial class LanBrowseGameDialog : Control
         if (Check?.Invoke(g) is { Text.Length: > 0 } verdict) SetStatus(verdict.Text, verdict.Step == RoomStep.Refuse);
     }
 
-    void UpdateButtons() => LobbyDialogHelper.SetButtonEnabled(joinButton, SelectedGame is not null);
+    void UpdateButtons() => DialogParts.SetEnabled(joinButton, SelectedGame is not null);
 
     static void FillRow(UiButton row, LanRoomInfo g)
     {

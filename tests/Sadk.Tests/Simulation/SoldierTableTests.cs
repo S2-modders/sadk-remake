@@ -7,10 +7,9 @@ public class SoldierTableTests
 {
     // military.md §2.2 on the shipped data: every tribe has both kinds from level 0 up to its maximum, every soldier good is
     // found at its own level and kind, and the level ranges walk 0..max and back
-    [Fact]
+    [MatchFact]
     public void TheShippedTribesSoldiersAreFoundAtTheirLevels()
     {
-        if (!MatchKit.Available) return;
         var registry = MatchKit.Registry;
         Assert.True(registry.TryGet(BaseKinds.Config, BaseKinds.MilitaryConfigKey, out var entry));
         var config = (MilitaryConfigDef)entry.Definition;

@@ -29,9 +29,7 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
 
         static Lazy<AuditWorkspace> Load() => new(() =>
         {
-            var dir = AppContext.BaseDirectory;
-            while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-            return AuditWorkspace.Load(dir ?? throw new DirectoryNotFoundException("the repository root"));
+            return AuditWorkspace.Load(TestPaths.Repository);
         });
 
         public void Dispose()
@@ -206,7 +204,11 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
 
     // every node of the projects' own code that hit takes, as "file:line: the line"; with simulationTypes the code of a type of
     // the simulation's side is left out (IsSimulationType)
-    static SortedSet<string> Findings(IEnumerable<string> projects, bool simulationTypes, Func<SyntaxNode, SemanticModel, bool> hit)
+    static SortedSet<string> Findings(IEnumerable<string> projects, bool simulationTypes, Func<SyntaxNode, SemanticModel, bool> hit) =>
+        Labelled(projects, simulationTypes, (node, model) => hit(node, model) ? "" : null);
+
+    // the same with what label says before the line; null: no finding
+    static SortedSet<string> Labelled(IEnumerable<string> projects, bool simulationTypes, Func<SyntaxNode, SemanticModel, string?> label)
     {
         var ws = Workspace.Value;
         var found = new SortedSet<string>(StringComparer.Ordinal);
@@ -220,10 +222,9 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
                 var rel = Path.GetRelativePath(ws.Root, tree.FilePath).Replace('\\', '/');
                 foreach (var node in tree.GetRoot().DescendantNodes())
                 {
-                    if (!hit(node, model)) continue;
-                    if (simulationTypes && InSimulationType(node, model)) continue;
+                    if (label(node, model) is not { } what || simulationTypes && InSimulationType(node, model)) continue;
                     var line = lines.GetLineFromPosition(node.SpanStart);
-                    found.Add($"{rel}:{line.LineNumber + 1}: {line.ToString().Trim()}");
+                    found.Add($"{rel}:{line.LineNumber + 1}: {what}{line.ToString().Trim()}");
                 }
             }
         }
@@ -262,34 +263,19 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
     [Fact]
     public void ThePresentationReadsNoConcreteSimulationClass()
     {
-        var ws = Workspace.Value;
-        var found = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in Presentation)
+        var found = Findings(Presentation, simulationTypes: false, (node, model) =>
         {
-            var project = ws.Find(name) ?? throw new InvalidOperationException($"project {name} is not in the workspace");
-            foreach (var tree in project.Compilation.SyntaxTrees.Where(t => !IsGenerated(t)))
+            if (node.Parent is MemberAccessExpressionSyntax access && access.Expression == node
+                && model.GetSymbolInfo(access).Symbol is { IsStatic: true } member
+                && AllowedStatics.Any(a => a.Type == member.ContainingType?.Name && a.Member == member.Name)) return false;
+            if (node is TypeSyntax && node.Parent is not (MemberAccessExpressionSyntax or QualifiedNameSyntax) && node.Ancestors().Any(a => a is DocumentationCommentTriviaSyntax)) return false;
+            return node switch
             {
-                var model = Model(project, tree);
-                var lines = tree.GetText().Lines;
-                var rel = Path.GetRelativePath(ws.Root, tree.FilePath).Replace('\\', '/');
-                foreach (var node in tree.GetRoot().DescendantNodes())
-                {
-                    if (node.Parent is MemberAccessExpressionSyntax access && access.Expression == node
-                        && model.GetSymbolInfo(access).Symbol is { IsStatic: true } member
-                        && AllowedStatics.Any(a => a.Type == member.ContainingType?.Name && a.Member == member.Name)) continue;
-                    if (node is TypeSyntax && node.Parent is not (MemberAccessExpressionSyntax or QualifiedNameSyntax) && node.Ancestors().Any(a => a is DocumentationCommentTriviaSyntax)) continue;
-                    bool hit = node switch
-                    {
-                        ExpressionSyntax e => model.GetTypeInfo(e) is var t && (IsSimulationClass(t.Type) || IsSimulationClass(t.ConvertedType)),
-                        SingleVariableDesignationSyntax d => model.GetDeclaredSymbol(d) is ILocalSymbol l && IsSimulationClass(l.Type),
-                        _ => false,
-                    };
-                    if (!hit || InAllowedMember(node, model)) continue;
-                    var line = lines.GetLineFromPosition(node.SpanStart);
-                    found.Add($"{rel}:{line.LineNumber + 1}: {line.ToString().Trim()}");
-                }
-            }
-        }
+                ExpressionSyntax e => model.GetTypeInfo(e) is var t && (IsSimulationClass(t.Type) || IsSimulationClass(t.ConvertedType)),
+                SingleVariableDesignationSyntax d => model.GetDeclaredSymbol(d) is ILocalSymbol l && IsSimulationClass(l.Type),
+                _ => false,
+            } && !InAllowedMember(node, model);
+        });
         Assert.True(found.Count == 0, "the presentation reads a concrete simulation class (read its view):\n" + string.Join("\n", found));
     }
 
@@ -555,29 +541,8 @@ public class ClientBoundaryTests : IClassFixture<ClientBoundaryTests.Reading>
     // the reads of the live world in the projects' code that lie outside every place that may read it (MayReadTheWorld), as
     // "file:line: [what] the line". With simulationTypes the code of a type of the simulation's side may read too
     // (IsSimulationType).
-    static SortedSet<string> LiveReads(IEnumerable<string> projects, bool simulationTypes)
-    {
-        var ws = Workspace.Value;
-        var found = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in projects)
-        {
-            var project = ws.Find(name) ?? throw new InvalidOperationException($"project {name} is not in the workspace");
-            foreach (var tree in project.Compilation.SyntaxTrees.Where(t => !IsGenerated(t)))
-            {
-                var model = Model(project, tree);
-                var lines = tree.GetText().Lines;
-                var rel = Path.GetRelativePath(ws.Root, tree.FilePath).Replace('\\', '/');
-                foreach (var node in tree.GetRoot().DescendantNodes())
-                {
-                    if (LiveRead(node, model) is not { } what || MayReadTheWorld(node, model)) continue;
-                    if (simulationTypes && InSimulationType(node, model)) continue;
-                    var line = lines.GetLineFromPosition(node.SpanStart);
-                    found.Add($"{rel}:{line.LineNumber + 1}: [{what}] {line.ToString().Trim()}");
-                }
-            }
-        }
-        return found;
-    }
+    static SortedSet<string> LiveReads(IEnumerable<string> projects, bool simulationTypes) =>
+        Labelled(projects, simulationTypes, (node, model) => LiveRead(node, model) is { } what && !MayReadTheWorld(node, model) ? $"[{what}] " : null);
 
     // a type of the simulation's side: it derives from a class, or implements an interface, of the simulation, that is of the assembly
     // Sadk.Simulation, or the engine's namespace Sadk.Engine.Simulation outside its read model: a system, a rule's layer, a

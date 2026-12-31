@@ -1,7 +1,4 @@
-using Core.Game.Chests;
 using Core.Game.Editing;
-using Core.Game.Map;
-using Core.Game.Navy;
 using Core.Game.Village;
 using Core.MapEditor;
 using Core.MapEditor.Mirror;
@@ -13,7 +10,6 @@ using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -70,12 +66,11 @@ public sealed class PlacedToolTests(ITestOutputHelper output)
     /// The half with player 1's village mirrored: player 2 gets the same in the own tribe's buildings, what finds no place is listed,
     /// and one Undo takes it all back. With the players' numbers swapped the originals change hands too.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void AMirrorGivesTheOtherPlayerTheSame(bool swapped)
     {
-        if (!MatchKit.Available) return;
         using var spawns = TestScope.With(new SpawnPointEditKind());
         var s = Settled();
         var (edit, map) = (s.Edit, s.Edit.Map);
@@ -118,10 +113,9 @@ public sealed class PlacedToolTests(ITestOutputHelper output)
     /// A village copied and put down elsewhere on the same kind of ground: each building on the cells its picture covers, the ground
     /// as it was copied; a kept copy holds them too; the owner chosen in the panel gets them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyHoldsThem()
     {
-        if (!MatchKit.Available) return;
         var s = Settled();
         var (edit, map) = (s.Edit, s.Edit.Map);
         var hq = edit.Buildings[0];
@@ -156,10 +150,9 @@ public sealed class PlacedToolTests(ITestOutputHelper output)
     /// Resized with land added on every side, the buildings stand on the same ground moved, the ship and the chest with them; stretched
     /// they find places by their rules; cut to the other half they are listed before and after.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResizedMapKeepsThem()
     {
-        if (!MatchKit.Available) return;
         var s = Settled();
         var old = PlacedBuildingTests.Export(s);
         ResizeOutcome Run(ResizePlan plan) => MapResize.Run(s, plan, MatchKit.Catalog(), MatchKit.Registry);
@@ -204,10 +197,9 @@ public sealed class PlacedToolTests(ITestOutputHelper output)
     /// A turn by 60° about a place beside the village gives each target what its rules allow, for the player of the nearest start
     /// position or the same one, and undoes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATurnCarriesThem()
     {
-        if (!MatchKit.Available) return;
         var s = Settled();
         var (edit, map) = (s.Edit, s.Edit.Map);
         var hq = edit.Buildings[0].Cell;
@@ -230,10 +222,9 @@ public sealed class PlacedToolTests(ITestOutputHelper output)
     /// Check map is silent about a village that stands well and names a building whose ground was dug away, a ship and a chest without
     /// their ground, a building where a headquarters comes and one of a player without a start position; Statistics counts them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CheckMapAndStatistics()
     {
-        if (!MatchKit.Available) return;
         var s = Settled();
         var edit = s.Edit;
         MapCheckInput Input() => new(s.World, PlacedBuildingTests.Export(s), MatchKit.Registry);

@@ -12,7 +12,7 @@ namespace Core.Game.Rendering.Lobby;
 /// title which mods it brings or needs (<see cref="Sadk.Engine.Mods.MapOutlook"/>), in red when one is missing; it lists them all
 /// by player count, then title, each with its player count before the title (<see cref="FreeGameMap.ListTitle"/>).
 /// </summary>
-public sealed partial class LobbySelectMapDialog : Control
+public sealed partial class LobbySelectMapDialog : LobbyModal
 {
     public const string LayoutFile = "lobby/ui/layout/lobbySelectMapDialog.xml";
 
@@ -21,18 +21,12 @@ public sealed partial class LobbySelectMapDialog : Control
     readonly List<FreeGameMap> mpMaps = new();
     readonly Func<string, Sadk.Engine.Mods.MapOutlook?>? look;
     UiList? mapList;
-    UiButton? okayButton;
-    UiButton? abortButton;
 
     public LobbySelectMapDialog() { }
 
     public LobbySelectMapDialog(UiBuilder ui, XDocument? layout, IReadOnlyList<FreeGameMap> maps, int? bodySize = null, Func<string, Sadk.Engine.Mods.MapOutlook?>? look = null)
     {
         this.look = look;
-        Name = "LobbySelectMapDialog";
-        Visible = false;
-        MouseFilter = MouseFilterEnum.Ignore;
-
         mpMaps.AddRange(maps.Where(Offered));
         if (mpMaps.Count == 0) mpMaps.AddRange(maps);
         // one list by player count, then title (the remake's own, issue #13): the player's and the mods' maps among the shipped ones
@@ -40,18 +34,12 @@ public sealed partial class LobbySelectMapDialog : Control
         mpMaps.Clear();
         mpMaps.AddRange(sorted);
 
-        var (dialog, _) = LobbyDialogHelper.BuildNormalDialog(ui, this, layout, bodySize);
-        if (dialog is null) return;
+        if (Build("LobbySelectMapDialog", ui, layout, bodySize) is not { } dialog) return;
 
         mapList = dialog.FindChild("MapList", true, false) as UiList;
-        okayButton = dialog.FindChild("OkayButton", true, false) as UiButton;
-        abortButton = dialog.FindChild("AbortButton", true, false) as UiButton;
-
-        if (okayButton is not null) okayButton.Pressed += Confirm;
-        if (abortButton is not null) abortButton.Pressed += Cancel;
         if (mapList is not null)
         {
-            mapList.RowSelected += _ => LobbyDialogHelper.SetButtonEnabled(okayButton, true);
+            mapList.RowSelected += _ => DialogParts.SetEnabled(OkayButton, true);
             mapList.RowActivated += idx => { mapList.Select(idx); Confirm(); };
         }
 
@@ -70,37 +58,18 @@ public sealed partial class LobbySelectMapDialog : Control
     {
         if (mapList is null) return;
         mapList.Clear();
-        foreach (var m in mpMaps)
-        {
-            var mods = look?.Invoke(m.Path);
-            bool said = mods is { Line.Length: > 0 };
-            var row = mapList.Add(said ? $"{m.ListTitle} · {mods!.Line}" : m.ListTitle, said && mods!.Refused ? FreeGamePanel.MissingModColour : RowColour, fitted: said);
-            if (said) row.TooltipText = mods!.Full;
-        }
-        LobbyDialogHelper.SetButtonEnabled(okayButton, false);
+        foreach (var m in mpMaps) SelectMapDialog.AddRow(mapList, m, look?.Invoke(m.Path), RowColour);
+        DialogParts.SetEnabled(OkayButton, false);
     }
 
-    public void Open()
-    {
-        Visible = true;
-        GetParent()?.MoveChild(this, -1);
-    }
+    public void Open() => Raise();
 
-    public void Confirm()
+    public override void Confirm()
     {
         if (!Visible || mapList is null) return;
         int idx = mapList.Selected;
         if (idx < 0 || idx >= mpMaps.Count) return;
         Visible = false;
         MapChosen?.Invoke(mpMaps[idx]);
-    }
-
-    public void Cancel() => Visible = false;
-
-    public override void _UnhandledKeyInput(InputEvent e)
-    {
-        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k) return;
-        if (k.Keycode is Key.Enter or Key.KpEnter) { GetViewport().SetInputAsHandled(); Confirm(); }
-        else if (k.Keycode == Key.Escape) { GetViewport().SetInputAsHandled(); Cancel(); }
     }
 }

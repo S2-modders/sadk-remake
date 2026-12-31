@@ -15,10 +15,9 @@ namespace Sadk.Tests.Simulation;
 public sealed class FlagPathCostBatchTests
 {
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void OneSearchForManyTargetsLeavesWhatTheCallsOneByOneLeave()
     {
-        if (!MatchKit.Available) return;
         var one = Run();
         var all = Run();
         Assert.Equal(one.ComputeStateHash(), all.ComputeStateHash());

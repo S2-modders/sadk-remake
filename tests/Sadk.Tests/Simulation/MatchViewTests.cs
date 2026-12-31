@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.Map;
 using Core.Game.MapScript;
 using Core.Game.Military;
@@ -19,16 +18,6 @@ public sealed class MatchViewTests
 {
     const string MapName = "MP_2P_steinfjord";
 
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
-    }
-
     static List<EntityId> Buildings(World world)
     {
         var map = world.Map!;
@@ -47,10 +36,9 @@ public sealed class MatchViewTests
         Assert.Equal(new MatchSeat(0, false), MatchSeat.Of(new MatchSetup()));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheMapInfoAndThePlacementQueryAreTheMapSystems()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(MapName));
         var ms = world.System<MapSystem>();
         var info = world.View<IMapInfoView>()!;
@@ -69,20 +57,18 @@ public sealed class MatchViewTests
         Assert.True(placeable > 0);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheQuestsAreTheSlotsInUse()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(MapName));
         var script = world.System<MapScriptSystem>();
         var expected = script.Quests.All.Where(s => s.InUse).Select(s => s.ToEvent()).ToArray();
         Assert.Equal(expected, world.View<IMapScriptView>()!.Quests);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheBuffsAreTheRulesOverTheOwnersModifiers()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(MapName));
         var village = world.System<VillageSystem>();
         var sacrifices = world.View<ISacrificesView>()!;
@@ -114,10 +100,9 @@ public sealed class MatchViewTests
 
     // the settlers' work, paths and the soldiers' presence as the systems hold them, tick after tick of a free game whose
     // computer player builds
-    [Fact]
+    [MatchFact]
     public void TheWorkViewIsTheSettlersState()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map(MapName));
         var settlers = world.System<SettlerSystem>();
         var village = world.System<VillageSystem>();
@@ -126,7 +111,7 @@ public sealed class MatchViewTests
         int animated = 0, routes = 0, deposits = 0, soldiers = 0;
         for (int round = 0; round < 12; round++)
         {
-            Run(world, 150);
+            world.Step(150);
             uint before = world.ComputeStateHash();
             foreach (var s in settlers.All)
             {

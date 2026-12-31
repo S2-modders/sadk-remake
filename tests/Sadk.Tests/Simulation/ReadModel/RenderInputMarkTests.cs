@@ -2,7 +2,6 @@ using Core.Game;
 using Core.Game.Editing;
 using Core.Game.Map;
 using Core.Game.Net;
-using Core.Game.Rendering.Buildings;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
 using Core.Game.Village.Kernels;
@@ -25,10 +24,9 @@ namespace Sadk.Tests.Simulation.ReadModel;
 /// </summary>
 public sealed class RenderInputMarkTests(ITestOutputHelper output)
 {
-    [Fact]
+    [MatchFact]
     public void AMatchLoadedFromASaveFollowsRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var run = new SettlerStreamTests.Run(world, output);
         for (int t = 0; t < 300; t++) run.Step();
@@ -47,12 +45,11 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// A sacrifice of the carriers' speed and one of the production speed, started and aborted: the tables change in a tick, and a
     /// carrier's speed effect (the settlers' comparison) and a workshop's production time buff follow, on and off again.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(SacrificeEffectType.CarrierSpeed)]
     [InlineData(SacrificeEffectType.ProductionSpeed)]
     public void ASacrificeOfTheSpeedsFollowsRecordByRecord(SacrificeEffectType effect)
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();
@@ -73,10 +70,9 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// <see cref="ISacrificesView.ModifiersVersion"/>, so the buildings are compared when it changes, not after every tick. A
     /// finished guard house of a god player shows it (a headquarters and a site are compared every tick anyway).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BuffsFromAModsSacrificesViewFollowRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } },
             MatchKit.Catalog(SimulationSource.Of("test", typeof(TickedSacrifices))));
@@ -103,10 +99,9 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// A mod's sacrifices view that changes an answer without counting it (<see cref="SilentSacrifices"/>) is found by the check:
     /// the tick its territory flag rises throws, naming the building whose buff changed unmarked.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsSacrificesViewThatDoesNotCountAChangeIsFoundByTheCheck()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded) with { GodPlayers = new[] { 0 } },
             MatchKit.Catalog(SimulationSource.Of("test", typeof(SilentSacrifices))));
@@ -127,10 +122,9 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// product buff holds while the corn doubling runs, as the mod's rule answers the query the doubling flag changes, and goes
     /// when the sacrifice is aborted.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABuffThroughAModsProductRuleFollowsRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded), MatchKit.Catalog(SimulationSource.Of("test", typeof(OnePlusWhileDoubled))));
         Assert.IsType<OnePlusWhileDoubled>(world.Rules.Get<IProductAmountRule>());
@@ -147,10 +141,9 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// A territory taken from a player in a tick (<see cref="TerritoryTaker"/>: a source of player 1 beside player 0's castle):
     /// what stood on the land is checked and goes, and the settlers, buildings and goods follow.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATerritoryTakenFollowsRecordByRecord()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.Setup(loaded), MatchKit.Catalog(SimulationSource.Of("test", typeof(TerritoryTaker))));
         var buildings = new WorldStreamTests.BuildingsProbe();
@@ -166,10 +159,9 @@ public sealed class RenderInputMarkTests(ITestOutputHelper output)
     /// The editor's edits on a standing world (<see cref="MapEditing"/>: an animal and a building added, the edit undone and done
     /// again): the editor announces in full after every frame, and the collection after the edits finds every change marked.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheEditorsEditsAreMarked()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         world.CheckRenderInputMarks = true;

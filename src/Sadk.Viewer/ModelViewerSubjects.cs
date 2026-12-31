@@ -144,7 +144,7 @@ public partial class ModelViewer
                 frame = KexScene.Build(ff, null, install, log, 1f, (_, mat) =>
                 {
                     var file = mat.TextureFile("DiffuseColor");
-                    var fm = new ShaderMaterial { Shader = ShaderFiles.Object(new ShaderFiles.ObjectStyle(0, false)) };
+                    var fm = new ShaderMaterial { Shader = ShaderFiles.Object };
                     if (file is not null && KexScene.Texture(file, install, log) is { } tex)
                     {
                         fm.SetShaderParameter("albedo_tex", tex);

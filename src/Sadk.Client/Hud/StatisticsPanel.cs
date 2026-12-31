@@ -221,12 +221,7 @@ public sealed partial class StatisticsPanel : Control
     void Build(UiElement root)
     {
         var rect = root.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
+        DialogParts.Centre(this, rect.Size);
         ui.Shape(this, root.Child("shape"), root);
         foreach (var child in root.Created()) ui.Build(child, this, rect.Size);
         if (FindChild("closeButton", true, false) is BaseButton close) close.Pressed += Close;

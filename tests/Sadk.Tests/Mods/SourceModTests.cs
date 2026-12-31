@@ -47,16 +47,12 @@ public sealed class SourceModTests : IDisposable
 
     static AssetLoaders Loaders()
     {
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        return loaders;
+        return ModTestKit.CoreAssets();
     }
 
     IReadOnlyList<ModSource> Order(params string[] enabled)
     {
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        return order;
+        return kit.Order(enabled);
     }
 
     [Fact]

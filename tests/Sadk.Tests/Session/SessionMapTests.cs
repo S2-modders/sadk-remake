@@ -1,7 +1,7 @@
 using Sadk.Engine.Simulation;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -13,13 +13,6 @@ public sealed class SessionMapTests
 {
     static readonly CommandRegistry Commands = new();
     static readonly NetGuid Steinfjord = new(new Guid("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"));
-
-    static void PumpUntil(Func<bool> done, params NetSession[] sessions)
-    {
-        for (int i = 0; i < 200 && !done(); i++)
-            foreach (var s in sessions) s.Pump();
-        Assert.True(done(), "the session did not reach the expected state");
-    }
 
     static (NetSession Host, NetSession Client) Room(Func<NetGuid, string?> findMap, string hostMapName = "maps/MP_2P_steinfjord.sadkmap")
     {
@@ -37,7 +30,7 @@ public sealed class SessionMapTests
         using (host)
         using (client)
         {
-            PumpUntil(() => client.LocalSlot == 1, host, client);
+            PumpRounds(() => client.LocalSlot == 1, host, client);
             Assert.Null(client.Failure);
             Assert.Equal("MP_2P_steinfjord_local", client.Description.MapName);
             Assert.All(asked, g => Assert.Equal(Steinfjord, g));
@@ -53,7 +46,7 @@ public sealed class SessionMapTests
         using (host)
         using (client)
         {
-            PumpUntil(() => client.Failure is not null, host, client);
+            PumpRounds(() => client.Failure is not null, host, client);
             Assert.Equal(NetSession.MapNotExisting, client.Failure);
             Assert.Contains(client.Notices, n => n.Kind == SessionNoticeKind.Kicked && n.Text == "<!You were kicked!> - !MAP NOT EXISTING");
         }
@@ -67,12 +60,12 @@ public sealed class SessionMapTests
         using (host)
         using (client)
         {
-            PumpUntil(() => client.LocalSlot == 1, host, client);
+            PumpRounds(() => client.LocalSlot == 1, host, client);
             Assert.Null(client.Failure);
             present = false;
             // a new game information (a changed setting) runs the lookup again
             Assert.True(host.SetGameSettings("maps/MP_2P_steinfjord.sadkmap", Steinfjord, 2, 1, 1, 0));
-            PumpUntil(() => client.Failure is not null, host, client);
+            PumpRounds(() => client.Failure is not null, host, client);
             Assert.Equal(NetSession.MapNotExisting, client.Failure);
         }
     }
@@ -86,16 +79,15 @@ public sealed class SessionMapTests
         {
             // the description that reaches the client first already asks for the map from the host: type 3, fetch set
             Assert.True(host.SetGameSettings("MP_user", Steinfjord, 2, 2, 1, 0, mapFileType: 3, fetchMapFromHost: true));
-            PumpUntil(() => client.LocalSlot == 1, host, client);
+            PumpRounds(() => client.LocalSlot == 1, host, client);
             Assert.Null(client.Failure);
             Assert.Equal("", client.Description.MapName);
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void AnInstalledMapIsFoundByTheGuidInItsHeader()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         Assert.True(map.Map.Info.GuidValid);
         var found = MatchMaps.FindByGuid(MatchKit.Vfs, new Guid(map.Map.Info.Guid));

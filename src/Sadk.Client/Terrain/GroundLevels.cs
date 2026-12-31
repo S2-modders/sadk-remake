@@ -48,24 +48,7 @@ public static class GroundLevels
     /// <see cref="Stitch0"/> and <see cref="Stitch1"/> (<c>CUSTOM2</c>, <c>CUSTOM3</c>) how far the faithful stitch of each
     /// side of the block (x − 1, x + 1, y − 1, y + 1) moves level 0's and level 1's surface at the vertex.
     /// </summary>
-    public readonly record struct Vertex(Vector4 Offsets, Vector4 Extra, Vector4 Stitch0, Vector4 Stitch1)
-    {
-        /// <summary>
-        /// The floats of a vertex (<see cref="CopyTo(Span{float})"/>).
-        /// </summary>
-        public const int Floats = 16;
-
-        /// <summary>
-        /// The four vectors' components in order into <paramref name="into"/> (<see cref="Floats"/> of them).
-        /// </summary>
-        public void CopyTo(Span<float> into)
-        {
-            Offsets.CopyTo(into);
-            Extra.CopyTo(into[4..]);
-            Stitch0.CopyTo(into[8..]);
-            Stitch1.CopyTo(into[12..]);
-        }
-    }
+    public readonly record struct Vertex(Vector4 Offsets, Vector4 Extra, Vector4 Stitch0, Vector4 Stitch1);
 
     /// <summary>
     /// What the vertex at Godot's <paramref name="x"/>, <paramref name="z"/> carries (<see cref="Vertex"/>). Thread-safe: it
@@ -125,7 +108,7 @@ public static class GroundLevels
     /// The side of the block with cells <paramref name="x0"/> .. <paramref name="x1"/>, <paramref name="y0"/> ..
     /// <paramref name="y1"/> whose stitch moves the lattice point <paramref name="q"/> (grid space) of a level of resolution
     /// <paramref name="n"/> (0: column x0, 1: column x1, 2: row y0, 3: row y1), or −1: a point of a cell edge along that side,
-    /// odd along it (<see cref="TerrainMesher.FaithfulStitch"/>; its block edges are <c>AddTriangle</c>'s).
+    /// odd along it (<see cref="TerrainMesher.FaithfulStitch"/>; its block edges are <c>BuildBlock</c>'s).
     /// </summary>
     public static int StitchedSide(Vector2 q, int n, int x0, int y0, int x1, int y1)
     {

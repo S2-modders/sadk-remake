@@ -1,10 +1,6 @@
-﻿#define EMIT_DEBUG_OPS
-
+﻿
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Text;
 using MoonSharp.Interpreter.Debugging;
 
 namespace MoonSharp.Interpreter.Execution.VM
@@ -59,23 +55,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			m_CurrentSourceRef = (m_SourceRefStack.Count > 0) ? m_SourceRefStack[m_SourceRefStack.Count - 1] : null;
 		}
 
-	#if (!PCL) && ((!UNITY_5) || UNITY_STANDALONE) && (!(NETFX_CORE))
-		public void Dump(string file)
-		{
-			StringBuilder sb = new StringBuilder();
-
-			for (int i = 0; i < Code.Count; i++)
-			{
-				if (Code[i].OpCode == OpCode.Debug)
-					sb.AppendFormat("    {0}\n", Code[i]);
-				else
-					sb.AppendFormat("{0:X8}  {1}\n", i, Code[i]);
-			}
-
-			File.WriteAllText(file, sb.ToString());
-		}
-	#endif
-
 		public int GetJumpPointForNextInstruction()
 		{
 			return Code.Count;
@@ -83,11 +62,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		public int GetJumpPointForLastInstruction()
 		{
 			return Code.Count - 1;
-		}
-
-		public Instruction GetLastInstruction()
-		{
-			return Code[Code.Count - 1];
 		}
 
 		private Instruction AppendInstruction(Instruction c)
@@ -101,11 +75,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.Nop, Name = comment });
 		}
 
-		public Instruction Emit_Invalid(string type)
-		{
-			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.Invalid, Name = type });
-		}
-
 		public Instruction Emit_Pop(int num = 1)
 		{
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.Pop, NumVal = num });
@@ -114,11 +83,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		public void Emit_Call(int argCount, string debugName)
 		{
 			AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.Call, NumVal = argCount, Name = debugName });
-		}
-
-		public void Emit_ThisCall(int argCount, string debugName)
-		{
-			AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.ThisCall, NumVal = argCount, Name = debugName });
 		}
 
 		public Instruction Emit_Literal(DynValue value)
@@ -149,12 +113,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			return i;
 		}
 
-
-		[Conditional("EMIT_DEBUG_OPS")]
-		public void Emit_Debug(string str)
-		{
-			AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.Debug, Name = str.Substring(0, Math.Min(32, str.Length)) });
-		}
 
 		public Instruction Emit_Enter(RuntimeScopeBlock runtimeScopeBlock)
 		{
@@ -217,11 +175,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.IterPrep });
 		}
 
-		public Instruction Emit_ExpTuple(int stackOffset)
-		{
-			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.ExpTuple, NumVal = stackOffset });
-		}
-
 		// Sadk.Lua fork: one step of a generic for (OpCode.IterStep)
 		public Instruction Emit_IterStep(string debugName)
 		{
@@ -231,17 +184,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		public Instruction Emit_IterUpd()
 		{
 			return AppendInstruction(new Instruction(m_CurrentSourceRef) { OpCode = OpCode.IterUpd });
-		}
-
-		public Instruction Emit_Meta(string funcName, OpCodeMetadataType metaType, DynValue value = null)
-		{
-			return AppendInstruction(new Instruction(m_CurrentSourceRef)
-			{
-				OpCode = OpCode.Meta,
-				Name = funcName,
-				NumVal2 = (int)metaType,
-				Value = value
-			});
 		}
 
 

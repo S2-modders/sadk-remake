@@ -55,8 +55,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 
 			m_StackFrame = lcontext.Scope.PopBlock();
 
-			lcontext.Source.Refs.Add(m_RefFor);
-			lcontext.Source.Refs.Add(m_RefEnd);
 		}
 
 

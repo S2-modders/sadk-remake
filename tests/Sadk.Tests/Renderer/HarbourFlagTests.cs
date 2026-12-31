@@ -3,7 +3,6 @@ using Core.Game.Net;
 using Core.Game.Rendering.Objects;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.Renderer;
 
@@ -49,10 +48,9 @@ public sealed class HarbourFlagTests
         return (flags, harbour);
     }
 
-    [Fact]
+    [MatchFact]
     public void AFlagIsTheHarbourFlagWhileItServesAHarbourAndAfterALoad()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_6P_ship_ahoi"));
         var objects = new SimulationObjects();
         Take(world, objects);

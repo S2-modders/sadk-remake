@@ -2,7 +2,6 @@ using System.Xml.Linq;
 using Core.Game.Rendering.Particles;
 using Core.Game.Village.Kernels;
 using Sadk.Engine.Simulation;
-using Sadk.Tests.Simulation;
 using Sadk.Tests.Simulation.Kernels;
 
 namespace Sadk.Tests.Renderer;
@@ -14,15 +13,12 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class SceneEffectTests
 {
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
-
     // ── the movies ────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void TheShippedMoviesAreReadAsTheOriginalNamesThem()
     {
-        var doc = Converted(EffectMovies.File);
+        var doc = TestPaths.Document(EffectMovies.File);
         if (doc is null) return;
         var movies = EffectMovies.Parse(doc);
         // 7 movies with 13 keyframes (rendering.md §6)

@@ -1,6 +1,5 @@
 using Sadk.Engine.Simulation;
 using Sadk.Session;
-using Xunit;
 
 namespace Sadk.Tests.Simulation;
 
@@ -33,10 +32,9 @@ public class MatchSeedTests
         Assert.Equal(w.Written.Length, p.Written.Length + 1 + 4);
     }
 
-    [Fact]
+    [MatchFact]
     public void ASaveAndACommandLogKeepTheSeedAndTheSimulationNeverReadsIt()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var setup = MatchKit.WithoutComputers(map);
         var seeded = new World(MatchKit.Catalog(), setup with { MatchSeed = 0x5EED }, new WorldInputs(MatchKit.Registry, map.Map));

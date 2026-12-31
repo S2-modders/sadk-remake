@@ -3,7 +3,7 @@ using Core.Game.Map;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -13,17 +13,15 @@ namespace Sadk.Tests.MapEditor;
 /// </summary>
 public sealed class ShapingStartsTests
 {
-    static World Open(string name) => EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
     /// <summary>
     /// A start position placed becomes the next player's; one removed lets the later ones move up a number; a cell that is no
     /// start position is left alone (the original's erase runs past the list there, S 00674ed0). Each edit undone and redone
     /// gives the map part back exactly.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void StartPositionsAreAddedAndRemovedAndUndone()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var starts = edit.StartPositions.ToList();
@@ -62,10 +60,9 @@ public sealed class ShapingStartsTests
     /// Two start positions trade numbers and keep the slots' colours; a colour chosen for a player is taken from the player who
     /// had it, who gets the old one. Undone, the map part is as before.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void NumbersAndColoursTrade()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var starts = edit.StartPositions.ToList();
@@ -104,10 +101,9 @@ public sealed class ShapingStartsTests
     /// value that is none of them changes nothing. A start position placed seats a closed player, a computer (the local human for
     /// player 1), and keeps the stored level. Undone, the map part is as before.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APlayersKindLevelAndTribeAreSetAndSeated()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         var registry = MatchKit.Registry;
@@ -158,10 +154,9 @@ public sealed class ShapingStartsTests
     /// On a new map every slot is closed (<c>MapInfo::Reset</c> S 0052b8d0); the start positions placed there make player 1 the
     /// local human and the others computers, as in every shipped map, so a free game on the map has its opponents.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void StartPositionsOnANewMapSeatTheHumanAndComputers()
     {
-        if (!MatchKit.Available) return;
         var world = Open("MP_2P_steinfjord");
         var edit = new MapEditing(world);
         edit.Begin("clear");
@@ -178,10 +173,4 @@ public sealed class ShapingStartsTests
             edit.PlayerSlots.Take(4).Select(s => s.Kind));
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 }

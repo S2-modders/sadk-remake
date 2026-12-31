@@ -12,13 +12,6 @@ namespace Sadk.Tests.Repository;
 /// </summary>
 public class LockstepBuildTests
 {
-    static string Repo()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !File.Exists(Path.Combine(dir, "Sadk.sln"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("the repository root");
-    }
-
     static readonly string[] Projects = ["Sadk.Engine", "Sadk.Formats", "Sadk.Lua", "Sadk.Net", "Sadk.Session", "Sadk.Simulation"];
 
     /// <summary>
@@ -60,7 +53,7 @@ public class LockstepBuildTests
         Assert.Matches("^[0-9a-f]{64}$", LockstepBuild.Id);
         Assert.Equal(LockstepBuild.Id[..12], LockstepBuild.Short);
         // a test run on a build older than the sources fails here: build again
-        Assert.Equal(Recompute(Repo(), b => b), LockstepBuild.Id);
+        Assert.Equal(Recompute(TestPaths.Repository, b => b), LockstepBuild.Id);
     }
 
     [Fact]
@@ -68,7 +61,7 @@ public class LockstepBuildTests
     public void TheHashIgnoresWindowsLineEnds()
     {
         static byte[] Crlf(byte[] bytes) => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\r\n", "\n").Replace("\n", "\r\n"));
-        Assert.Equal(Recompute(Repo(), b => b), Recompute(Repo(), Crlf));
+        Assert.Equal(Recompute(TestPaths.Repository, b => b), Recompute(TestPaths.Repository, Crlf));
     }
 
     [Fact]

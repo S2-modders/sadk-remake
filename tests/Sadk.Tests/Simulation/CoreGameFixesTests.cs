@@ -28,10 +28,9 @@ public sealed class CoreGameFixesTests
         throw new InvalidOperationException("no such building type in the tribe");
     }
 
-    [Fact]
+    [MatchFact]
     public void ThePlacementTakesOnlyWhatTheBuildMenuOffers()
     {
-        if (!MatchKit.Available) return;
         var bavarians = (TribeDef)MatchKit.Registry.Get("tribe", "bavarians").Definition!;
         var scots = MatchKit.Registry.Get<TribeDef>("tribe", "scots");
         var (menuEntry, menuType) = FirstOf(bavarians, (_, b) => b.Construction.ConstructionTime > 0 && b.Size != 0);
@@ -53,10 +52,9 @@ public sealed class CoreGameFixesTests
     /// lets it through, and a castle placed by command completes at once), and lets a type of the build menu through to the
     /// site check.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACastlePlacedByCommandIsRefused()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var tribe = (TribeDef)world.System<PlayerTable>()[0].Tribe!.Definition!;
@@ -72,10 +70,9 @@ public sealed class CoreGameFixesTests
     /// <c>HandleStartAttack</c> S 00782cb0 asks no owner: core.game refuses an attack on an own or an allied building, and lets
     /// one on an enemy's or a neutral player's (no team, as a campaign map's neutral slots) start.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AnAttackCommandNamesAnEnemysBuilding()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var players = world.System<PlayerTable>();
@@ -108,10 +105,9 @@ public sealed class CoreGameFixesTests
     /// in the input stock: core.game promotes the soldier with the coin to level 1 (the original makes a level-0 soldier from the
     /// weapon and the drink and leaves the coin in the output stock).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APromotionWithWeaponsInTheOutputStockRaisesTheSoldier()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var village = world.System<VillageSystem>();
@@ -160,10 +156,9 @@ public sealed class CoreGameFixesTests
     /// A fortress placed on a slope has its anchor's six neighbour cells at the anchor's height, as a farm's: the original
     /// levelled only the anchor's disk for it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AFortressOnASlopeLevelsItsNeighbours()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_6P_ship_ahoi");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var ground = world.System<MapSystem>();
@@ -206,10 +201,9 @@ public sealed class CoreGameFixesTests
                 Assert.Equal(StrikeRules.HitThreshold(6, moving, ranged, 0.9f), strike.HitThreshold(new HitThresholdQuery(0, 2, 6, moving, ranged, 0.9f)));
     }
 
-    [Fact]
+    [MatchFact]
     public void AMatchRunsCoreGamesFixedRules()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         Assert.IsType<CoreGamePlaceBuilding>(world.System<VillageSystem>().PlaceRule);

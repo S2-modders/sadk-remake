@@ -98,11 +98,7 @@ public sealed partial class LoadSavePanel : Control
         }
         var root = ui.Templates.Element(rootXml);
         var rect = root.Rect(ui.Screen, ui.Screen);
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
+        DialogParts.Centre(this, rect.Size);
         var frame = new UiNode { Name = "frame", Size = rect.Size, MouseFilter = MouseFilterEnum.Stop };
         AddChild(frame);
         // Dialog::OnMouseButton1Down S 0060e440: a right click on the dialog closes it unless a fade runs

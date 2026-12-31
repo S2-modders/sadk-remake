@@ -19,11 +19,7 @@ public sealed class SimModTests : IDisposable
 
     ModSet Load(params string[] enabled)
     {
-        var loaders = new AssetLoaders();
-        CoreLoaders.Register(loaders);
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), enabled);
-        Assert.Empty(errors);
-        return ModSet.Load(kit.Host(new VirtualFileSystem(), loaders), order);
+        return ModSet.Load(kit.Host(new VirtualFileSystem(), ModTestKit.CoreAssets()), kit.Order(enabled));
     }
 
     static void Unload(ModSet set)

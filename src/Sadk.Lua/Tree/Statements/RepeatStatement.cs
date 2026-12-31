@@ -27,8 +27,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 			m_Until = until.GetSourceRefUpTo(lcontext.Lexer.Current);
 
 			m_StackFrame = lcontext.Scope.PopBlock();
-			lcontext.Source.Refs.Add(m_Repeat);
-			lcontext.Source.Refs.Add(m_Until);
 		}
 
 		public override void Compile(ByteCode bc)
@@ -49,8 +47,6 @@ namespace MoonSharp.Interpreter.Tree.Statements
 
 			bc.PopSourceRef();
 			bc.PushSourceRef(m_Until);
-			bc.Emit_Debug("..end");
-
 			m_Condition.Compile(bc);
 			bc.Emit_Leave(m_StackFrame);
 			bc.Emit_Jump(OpCode.Jf, start);

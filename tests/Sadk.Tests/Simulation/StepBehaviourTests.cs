@@ -1,6 +1,3 @@
-using Core.Game;
-using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Transport;
 using Core.Game.Village;
@@ -36,18 +33,8 @@ public sealed class StepBehaviourTests
         var map = MatchMaps.Load(MatchKit.Vfs, registry, "MP_2P_steinfjord");
         var setup = MatchKit.WithoutComputers(map) with { GodPlayers = new[] { 0 } };
         var world = new World(MatchKit.Catalog(mod ?? Mod), setup, new WorldInputs(registry, map.Map));
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
-        var type = registry.Entries(BaseKinds.Building).First(x => x.Key == "woodCutter");
-        var path = new List<MapPos>();
-        var cell = HexGrid.Spiral(castle.Cell, 12).First(c => HexGrid.Distance(c, castle.Cell) >= 4
-            && world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(type.As<BuildingDef>(), c, 0)
-            && ((IStreetNetQueries)net).PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2);
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
-        return (world, MatchKit.Host(world), village.BuildingAt(cell)!);
+        var site = MatchKit.PlaceByCastle(world, registry.Entries(BaseKinds.Building).First(x => x.Key == "woodCutter"))!;
+        return (world, MatchKit.Host(world), site);
     }
 
     static Worker? WorkerOf(World world, Building b) =>

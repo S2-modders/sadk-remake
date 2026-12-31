@@ -59,21 +59,12 @@ public sealed partial class Requester : Control
         var root = ui.Templates.Element(rootXml);
         // the frame centred on the screen (Overlapped::CenterDialog); the title, text and buttons stand in it
         var frameElement = root.Child("dialog");
-        var rect = frameElement.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
-        var frame = new UiNode { Name = "dialog", Size = rect.Size, MouseFilter = MouseFilterEnum.Stop };
-        AddChild(frame);
-        ui.Shape(frame, frameElement.Child("background"), frameElement);
-        Title = Point(ui, root.Child("title"), frame, rect.Size, "!Request!", font: null);
+        var frame = DialogParts.Frame(ui, this, frameElement);
+        Title = DialogParts.Point(ui, root.Child("title"), frame, "!Request!", font: null, "center");
         // the text label (Label::CreateWithText: Subline_Garamond unless the layout names a font)
-        text = Point(ui, root.Child("text"), frame, rect.Size, "", font: UiElement.LabelFont);
-        yes = Button(ui, root.Child("yes"), frame, rect.Size, "!Yes");
-        no = Button(ui, root.Child("no"), frame, rect.Size, "!No");
+        text = DialogParts.Point(ui, root.Child("text"), frame, "", UiElement.LabelFont, "center");
+        yes = Button(ui, root.Child("yes"), frame, frame.Size, "!Yes");
+        no = Button(ui, root.Child("no"), frame, frame.Size, "!No");
         if (yes is not null) yes.Pressed += Yes;
         if (no is not null) no.Pressed += Close;
     }
@@ -97,18 +88,6 @@ public sealed partial class Requester : Control
     /// The player confirmed a request: its type (the match leaves to the desktop or the main screen).
     /// </summary>
     public event Action<int>? Confirmed;
-
-    // a widget's text at its point (its deployment in the frame), in its layout's font or the code's
-    static Label? Point(UiBuilder ui, UiElement e, Control frame, Vector2 size, string content, string? font)
-    {
-        if (!e.Exists) return null;
-        var at = new Control { Name = e.Name, Position = e.Rect(size, ui.Screen).Position, MouseFilter = MouseFilterEnum.Ignore };
-        frame.AddChild(at);
-        var t = e.Text() ?? new UiText("", null, null, "center", Vector2.Zero, Vector2.Zero, false);
-        var label = UiBuilder.Text(at, t with { Content = content, Font = t.Font ?? font }, centred: false);
-        label.AutoTranslateMode = AutoTranslateModeEnum.Always;
-        return label;
-    }
 
     // Button::CreateStyle0 with the code's caption, then the layout's member (its template's type 12, pictures and font)
     static UiButton? Button(UiBuilder ui, UiElement e, Control frame, Vector2 size, string caption)

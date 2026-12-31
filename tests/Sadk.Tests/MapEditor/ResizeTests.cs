@@ -1,13 +1,10 @@
 using System.Text;
 using Core.Game.Editing;
-using Core.Game.Map;
 using Core.MapEditor;
-using Core.MapEditor.Objects;
 using Core.MapEditor.Resize;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 using Xunit.Abstractions;
 
 namespace Sadk.Tests.MapEditor;
@@ -20,7 +17,7 @@ public sealed class ResizeTests(ITestOutputHelper output)
 {
     static EditorSession Open(string name) => EditorSession.Open(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map(name));
 
-    static byte[] Export(EditorSession s) => LogicTests.Export(s.World);
+    static byte[] Export(EditorSession s) => EditorKit.Export(s.World);
 
     static ResizeOutcome Run(EditorSession s, ResizePlan plan) => MapResize.Run(s, plan, MatchKit.Catalog(), MatchKit.Registry);
 
@@ -72,14 +69,13 @@ public sealed class ResizeTests(ITestOutputHelper output)
     /// map moved exactly, the added land is the fill pattern, and the objects, start positions, harbours and routes are all there
     /// (the map was not cut), each where it was moved.
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", 8, 8)]
     [InlineData("MP_2P_steinfjord", 7, 5)]
     [InlineData("MP_6P_ship_ahoi", 4, 3)]
     [InlineData("MP_6P_ship_ahoi", 4, 4)]
     public void PlacedFreelyEverythingMovesExactly(string name, int dx, int dy)
     {
-        if (!MatchKit.Available) return;
         var s = Open(name);
         var old = EditorWorlds.ExportMap(s.World, s.Opened);
         int fill = NewMaps.Grounds(MatchKit.Registry)[0].Id;
@@ -147,10 +143,9 @@ public sealed class ResizeTests(ITestOutputHelper output)
     /// A smaller map placed freely: what the new edge cuts is listed before Apply (start positions first), and the resize leaves it
     /// out with the same notes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CutObjectsAreListedStartPositionsFirst()
     {
-        if (!MatchKit.Available) return;
         var s = Open("MP_2P_steinfjord");
         var old = EditorWorlds.ExportMap(s.World, s.Opened);
         var plan = new ResizePlan(old.Width, old.Height, old.Width / 2, old.Height);
@@ -169,10 +164,9 @@ public sealed class ResizeTests(ITestOutputHelper output)
     /// heights scaled about the water level when asked, the start positions all there and on land, and keeping each field's total
     /// keeps the resources' totals (a stretch keeping the amount per cell multiplies them).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void StretchKeepsTheMapsShape()
     {
-        if (!MatchKit.Available) return;
         var s = Open("MP_2P_steinfjord");
         var old = EditorWorlds.ExportMap(s.World, s.Opened);
         var plan = new ResizePlan(old.Width, old.Height, old.Width * 2, old.Height * 2) { Stretch = true, Resources = ResourceRule.Total };
@@ -199,10 +193,9 @@ public sealed class ResizeTests(ITestOutputHelper output)
     /// about a quarter; the same seed gives the same map.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void DensityScattersAndThins()
     {
-        if (!MatchKit.Available) return;
         var s = Open("MP_2P_steinfjord");
         var old = EditorWorlds.ExportMap(s.World, s.Opened);
         var up = new ResizePlan(old.Width, old.Height, old.Width * 2, old.Height * 2) { Stretch = true, Objects = ObjectRule.Density, Seed = 7 };
@@ -225,10 +218,9 @@ public sealed class ResizeTests(ITestOutputHelper output)
     /// redone, the resized map comes back to the byte, and the edit after it again. The named points move with the map and come
     /// back with it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheEnvironmentGoesAlongWithItsZonesMoved()
     {
-        if (!MatchKit.Available) return;
         var s = Open("MP_2P_steinfjord");
         var g = new Core.Game.Rendering.MapGeometry(s.Opened, (1.2f, 0.01f, 1.04f));
         var cell = s.Edit.StartPositions[0];
@@ -272,10 +264,9 @@ public sealed class ResizeTests(ITestOutputHelper output)
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void UndoAcrossTheResize()
     {
-        if (!MatchKit.Available) return;
         var s = Open("MP_2P_steinfjord");
         var opened = Export(s);
         var v = new FinePos(60, 60);

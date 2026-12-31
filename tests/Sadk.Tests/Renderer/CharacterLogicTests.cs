@@ -1,5 +1,4 @@
 using Core.Game;
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Rendering.Characters;
 using Core.Game.Settlers;
@@ -129,10 +128,9 @@ public sealed class CharacterLogicTests
     static MotionSample Walk(long id, MapPos from, MapPos to, float progress) =>
         new(new EntityId(id), HexGrid.SampleVertex(from), HexGrid.SampleVertex(to), progress, EntityId.None, 0, MotionFlags.None) { Cell = from };
 
-    [Fact]
+    [MatchFact]
     public void AWorkerStandingOnItsWorkplacesEntranceIsInsideUntilItWalksOrTheBuildingGoes()
     {
-        if (!MatchKit.Available) return;
         var passes = new EntrancePasses { Buildings = new Doors() };
         var entrance = new MapPos(10, 11);
         var outside = new MapPos(10, 12);
@@ -161,10 +159,9 @@ public sealed class CharacterLogicTests
         Assert.False(passes.UpdateInside(1, 0));
     }
 
-    [Fact]
+    [MatchFact]
     public void ACarrierIsNeverInsideAndASoldierAsksItsHomeBuilding()
     {
-        if (!MatchKit.Available) return;
         var present = false;
         var passes = new EntrancePasses { Buildings = new Doors() };
         var entrance = new MapPos(10, 11);
@@ -193,39 +190,21 @@ public sealed class CharacterLogicTests
         Assert.False(passes.UpdateInside(2, 1, present));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheSettlersOfAMatchStepAlongTheSplinesOfTheirStreetsAndPaths()
     {
-        if (!MatchKit.Available) return;
         // a site next to the castle with a land street from the castle's flag (as VillageMatchTests opens it): the carrier, the
         // builder and the settlers of the start walk streets and free paths
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
-        var village = world.System<VillageSystem>();
         var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         var type = tribe.Buildings.Select(r => r.Entry!).First(e => e.Definition is BuildingDef { Construction: { ConstructionTime: > 0 } c } d
             && d.Size == 7 && c.FrameCost.Count > 0 && c.Cost.Count > 0);
-        var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 7))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 3)
-            {
-                cell = c;
-                break;
-            }
-        }
-        Assert.False(cell.IsNone);
+        var (cell, street) = MatchKit.SiteByCastle(world, (BuildingDef)type.Definition, 7, minPath: 3)!.Value;
         Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
         // the preview's path starts at the castle's flag already (a street of a doubled cell would shift the segments, in
         // the original as here)
-        var streetCells = path[0] == castleFlag.Cell ? path.ToList() : new[] { castleFlag.Cell }.Concat(path).ToList();
-        Assert.NotNull(net.BuildStreet(0, streetCells, StreetType.Land));
+        Assert.NotNull(net.BuildStreet(0, street[0] == street[1] ? street[1..] : street, StreetType.Land));
         var streets = new Dictionary<long, IReadOnlyList<MapPos>>();
         var settlers = world.System<SettlerSystem>();
         var map = world.Map!;

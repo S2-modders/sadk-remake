@@ -1,6 +1,5 @@
 using Sadk.Engine.Assets;
 using Sadk.Engine.Mods;
-using Sadk.Engine.Settings;
 
 namespace Sadk.Tests.Mods;
 
@@ -10,19 +9,12 @@ namespace Sadk.Tests.Mods;
 /// </summary>
 public sealed class ModContentKindsTests
 {
-    static string Repository()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Base", "core.game"))) dir = Path.GetDirectoryName(dir);
-        return dir ?? throw new DirectoryNotFoundException("src/Base/core.game");
-    }
-
     /// <summary>
     /// The built-in mods, the shipped mods and the test mods of the repository.
     /// </summary>
     static IEnumerable<ModSource> ShippedMods()
     {
-        var root = Repository();
+        var root = TestPaths.Repository;
         var builtIns = Directory.GetDirectories(Path.Combine(root, "src", "Base"))
             .Where(d => File.Exists(Path.Combine(d, "mod.xml"))).Select(ModSource.BuiltIn).ToList();
         foreach (var folder in new[] { Path.Combine(root, "src", "Mods"), Path.Combine(root, "tests", "TestMods") })

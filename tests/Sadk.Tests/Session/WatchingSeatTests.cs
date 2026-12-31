@@ -14,10 +14,9 @@ namespace Sadk.Tests.Session;
 /// </summary>
 public sealed class WatchingSeatTests
 {
-    [Fact]
+    [MatchFact]
     public void AWatchingSeatSendsOnlyAWatchersCommands()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = new World(MatchKit.Catalog(), MatchKit.Setup(map, (i, s) => i < 2 ? s with { Kind = SlotKind.Computer } : s),
             new WorldInputs(MatchKit.Registry, map.Map));

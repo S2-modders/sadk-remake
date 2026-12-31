@@ -33,10 +33,9 @@ public sealed class AiSaveTests(ITestOutputHelper output)
     /// computer players' state is never the first to differ. Then the loaded game's computer players go on building.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheComputerPlayersOfShipAhoiRoundTrip()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(map, MediumSetup(map), catalog);
@@ -80,10 +79,9 @@ public sealed class AiSaveTests(ITestOutputHelper output)
     /// place buildings within the next 3000 ticks.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AnOldSaveWithoutComputerPlayersIsRepaired()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(MapName);
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(map, MediumSetup(map), catalog);

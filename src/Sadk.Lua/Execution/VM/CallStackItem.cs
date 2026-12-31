@@ -11,10 +11,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 	/// </summary>
 	internal sealed class CallStackItem
 	{
-		public int Debug_EntryPoint;
-		public SymbolRef[] Debug_Symbols;
-
-		public SourceRef CallingSourceRef;
 
 		public CallbackFunction ClrFunction;
 		public CallbackFunction Continuation;
@@ -35,11 +31,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		private Slice<DynValue> m_Slice;
 		private CallbackArguments m_ClrArguments;
 		private ScriptExecutionContext m_ClrContext;
-
-		/// <summary>
-		/// The number of locals; 0 for a CLR function and before the function's first instruction.
-		/// </summary>
-		public int LocalCount { get { return m_LocalCount; } }
 
 		public void BeginLocals(int count)
 		{
@@ -92,7 +83,7 @@ namespace MoonSharp.Interpreter.Execution.VM
 		public IList<DynValue> StackSlice(FastStack<DynValue> stack, int from, int count)
 		{
 			if (m_Slice == null)
-				m_Slice = new Slice<DynValue>(stack, from, count, false);
+				m_Slice = new Slice<DynValue>(stack, from, count);
 			else
 				m_Slice.Set(stack, from, count);
 			return m_Slice;
@@ -101,11 +92,11 @@ namespace MoonSharp.Interpreter.Execution.VM
 		/// <summary>
 		/// The argument list a CLR function gets, valid during the call.
 		/// </summary>
-		public CallbackArguments ClrArguments(IList<DynValue> args, bool isMethodCall)
+		public CallbackArguments ClrArguments(IList<DynValue> args)
 		{
 			if (m_ClrArguments == null)
 				m_ClrArguments = new CallbackArguments();
-			m_ClrArguments.Set(args, isMethodCall);
+			m_ClrArguments.Set(args);
 			return m_ClrArguments;
 		}
 
@@ -126,8 +117,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 		/// </summary>
 		public void Begin()
 		{
-			Debug_EntryPoint = 0;
-			CallingSourceRef = null;
 			ClrFunction = null;
 			Continuation = null;
 			ErrorHandler = null;
@@ -150,7 +139,6 @@ namespace MoonSharp.Interpreter.Execution.VM
 				m_Cells = null;
 			}
 			ClosureScope = null;
-			Debug_Symbols = null;
 			if (m_ClrArguments != null)
 				m_ClrArguments.Release();
 		}

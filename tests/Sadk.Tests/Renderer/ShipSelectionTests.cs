@@ -1,12 +1,9 @@
-using System.Xml.Linq;
 using Core.Game.Navy;
-using Core.Game.Rendering.Panels;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
 using Godot;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
-using SimTestTypes;
 
 namespace Sadk.Tests.Renderer;
 
@@ -26,15 +23,7 @@ public sealed class ShipSelectionTests
 
     sealed record Run(World World, NavySystem Navy, MenuSelection Selection)
     {
-        public void Step(int n = 1)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                World.TakeEvents();
-            }
-        }
+        public void Step(int n = 1) => World.Step(n);
     }
 
     static Run? Open(int local = 0)
@@ -187,8 +176,8 @@ public sealed class ShipSelectionTests
     [Fact]
     public void TheRouteBoxNarrowsForTheExpeditionAndTheSeaAttack()
     {
-        if (Converted("game/ui/layout/menuingame.xml") is not { } layout) return;
-        var templates = Converted("game/ui/layout/templates.xml");
+        if (TestPaths.Document("game/ui/layout/menuingame.xml") is not { } layout) return;
+        var templates = TestPaths.Document("game/ui/layout/templates.xml");
         var boxes = SelectionLayout.Read(layout, templates);
         var box = boxes.Box("infoboxShipRoute")!;
         var element = new UiTemplates(templates).Element(box.Own!);
@@ -229,6 +218,4 @@ public sealed class ShipSelectionTests
         Assert.Equal(new[] { (6, 20L, 0), (8, 11L, 0) }, list.Entries.Select(e => (e.Kind, e.Id.Value, e.End)));
     }
 
-    static XDocument? Converted(string path) =>
-        MatchKit.Conversion is { } c && File.Exists(Path.Combine(c, "data", path)) ? XDocument.Load(Path.Combine(c, "data", path)) : null;
 }

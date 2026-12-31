@@ -7,7 +7,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Base;
 using static Sadk.Tests.Base.PropertiesHarness;
-using Cell = Sadk.Formats.Map.Cell;
 
 namespace Sadk.Tests.Simulation;
 
@@ -31,16 +30,8 @@ public sealed class TerritoryChangeTests
         h.Create("plank", "gp_create", "00000301");
         h.Create("bavarians", "tp_create", "00000101");
         h.Call("tp_setName", G("bavarians"), "Bavarian");
-        h.Create("castle", "bp_create", "00000201");
+        h.CreateCastle();
         h.Call("bp_setName", G("castle"), "Castle");
-        h.Call("bp_setSize", G("castle"), 4);
-        h.Call("bp_setDepot", G("castle"), 1);
-        h.Call("bp_setCasern", G("castle"), true);
-        h.Call("bp_setTerritoryBuilding", G("castle"), true);
-        h.Call("bp_setTerritoryRange", G("castle"), 9);
-        h.Call("bp_setExploreRadius", G("castle"), 12);
-        h.Call("bp_setWorkerLimit", G("castle"), 0);
-        h.Call("bp_setConstructionTime", G("castle"), -1);
         h.Create("fort", "bp_create", "00000202");
         h.Call("bp_setName", G("fort"), "Fort");
         h.Call("bp_setSize", G("fort"), 7 | 0x40);
@@ -63,23 +54,7 @@ public sealed class TerritoryChangeTests
 
     static S2mMap Fixture()
     {
-        var m = new S2mMap
-        {
-            Width = W, Height = H, VertexWidth = 4 * W + 1, VertexHeight = 4 * H + 1, UidCounter = 1000, MinHeight = -100,
-        };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        m.Patterns = new int[W * H];
-        m.GridStates = Enumerable.Repeat(GridBits.Buildable, W * H).ToArray();
-        m.GroundResources = Enumerable.Repeat(new GroundResource(0, -1), W * H).ToArray();
-        m.Territory = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Exploration = Enumerable.Range(0, 8).Select(_ => new byte[W * H]).ToArray();
-        m.Continent = Enumerable.Repeat(-1, W * H).ToArray();
-        m.Info.Name = "fixture";
-        m.Info.Width = W;
-        m.Info.Height = H;
-        m.Info.StartPositions.Add(new Cell(Castle0.X, Castle0.Y));
-        m.Info.StartPositions.Add(new Cell(Castle1.X, Castle1.Y));
-        for (int i = 0; i < 8; i++) { m.Info.Players[i] = (-1, i, -1, 0); m.Info.PlayerNames[i] = "COMPUTER"; }
+        var m = TestMaps.Flat(W, H, [Castle0, Castle1], GridBits.Buildable);
         m.Info.InitialGoods[0x101] = new List<(int, int)> { (0x301, 5) };
         return m;
     }

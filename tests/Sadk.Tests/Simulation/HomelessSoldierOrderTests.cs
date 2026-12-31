@@ -29,17 +29,7 @@ public sealed class HomelessSoldierOrderTests(ITestOutputHelper output)
         public StreetNetSystem Net => World.System<StreetNetSystem>();
         public MapPos CastleFlag => Net.FlagById(Castle.EntranceFlag)!.Cell;
 
-        public List<SimEvent> Step(int n = 1)
-        {
-            var events = new List<SimEvent>();
-            for (int i = 0; i < n; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                events.AddRange(World.TakeEvents());
-            }
-            return events;
-        }
+        public List<SimEvent> Step(int n = 1) => World.StepEvents(n);
 
         public RegistryEntry Good(int kind, int level) =>
             SoldierTable.GetSoldier(Village.MilitaryConfig, World.System<PlayerTable>()[0].Tribe!, kind, level)!.Entry!;

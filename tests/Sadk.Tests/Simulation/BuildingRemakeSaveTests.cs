@@ -1,6 +1,5 @@
 using Core.Game.Sacrifices;
 using Core.Game.Village;
-using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
 namespace Sadk.Tests.Simulation;
@@ -12,20 +11,14 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class BuildingRemakeSaveTests
 {
-    [Fact]
+    [MatchFact]
     public void TheRegenerationTickAndTheSacrificeTargetRoundTripOutsideTheOriginalsRecord()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
-        var flame = MilitarySacrificeSaveTests.PlaceFlame(world, 0);
+        var flame = SacrificeTests.PlaceFlame(world, 0);
         var sacrifices = world.System<SacrificeSystem>();
-        for (int i = 0; i < 30; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
+        world.Step(30);
         var village = world.System<VillageSystem>();
         var castle = village.Buildings.First(b => b.Owner == 0);
 

@@ -21,10 +21,9 @@ public sealed class ContinentRebuildTests
     /// campaign maps.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void RebuildOfAnUnchangedMapGivesTheStoredPartition()
     {
-        if (!MatchKit.Available) return;
         int equal = 0;
         var differing = new List<string>();
         foreach (var name in MatchKit.FreeGameMaps.Concat(Enumerable.Range(1, 11).Select(i => $"C{i:00}")))
@@ -46,10 +45,9 @@ public sealed class ContinentRebuildTests
     /// announced, the computer players' cells and start continent follow the new grid. Removing the wall again
     /// (<c>map_removeDoodads</c>, radius 0 per cell) joins the halves back into the partition of the unchanged map.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void BlockingDoodadsSplitAndJoinContinents()
     {
-        if (!MatchKit.Available) return;
         var blocking = MatchKit.Registry.Entries(BaseKinds.Doodad)
             .First(e => e.Definition is DoodadDef { Blocking: true, LifeTime: < 1 } d && d.Type == DoodadType.Landscape);
         var probe = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
@@ -117,10 +115,9 @@ public sealed class ContinentRebuildTests
     /// four rock types at the three <c>Stones</c> places, C05.lua) on the campaign map: the rocks there are gone, the continents
     /// are rebuilt over the freed cells and the script reports nothing.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void C05RemovesItsStonesAndRebuildsTheContinents()
     {
-        if (!MatchKit.Available) return;
         var log = new List<string>();
         var world = MatchKit.BuildScripted(MatchKit.Map("C05"), log);
         var host = MatchKit.Host(world);

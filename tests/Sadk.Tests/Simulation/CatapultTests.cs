@@ -3,7 +3,6 @@ using Core.Game.Military;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Village;
-using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using SimTestTypes;
 using Xunit.Abstractions;
@@ -31,49 +30,6 @@ public sealed class CatapultTests(ITestOutputHelper output)
     [Fact]
     public void AStoneOverTwelveCellsFliesSixtyTicks() => Assert.Equal(60, ProjectileList.BowFlightTicks(12, 5f));
 
-    sealed class Match(World world)
-    {
-        public World World { get; } = world;
-        public VillageSystem Village => World.System<VillageSystem>();
-        public MilitarySystem Military => World.System<MilitarySystem>();
-        public readonly List<(int Tick, SimEvent Event)> Events = new();
-
-        public void Run(int ticks, Func<bool>? until = null)
-        {
-            for (int i = 0; i < ticks; i++)
-            {
-                World.BeginTick();
-                World.UpdateSystems();
-                Village.AnnounceMarkedRenderInputs();            // as the session publishes a tick
-                foreach (var e in World.TakeEvents()) Events.Add((World.Tick, e));
-                if (until?.Invoke() == true) return;
-            }
-        }
-
-        public Building? Place(int player, string type, IEnumerable<MapPos> cells, Func<MapPos, bool>? accept = null)
-        {
-            var entry = World.Registry!.Get(BaseKinds.Building, type);
-            var q = World.System<MapSystem>().Query;
-            foreach (var cell in cells)
-            {
-                if (accept is not null && !accept(cell)) continue;
-                if (!q.CanPlaceBuildingTypeAt((BuildingDef)entry.Definition!, cell, player)) continue;
-                if (!World.Execute(new PlaceBuilding(entry.OriginalId!.Value, cell.X, cell.Y), player).Accepted) continue;
-                return Village.BuildingAt(cell);
-            }
-            return null;
-        }
-
-        public bool Connect(int player, Building b, MapPos to)
-        {
-            var flag = World.System<StreetNetSystem>().FlagById(b.EntranceFlag)!;
-            return World.Execute(new StartStreet(flag.Cell.X, flag.Cell.Y, false), player).Accepted
-                && World.Execute(new ExtendStreet(to.X, to.Y), player).Accepted;
-        }
-    }
-
-    static IEnumerable<MapPos> Around(MapPos centre, int max) => Enumerable.Range(0, max + 1).SelectMany(d => d == 0 ? new[] { centre } : HexGrid.Ring(centre, d));
-
     /// <summary>
     /// Player 0 builds a guard house and a catapult near the border, player 1 a guard house and a catapult across it; player 1's
     /// catapult is switched off when it is finished. Player 0's catapult attacks player 1's guard house (player 1's catapult lies
@@ -82,25 +38,24 @@ public sealed class CatapultTests(ITestOutputHelper output)
     /// state 0x1e; every hit 10 hit points; the last one removes the house as destroyed. Player 1's catapult, switched off once it
     /// has its worker and stones, never fires; its candidate list holds player 0's catapult twice.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACatapultNearTheBorderAttacksTheEnemysBuildings()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
-        var m = new Match(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded)));
+        var m = new FightMatch(announce: true, world: MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded)));
         m.World.TakeEvents();
         var net = m.World.System<StreetNetSystem>();
         var castle0 = m.Village.Buildings.First(b => b.Owner == 0);
         var castle1 = m.Village.Buildings.First(b => b.Owner == 1);
         var guard0 = m.Place(0, "guardHouse", new[] { new MapPos(52, 56) })!;
         Assert.True(m.Connect(0, guard0, net.FlagById(castle0.EntranceFlag)!.Cell));
-        var guard1 = m.Place(1, "guardHouse", Around(new MapPos(62, 56), 2))!;
+        var guard1 = m.Place(1, "guardHouse", FightMatch.Around(new MapPos(62, 56), 2))!;
         Assert.True(m.Connect(1, guard1, net.FlagById(castle1.EntranceFlag)!.Cell));
         m.Run(2000, () => guard0.TerritoryActive && guard1.TerritoryActive);
         Assert.True(guard0.TerritoryActive && guard1.TerritoryActive);
-        var cat1 = m.Place(1, "catapult", Around(new MapPos(61, 56), 6), c => HexGrid.Distance(c, guard0.Cell) <= 14)!;
+        var cat1 = m.Place(1, "catapult", FightMatch.Around(new MapPos(61, 56), 6), c => HexGrid.Distance(c, guard0.Cell) <= 14)!;
         Assert.True(m.Connect(1, cat1, net.FlagById(guard1.EntranceFlag)!.Cell));
-        var cat0 = m.Place(0, "catapult", Around(new MapPos(57, 56), 8),
+        var cat0 = m.Place(0, "catapult", FightMatch.Around(new MapPos(57, 56), 8),
             c => HexGrid.Distance(c, cat1.Cell) <= 12 && HexGrid.Distance(c, guard1.Cell) <= 12)!;
         Assert.True(m.Connect(0, cat0, net.FlagById(guard0.EntranceFlag)!.Cell));
         m.Run(4000, () => cat1.Finished && cat1.WorkerCount >= 1 && Catapults.HasCatapultAmmo(cat1) || cat0.Finished);
@@ -214,7 +169,7 @@ public sealed class CatapultTests(ITestOutputHelper output)
 
     // The renderer's catapult (CatapultBuilding::Update S 006d6000) over the match's own records: it stands at its aim when the shot
     // starts, lets the stone go six ticks later, with the arm at 80 degrees, and is back at rest before the next shot
-    static void TheDrawnCatapultThrowsEveryStoneSixTicksAfterItsShot(Match m, Building catapult, List<(int Tick, ProjectileAdded P)> launches,
+    static void TheDrawnCatapultThrowsEveryStoneSixTicksAfterItsShot(FightMatch m, Building catapult, List<(int Tick, ProjectileAdded P)> launches,
         int there, int back, int direction)
     {
         var look = TestPaths.BaseBuildingLooks.Catapult!;
@@ -277,7 +232,7 @@ public sealed class CatapultTests(ITestOutputHelper output)
         Assert.Equal(MilitaryNames.Catapult, Assert.Single(core.Named.Registry(MilitaryNames.CatapultRegistry)!.Entries).Name);
         if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
-        var m = new Match(MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded),
+        var m = new FightMatch(announce: true, world: MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded),
             MatchKit.Catalog(SimulationSource.Of("test", typeof(ProbeCatapultPolicy), typeof(CatapultPolicyProbe)))));
         Assert.IsType<ProbeCatapultPolicy>(m.Military.Catapult);
         var probe = m.World.System<CatapultPolicyProbe>();
@@ -288,10 +243,10 @@ public sealed class CatapultTests(ITestOutputHelper output)
         var castle1 = m.Village.Buildings.First(b => b.Owner == 1);
         var guard0 = m.Place(0, "guardHouse", new[] { new MapPos(52, 56) })!;
         Assert.True(m.Connect(0, guard0, net.FlagById(castle0.EntranceFlag)!.Cell));
-        var guard1 = m.Place(1, "guardHouse", Around(new MapPos(62, 56), 2))!;
+        var guard1 = m.Place(1, "guardHouse", FightMatch.Around(new MapPos(62, 56), 2))!;
         Assert.True(m.Connect(1, guard1, net.FlagById(castle1.EntranceFlag)!.Cell));
         m.Run(2000, () => guard0.TerritoryActive && guard1.TerritoryActive);
-        var cat0 = m.Place(0, "catapult", Around(new MapPos(57, 56), 8), c => HexGrid.Distance(c, guard1.Cell) <= 12)!;
+        var cat0 = m.Place(0, "catapult", FightMatch.Around(new MapPos(57, 56), 8), c => HexGrid.Distance(c, guard1.Cell) <= 12)!;
         Assert.True(m.Connect(0, cat0, net.FlagById(guard0.EntranceFlag)!.Cell));
         m.Run(6000, () => cat0.Finished && cat0.WorkerCount >= 1 && Catapults.HasCatapultAmmo(cat0));
         Assert.True(cat0.Finished && cat0.WorkerCount >= 1 && Catapults.HasCatapultAmmo(cat0));

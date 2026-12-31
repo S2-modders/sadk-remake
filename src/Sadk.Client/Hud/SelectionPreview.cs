@@ -49,6 +49,34 @@ public static class SelectionPreviewCamera
         float distance = (float)(extent * DistanceFactor / tan);
         return (target - distance * dir, target);
     }
+
+    /// <summary>
+    /// The camera of a picture that is drawn on demand.
+    /// </summary>
+    internal static Camera3D Into(SubViewport picture)
+    {
+        picture.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        var camera = new Camera3D { Name = "PreviewCamera", Near = Near, Far = Far, Current = true };
+        picture.AddChild(camera);
+        return camera;
+    }
+
+    /// <summary>
+    /// Points a picture's camera at <paramref name="box"/> in the match's world, with the game camera's view.
+    /// </summary>
+    internal static (Vector3 Eye, Vector3 Target) Aim(SubViewport picture, Camera3D camera, MapRenderer renderer, Aabb box)
+    {
+        var main = renderer.Camera;
+        picture.World3D = renderer.GetWorld3D();
+        camera.Fov = main.Fov;
+        camera.KeepAspect = main.KeepAspect;
+        camera.CullMask = main.CullMask;
+        camera.Environment = main.Environment;
+        camera.Attributes = main.Attributes;
+        var (eye, at) = Fit(main.GlobalPosition, -main.GlobalBasis.Z, main.Fov, box);
+        camera.LookAtFromPosition(eye, at, Vector3.Up);
+        return (eye, at);
+    }
 }
 
 /// <summary>
@@ -80,9 +108,7 @@ public sealed partial class SelectionPreview : SubViewport
         Name = "SelectionPreview";
         this.renderer = renderer;
         Size = new Vector2I(SelectionPreviewCamera.TextureSize, SelectionPreviewCamera.TextureSize);
-        RenderTargetUpdateMode = UpdateMode.Disabled;
-        camera = new Camera3D { Name = "PreviewCamera", Near = SelectionPreviewCamera.Near, Far = SelectionPreviewCamera.Far, Current = true };
-        AddChild(camera);
+        camera = SelectionPreviewCamera.Into(this);
         selection.PreviewRequested += Show;
     }
 
@@ -111,15 +137,7 @@ public sealed partial class SelectionPreview : SubViewport
         Showing = bounds is not null;
         if (bounds is { } box && renderer.IsInsideTree())
         {
-            var main = renderer.Camera;
-            World3D = renderer.GetWorld3D();
-            camera.Fov = main.Fov;
-            camera.KeepAspect = main.KeepAspect;
-            camera.CullMask = main.CullMask;
-            camera.Environment = main.Environment;
-            camera.Attributes = main.Attributes;
-            var (eye, at) = SelectionPreviewCamera.Fit(main.GlobalPosition, -main.GlobalBasis.Z, main.Fov, box);
-            camera.LookAtFromPosition(eye, at, Vector3.Up);
+            var (eye, at) = SelectionPreviewCamera.Aim(this, camera, renderer, box);
             renderer.DrawOnce(this, camera);
             PreviewTiming.Measure(this, () => renderer.DrawOnce(this, camera), $"selection picture of {target.Kind} {target.Id}");
             GD.Print($"core.game.select: preview of {target.Kind} {target.Id}: box {box.Position} + {box.Size}, eye {eye}, at {at}");

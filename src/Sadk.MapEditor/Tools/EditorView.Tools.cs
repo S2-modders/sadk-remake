@@ -316,7 +316,7 @@ public sealed partial class EditorView
 
     /// <summary>
     /// Test play (F5; map-editor.md §8): the map as it stands written as a package in memory (as Save writes it, without the preview)
-    /// and started as a free game at once (<see cref="TestPlayMaps"/>), the session put aside with the mode, the overlays, the
+    /// and started as a free game at once (<see cref="TestPlayMaps"/>), in god mode and without the fog of war, the session put aside with the mode, the overlays, the
     /// sidecar parts' state and the camera, and taken up again when the match is left (<c>core.mapeditor.resume</c>). Nothing is
     /// saved. The history stays whole, unless the map's own mod was changed since it was loaded (<see cref="OwnModChanged"/>): then the
     /// mods are loaded again for the match, and the editor comes back with the map as it stood and without the undo steps

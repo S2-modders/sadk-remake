@@ -2,8 +2,6 @@ using System.Xml.Linq;
 using Core.Game;
 using Core.Game.Logic;
 using Core.Game.Military;
-using Core.Game.Rendering.BuildMode;
-using Core.Game.Rendering.Panels;
 using Core.Game.Rendering.Selection;
 using Core.Game.Settlers;
 using Core.Game.Village;
@@ -104,10 +102,9 @@ public sealed class InfoBoxTests
 
     // ── the inputs: either-group expansion and order (items 6, 7) ──────────────────────────────────────────────
 
-    [Fact]
+    [MatchFact]
     public void BavarianGoldTakesPretzelsAndHamTwiceEach()
     {
-        if (!MatchKit.Available) return;
         // gp_addCost(goldBav, foodGoldBav, 2); foodGoldBav is an EitherGroup of {pretzel 1, fleshham 1}
         var gold = (GoodDef)Entry(BaseKinds.Good, "goldBav").Definition!;
         var inputs = InfoBoxContent.ProductInputs(gold.Costs);
@@ -119,10 +116,9 @@ public sealed class InfoBoxTests
         Assert.True(InfoBoxContent.LacksGood(Entry(BaseKinds.Good, "goldBav"), inputs));
     }
 
-    [Fact]
+    [MatchFact]
     public void InputsSortByGoodThenAmountThenArrow()
     {
-        if (!MatchKit.Available) return;
         var a = Entry(BaseKinds.Good, "pretzel");
         var b = Entry(BaseKinds.Good, "fleshham");
         var (low, high) = GoodOrder.Instance.Compare(a, b) < 0 ? (a, b) : (b, a);

@@ -373,7 +373,7 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
     }
 
     // a motion sample becomes the figure's: the point between the step's two vertices at the progress, the yaw the movement's
-    // (the step's hex direction, CharacterEvasion.Motion); the layer's walking flag follows a change
+    // (the step's hex direction, CharacterEvasion.MotionAndSample); the layer's walking flag follows a change
     void Take(long id, Figure f, in MotionSample m)
     {
         var from = Vertex(m.From);
@@ -785,7 +785,7 @@ public sealed class SettlerFeed(CharacterLayer layer, MapGeometry geometry) : IS
     /// opponent while it stands (<c>CharacterSoldier::Update</c> S 006c7f80), a worker's work while its action timer kind is
     /// 4 or 5 (<c>CharacterWorker::Update</c> S 006c8ab0, <see cref="UpdateWorkerWork"/>) and a builder's site while the kind
     /// is 4 (<c>CharacterConstructor::Update</c> S 006c8480). Each sets the movement's yaw target, so the later one wins; a
-    /// running step's direction comes after them all (<see cref="CharacterEvasion.Motion"/>). Last the aboard flag becomes
+    /// running step's direction comes after them all (<see cref="CharacterEvasion.MotionAndSample"/>). Last the aboard flag becomes
     /// the figure's (<c>CCharacter +0xa0</c>); leaving the ship collapses the position's interpolation
     /// (<c>CharacterMovement::ResetPositionInterpolation</c> S 006c4870, after the movement's logic update).
     /// </summary>

@@ -117,10 +117,9 @@ public sealed class RegistryIdTests
         Assert.Equal(Checksums(false), Checksums(true));
     }
 
-    [Fact]
+    [MatchFact]
     public void TheBaseGameKeepsTheOriginalsIds()
     {
-        if (!MatchKit.Available) return;
         foreach (var k in MatchKit.Registry.Kinds)
             foreach (var e in k.Entries)
                 if (e.OriginalId is int id)

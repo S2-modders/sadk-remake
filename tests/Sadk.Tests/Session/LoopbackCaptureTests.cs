@@ -3,7 +3,7 @@ using Sadk.Session;
 using Sadk.Session.Net;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Session;
 
@@ -21,26 +21,17 @@ public sealed class LoopbackCaptureTests
     public void AMatchOverTheLoopbackWritesItsChecksums()
     {
         if (Environment.GetEnvironmentVariable("SADK_LOOPBACK_CAPTURE") is not { Length: > 0 } file) return;
-        var slots = new MatchSlot[MatchSetup.SlotCount];
-        for (int i = 0; i < slots.Length; i++)
-            slots[i] = i < 3 ? new MatchSlot(i == 0 ? SlotKind.LocalHuman : SlotKind.RemoteHuman, Colour: i, Team: i, Name: $"p{i}") : new MatchSlot();
-        var setup = new MatchSetup { Players = new[] { 0, 1, 2 }, Slots = slots, GameSeed = 1234 };
+        var setup = Humans(3) with { GameSeed = 1234 };
         NetSessionOptions Options(string name) => new() { Name = name, PingSeconds = null, ReconnectSeconds = 0, Resyncs = 0 };
         var hub = new LoopbackHub();
         var sessions = new List<NetSession> { NetSession.Host(hub.Host(), Catalog.Commands, Options("host"), setup, Array.Empty<(string, string)>()) };
         for (int i = 1; i < 3; i++) sessions.Add(NetSession.Join(hub.Join(), Catalog.Commands, Options($"c{i}")));
-        void PumpUntil(Func<bool> done)
-        {
-            for (int r = 0; r < 300 && !done(); r++)
-                foreach (var s in sessions) s.Pump();
-            Assert.True(done());
-        }
-        PumpUntil(() => sessions.All(s => s.LocalSlot >= 0) && sessions[0].Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 3);
+        PumpRounds(() => sessions.All(s => s.LocalSlot >= 0) && HumansIn(sessions[0]) == 3, sessions);
         Assert.True(sessions[0].StartLoading());
-        PumpUntil(() => sessions.All(s => s.LoadingRequested));
+        PumpRounds(() => sessions.All(s => s.LoadingRequested), sessions);
         var worlds = sessions.Select(s => new World(Catalog, s.LocalSetup, new WorldInputs { MatchSettings = s.MatchSettings })).ToList();
         var hosts = sessions.Select((s, i) => new SimHost(worlds[i], s, SimKit.Options() with { LocalPlayer = s.LocalPlayer })).ToList();
-        PumpUntil(() => sessions.All(s => s.State == NetSessionState.GameRunning));
+        PumpRounds(() => sessions.All(s => s.State == NetSessionState.GameRunning), sessions);
         for (int round = 0; round < 200_000 && worlds.Any(w => w.Tick < 600); round++)
             for (int i = 0; i < 3; i++)
             {

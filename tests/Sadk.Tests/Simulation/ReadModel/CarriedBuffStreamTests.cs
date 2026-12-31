@@ -1,5 +1,3 @@
-using Core.Game;
-using Core.Game.Military;
 using Core.Game.Navy;
 using Core.Game.Sacrifices;
 using Core.Game.Settlers;
@@ -203,7 +201,7 @@ public sealed class CarriedBuffStreamTests(ITestOutputHelper output)
     /// The original's integers: a hit threshold of a point or more (<c>AdjustRangedHitChance</c> S 006633d0:
     /// <c>100 − trunc(factor × 100)</c>), an attack time that is another whole number (<c>GetAttackTime</c> S 006633b0).
     /// </summary>
-    [Theory]
+    [MatchTheory]
     [InlineData(1f, false, false)]
     [InlineData(0.999f, true, true)]                                // trunc(99.9) = 99; 27 × 0.999 = 26.97: 26
     [InlineData(1.005f, false, false)]                              // 27.1: 27
@@ -213,7 +211,6 @@ public sealed class CarriedBuffStreamTests(ITestOutputHelper output)
     [InlineData(2f, false, true)]
     public void AnArchersBuffsTestWholeNumbers(float factor, bool blind, bool speed)
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var settlers = world.System<SettlerSystem>();
         var kinds = world.System<SacrificeSystem>().ModifierKinds;
@@ -267,10 +264,9 @@ public sealed class CarriedBuffStreamTests(ITestOutputHelper output)
             void () => BuffSet<IShipBuff>.Resolve(named, ShipBuffNames.Registry, ShipBuffNames.Base)).Message);
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsBuffTravelsWithTheRecords()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded), MatchKit.Catalog(SimulationSource.Of("test", typeof(Crowned))));
         for (int player = 0; player < 2; player++)

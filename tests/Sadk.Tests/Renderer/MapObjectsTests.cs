@@ -5,7 +5,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Container;
 using Sadk.Formats.Map;
 using Sadk.Formats.Settings;
-using Sadk.Tests.Lua;
 
 namespace Sadk.Tests.Renderer;
 
@@ -15,8 +14,7 @@ namespace Sadk.Tests.Renderer;
 /// </summary>
 public sealed class MapObjectsTests
 {
-    static string Repo() => TestPaths.Repository;
-    static string CoreGameAssets => Path.Combine(Repo(), "src", "Base", "core.game", "assets");
+    static string CoreGameAssets => Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets");
 
     // ── Dense slots (renderer.md §4.2) ──────────────────────────────────────────────────────────────────────
 

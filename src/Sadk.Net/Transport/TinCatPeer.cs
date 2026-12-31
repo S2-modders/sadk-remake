@@ -29,9 +29,6 @@ public enum TinCatEventKind : byte
 
     /// <summary>An application <c>CUSTOMDATA</c> message arrived (<c>cb_Received_Data</c> S 0041d720).</summary>
     DataReceived,
-
-    /// <summary>A TinCat ping answer arrived (<c>cb_Ping_Received</c> S 0041d910).</summary>
-    PingReceived,
 }
 
 /// <summary>
@@ -44,7 +41,6 @@ public readonly record struct TinCatEvent(
     ushort ModuleId = 0,
     ushort MessageType = 0,
     byte[]? Body = null,
-    int PingMs = 0,
     string? Reason = null);
 
 /// <summary>
@@ -89,19 +85,6 @@ public sealed record TinCatPeerOptions
     /// lowers lockstep latency without changing wire compatibility.
     /// </summary>
     public bool NoDelay { get; init; } = true;
-
-    /// <summary>
-    /// Whether server-side routing binds <c>From</c> to the connection's authenticated net id (hardening from
-    /// <c>docs/sim/lan-and-transport.md</c> §9 item 5; the original passes the frame header's <c>From</c> unchanged).
-    /// </summary>
-    public bool BindSenderId { get; init; } = true;
-
-    /// <summary>
-    /// Server mode: which remote ends may connect; a connection it refuses is closed at once, before its logon, as TinCat
-    /// closes one over the user limit (<c>KRNL_InitUser</c> T 10004fb0). Null accepts every connection, as the original does
-    /// [the remake's own: a LAN host that is not public takes only the peers of its own networks].
-    /// </summary>
-    public Func<System.Net.IPEndPoint, bool>? AcceptRemote { get; init; }
 }
 
 /// <summary>
@@ -110,9 +93,8 @@ public sealed record TinCatPeerOptions
 /// <para>
 /// Implements the exact wire protocol of <c>tincat3.dll</c>: 28-byte <c>0xDABAFBEF</c> frames with TinCat CRC-32,
 /// <c>LOGMEON</c>/<c>LOGONACCEPTED</c> handshake with lowest-free user id allocation from 1, <c>CUSTOMDATA</c> module
-/// routing and host relay (no self-echo on broadcasts; <c>To = recipientId</c> on host broadcasts), <c>STAYINGALIVE</c>
-/// keep-alives, built-in module 99 (<c>0x5A89</c>) ping echo and 2-sample RTT tracking, <c>CloseSession</c> listener
-/// shutdown, and dead-connection sweeps.
+/// routing to the server, <c>STAYINGALIVE</c> keep-alives, the built-in module 99 (<c>0x5A89</c>) ping echo and
+/// dead-connection sweeps. The lobby's and the referee's clients use it; its server side is the tests' lobby and referee.
 /// </para>
 /// </summary>
 public sealed class TinCatPeer : IDisposable
@@ -122,7 +104,6 @@ public sealed class TinCatPeer : IDisposable
     readonly object sync = new();
     readonly Dictionary<uint, PeerConnection> clients = new();
     readonly List<PeerConnection> pendingLogon = new();
-    readonly Dictionary<uint, LinkedList<int>> pingSamples = new();
     readonly Stopwatch watch = Stopwatch.StartNew();
     readonly ManualResetEventSlim logonSignal = new(false);
     Timer? maintenanceTimer;
@@ -131,8 +112,6 @@ public sealed class TinCatPeer : IDisposable
     PeerConnection? serverConnection;
     volatile uint localId = TinCatConstants.NoId;
     volatile bool disposed;
-    volatile bool sessionClosed;
-
     sealed class PeerConnection(TcpClient tcp)
     {
         public readonly TcpClient Tcp = tcp;
@@ -143,7 +122,6 @@ public sealed class TinCatPeer : IDisposable
         public long ConnectedAtMs;
         public long LastReceivedAtMs;
         public volatile bool Closed;
-        public byte[]? RemoteIPv4;
     }
 
     TinCatPeer(TcpListener listener, TinCatPeerOptions options)
@@ -193,7 +171,6 @@ public sealed class TinCatPeer : IDisposable
             Id = TinCatConstants.ServerId,
             ConnectedAtMs = watch.ElapsedMilliseconds,
             LastReceivedAtMs = watch.ElapsedMilliseconds,
-            RemoteIPv4 = ExtractIPv4(tcp.Client.RemoteEndPoint),
         };
         lock (sync)
         {
@@ -336,23 +313,6 @@ public sealed class TinCatPeer : IDisposable
     public bool IsConnected => !disposed && (IsServer || localId != TinCatConstants.NoId);
 
     /// <summary>
-    /// Connected logged-on peer ids. Server: all connected clients (does NOT include <see cref="TinCatConstants.ServerId"/>,
-    /// matching <c>NETUSR_GetUserCount</c> T 10006390). Client: empty before logon, or <c>[LocalId]</c>.
-    /// </summary>
-    public uint[] ConnectedClients
-    {
-        get
-        {
-            if (!IsServer)
-            {
-                uint id = localId;
-                return id == TinCatConstants.NoId ? Array.Empty<uint>() : new[] { id };
-            }
-            lock (sync) return clients.Keys.ToArray();
-        }
-    }
-
-    /// <summary>
     /// Blocks until the client receives <c>LOGONACCEPTED</c>, the connection fails, or <paramref name="timeout"/> elapses.
     /// </summary>
     public bool WaitForLogon(TimeSpan timeout)
@@ -369,7 +329,7 @@ public sealed class TinCatPeer : IDisposable
     /// <summary>
     /// Sends an application <c>CUSTOMDATA</c> message (<c>Send_Data</c> T 10009c90, <c>Send_DataToServer</c> T 10007b10).
     /// </summary>
-    /// <param name="destination">Target net id, <see cref="TinCatConstants.ServerId"/>, <see cref="TinCatConstants.AllUsersId"/>, or <see cref="TinCatConstants.LocalId"/>.</param>
+    /// <param name="destination">Target net id, <see cref="TinCatConstants.ServerId"/>, a client's id on the server, or <see cref="TinCatConstants.LocalId"/>.</param>
     /// <param name="moduleId">Application module id (e.g. <see cref="TinCatConstants.ModuleMatch"/> or <see cref="TinCatConstants.ModuleCommLayer"/>).</param>
     /// <param name="messageType">Module message type (e.g. 1000..1003 or NETMSG id).</param>
     /// <param name="body">Message body (must be non-empty, matching <c>Send_Data</c> T 10009c90).</param>
@@ -394,8 +354,6 @@ public sealed class TinCatPeer : IDisposable
 
     /// <summary>
     /// Sends a raw kernel frame (<c>KRNL_SendMessage</c> T 10003cc0).
-    /// On a server sending to <see cref="TinCatConstants.AllUsersId"/>, sends one frame per logged-on client with
-    /// <c>To = clientId</c> and never self-delivers (<c>KRNL_SendToAllUsers</c> T 10003bc0).
     /// </summary>
     public bool SendRawFrame(uint from, uint to, TinCatFrameType type, ReadOnlySpan<byte> payload)
     {
@@ -407,141 +365,17 @@ public sealed class TinCatPeer : IDisposable
             return WriteFrame(conn, from, to, type, payload);
         }
 
-        if (to == TinCatConstants.AllUsersId)
-        {
-            PeerConnection[] targets;
-            lock (sync) targets = clients.Values.ToArray();
-            foreach (var c in targets)
-                WriteFrame(c, from, c.Id, type, payload);
-            return true;
-        }
-
         PeerConnection? target;
         lock (sync) clients.TryGetValue(to, out target);
         if (target is null) return false;
         return WriteFrame(target, from, to, type, payload);
     }
 
-    /// <summary>
-    /// Sends a TinCat application ping (<c>Send_Ping</c> T 1000a2a0, module 99 / <c>0x5A89</c>):
-    /// on a server, pass <see cref="TinCatConstants.AllUsersId"/> (pings every logged-on client) or a specific client id;
-    /// on a client, pass <see cref="TinCatConstants.ServerId"/>.
-    /// </summary>
-    public bool SendPing(uint destination)
-    {
-        if (disposed) return false;
-        uint tickMs = unchecked((uint)watch.ElapsedMilliseconds);
-
-        if (IsServer && destination == TinCatConstants.AllUsersId)
-        {
-            PeerConnection[] targets;
-            lock (sync) targets = clients.Values.ToArray();
-            foreach (var c in targets)
-            {
-                var ping = TinCatPing.Request(c.Id, tickMs).ToModulePayload();
-                WriteFrame(c, TinCatConstants.ServerId, c.Id, TinCatFrameType.CustomData, ping);
-            }
-            return true;
-        }
-
-        uint sender = IsServer ? TinCatConstants.ServerId : localId;
-        if (!IsServer && sender == TinCatConstants.NoId) return false;
-        var payload = TinCatPing.Request(destination, tickMs).ToModulePayload();
-        return SendRawFrame(sender, destination, TinCatFrameType.CustomData, payload);
-    }
-
-    /// <summary>
-    /// Returns the newest ping sample for <paramref name="peerId"/> in milliseconds, or 0 if none exists
-    /// (<c>GetUserPing(id, false)</c> S 004199b0; returns 0 safely instead of the original's empty-list crash).
-    /// </summary>
-    public int GetLatestPingMs(uint peerId)
-    {
-        lock (sync)
-            return pingSamples.TryGetValue(peerId, out var list) && list.First is not null ? list.First.Value : 0;
-    }
-
-    /// <summary>
-    /// Returns the maximum of the stored (at most 2) ping samples for <paramref name="peerId"/> in milliseconds, or 0
-    /// (<c>GetUserPing(id, true)</c> S 004199b0 / <c>NCommUserRecord_GetMaxSample</c> S 004196e0).
-    /// </summary>
-    public int GetMaxPingMs(uint peerId)
-    {
-        lock (sync)
-        {
-            if (!pingSamples.TryGetValue(peerId, out var list) || list.Count == 0) return 0;
-            int max = 0;
-            foreach (int sample in list)
-                if (sample > max) max = sample;
-            return max;
-        }
-    }
-
-    /// <summary>
-    /// Returns the 4 IPv4 octets of a connected peer (<c>User_GetIP</c> T 1000ae20), or <see langword="null"/> if unknown.
-    /// </summary>
-    public byte[]? GetPeerIPv4(uint peerId)
-    {
-        lock (sync)
-        {
-            if (!IsServer) return serverConnection?.RemoteIPv4?.ToArray();
-            return clients.TryGetValue(peerId, out var c) ? c.RemoteIPv4?.ToArray() : null;
-        }
-    }
-
-    /// <summary>
-    /// Closes the server's listening socket to newcomers while keeping all existing connections intact
-    /// (<c>CloseSession</c> S 0041a520 → <c>User_SetMax(0)</c> + <c>Mode_UserMaxHandling_Set(1)</c>,
-    /// <c>docs/sim/lan-and-transport.md</c> §3.4).
-    /// </summary>
-    public void CloseSession()
-    {
-        if (!IsServer) return;
-        TcpListener? toStop;
-        lock (sync)
-        {
-            if (sessionClosed) return;
-            sessionClosed = true;
-            toStop = listener;
-            listener = null;
-        }
-        try { toStop?.Stop(); } catch { }
-    }
-
-    /// <summary>
-    /// Disconnects a peer (<c>TinCat_CTRL::Disconnect</c> T 100099b0 → <c>User_LogOut</c> T 1000aed0).
-    /// Sends nothing on the wire, closes the socket, and reports <see cref="TinCatEventKind.ConnectionClosed"/> locally.
-    /// </summary>
-    public void Disconnect(uint peerId)
-    {
-        if (!IsServer)
-        {
-            var conn = serverConnection;
-            if (conn is not null) CloseConnection(conn, TinCatEventKind.ConnectionClosed, "disconnected");
-            return;
-        }
-        PeerConnection? target;
-        lock (sync) clients.TryGetValue(peerId, out target);
-        if (target is not null) CloseConnection(target, TinCatEventKind.ConnectionClosed, "disconnected by host");
-    }
-
-    /// <summary>
-    /// Sends <c>LOGMEOFF</c> (frame type 4) from a client to the server. Not sent by <c>tincat3.dll</c> in matches,
-    /// but supported for graceful logoff interoperability.
-    /// </summary>
-    public void SendLogoff()
-    {
-        if (IsServer || disposed) return;
-        uint id = localId;
-        var conn = serverConnection;
-        if (id == TinCatConstants.NoId || conn is null || conn.Closed) return;
-        WriteFrame(conn, id, TinCatConstants.ServerId, TinCatFrameType.LogMeOff, ReadOnlySpan<byte>.Empty);
-    }
-
     // ---- Background loops ----
 
     void AcceptLoop()
     {
-        while (!disposed && !sessionClosed)
+        while (!disposed)
         {
             TcpClient tcp;
             try
@@ -550,31 +384,26 @@ public sealed class TinCatPeer : IDisposable
                 if (l is null) return;
                 tcp = l.AcceptTcpClient();
             }
-            catch (SocketException) when (!disposed && !sessionClosed)
+            catch (SocketException) when (!disposed)
             {
                 // one failed accept (a connection reset before it was taken) does not end the listening
                 continue;
             }
             catch
             {
-                // the listener was stopped (CloseSession, Dispose)
+                // the listener was stopped (Dispose)
                 return;
             }
 
             try
             {
-                if (!Accepts(tcp.Client.RemoteEndPoint))
-                {
-                    try { tcp.Close(); } catch { }
-                    continue;
-                }
                 tcp.NoDelay = options.NoDelay;
                 tcp.SendTimeout = options.SendTimeoutMs;
                 lock (sync)
                 {
                     // NETDRV_CheckAcceptConnections / KRNL_InitUser: reject at once when user limit is reached; the remake
                     // also bounds the connections that have not logged on yet
-                    if (disposed || sessionClosed || clients.Count + pendingLogon.Count >= options.MaxUsers
+                    if (disposed || clients.Count + pendingLogon.Count >= options.MaxUsers
                         || pendingLogon.Count >= options.MaxPendingLogons)
                     {
                         try { tcp.Close(); } catch { }
@@ -586,7 +415,6 @@ public sealed class TinCatPeer : IDisposable
                 {
                     ConnectedAtMs = watch.ElapsedMilliseconds,
                     LastReceivedAtMs = watch.ElapsedMilliseconds,
-                    RemoteIPv4 = ExtractIPv4(tcp.Client.RemoteEndPoint),
                 };
                 lock (sync) pendingLogon.Add(conn);
                 new Thread(() => ReadLoop(conn)) { IsBackground = true, Name = "tincat-server-read" }.Start();
@@ -597,15 +425,6 @@ public sealed class TinCatPeer : IDisposable
                 try { tcp.Close(); } catch { }
             }
         }
-    }
-
-    // TinCatPeerOptions.AcceptRemote: a filter that throws refuses
-    bool Accepts(EndPoint? remote)
-    {
-        if (options.AcceptRemote is not { } accept) return true;
-        if (remote is not IPEndPoint ep) return false;
-        try { return accept(ep); }
-        catch { return false; }
     }
 
     void ReadLoop(PeerConnection conn)
@@ -690,7 +509,7 @@ public sealed class TinCatPeer : IDisposable
         uint assignedId;
         lock (sync)
         {
-            if (disposed || sessionClosed || clients.Count >= options.MaxUsers)
+            if (disposed || clients.Count >= options.MaxUsers)
             {
                 pendingLogon.Remove(conn);
                 CloseConnection(conn, TinCatEventKind.ConnectionClosed, "session full");
@@ -730,40 +549,13 @@ public sealed class TinCatPeer : IDisposable
 
     void HandleCustomData(PeerConnection conn, TinCatFrame frame)
     {
-        uint from = IsServer && options.BindSenderId ? conn.Id : frame.Header.From;
+        // the server takes its sender from the connection, not from the frame (hardening, lan-and-transport.md §9 item 5),
+        // and passes nothing on between its clients, as KRNL_RouteCustomData T 10005140 does
+        uint from = IsServer ? conn.Id : frame.Header.From;
         uint to = frame.Header.To;
-
-        if (IsServer)
-        {
-            // KRNL_RouteCustomData T 10005140
-            if (to == TinCatConstants.AllUsersId)
-            {
-                PeerConnection[] others;
-                lock (sync) others = clients.Values.Where(c => c.Id != conn.Id).ToArray();
-                foreach (var other in others)
-                    WriteFrame(other, from, other.Id, TinCatFrameType.CustomData, frame.Payload);
-                // Also deliver to host's own application
-                DeliverCustomDataPayload(from, to, frame.Payload);
-                return;
-            }
-            if (to != TinCatConstants.ServerId && to != TinCatConstants.LocalId)
-            {
-                PeerConnection? target;
-                lock (sync) clients.TryGetValue(to, out target);
-                if (target is not null)
-                    WriteFrame(target, from, to, TinCatFrameType.CustomData, frame.Payload);
-                return;
-            }
-        }
-
-        DeliverCustomDataPayload(from, to, frame.Payload);
-    }
-
-    void DeliverCustomDataPayload(uint from, uint to, byte[] payload)
-    {
-        if (!TinCatModulePayload.TryUnwrap(payload, out ushort moduleId, out ushort msgType, out var body))
-            return;
-        DeliverLocalCustomData(from, to, moduleId, msgType, body.ToArray());
+        if (IsServer && to != TinCatConstants.ServerId && to != TinCatConstants.LocalId) return;
+        if (TinCatModulePayload.TryUnwrap(frame.Payload, out ushort moduleId, out ushort msgType, out var body))
+            DeliverLocalCustomData(from, to, moduleId, msgType, body.ToArray());
     }
 
     void DeliverLocalCustomData(uint from, uint to, ushort moduleId, ushort msgType, byte[] body)
@@ -779,33 +571,11 @@ public sealed class TinCatPeer : IDisposable
 
     void HandlePing(uint from, ReadOnlySpan<byte> body)
     {
-        if (!TinCatPing.TryParse(body, out var ping)) return;
-        if (ping.Phase == 0)
-        {
-            // Request -> rewrite phase=1, peerId=ownId, echo tick back to requester (T 10009070)
-            uint ownId = IsServer ? TinCatConstants.ServerId : localId;
-            if (!IsServer && ownId == TinCatConstants.NoId) return;
-            var answer = TinCatPing.Answer(ownId, ping.Tick).ToModulePayload();
-            SendRawFrame(ownId, from, TinCatFrameType.CustomData, answer);
-            return;
-        }
-        if (ping.Phase == 1)
-        {
-            uint nowMs = unchecked((uint)watch.ElapsedMilliseconds);
-            int rttMs = Math.Max(1, unchecked((int)(nowMs - ping.Tick)));
-            uint peerId = ping.PeerId;
-            lock (sync)
-            {
-                // hardening: a sample only for the peer that answered (the body's id must be the sender's, a logged-on
-                // client on a server, the server on a client), so a peer cannot fill the table with ids of its choosing
-                if (peerId != from || (IsServer ? !clients.ContainsKey(peerId) : peerId != TinCatConstants.ServerId)) return;
-                if (!pingSamples.TryGetValue(peerId, out var list))
-                    pingSamples[peerId] = list = new LinkedList<int>();
-                list.AddFirst(rttMs);
-                while (list.Count > 2) list.RemoveLast();
-            }
-            inbox.Enqueue(new TinCatEvent(TinCatEventKind.PingReceived, peerId, LocalId, PingMs: rttMs));
-        }
+        if (!TinCatPing.TryParse(body, out var ping) || ping.Phase != 0) return;
+        // Request -> rewrite phase=1, peerId=ownId, echo tick back to requester (T 10009070)
+        uint ownId = IsServer ? TinCatConstants.ServerId : localId;
+        if (!IsServer && ownId == TinCatConstants.NoId) return;
+        SendRawFrame(ownId, from, TinCatFrameType.CustomData, TinCatPing.Answer(ownId, ping.Tick).ToModulePayload());
     }
 
     void SendKeepAlive()
@@ -907,7 +677,6 @@ public sealed class TinCatPeer : IDisposable
             {
                 pendingLogon.Remove(conn);
                 if (wasLoggedOn) clients.Remove(id);
-                pingSamples.Remove(id);
             }
             else
             {
@@ -937,14 +706,6 @@ public sealed class TinCatPeer : IDisposable
         }
     }
 
-    static byte[]? ExtractIPv4(EndPoint? ep)
-    {
-        if (ep is not IPEndPoint ipEp) return null;
-        var addr = ipEp.Address.IsIPv4MappedToIPv6 ? ipEp.Address.MapToIPv4() : ipEp.Address;
-        var bytes = addr.GetAddressBytes();
-        return bytes.Length == 4 ? bytes : null;
-    }
-
     /// <summary>
     /// Shuts down the listener, timers and all connections (<c>TinCatNetwork::ShutDown</c> S 0041cc20).
     /// </summary>
@@ -952,7 +713,6 @@ public sealed class TinCatPeer : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        sessionClosed = true;
         maintenanceTimer?.Dispose();
         try { listener?.Stop(); } catch { }
         listener = null;
@@ -963,7 +723,6 @@ public sealed class TinCatPeer : IDisposable
             all = clients.Values.Concat(pendingLogon).ToArray();
             clients.Clear();
             pendingLogon.Clear();
-            pingSamples.Clear();
             // read under the lock: a background connect attaches under it and sees the disposal
             if (serverConnection is { } sc) all = all.Append(sc).ToArray();
         }

@@ -81,9 +81,7 @@ public sealed class SwapDialog : EditDialog
         to.AddChild(toKind);
         toList = List();
         to.AddChild(toList);
-        var add = new Button { Text = Locale.Fetch("!core.mapeditor.swap.add"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        add.Pressed += AddLine;
-        box.AddChild(add);
+        box.AddChild(DialogRows.Button("!core.mapeditor.swap.add", AddLine));
         box.AddChild(new Label { Text = Locale.Fetch("!core.mapeditor.swap.lines"), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled });
         var row = new HBoxContainer();
         lineList = new ItemList { CustomMinimumSize = new Vector2(0, 140), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
@@ -110,12 +108,7 @@ public sealed class SwapDialog : EditDialog
         AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled,
     };
 
-    static void Button(string text, Container into, Action pressed)
-    {
-        var b = new Button { Text = Locale.Fetch(text), AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
-        b.Pressed += pressed;
-        into.AddChild(b);
-    }
+    static void Button(string text, Container into, Action pressed) => into.AddChild(DialogRows.Button(text, pressed));
 
     protected override void OnClosing()
     {
@@ -243,7 +236,7 @@ public sealed class SwapDialog : EditDialog
                 if (collected[i].Lost > 0) text += "  " + string.Format(Locale.Fetch("!core.mapeditor.swap.lost"), collected[i].Lost);
             }
             lineList.AddItem(text);
-            lineList.SetItemCustomFgColor(i, LogicEditor.ColourOf(Palette[i % Palette.Length], 1));
+            lineList.SetItemCustomFgColor(i, LogicEditor.TextColourOf(Palette[i % Palette.Length]));
         }
     }
 

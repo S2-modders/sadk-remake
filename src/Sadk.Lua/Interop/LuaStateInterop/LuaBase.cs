@@ -21,8 +21,6 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 	{
 		protected const int LUA_TNONE = -1;
 		protected const int LUA_TNIL = 0;
-		protected const int LUA_TBOOLEAN = 1;
-		protected const int LUA_TLIGHTUSERDATA = 2;
 		protected const int LUA_TNUMBER = 3;
 		protected const int LUA_TSTRING = 4;
 		protected const int LUA_TTABLE = 5;
@@ -98,12 +96,6 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 			return LuaLCheckLString(luaState, p, out l);
 		}
 
-		protected static string LuaToString(LuaState luaState, lua_Integer p)
-		{
-			uint l;
-			return LuaLCheckLString(luaState, p, out l);
-		}
-
 		protected static void LuaLAddValue(LuaLBuffer b)
 		{
 			b.StringBuilder.Append(b.LuaState.Pop().ToPrintString());
@@ -130,21 +122,10 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 				return (int)v.Number;
 		}
 
-		protected static lua_Integer LuaLCheckInteger(LuaState L, lua_Integer pos)
-		{
-			DynValue v = ArgAsType(L, pos, DataType.Number, false);
-			return (int)v.Number;
-		}
-
 		protected static void LuaLArgCheck(LuaState L, bool condition, lua_Integer argNum, string message)
 		{
 			if (!condition)
 				LuaLArgError(L, argNum, message);
-		}
-
-		protected static lua_Integer LuaLCheckInt(LuaState L, lua_Integer argNum)
-		{
-			return LuaLCheckInteger(L, argNum);
 		}
 
 		protected static lua_Integer LuaGetTop(LuaState L)
@@ -198,15 +179,6 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 			L.Push(DynValue.Nil);
 		}
 
-		protected static void LuaAssert(bool p)
-		{
-			// ??! 
-			// A lot of KopiLua methods fall here in valid state!
-
-			//if (!p)
-			//	throw new InternalErrorException("LuaAssert failed!");
-		}
-
 		protected static string LuaLTypeName(LuaState L, lua_Integer p)
 		{
 			return L.At(p).Type.ToErrorTypeString();
@@ -240,12 +212,6 @@ namespace MoonSharp.Interpreter.Interop.LuaStateInterop
 		protected static int LuaLOptInt(LuaState L, lua_Integer pos, lua_Integer def)
 		{
 			return LuaLOptInteger(L, pos, def);
-		}
-
-		protected static CharPtr LuaLCheckString(LuaState L, lua_Integer p)
-		{
-			uint dummy;
-			return LuaLCheckLString(L, p, out dummy);
 		}
 
 		protected static string LuaLCheckStringStr(LuaState L, lua_Integer p)

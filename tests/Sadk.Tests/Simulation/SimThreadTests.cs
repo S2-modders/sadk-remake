@@ -3,7 +3,6 @@ using Core.Game;
 using Core.Game.Village;
 using Sadk.Engine.Simulation;
 using Sadk.Session;
-using SimTestTypes;
 
 namespace Sadk.Tests.Simulation;
 
@@ -460,10 +459,9 @@ public sealed class SimThreadTests
     /// (<see cref="SimHostOptions.MotionKeepSeconds"/>) has passed without a need for them the free list keeps no more than
     /// the frames since need, not one array per record that once waited.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AfterAStallTheMotionArraysGoBackToWhatTheFramesNeed()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var clock = new ManualClock();
         const double keep = 20;
@@ -508,10 +506,9 @@ public sealed class SimThreadTests
     /// stretch lasts about a second) and made its arrays again every time: 55 MB of large arrays a minute on a 1024 x 1024 map
     /// (the maintainer's rig, 2026-12-20).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ALargeFrameNowAndThenFindsItsArraysAgain()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var clock = new ManualClock();
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(clock));
@@ -554,10 +551,9 @@ public sealed class SimThreadTests
     /// each stretch's start cut the free list to one array there, and the next larger frame allocated the rest again: at
     /// game speed 20 on a 1024 x 1024 map that was two megabytes of large arrays a second (the maintainer's rig, 2026-12-19).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void OverManyStretchesTheMotionPoolKeepsWhatTheFramesNeed()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var clock = new ManualClock();
         var host = new SimHost(world, new OfflineTransport(world.Catalog.Commands), SimKit.Options(clock));
@@ -757,12 +753,11 @@ public sealed class SimThreadTests
     /// same world at the end; and the main thread got every tick's record, in order.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", false, 2500)]
     [InlineData("C01", true, 1500)]
     public void AFreeRunningMatchReplaysToTheSynchronousChecksums(string map, bool scripted, int ticks)
     {
-        if (!MatchKit.Available) return;
         var world = Build(map, scripted);
         var host = Fast(world);
         host.MirrorGrids();
@@ -805,10 +800,9 @@ public sealed class SimThreadTests
     /// every event and every grid change, and each figure's newest position.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AStalledMainThreadDoesNotStallTheMatch()
     {
-        if (!MatchKit.Available) return;
         const string map = "MP_2P_steinfjord";
         var world = Build(map, false);
         var host = Fast(world, queue: 32);
@@ -880,12 +874,11 @@ public sealed class SimThreadTests
     /// to.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData("MP_2P_steinfjord", false)]
     [InlineData("C01", true)]
     public void ASaveAskedForMidRunIsTheSynchronousRunsSave(string map, bool scripted)
     {
-        if (!MatchKit.Available) return;
         var world = Build(map, scripted);
         var host = Fast(world);
         host.StartThread();

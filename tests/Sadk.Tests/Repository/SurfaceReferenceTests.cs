@@ -27,7 +27,7 @@ public sealed class SurfaceReferenceTests
     [Fact]
     public void TheGuideAndTheExportCarryTheReference()
     {
-        var repo = SurfaceReference.Repo();
+        var repo = TestPaths.Repository;
         var guide = File.ReadAllText(Path.Combine(repo, "src", "Sdk", "README.md"));
         Assert.Contains("(surface.md)", guide);
         var export = File.ReadAllText(Path.Combine(repo, "src", "Sadk.Game", "addons", "sadk_export", "game_folders.gd"));

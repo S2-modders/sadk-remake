@@ -260,9 +260,7 @@ public sealed partial class CatapultTargetPreview : SubViewport
         Name = "CatapultTargetPreview";
         this.renderer = renderer;
         Size = new Vector2I(size, size);
-        RenderTargetUpdateMode = UpdateMode.Disabled;
-        camera = new Camera3D { Name = "PreviewCamera", Near = SelectionPreviewCamera.Near, Far = SelectionPreviewCamera.Far, Current = true };
-        AddChild(camera);
+        camera = SelectionPreviewCamera.Into(this);
     }
 
     /// <summary>
@@ -278,15 +276,7 @@ public sealed partial class CatapultTargetPreview : SubViewport
     public bool DrawBounds(Aabb box, string what)
     {
         if (!renderer.IsInsideTree()) return false;
-        var main = renderer.Camera;
-        World3D = renderer.GetWorld3D();
-        camera.Fov = main.Fov;
-        camera.KeepAspect = main.KeepAspect;
-        camera.CullMask = main.CullMask;
-        camera.Environment = main.Environment;
-        camera.Attributes = main.Attributes;
-        var (eye, at) = SelectionPreviewCamera.Fit(main.GlobalPosition, -main.GlobalBasis.Z, main.Fov, box);
-        camera.LookAtFromPosition(eye, at, Vector3.Up);
+        SelectionPreviewCamera.Aim(this, camera, renderer, box);
         renderer.DrawOnce(this, camera);
         PreviewTiming.Measure(this, () => renderer.DrawOnce(this, camera), $"{Name} of {what}");
         GD.Print($"core.game.select: {Name} of {what}: box {box.Position} + {box.Size}");

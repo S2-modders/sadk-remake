@@ -124,14 +124,14 @@ public sealed class ObjectVisuals
     readonly Dictionary<string, ObjectVisual?> byElement = new(StringComparer.Ordinal);
     // the shader files some built visual's material uses
     readonly HashSet<string> usedShaders = new(StringComparer.OrdinalIgnoreCase);
-    readonly HashSet<string> reported = new(StringComparer.Ordinal);
+    readonly ProblemLog problems = new();
     // the clusters of the meshType="extended" elements, by element
     readonly Dictionary<string, (SadkMesh, ArrayMesh, int, SadkPrimitive)?> extended = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Problems, each once.
     /// </summary>
-    public List<string> Log { get; } = new();
+    public List<string> Log => problems.Lines;
 
     public IEnumerable<ObjectVisual> Resolved => byElement.Values.OfType<ObjectVisual>();
 
@@ -181,7 +181,7 @@ public sealed class ObjectVisuals
         if (mode == reflections) return;
         reflections = mode;
         foreach (var (mat, fx, pass) in reflective)
-            if (ShaderPath(fx, pass) is { } path && LoadShader(path) is { } shader && mat.Shader != shader) mat.Shader = shader;
+            if (ShaderPath(fx, pass) is { } path && rc.Shader(path, Report) is { } shader && mat.Shader != shader) mat.Shader = shader;
     }
 
     /// <summary>
@@ -193,12 +193,6 @@ public sealed class ObjectVisuals
         var path = fx.ShaderFor(pass, reflections, out bool fellBack);
         if (fellBack && fx.Mirror) Report($"shader map entry {fx.Id}: no {reflections} variant: drawn without reflection");
         return path;
-    }
-
-    Shader? LoadShader(string path)
-    {
-        try { return rc.Assets.Load<Shader>(path, AssetKinds.Shader); }
-        catch (AssetLoadException x) { Report($"{path}: {x.Message}"); return null; }
     }
 
     /// <summary>
@@ -276,14 +270,7 @@ public sealed class ObjectVisuals
         if (fx is null) { Report($"{name}: shader {e.Shader} is not in shaders/fx-map.xml"); return null; }
         var kind = objectVisuals.KindOfType(e.Type) ?? fx.Kind;
 
-        if (rc.Find(e.Mesh, AssetKinds.Model) is not { } entry) { Report($"{name}: model {e.Mesh} not found"); return null; }
-        ModelAsset model;
-        try
-        {
-            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is not ModelAsset m) { Report($"{name}: {entry.Path} is not a model"); return null; }
-            model = m;
-        }
-        catch (AssetLoadException x) { Report($"{name}: {entry.Path}: {x.Message}"); return null; }
+        if (rc.Model(e.Mesh, Report, name) is not { } model) return null;
 
         // blend mode 1 and the shaders whose own passes blend: drawn as cutouts unless the original's blending is asked for
         bool originalBlends = e.BlendMode == 1 || fx.PassBlend;
@@ -308,7 +295,7 @@ public sealed class ObjectVisuals
         {
             Element = e, Kind = kind, Fx = fx, Pass = mainPass, Mesh = mesh, ShadowMesh = shadowMesh, Bounds = bounds, Surfaces = looks,
             CastsShadow = casts && mainPass != ObjectPass.Blend,
-            Display = displayPass && mainPass == ObjectPass.Add && !e.ShadowReceive && !ObjectVisual.DrawnInOverview(e) && fx.Display is { } display && LoadShader(display) is { } shader
+            Display = displayPass && mainPass == ObjectPass.Add && !e.ShadowReceive && !ObjectVisual.DrawnInOverview(e) && fx.Display is { } display && rc.Shader(display, Report) is { } shader
                 ? BuildDisplay(name, e, model, normalScale, shader) : [],
         };
         v.Materials.AddRange(materials);
@@ -338,9 +325,7 @@ public sealed class ObjectVisuals
             var pass = passFor(HasAlpha(tex));
             var shaderPath = ShaderPath(fx, pass);
             if (shaderPath is null) { Report($"{name}: shader map entry {fx.Id} has no shader"); continue; }
-            Shader shader;
-            try { shader = rc.Assets.Load<Shader>(shaderPath, AssetKinds.Shader); }
-            catch (AssetLoadException x) { Report($"{name}: {shaderPath}: {x.Message}"); continue; }
+            if (rc.Shader(shaderPath, Report, name) is not { } shader) continue;
             usedShaders.Add(shaderPath);
             var mat = new ShaderMaterial { Shader = shader };
             if (fx.Mirror || fx.Reflections is { } rv && rv.Modes.Any()) reflective.Add((mat, fx, pass));
@@ -462,12 +447,7 @@ public sealed class ObjectVisuals
         _ => false,
     };
 
-    void Report(string line)
-    {
-        if (!reported.Add(line)) return;
-        Log.Add(line);
-        if (!unshown) rc.LogProblems(line);
-    }
+    void Report(string line) => problems.Report(line, unshown ? null : rc);
 
     /// <summary>
     /// Frees every visual's rendering-server resources.

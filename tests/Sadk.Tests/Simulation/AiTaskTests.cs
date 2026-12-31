@@ -1,4 +1,3 @@
-using Core.Game;
 using Core.Game.AI;
 using Core.Game.Map;
 using Core.Game.Village;
@@ -39,16 +38,6 @@ public sealed class AiTaskTests
         var world = new World(catalog, MatchKit.Setup(map), new WorldInputs(registry, map.Map));
         Assert.NotNull(world.ComputerPlayer(1));
         return (world, registry);
-    }
-
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
     }
 
     [Fact]
@@ -120,8 +109,8 @@ public sealed class AiTaskTests
         for (int tick = 0; tick < 1500; tick++)
         {
             if (layered.Active && layered.Cells.All.Count > 0) expected++;
-            Run(plain, 1);
-            Run(counted, 1);
+            plain.Step(1);
+            counted.Step(1);
             if (tick % 25 == 0)
             {
                 Assert.Equal(plain.ComputeStateHashes(), counted.ComputeStateHashes());
@@ -142,7 +131,7 @@ public sealed class AiTaskTests
     public void AStepIsReplacedAloneAndAProfileTaskRunsAfterIt()
     {
         if (Match(new SlotUse(AfterAttackTask.Name, ("every", "141"))) is not var (world, _)) return;
-        Run(world, 1500);
+        world.Step(1500);
         var log = world.System<AiTaskLog>();
         var ai = world.ComputerPlayer(1)!;
         Assert.True(log.LockSmithSkips > 0);
@@ -155,8 +144,8 @@ public sealed class AiTaskTests
         var loaded = World.Load(world.Catalog, world.Registry!, SaveGame.Parse(world.Save(world.CurrentClock), world.Registry!));
         Assert.Empty(loaded.BuildWarnings);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
-        Run(world, 300);
-        Run(loaded, 300);
+        world.Step(300);
+        loaded.Step(300);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -168,7 +157,7 @@ public sealed class AiTaskTests
     public void AProfilesTaskRunsAfterItsBaseTaskWithItsPreferences()
     {
         if (Match(new SlotUse(LoggingAiTask.Name, ("every", "5"))) is not var (world, _)) return;
-        Run(world, 120);
+        world.Step(120);
         var log = world.System<AiTaskLog>();
         Assert.NotEmpty(log.Ticks);
         Assert.All(log.Ticks, t => Assert.Equal(0, t % 5));
@@ -181,8 +170,8 @@ public sealed class AiTaskTests
         var loaded = World.Load(world.Catalog, world.Registry!, SaveGame.Parse(world.Save(world.CurrentClock), world.Registry!));
         Assert.Empty(loaded.BuildWarnings);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
-        Run(world, 200);
-        Run(loaded, 200);
+        world.Step(200);
+        loaded.Step(200);
         Assert.Equal(world.ComputeStateHash(), loaded.ComputeStateHash());
     }
 
@@ -210,7 +199,7 @@ public sealed class AiTaskTests
             ai.GamePlayer.Stock.Add(c.Good!.Entry!.Id, c.Amount * 4);
         Assert.Equal(0, village.UpgradeBlockReason(placed));
 
-        Run(world, 3);
+        world.Step(3);
         Assert.Contains(placed.Id.Value, world.System<AiTaskLog>().Upgraded);
         Assert.NotEqual(0, village.UpgradeBlockReason(placed));   // the upgrade runs
     }

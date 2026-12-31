@@ -153,10 +153,9 @@ public sealed class GameRulesTests
     /// The checksum of the world as built: core.game's rules add nothing, so <c>{core.game, rulelayers}</c> with every layer off
     /// hashes as <c>{core.game}</c>; with a layer on the checksum and the state hash differ from the start.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheRuleSetEntersTheChecksumOnlyWhenLayered()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var core = MatchKit.Build(map, MatchKit.Setup(map));
         var off = MatchKit.Build(map, MatchKit.Setup(map), MatchKit.RuleLayersCatalog(MatchKit.RuleLayersOff));
@@ -170,10 +169,9 @@ public sealed class GameRulesTests
     /// A save and a command log record the rules the match ran by; a save loaded with other rules says so in the build's
     /// warnings, and one loaded with the same rules saves again byte for byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASaveAndACommandLogRecordTheRules()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.RuleLayersCatalog();
         var world = MatchKit.Build(map, MatchKit.Setup(map), catalog);

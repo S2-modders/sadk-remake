@@ -2,9 +2,8 @@ using Core.Game.Editing;
 using Core.Game.Map;
 using Core.MapEditor.Shaping;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
+using static Sadk.Tests.MapEditor.EditorKit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -88,10 +87,9 @@ public sealed class ShapingRotateTests : IDisposable
     /// The turn copies the source's heights and patterns onto the targets switched on and leaves the others; it is one edit, and
     /// undone it gives the map part back byte for byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATurnIsCopiedAndUndone()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -146,10 +144,9 @@ public sealed class ShapingRotateTests : IDisposable
     /// copy put down before it or of the ground outside the hexagon (the cells whose sample vertex lies in no target keep their
     /// resource, the ones in a target hold the source's or none).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ReplacingKeepsTheRimOfTheTriangles()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -182,10 +179,9 @@ public sealed class ShapingRotateTests : IDisposable
     /// A centre near the map's left edge with the source pointing into the map: the copies that reach over the edge are cut there
     /// (what lands inside is the source's, nothing outside is touched), and the turn undoes byte for byte.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyOverTheEdgeIsCut()
     {
-        if (!MatchKit.Available) return;
         var world = EditorWorlds.Build(MatchKit.Catalog(), MatchKit.Registry, MatchKit.Map("MP_2P_steinfjord"));
         var map = world.System<MapSystem>();
         var edit = new MapEditing(world);
@@ -213,10 +209,4 @@ public sealed class ShapingRotateTests : IDisposable
         Assert.Equal(before, Export(world));
     }
 
-    static byte[] Export(World world)
-    {
-        var m = world.ExportMapPart(world.StartClock);
-        m.UidCounter = 0;
-        return S2mWriter.Write(m);
-    }
 }

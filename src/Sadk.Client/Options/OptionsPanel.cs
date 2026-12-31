@@ -198,12 +198,7 @@ public sealed partial class OptionsPanel : Control
         var root = ui.Templates.Element(p.Document.Root!);
         MinResolution = (root.Int("minResolutionX", 1024), root.Int("minResolutionY", 720));
         var rect = root.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
+        DialogParts.Centre(this, rect.Size);
         ui.Shape(this, root.Child("shape"), root);
         // the close button and the tab control; the bars go onto the pages
         var bars = p.Tabs.SelectMany(t => t.Bars).Select(b => b.Name.LocalName).ToHashSet();

@@ -146,41 +146,6 @@ public sealed class TwofishCipher
         BinaryPrimitives.WriteUInt32LittleEndian(output[12..16], r1 ^ subkeys[7]);
     }
 
-    /// <summary>Decrypts one 16-byte block.</summary>
-    public void DecryptBlock(ReadOnlySpan<byte> input, Span<byte> output)
-    {
-        if (input.Length < BlockSize || output.Length < BlockSize)
-            throw new ArgumentException("Twofish block must be 16 bytes.");
-
-        uint r2 = BinaryPrimitives.ReadUInt32LittleEndian(input[0..4]) ^ subkeys[4];
-        uint r3 = BinaryPrimitives.ReadUInt32LittleEndian(input[4..8]) ^ subkeys[5];
-        uint r0 = BinaryPrimitives.ReadUInt32LittleEndian(input[8..12]) ^ subkeys[6];
-        uint r1 = BinaryPrimitives.ReadUInt32LittleEndian(input[12..16]) ^ subkeys[7];
-
-        for (int round = 15; round >= 0; round--)
-        {
-            uint nr0 = r2;
-            uint nr1 = r3;
-            uint t0 = G(nr0);
-            uint t1 = G(BitOperations.RotateLeft(nr1, 8));
-            uint f0 = unchecked(t0 + t1 + subkeys[2 * round + 8]);
-            uint f1 = unchecked(t0 + 2 * t1 + subkeys[2 * round + 9]);
-
-            uint nr2 = BitOperations.RotateLeft(r0, 1) ^ f0;
-            uint nr3 = BitOperations.RotateRight(r1 ^ f1, 1);
-
-            r0 = nr0;
-            r1 = nr1;
-            r2 = nr2;
-            r3 = nr3;
-        }
-
-        BinaryPrimitives.WriteUInt32LittleEndian(output[0..4], r0 ^ subkeys[0]);
-        BinaryPrimitives.WriteUInt32LittleEndian(output[4..8], r1 ^ subkeys[1]);
-        BinaryPrimitives.WriteUInt32LittleEndian(output[8..12], r2 ^ subkeys[2]);
-        BinaryPrimitives.WriteUInt32LittleEndian(output[12..16], r3 ^ subkeys[3]);
-    }
-
     /// <summary>
     /// Encrypts or decrypts <paramref name="data"/> using Twofish in little-endian counter CTR mode
     /// (<c>lobby/sadk_lobby/crypto.py</c> <c>_twofish_ctr</c>) [known][PROVEN].

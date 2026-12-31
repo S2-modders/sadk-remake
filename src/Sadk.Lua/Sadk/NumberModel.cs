@@ -21,7 +21,7 @@ namespace MoonSharp.Interpreter
 
 	/// <summary>
 	/// Sadk.Lua fork: the arithmetic of the VM instructions <c>Add Sub Mul Div Mod Power</c>, the numeric <c>for</c>
-	/// loop and dynamic expressions, under a <see cref="NumberModel"/> (lua.md §2.5).
+	/// loop, under a <see cref="NumberModel"/> (lua.md §2.5).
 	///
 	/// <para><see cref="NumberModel.Single24"/> rounds the exact result once. C#'s <c>(float)(a * b)</c> would round
 	/// twice (to double, then to float) and differ where the double result lies exactly on a float midpoint; so each

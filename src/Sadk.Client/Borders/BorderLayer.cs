@@ -59,7 +59,7 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
     // the posts of the region being built, by kind; kept from region to region
     readonly Dictionary<string, List<(Vector3 Position, Color Colour)>> laid = new(StringComparer.Ordinal);
     readonly HashSet<(int X, int Y)> dirty = new();
-    readonly List<string> log = new();
+    readonly ProblemLog problems = new();
     MapRenderer? renderer;
     MapData? map;
     PlayerColours? colours;
@@ -129,7 +129,7 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         looks = null;
         rule = baseRule;
         Grids = null;
-        log.Clear();
+        problems.Clear();
         rebuilt = 0;
         rebuildMs = 0;
         map = null;
@@ -264,18 +264,8 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
     Set Load(BorderPostLook look)
     {
         var set = new Set(look);
-        var reference = look.Model;
         var rc = renderer!.Context;
-        if (rc.Find(reference, AssetKinds.Model) is not { } entry) { Note($"borders: model {reference} not found: those posts are not drawn"); return set; }
-        ModelAsset model;
-        Shader shader;
-        try
-        {
-            if (rc.Assets.Load<object>(entry.Path, AssetKinds.Model) is not ModelAsset ma) { Note($"borders: {entry.Path} is not a model"); return set; }
-            model = ma;
-            shader = rc.Assets.Load<Shader>(look.Shader, AssetKinds.Shader);
-        }
-        catch (AssetLoadException x) { Note($"borders: {x.Message}"); return set; }
+        if (rc.Model(look.Model, Note, "borders") is not { } model || rc.Shader(look.Shader, Note, "borders") is not { } shader) return set;
         int surfaces = 0;
         bool first = true;
         foreach (var m in model.Data.Meshes)
@@ -287,7 +277,7 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
                 int si = surface++;
                 if (p.Material?.Texture(SadkTextureUsage.DiffuseColor)?.Path is not { } path || rc.Texture(path) is not { } tex)
                 {
-                    Note($"borders: {entry.Path}: {m.Name} has no diffuse texture: not drawn");
+                    Note($"borders: {look.Model}: {m.Name} has no diffuse texture: not drawn");
                     continue;
                 }
                 var mat = new ShaderMaterial { Shader = shader };
@@ -302,7 +292,7 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
                 first = false;
             }
         }
-        if (!set.Mesh.IsValid) Note($"borders: nothing of {entry.Path} can be drawn");
+        if (!set.Mesh.IsValid) Note($"borders: nothing of {look.Model} can be drawn");
         return set;
     }
 
@@ -312,13 +302,8 @@ public sealed class BorderLayer : IMapLayer, IMapChangeListener
         var posts = Posts.Count == 0 ? "no" : string.Join(", ", Posts.Select(p => $"{p.Value} {p.Key}"));
         var c = System.Globalization.CultureInfo.InvariantCulture;
         lines.Add(string.Create(c, $"territory borders: {posts} posts in {batches.Count} batches; {rebuilt} regions built in {rebuildMs:0.0} ms"));
-        lines.AddRange(log);
+        lines.AddRange(problems.Lines);
     }
 
-    void Note(string line)
-    {
-        if (log.Contains(line)) return;
-        log.Add(line);
-        renderer?.Context.LogProblems(line);
-    }
+    void Note(string line) => problems.Report(line, renderer?.Context);
 }

@@ -306,17 +306,6 @@ public sealed class ShipFeed : IShipInputs
     }
 
     /// <summary>
-    /// Takes every frame away (the map is closed).
-    /// </summary>
-    public void Clear()
-    {
-        foreach (var (id, h) in hulls)
-            if (h.Stages >= 0) frames?.Remove(id);
-        hulls.Clear();
-        Effects?.Clear();
-    }
-
-    /// <summary>
     /// One published record: its events, then its motion samples, then every ship's clip, swell and slipway from what the
     /// records last said of it.
     /// </summary>

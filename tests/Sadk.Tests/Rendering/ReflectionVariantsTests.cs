@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using Core.Game.Rendering;
 using Core.Game.Rendering.Objects;
 using Core.Game.Rendering.Terrain;
 
@@ -107,10 +106,7 @@ public sealed class ReflectionVariantsTests
     {
         static string Asset(string path)
         {
-            var dir = AppContext.BaseDirectory;
-            while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Base", "core.game", "assets"))) dir = Path.GetDirectoryName(dir);
-            Assert.NotNull(dir);
-            return Path.Combine(dir!, "src", "Base", "core.game", "assets", path);
+            return Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "assets", path);
         }
         var water = XDocument.Load(Asset("shaders/water/water.xml")).Root!;
         var problems = new List<string>();

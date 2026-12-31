@@ -28,15 +28,6 @@ public sealed class ComponentActionHolderTests
 
     static World Small() => new(SimKit.Catalog(SimKit.CoreGame, Counters), new MatchSetup { Players = new[] { 0, 1 } });
 
-    static void Tick(World w, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            w.BeginTick();
-            w.UpdateSystems();
-        }
-    }
-
     [Fact]
     public void TheCommandNamesItsHolderAndTheOldOneReadsAsAnEntitysCommand()
     {
@@ -72,7 +63,7 @@ public sealed class ComponentActionHolderTests
         // a world without a map announces no players: the player's counter attached by an operation
         w.Components.Attach(ComponentHolder.Player(1), PlayerCounterType.Name);
         w.Components.Attach(ComponentHolder.World, WorldCounterType.Name);
-        Tick(w, 5);
+        w.StepKeeping(5);
         var player = (CounterState)w.Components.Of(ComponentHolder.Player(1))!.Get(PlayerCounterType.Name)!.State;
         var world = (CounterState)w.Components.OfWorld!.Get(WorldCounterType.Name)!.State;
         Assert.Equal(5, player.Count);
@@ -91,10 +82,9 @@ public sealed class ComponentActionHolderTests
         Assert.Equal("no-such-component", w.Execute(new ComponentAction(1, PlayerCounterType.Name, 1), 0).Reason);
     }
 
-    [Fact]
+    [MatchFact]
     public void AnEntitysComponentTakesItsActionUnderItsOwnKindAndIsRefusedUnderAnother()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, catalog: MatchKit.Catalog(SimulationSource.Of("comptest", typeof(CounterType))));
         var flag = world.System<Core.Game.Net.StreetNetSystem>().Flags.OrderBy(f => f.Id.Value).First();
@@ -111,10 +101,9 @@ public sealed class ComponentActionHolderTests
         Assert.Equal(0, ((CounterState)counter.State).Count);
     }
 
-    [Fact]
+    [MatchFact]
     public void ASessionWithThePlayersAndTheWorldsActionsReplaysToItsChecksums()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.Catalog(Counters);
         var setup = MatchKit.WithoutComputers(map);

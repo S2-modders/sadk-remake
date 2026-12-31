@@ -25,10 +25,9 @@ public sealed class ChestContentKindTests
         Assert.Equal(1, chests.ContentId(ChestContentNames.Goods));
     }
 
-    [Fact]
+    [MatchFact]
     public void AModsContentPaysItselfAndItsChestSurvivesASave()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var catalog = MatchKit.Catalog(SimulationSource.Of("test", typeof(SimTestTypes.TreasureContent)));
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map), catalog);

@@ -79,13 +79,6 @@ public static class StatisticsRules
     /// listed when active (<c>+0x50</c>), shown in player lists (<c>Player::IsShownInPlayerLists</c> S 005be7a0) and spotted by
     /// the viewer (<c>viewer.spotted[i]</c>, Player <c>+0x98</c>; a player has spotted itself from the start).
     /// </summary>
-    [ReadsWorld]
-    public static bool Shows(IPlayerView p, IPlayerView viewer, int mapType) =>
-        p.Active && DiplomacyRules.IsShownInPlayerLists(p, mapType) && viewer.HasSpotted(p.Index);
-
-    /// <summary>
-    /// <see cref="Shows(IPlayerView, IPlayerView, int)"/> of two players' rows in the roster.
-    /// </summary>
     public static bool Shows(in PlayerRow p, in PlayerRow viewer, int mapType) =>
         p.Active && DiplomacyRules.IsShownInPlayerLists(p, mapType) && viewer.HasSpotted(p.Index);
 
@@ -100,20 +93,6 @@ public static class StatisticsRules
         foreach (var h in histories)
             for (int j = 1; j < h.Count; j++) max = Math.Max(max, h[j]);
         return max;
-    }
-
-    /// <summary>
-    /// <c>StatsGraphInventory::RefreshGraphs</c> S 00642590 step 3: <c>x_j = j · (1 / (n − 1))</c>, <c>y_j = history_j · (1 / max)</c>
-    /// with <paramref name="max"/> 1 when 0, element 0 included. One element gives <c>0 · (1 / 0)</c>, not a number, as x.
-    /// </summary>
-    public static Vector2[] InventoryPoints(IReadOnlyList<int> history, int max)
-    {
-        int n = history.Count;
-        float xStep = 1f / (n - 1);
-        float yScale = 1f / (max == 0 ? 1 : max);
-        var p = new Vector2[n];
-        for (int j = 0; j < n; j++) p[j] = new Vector2(j * xStep, history[j] * yScale);
-        return p;
     }
 
     /// <summary>

@@ -26,12 +26,7 @@ public sealed class MilitaryAttackCacheTests(ITestOutputHelper output)
         Assert.True(world.Execute(new PlaceBuilding(guardHouse.OriginalId!.Value, GuardHouse.X, GuardHouse.Y), 0).Accepted);
         Assert.True(world.Execute(new StartStreet(52, 55, false), 0).Accepted);
         Assert.True(world.Execute(new ExtendStreet(46, 55), 0).Accepted);
-        for (int i = 0; i < 1500; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
+        world.Step(1500);
         Assert.Equal(2, world.System<VillageSystem>().BuildingAt(GuardHouse)!.Military.Garrison.Count);
         return world;
     }

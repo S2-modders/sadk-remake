@@ -34,12 +34,11 @@ public sealed partial class LogicLibrary
     /// nothing. A good the registry lacks is a Lua error (the original's property lookup has no not-found case).
     /// </summary>
     [LuaFunction("se_createSettler", Class = BindingClass.Sim)]
-    public LuaResult SeCreateSettler(LuaArgs a)
+    public void SeCreateSettler(LuaArgs a)
     {
         if (!IsSlot(a.Int(0)) || !ValidPlayer(a.Int(0)) || !ValidCell(a.Int(2), a.Int(3)) || Sys<SettlerSystem>() is not { } settlers)
-            return LuaResult.None;
+            return;
         settlers.CreateFromScript(a.Int(0), Entry(BaseKinds.Good, a.Int(1)), Cell(a, 2));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -47,10 +46,9 @@ public sealed partial class LogicLibrary
     /// (<see cref="Npc.ActiveFlag"/>, which no update reads); returns nothing.
     /// </summary>
     [LuaFunction("se_activateNPC", Class = BindingClass.Sim)]
-    public LuaResult SeActivateNpc(LuaArgs a)
+    public void SeActivateNpc(LuaArgs a)
     {
         if (NpcGuard(a) && ScriptNpc(a) is { } npc) npc.ActiveFlag = true;
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -58,10 +56,9 @@ public sealed partial class LogicLibrary
     /// (<see cref="Npc.ActiveFlag"/>); returns nothing.
     /// </summary>
     [LuaFunction("se_deactivateNPC", Class = BindingClass.Sim)]
-    public LuaResult SeDeactivateNpc(LuaArgs a)
+    public void SeDeactivateNpc(LuaArgs a)
     {
         if (NpcGuard(a) && ScriptNpc(a) is { } npc) npc.ActiveFlag = false;
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -70,10 +67,9 @@ public sealed partial class LogicLibrary
     /// S 0065df90, <see cref="Npc.SetMoveTargetCell"/>); returns nothing.
     /// </summary>
     [LuaFunction("se_moveNPCTo", Class = BindingClass.Sim)]
-    public LuaResult SeMoveNpcTo(LuaArgs a)
+    public void SeMoveNpcTo(LuaArgs a)
     {
         if (NpcGuard(a) && ValidCell(a.Int(4), a.Int(5)) && ScriptNpc(a) is { } npc) npc.SetMoveTargetCell(Cell(a, 4));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -82,12 +78,11 @@ public sealed partial class LogicLibrary
     /// (<c>NPC::SetMoveTargetFinePos</c> S 0065dfd0, <see cref="Npc.SetMoveTargetFinePos"/>); returns nothing.
     /// </summary>
     [LuaFunction("se_moveNPCToFine", Class = BindingClass.Sim)]
-    public LuaResult SeMoveNpcToFine(LuaArgs a)
+    public void SeMoveNpcToFine(LuaArgs a)
     {
-        if (!NpcGuard(a) || Sys<Map.MapSystem>() is not { } map) return LuaResult.None;
+        if (!NpcGuard(a) || Sys<Map.MapSystem>() is not { } map) return;
         var fine = new FinePos(a.Int(4), a.Int(5));
         if (map.InVertexGrid(fine) && ScriptNpc(a) is { } npc) npc.SetMoveTargetFinePos(fine);
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -95,10 +90,9 @@ public sealed partial class LogicLibrary
     /// looks at it (<c>Settler::SetLookAtPos</c> S 00656890, <see cref="Settler.LookAt"/>); returns nothing.
     /// </summary>
     [LuaFunction("se_NPCLookAt", Class = BindingClass.Sim)]
-    public LuaResult SeNpcLookAt(LuaArgs a)
+    public void SeNpcLookAt(LuaArgs a)
     {
         if (NpcGuard(a) && ValidCell(a.Int(4), a.Int(5)) && ScriptNpc(a) is { } npc) npc.LookAt = Cell(a, 4);
-        return LuaResult.None;
     }
 
     /// <summary>

@@ -64,7 +64,7 @@ The **Objects** tab on the left holds everything you can place, in sections:
 | Animals | single animals |
 | Ambient sounds | sounds that play where you put them. A click on one plays it. |
 | Buildings, Ships, Chests | buildings of the chosen player's tribe, ships and chests of goods (these are held by the Remake format only) |
-| Spawn points, Named points | places that a map script uses by name |
+| Spawn points, Named points | places that the map's own mod uses by name |
 
 Every entry has a picture of the object on its left: a texture as a piece of ground, the others drawn once by the game's own renderer.
 Hover an entry to see the picture large, with its full name. The **Biome** drop-down narrows the list to what belongs to a landscape
@@ -243,7 +243,8 @@ are rock with coal, gold and iron ore, blue is stones, green is trees and white 
 | Resize map | A new size for the map. |
 | Water shader | The look of the water. |
 | Sacrifices and starting goods | What each tribe's temples offer and what its headquarters starts with. |
-| Mods of this map, Script mod | Mods that come with the map, and the map's own with its C# script (see the chapter on them). |
+| Mods of this map | Mods that come with the map or that it requires. |
+| Script mod | The map's own mod: a script and content that only this map has. |
 | Swap objects | One texture or object kind replaced by another over the whole map. |
 | Logical editor | Rules that find cells and change them. |
 | Use pre-made logical editor preset | Runs a saved rule at once. |
@@ -433,19 +434,44 @@ distance to water, shore, the map's edge, a start position, neighbours, noise, a
 object; set a ground texture or a resource; select. Work on the logical grid of the cells or the finer grid of the vertices. **Collect** shows what a rule finds, in the rule's colour.
 Many pre-made rules come with the editor (forest, stones, fill with grass, sea ground, fish, and the rules of the DnG editor), under **Use pre-made logical editor preset**.
 
-### Mods of this map and Script mod
+### Mods of this map
 
 A mod can come **with the map**: its copy is saved in the map's file and whoever plays the map has it. Or the map can **require** it: the player has to install it. **Edit, Mods of this map** sets
-that for each mod you use on the map and the versions that work; **Check map** warns when a map uses a mod's content that players are not told about.
+that for each mod you use on the map and the versions that work; **Check map** warns when a map uses a mod's content that players are not told about. Mods are held by the Remake format only.
 
 ![Mods of this map](pictures/mods.jpg)
 
-**Edit, Script mod** gives the map a mod of its own: a script in C# for quests, messages and events, and beside it whatever a mod can have, such as a sacrifice only this map knows, with
-its picture and its texts. Its files are part of the map and are edited in a project folder of their own with the editor you prefer; **Add file** puts a picture, a sound or a text where it belongs,
-**Check** compiles the script, and **Load now** loads the mod again so that the editor shows what it adds (a test play does it by itself). Loading it again keeps the map as it stands,
-but not the steps to undo. A map with a script asks the player before running it. Mods and scripts are held by the Remake format only.
+### The map's own mod
 
-![Scripts](pictures/scripts.jpg)
+A map can also have a mod of its own, made for this one map. Nobody installs it: it is saved in the map's file, loaded with the map and gone with it. It is the place for whatever only this map has:
+quests, messages and events, a sacrifice that blows up stones or raises the land, buildings, goods, changed rules, with their own pictures, sounds and texts. It can do all that any other mod can.
+A mod that exists already does not go in here; it comes with the map (see Mods of this map).
+
+![The map's own mod](pictures/scripts.jpg)
+
+**Edit, Script mod** makes it and lists its files. The map has to be in the Remake format and saved once, because the folder of the mod has its name.
+
+| Button | What it does |
+|---|---|
+| New script | Writes a first script in C# that works: a quest and a timer, with the map's named points in it, ready to be changed. |
+| New definitions | Writes an XML file with a sacrifice to start from. Buildings, goods and changes to those of the game go into such files too. |
+| Add a file | Puts pictures, sounds, texts and definitions from your computer where the game looks for them. |
+| Open the project | Opens the files in the program your computer has for C#, which completes names as you type. |
+| Show the folder | Opens the folder where the files are edited: `map-scripts` in the user folder, then the map's name. |
+| Check | Compiles the script, reads the definitions and lists each mistake with its file and line. |
+
+A sacrifice that only this map knows, from start to end:
+
+* **New definitions** writes the file. Its example, the big blast, stands in a comment (between `<!--` and `-->`): take it out of the comment and give it your name, price and duration.
+* **Add a file** brings its picture, under the name the definition gives it (`blast.png`).
+* **New script** writes the script. Its method `OnSacrifice` says what the sacrifice does: `RemoveDeposits` takes away the stones and trees around the temple (or only the kind you name), `RaiseLand` raises the ground.
+* **Check** says whether all of it is right, and `F5` tries it out.
+
+After a change to the files, the dialog offers **Load now**: the mod is loaded again and the editor shows what it adds, so that you can place it. A test play does that by itself. The map stays as it
+stands, but the steps to undo are gone.
+
+A map whose mod has a script asks the player before running it; definitions, pictures and texts alone need no question. In a game with others, whoever does not have the map gets it with its mod. If the map
+still has a script in Lua, only the one in C# runs. How to write a mod is in the guide `sdk/README.md` in the game's folder, in the chapters "A map's script" and "A map's own mod".
 
 ### Own textures and sounds
 
@@ -496,7 +522,7 @@ It first refreshes the ground flags (building, mining, ship) of cells whose text
 * deposits and animals in the water, under water at the coast, on a cliff or on a blocking texture, animals on other blocked cells,
   chest places in the water (doodads may stand anywhere, the water included);
 * buildings, ships and chests that no longer fit the ground, are not on their player's land, or belong to a player without a start position;
-* mods and scripts, and parts of the map from mods that are not loaded;
+* mods, the map's own mod, and parts of the map from mods that are not loaded;
 * in the Original format, the original game's own rules (names, identity, the preview file, the id counter, ...).
 
 Check map changes nothing on its own. A problem it can fix (a misplaced deposit or animal: remove it) has a box in front of it: tick the ones
@@ -511,7 +537,7 @@ that is what Check map is for.
 A map has a **format**, chosen under **File, Set map format**:
 
 * **Remake**: the map is saved as a remake map package (`.sadkmap`) in the user folder's `maps` and holds everything the editor offers: buildings, ships and chests, named points and directions, textures and sounds of its own, the environment's extras,
-  mods and C# scripts. Only the remake plays it. A saved map with the name of a game map takes its place until you delete the file.
+  mods and the map's own mod. Only the remake plays it. A saved map with the name of a game map takes its place until you delete the file.
 * **Original**: Save writes the package and also the original game's files of the same map (`.s2m`, `.bin`, `.bmp`, `.lua`) into the folder `maps/original/<name>/`, to copy into the original game's maps folder. What only the Remake format holds
   is left out, with a note for each; the dialog shows what happens to it: a texture or an object that only a mod brings is replaced by a base game one that you choose.
 

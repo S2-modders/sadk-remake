@@ -1,5 +1,4 @@
 using System.Text;
-using Core.Game;
 using Sadk.Engine;
 using Core.Game.Rendering.Selection;
 using Core.Game.Village;
@@ -312,10 +311,9 @@ public sealed class BuildingComponentTests
         Assert.Empty(store.All(MarkType.Name));
     }
 
-    [Fact]
+    [MatchFact]
     public void AMatchWithoutComponentsWritesNothingOfThem()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), MatchKit.WithoutComputers(MatchKit.Map("MP_2P_steinfjord")));
         var host = MatchKit.Host(world);
         host.Step(3);

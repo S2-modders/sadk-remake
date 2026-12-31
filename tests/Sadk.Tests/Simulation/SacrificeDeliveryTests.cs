@@ -1,10 +1,8 @@
 using Core.Game;
-using Core.Game.Map;
 using Core.Game.Net;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
 using Xunit.Abstractions;
 
@@ -48,30 +46,16 @@ public sealed class SacrificeDeliveryTests(ITestOutputHelper output)
         world.TakeEvents();
         var village = world.System<VillageSystem>();
         var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var type = world.Registry!.Get(BaseKinds.Building, buildingKey);
         var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 14))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2)
-            {
-                cell = c;
-                break;
-            }
-        }
-        if (cell.IsNone) return null;
+        if (MatchKit.SiteByCastle(world, def, 14) is not var (cell, street)) return null;
         // the olympic flame (construction time -1) is no type of the build menu, so core.game's place command refuses it
         // (village.placeBuilding): it is placed as a map script places it
         if (def.Construction.ConstructionTime > 0) Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
         else village.PlaceBuilding(world.System<PlayerTable>()[0], type, cell);
         var site = village.BuildingAt(cell)!;
         Assert.False(site.UnderConstruction);
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        Assert.NotNull(net.BuildStreet(0, street, StreetType.Land));
         var sacrifice = world.Registry.Get(BaseKinds.Sacrifice, sacrificeKey);
         world.System<SacrificeSystem>().PlayerData(0).Research.Researched[sacrifice.OriginalId!.Value] = 0;
         var order = world.Execute(new OrderSacrifice(site.Id.Value, sacrifice.OriginalId!.Value), 0);

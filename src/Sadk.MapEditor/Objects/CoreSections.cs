@@ -130,7 +130,7 @@ public sealed partial class DepositSection() : RegistrySection(SectionId, "!core
 
 /// <summary>
 /// Ground resources (map-editor.md §4.2): the goods of <c>mapeditor/objects.xml</c>. Add puts the chosen amount
-/// (<see cref="ObjectChoice.Amount"/>, the panel's slider, <see cref="Options"/>) on every empty cell that may hold the good; a
+/// (<see cref="ObjectChoice.CellAmount"/>, the panel's slider and its Endless box, <see cref="Options"/>) on every empty cell that may hold the good; a
 /// cell that holds a resource, the same one with another amount too, is skipped unless "allow replacements" is on. The right
 /// click empties the cells of the good at once (the maintainer's tester, 2026-12-12). The original's Resources tool
 /// (S 00604dd0 mode 7) adds 2 a click (<c>MapEditor_AddResourceAtCell</c> S 006010f0, <c>AddResourceAtCell</c> S 006745e0) and
@@ -142,10 +142,26 @@ public sealed partial class ResourceSection() : RegistrySection(SectionId, "!cor
     public const string SectionId = "core.mapeditor.objects.resources";
 
     /// <summary>
-    /// The amount a cell gets: 1 to the most a cell holds (<see cref="GroundResources.Cap"/>).
+    /// The amount a cell gets: 1 to the most a cell holds (<see cref="GroundResources.Cap"/>), or endless
+    /// (<see cref="ObjectChoice.Endless"/>), which leaves the slider without a say.
     /// </summary>
-    public override Control? Options(EditorContext c) =>
-        OptionRows.Slider("!core.mapeditor.option.amount", 1, GroundResources.Cap, () => c.Objects.Amount, v => c.Objects.Amount = v);
+    public override Control? Options(EditorContext c)
+    {
+        var amount = OptionRows.Slider("!core.mapeditor.option.amount", 1, GroundResources.Cap, () => c.Objects.Amount, v => c.Objects.Amount = v);
+        void Endless(bool on)
+        {
+            c.Objects.Endless = on;
+            foreach (var slider in amount.GetChildren().OfType<HSlider>()) slider.Editable = !on;
+            amount.Modulate = on ? new Color(1, 1, 1, 0.4f) : Colors.White;
+        }
+        Endless(c.Objects.Endless);
+        var box = new VBoxContainer();
+        box.AddChild(amount);
+        var endless = OptionRows.Check("!core.mapeditor.option.endless", c.Objects.Endless, Endless);
+        endless.TooltipText = "!core.mapeditor.option.endless.tip";
+        box.AddChild(endless);
+        return box;
+    }
 
     /// <summary>
     /// The resource's colour as a swatch (the same colour as the overlays', <see cref="ObjectData.ColourOf"/>).
@@ -176,12 +192,12 @@ public sealed partial class ResourceSection() : RegistrySection(SectionId, "!cor
 
     public override bool Place(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace)
     {
-        return entry.Entry is { } good && c.Edit.PutResource(at.Cell, good.Id, c.Objects.Amount, replace);
+        return entry.Entry is { } good && c.Edit.PutResource(at.Cell, good.Id, c.Objects.CellAmount, replace);
     }
 
     public override bool Fits(EditorContext c, ObjectEntry entry, ObjectPlace at, bool replace) => entry.Entry is { } good && c.Map.InMap(at.Cell)
         && c.Map.CanHoldResourceAt(at.Cell, good.Id) && c.Map.ResourceAt(at.Cell) is var held
-        && (held.Type == -1 || replace && held != new CellResource(c.Objects.Amount, good.Id));
+        && (held.Type == -1 || replace && held != new CellResource(c.Objects.CellAmount, good.Id));
 
     public override int Take(EditorContext c, ObjectArea area, Predicate<string>? only)
     {

@@ -133,7 +133,7 @@
 !core.mapeditor.status.atfirst	The fields shown at first
 !core.mapeditor.status.slopeis	slope {0:+0;-0;0} · class {1:+0;-0;0}
 !core.mapeditor.status.noresource	no resource
-!core.mapeditor.status.unlimited	unlimited
+!core.mapeditor.status.unlimited	endless
 !core.mapeditor.status.noobjects	no objects
 !core.mapeditor.status.spot.large	large building
 !core.mapeditor.status.spot.medium	medium building
@@ -225,7 +225,7 @@
 !core.mapeditor.stats.share	Share
 !core.mapeditor.stats.none	none
 !core.mapeditor.stats.bin	Heights {0} to {1}: {2} vertices
-!core.mapeditor.stats.amount	Amount {0} (unlimited counts 1)
+!core.mapeditor.stats.amount	Amount {0} (endless counts 1)
 !core.mapeditor.stats.group.textures	Textures
 !core.mapeditor.stats.group.blockingdoodads	Blocking doodads
 !core.mapeditor.stats.group.caves	Caves

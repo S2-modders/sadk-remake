@@ -1,9 +1,7 @@
 using System.Xml.Linq;
-using Core.Game;
 using Core.Game.Rendering.Selection;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Simulation;
-using Sadk.Presentation.Ui;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
 
@@ -143,10 +141,9 @@ public sealed class ComponentPanelTests
         Assert.Equal("!DESCRIBED_ROW", ((ComponentText)worldPanel.Sections[0].Rows[0]).Text);
     }
 
-    [Fact]
+    [MatchFact]
     public void ALoadedMatchIsAskedAgainAndShowsTheComponentsItsSaveKept()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("comptest", typeof(CounterType)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var model = new ComponentPanelModel(ComponentHolder.Player(0));
@@ -222,10 +219,9 @@ public sealed class ComponentPanelTests
         scope.RemoveOwner("core.game");
     }
 
-    [Fact]
+    [MatchFact]
     public void AnInfoBoxReadsTheSectionsOfAnEntityOfAnyKindWithItsHolder()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("comptest", typeof(CounterType)));
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         world.TakeEvents();

@@ -11,7 +11,6 @@ using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 using Sadk.Formats.Map;
 using Sadk.Tests.Simulation;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -88,10 +87,9 @@ public sealed class SectionTests : IDisposable
     /// What a mod's system holds is written as its section and is back in the world built from the package; without the mod the map
     /// opens, says so, and its save keeps the section's file to the byte; a map without sections has the reference it always had.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AModsSectionComesBackAndIsKeptWithoutTheMod()
     {
-        if (!MatchKit.Available) return;
         var plain = MatchKit.Map("MP_2P_steinfjord");
         Assert.Empty(plain.Map.Sections);
         var s = Open(WithBeacons, plain);
@@ -123,10 +121,9 @@ public sealed class SectionTests : IDisposable
     /// A section in a form newer than its owner reads is neither read nor replaced; one that is no section is refused by its path,
     /// and so is a file with a document type.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ANewerSectionIsKeptAndABrokenOneRefused()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var newer = MapSection.Make("test.beacons", "test", 3, [new XElement("Tower")]);
         map.Map.Sections.Put(newer);
@@ -146,10 +143,9 @@ public sealed class SectionTests : IDisposable
     /// A resize moves a section's places with the map and leaves out what it cuts off; the section of a mod that is not loaded
     /// stays as it was, noted.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResizeMovesTheSections()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var other = MapSection.Make("gone.layer", "gone", 1, [new XElement("Layer")]);
         map.Map.Sections.Put(other);
@@ -170,10 +166,9 @@ public sealed class SectionTests : IDisposable
     /// are; not in the Original format; moved by a resize, placed freely and stretched, and the old map's values back after the
     /// resize's undo.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void DeclaredLayersAreKeptInTheMapAndMoveWithAResize()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog(SimulationSource.Of("gridtest", typeof(SimTestTypes.HeatLayer), typeof(SimTestTypes.ScentLayer),
             typeof(SimTestTypes.WetLayer)));
         var s = Open(catalog, MatchKit.Map("MP_2P_steinfjord"));
@@ -249,10 +244,9 @@ public sealed class SectionTests : IDisposable
     /// A slot's fixed tribe: set as one undoable step, kept in the package, given to the player of a match whatever its setup says;
     /// another slot keeps the setup's; the Original format has no place for it.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AFixedTribeIsTheMapsInAnyMatch()
     {
-        if (!MatchKit.Available) return;
         var s = Open(MatchKit.Catalog(), MatchKit.Map("MP_2P_steinfjord"));
         var tribes = MatchKit.Registry.EntriesById(BaseKinds.Tribe).Select(t => t.Id).ToList();
         s.Edit.Begin("tribe");

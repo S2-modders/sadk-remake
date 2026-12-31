@@ -81,7 +81,7 @@ public sealed partial class MenuLibrary : MapScriptLibrary
     /// full <c>[data]\...</c> path.
     /// </summary>
     [LuaFunction("addCinematicPage", Class = BindingClass.Ui)]
-    public LuaResult AddCinematicPage(LuaArgs a)
+    public void AddCinematicPage(LuaArgs a)
     {
         bool cell = a.Raw(3) is double;
         World.Emit(new ScriptUi(-1, "menu.addCinematicPage", new object?[]
@@ -89,7 +89,6 @@ public sealed partial class MenuLibrary : MapScriptLibrary
             a.Raw(0) is null ? "" : a.String(0), a.Raw(1) is null ? "" : a.String(1), a.Raw(2) is null ? "" : a.String(2),
             (double)(cell ? a.Int(3) : -1), (double)(cell ? a.Int(4) : -1),
         }));
-        return LuaResult.None;
     }
 
     /// <summary>
@@ -274,7 +273,7 @@ public sealed class UiLibrary : MapScriptLibrary
 public sealed class GfxLibrary : MapScriptLibrary
 {
     [LuaFunction("createParticel", Class = BindingClass.Ui)]
-    public LuaResult CreateParticel(LuaArgs a)
+    public void CreateParticel(LuaArgs a)
     {
         bool offset = a.Raw(3) is double;
         World.Emit(new ScriptUi(-1, "gfx.createParticel", new object?[]
@@ -282,6 +281,5 @@ public sealed class GfxLibrary : MapScriptLibrary
             a.Raw(0) is null ? "" : a.String(0), (double)a.Int(1), (double)a.Int(2),
             offset ? (double)a.Float(3) : 0.0, offset ? (double)a.Float(4) : 0.0, offset ? (double)a.Float(5) : 0.0,
         }));
-        return LuaResult.None;
     }
 }

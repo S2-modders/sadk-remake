@@ -16,10 +16,9 @@ public sealed class PlayerSaveTests
         "core.game.players", "core.game.statistics", "core.game.ai", "core.game.mapscript", "core.game.chests", "core.game.victory",
     };
 
-    [Fact]
+    [MatchFact]
     public void ThePlayerSectionsKeepTheOriginalsOrder()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var logic = world.SaveOrder.Where(p => p.Where.Part == SavePart.Logic).Select(p => p.System.Id).ToList();
         Assert.Equal("core.game.players", logic[0]);
@@ -31,10 +30,9 @@ public sealed class PlayerSaveTests
         Assert.Contains(world.SaveOrder, p => p.System.Id == "core.game.victory" && p.Where.Part == SavePart.Extension);
     }
 
-    [Fact]
+    [MatchFact]
     public void ThePlayerSectionsRoundTrip()
     {
-        if (!MatchKit.Available) return;
         var catalog = MatchKit.Catalog();
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"), catalog: catalog);
         var host = MatchKit.Host(world);

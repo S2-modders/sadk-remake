@@ -79,13 +79,11 @@ public sealed partial class FreeGamePanel : Control
     Label? mapModsLine;
     MapOutlook? outlook;
     readonly Row[] rows = Enumerable.Range(0, FreeGameSetup.Rows).Select(_ => new Row()).ToArray();
-    Control? dialog, preview;
+    Control? dialog;
+    MapPreviewBox? preview;
     Label? mapName, mapSize, maxPlayer;
     UiCombo? resources, win, fog, god;
     UiButton? ready;
-    readonly Label?[] markers = new Label?[8];
-    Vector2 previewSize;
-    Rect2? previewMapping;
     readonly int? bodySize;
     // the mods' victory conditions, entries of the win combo after the layout's own (the original's four)
     readonly IReadOnlyList<(string Name, string Title)> victories = Array.Empty<(string, string)>();
@@ -228,12 +226,7 @@ public sealed partial class FreeGamePanel : Control
     void Build(UiElement root)
     {
         var rect = root.Rect(ui.Screen, ui.Screen);
-        Size = rect.Size;
-        SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -rect.Size.X / 2;
-        OffsetRight = rect.Size.X / 2;
-        OffsetTop = -rect.Size.Y / 2;
-        OffsetBottom = rect.Size.Y / 2;
+        DialogParts.Centre(this, rect.Size);
         foreach (var child in root.Created()) ui.Build(child, this, rect.Size);
         dialog = Find("Dialog");
         var dialogElement = root.Child("Dialog");
@@ -276,15 +269,7 @@ public sealed partial class FreeGamePanel : Control
         }
         if (fog is not null) fog.ItemSelected += i => Change(() => setup.FogOfWar = i);
         if (god is not null) god.ItemSelected += i => Change(() => setup.GodMode = i);
-        preview = Find("MapPreview");
-        var mapping = UiLayout.Numbers(settings.Child("MapPreviewFrame").Child("MapPreview").Child("shape").Attr("mapping"));
-        if (mapping.Length == 4) previewMapping = new Rect2(mapping[0], mapping[1], mapping[2], mapping[3]);
-        if (preview is not null)
-        {
-            previewSize = preview.Size;
-            for (int i = 0; i < markers.Length; i++)
-                if (preview.FindChild($"start{i}", false, false) is UiNode m) markers[i] = m.Label;
-        }
+        preview = new MapPreviewBox(Find("MapPreview"), settings);
         if (Find("SelectMapButton") is UiButton select) select.Pressed += OpenChooser;
         if (Find("LeaveButton") is UiButton leave) leave.Pressed += Leave;
         if (Find("closeButton") is UiButton close) close.Pressed += Leave;
@@ -402,7 +387,7 @@ public sealed partial class FreeGamePanel : Control
         if (mapName is not null) mapName.Text = map.Title?.ShortTitle ?? path;
         if (mapSize is not null) mapSize.Text = $"{setup.Width} x {setup.Height}";
         if (maxPlayer is not null) maxPlayer.Text = $"{setup.StartPositions.Count}";
-        ShowPreview(picture);
+        preview?.Show(picture);
         Refresh();
         GD.Print($"core.game.freegame: map {setup.Map} ({setup.Width} x {setup.Height}, {setup.StartPositions.Count} start positions)");
         return true;
@@ -429,31 +414,6 @@ public sealed partial class FreeGamePanel : Control
     /// </summary>
     public bool CanStart => setup.CanStart && outlook is not { Refused: true };
 
-    // UpdateMapPreviewImage S 005e7220: the package's picture in the preview's shape (its mapping, the inner 120 × 120 of 128)
-    void ShowPreview(byte[]? png)
-    {
-        if (preview is null) return;
-        var image = new Image();
-        if (png is null || image.LoadPngFromBuffer(png) != Error.Ok) return;
-        var texture = ImageTexture.CreateFromImage(image);
-        // the preview's own shape (the template's frame picture) is replaced by the map's picture in the shape's mapping
-        if (preview.GetNodeOrNull<Control>("Shape") is { } shape)
-        {
-            preview.RemoveChild(shape);
-            shape.QueueFree();
-        }
-        var region = previewMapping ?? new Rect2(Vector2.Zero, texture.GetSize());
-        var picture = new TextureRect
-        {
-            Name = "Shape", Texture = new AtlasTexture { Atlas = texture, Region = region, FilterClip = true },
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
-        };
-        picture.SetAnchorsPreset(LayoutPreset.FullRect);
-        preview.AddChild(picture);
-        preview.MoveChild(picture, 0);
-        preview.Visible = true;
-    }
-
     /// <summary>
     /// Every row (<c>PlayerRow_Refresh</c> S 005e7830), the options, the start markers and the start button.
     /// </summary>
@@ -473,12 +433,9 @@ public sealed partial class FreeGamePanel : Control
             god.Selected = setup.GodMode;
             god.Enabled = !setup.Watching;
         }
-        PlaceMarkers();
-        if (ready is not null)
-        {
-            ready.Disabled = !CanStart;
-            ready.Modulate = ready.Disabled ? new Color(0.5f, 0.5f, 0.5f, 1f) : Colors.White;
-        }
+        // marker i in the colour of colour index i
+        preview?.Place(setup.StartPositions, setup.Width, setup.Height, palette);
+        DialogParts.SetEnabled(ready, CanStart);
     }
 
     void RefreshRow(int r)
@@ -528,26 +485,6 @@ public sealed partial class FreeGamePanel : Control
             columnRow.Refresh();
         }
     }
-
-    // MapPreview_PlaceStartMarkers S 005e7cc0: marker i at the start position scaled into the preview (y from the bottom),
-    // its number i + 1 in the colour of colour index i
-    void PlaceMarkers()
-    {
-        var starts = setup.StartPositions;
-        for (int i = 0; i < markers.Length; i++)
-        {
-            if (markers[i] is not { } label || label.GetParent() is not Control marker) continue;
-            marker.Visible = i < starts.Count && setup.Width > 0 && setup.Height > 0;
-            if (!marker.Visible) continue;
-            var (x, y) = FreeGameSetup.MarkerAt(starts[i], setup.Width, setup.Height, previewSize.X, previewSize.Y);
-            var at = new Vector2(x, y);
-            marker.Position = at;
-            label.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-            label.Text = $"{i + 1}";
-            label.SelfModulate = palette(i);
-        }
-    }
-
 
     /// <summary>
     /// <c>SelectMapButton</c>: opens the map chooser.
@@ -600,16 +537,7 @@ public sealed partial class FreeGamePanel : Control
     /// </summary>
     public void ChangeSlotSetting(int row, int setting, int entry, string? text)
     {
-        if (row < 0 || row >= rows.Length || rows[row].Column is not { } c || setting < 0 || setting >= c.Controls.Count) return;
-        switch (c.Controls[setting])
-        {
-            case UiCombo combo when entry >= 0:
-                combo.Choose(entry);
-                break;
-            case UiEdit edit when text is not null:
-                edit.SetText(text);
-                break;
-        }
+        if (row >= 0 && row < rows.Length) rows[row].Column?.Set(setting, entry, text);
     }
 
     // an entry of the win combo: the original's win condition number, or a mod's condition by its name (endless by the number,

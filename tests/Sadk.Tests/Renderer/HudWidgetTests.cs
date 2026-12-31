@@ -32,8 +32,6 @@ public sealed class HudWidgetTests : IDisposable
     /// The base widgets of the remake's own elements (the components' panels, docs/remake/mod-api.md §5.6), which core.game's
     /// <c>patches/component-panels.xml</c> adds to <c>menuingame.xml</c> (the original has no such element).
     /// </summary>
-    static string Repo() => TestPaths.Repository;
-
     static readonly string[] RemakeOwn = { "playerComponents", "btComponents", "worldComponents" };
 
     [Fact]
@@ -70,7 +68,7 @@ public sealed class HudWidgetTests : IDisposable
         foreach (var (element, _) in Base.Where(b => !RemakeOwn.Contains(b.Element)))
             Assert.True(root.Element(element) is not null || root.Descendants(element).Any(), $"menuingame.xml has no {element}");
         // the remake's own come from core.game's patch, which names elements the original's layout lacks
-        var patch = XDocument.Load(Path.Combine(Repo(), "src", "Base", "core.game", "patches", "component-panels.xml")).Root!;
+        var patch = XDocument.Load(Path.Combine(TestPaths.Repository, "src", "Base", "core.game", "patches", "component-panels.xml")).Root!;
         foreach (var element in RemakeOwn)
         {
             Assert.True(patch.Descendants(element).Any(), $"component-panels.xml adds no {element}");
@@ -113,9 +111,7 @@ public sealed class HudWidgetTests : IDisposable
     {
         var vfs = new VirtualFileSystem();
         vfs.Mount(new DirectoryLayer("install", install));
-        var (order, errors) = LoadOrder.Resolve(kit.Catalog(), new[] { "hudmod" });
-        Assert.Empty(errors);
-        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, order);
+        var set = ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add, LoadClientCode = true, Registries = scope }, kit.Order("hudmod"));
         Assert.DoesNotContain(kit.Log, l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
         // the patched layout has the button, the registry its widget after the base game's (the mod's types stay in here, so
         // nothing on the test's stack keeps the mod loaded)

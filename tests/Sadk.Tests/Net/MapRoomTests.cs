@@ -8,7 +8,7 @@ using Sadk.Engine.Simulation;
 using Sadk.Net.Lobby;
 using Sadk.Session.Net;
 using Sadk.Tests.Mods;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Net;
 
@@ -92,9 +92,7 @@ public sealed class MapRoomTests
         void Load(MapModSet set)
         {
             loaded?.Unload();
-            var loaders = new AssetLoaders();
-            CoreLoaders.Register(loaders);
-            loaded = ModSet.Load(new ModHost { Vfs = Vfs, AssetLoaders = loaders, Log = kit.Log.Add, Sources = new SourceCompiler(Path.Combine(kit.Root, "cache")) },
+            loaded = ModSet.Load(new ModHost { Vfs = Vfs, AssetLoaders = ModTestKit.CoreAssets(), Log = kit.Log.Add, Sources = new SourceCompiler(Path.Combine(kit.Root, "cache")) },
                 LoadOrder.Resolve(set.Catalog, set.Enabled).Order);
             mapSet = set.Key;
             Entry = new RoomEntry(Vfs, Gate, MatchIdentity.Of(loaded.Simulation!, loaded.Registry));
@@ -138,13 +136,6 @@ public sealed class MapRoomTests
             loaded?.Unload();
             kit.Dispose();
         }
-    }
-
-    static void PumpUntil(Func<bool> condition, params NetSession[] sessions)
-    {
-        for (int i = 0; i < 200 && !condition(); i++)
-            foreach (var s in sessions) s.Pump();
-        Assert.True(condition());
     }
 
     [Fact]
@@ -218,7 +209,7 @@ public sealed class MapRoomTests
         // a player who goes straight there (Join with IP) is refused, and told what the room needs
         using (var early = second.Join(hub))
         {
-            PumpUntil(() => early.Failure is not null, host, early);
+            PumpRounds(() => early.Failure is not null, host, early);
             Assert.Equal(NetSession.ChecksumMismatch, early.Failure);
             var verdict = second.Entry.Join(early.RefusedNeeds!);
             Assert.Equal((RoomStep.Enter, "maps/valley.sadkmap"), (verdict.Step, verdict.Map));
@@ -230,13 +221,13 @@ public sealed class MapRoomTests
 
         Assert.True(second.EnterRoom("maps/valley.sadkmap", MapAnswer.Allow));
         using var guest = second.Join(hub);
-        PumpUntil(() => guest.LocalSlot == 1, host, guest);
+        PumpRounds(() => guest.LocalSlot == 1, host, guest);
         Assert.Null(guest.Failure);
         Assert.Equal(RoomStep.Go, second.Entry.Join(guest.Description.Needs!).Step);
 
         // the host goes on to a map with other mods: the players are told
         host.CloseRoom("!core.game.room.reopens");
-        PumpUntil(() => guest.State == NetSessionState.None, guest);
+        PumpRounds(() => guest.State == NetSessionState.None, guest);
         Assert.Equal("!core.game.room.reopens", guest.Failure);
     }
 

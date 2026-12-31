@@ -1,3 +1,4 @@
+using Sadk.Tests.Base;
 using System.Numerics;
 using Core.Game;
 using Core.Game.Rendering;
@@ -8,7 +9,6 @@ using Sadk.Engine.Simulation;
 using Sadk.Formats.Gltf;
 using Sadk.Formats.Map;
 using Cell = Sadk.Formats.Map.Cell;
-using Sadk.Formats.Settings;
 using Sadk.Tests.Simulation;
 using Xunit.Abstractions;
 
@@ -22,29 +22,14 @@ namespace Sadk.Tests.Rendering;
 /// </summary>
 public class KeptGroundTests(ITestOutputHelper output)
 {
-    static readonly (float X, float H, float Z) Scaling = (1.5f, 0.001f, 1.2990375f);
-
     // 8 × 8 cells of rolling hills with a levelled plot dug into them (a building's ground)
-    static S2mMap Hills()
-    {
-        const int w = 8, h = 8;
-        var m = new S2mMap { Width = w, Height = h, VertexWidth = 4 * w + 1, VertexHeight = 4 * h + 1 };
-        m.Heights = new int[m.VertexWidth * m.VertexHeight];
-        for (int vy = 0; vy < m.VertexHeight; vy++)
-            for (int vx = 0; vx < m.VertexWidth; vx++)
-            {
-                bool plot = vx is >= 13 and <= 19 && vy is >= 12 and <= 18;
-                m.Heights[vy * m.VertexWidth + vx] = plot ? 500 : (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx;
-            }
-        m.Patterns = new int[w * h];
-        Array.Fill(m.Patterns, 1);
-        return m;
-    }
+    static S2mMap Hills() => TestMaps.Ground(8, 8, (vx, vy) => vx is >= 13 and <= 19 && vy is >= 12 and <= 18
+        ? 500 : (int)(2000 * MathF.Sin(vx * 0.37f) * MathF.Cos(vy * 0.23f)) + 40 * vx);
 
     [Fact]
     public void ThePlaneNormalIsTheFirstTriangleOfTheTerrainsThatHoldsThePoint()
     {
-        var g = new MapGeometry(Hills(), Scaling);
+        var g = new MapGeometry(Hills(), TestMaps.Scaling);
         var rng = new Random(7);
         var (x0, x1, z0, z1) = g.Extent;
         for (int k = 0; k < 500; k++)
@@ -65,14 +50,6 @@ public class KeptGroundTests(ITestOutputHelper output)
             }
             Assert.Equal(expected, g.PlaneNormalAt(x, z));
         }
-    }
-
-    static (MapGeometry Geometry, TerrainMesher Mesher) Build(S2mMap map)
-    {
-        var g = new MapGeometry(map, Scaling);
-        var grass = new TerrainPattern { Name = "grass", Rank = 0 };
-        var mesher = new TerrainMesher(g.Map, Scaling, TerrainMesher.BuildRecords(new (int, string?)[] { (1, "grass") }, new[] { grass }), g.Surface);
-        return (g, mesher);
     }
 
     static IEnumerable<(Vector3 Point, float[] Weights)> PointsIn(Vector3[] p, Random rng, int n)
@@ -120,20 +97,22 @@ public class KeptGroundTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.VeryHigh)]
     public void ALevelsSurfaceIsTheOneTheMesherBuildsForIt(TerrainDetail detail)
     {
-        var (g, mesher) = Build(Hills());
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z);
+        var (g, mesher) = TestMaps.Grass(Hills());
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var rng = new Random(3);
         Span<Vector2> corners = stackalloc Vector2[3];
         Span<float> weights = stackalloc float[3];
         for (int level = 0; level < chain.Count; level++)
             foreach (int block in new[] { 0, 3 })
-                foreach (var part in mesher.BuildBlock(block, chain, level).Parts.Where(p => !p.Blend))
-                    for (int t = 0; t + 2 < part.Idx.Count; t += 3)
-                        foreach (var (q, _) in PointsIn(new[] { part.Pos[part.Idx[t]], part.Pos[part.Idx[t + 1]], part.Pos[part.Idx[t + 2]] }, rng, 3))
-                        {
-                            float h = g.Surface.LevelHeight(g.Surface.ToGrid(q.X, q.Z), chain.Resolutions[level], chain.Mode, corners, weights);
-                            Assert.InRange(MathF.Abs(q.Y - h), 0, 1e-4f);
-                        }
+            {
+                var mesh = mesher.BuildBlock(block, chain, level);
+                for (int t = 0; t < mesh.Indices.Count; t += 3)
+                    foreach (var (q, _) in PointsIn(mesh.Indices.GetRange(t, 3).Select(i => mesh.Positions[i]).ToArray(), rng, 3))
+                    {
+                        float h = g.Surface.LevelHeight(g.Surface.ToGrid(q.X, q.Z), chain.Resolutions[level], chain.Mode, corners, weights);
+                        Assert.InRange(MathF.Abs(q.Y - h), 0, 1e-4f);
+                    }
+            }
     }
 
     [Theory]
@@ -144,9 +123,9 @@ public class KeptGroundTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.High, true)]
     public void KeptGroundIsNeverDrawnCoarserThanTheFineGrid(TerrainDetail detail, bool shape)
     {
-        var (g, mesher) = Build(Hills());
+        var (g, mesher) = TestMaps.Grass(Hills());
         // a short chain: the coarse levels begin within the little map
-        var chain = TerrainLodChain.For(detail, 5, Scaling.X, Scaling.Z, groundDetail: 0);
+        var chain = TerrainLodChain.For(detail, 5, TestMaps.Scaling.X, TestMaps.Scaling.Z, groundDetail: 0);
         var scales = new TerrainLodScales(mesher, chain, shape);
         mesher.Scales = scales;
         // the plot: the levelled vertices' box, shrunk by a vertex
@@ -182,22 +161,19 @@ public class KeptGroundTests(ITestOutputHelper output)
     [Fact]
     public void WithoutClaimsTheBlocksBlendAsTheChainSays()
     {
-        var (_, mesher) = Build(Hills());
-        var chain = TerrainLodChain.For(TerrainDetail.Moderate, 50, Scaling.X, Scaling.Z);
-        var plain = Enumerable.Range(0, mesher.Grid.Count).Select(b => mesher.BuildBlock(b, chain, 1)).ToList();
+        var (_, mesher) = TestMaps.Grass(Hills());
+        var chain = TerrainLodChain.For(TerrainDetail.Moderate, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
+        var plain = Enumerable.Range(0, mesher.Grid.Count).Select(b => mesher.BuildBlock(b, chain, 1).Morph).ToList();
         mesher.Scales = new TerrainLodScales(mesher, chain, shape: false);
         for (int b = 0; b < mesher.Grid.Count; b++)
-        {
-            var with = mesher.BuildBlock(b, chain, 1);
-            Assert.Equal(plain[b].Parts.SelectMany(p => p.Morph), with.Parts.SelectMany(p => p.Morph));
-        }
+            Assert.Equal(plain[b], mesher.BuildBlock(b, chain, 1).Morph);
     }
 
     [Fact]
     public void TheFaithfulLookKeepsTheOriginalsLevels()
     {
-        var (g, mesher) = Build(Hills());
-        var chain = TerrainLodChain.For(TerrainDetail.Faithful, 50, Scaling.X, Scaling.Z);
+        var (g, mesher) = TestMaps.Grass(Hills());
+        var chain = TerrainLodChain.For(TerrainDetail.Faithful, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z);
         var scales = new TerrainLodScales(mesher, chain, shape: true);
         Assert.Empty(scales.Keep(Enumerable.Range(0, mesher.Grid.Count), true));
         Assert.False(scales.Kept(0));
@@ -214,7 +190,7 @@ public class KeptGroundTests(ITestOutputHelper output)
     /// band.
     /// </summary>
     [Heavy]
-    [Theory]
+    [MatchTheory]
     [InlineData(TerrainDetail.Low, 0.25f, false)]
     [InlineData(TerrainDetail.Low, 1f, false)]
     [InlineData(TerrainDetail.Moderate, 0.25f, false)]
@@ -225,7 +201,7 @@ public class KeptGroundTests(ITestOutputHelper output)
     [InlineData(TerrainDetail.Low, 1f, true)]
     public void ASawmillsGroundStaysUnderItsPlotAndHouse(TerrainDetail detail, float groundDetail, bool shape)
     {
-        if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return;
+        string conversion = MatchKit.Conversion!;
         var glb = Path.Combine(conversion, "data/game/buildings/PB_B_Sawmill01.glb");
         if (!File.Exists(glb)) return;
         var model = GlbReader.Read(File.ReadAllBytes(glb));
@@ -246,9 +222,9 @@ public class KeptGroundTests(ITestOutputHelper output)
             Width = v.Width, Height = v.Height, VertexWidth = v.VertexWidth, VertexHeight = v.VertexHeight,
             Heights = v.Heights.ToArray(), Patterns = Enumerable.Repeat(1, v.Width * v.Height).ToArray(),
         };
-        var (g, mesher) = Build(shown);
+        var (g, mesher) = TestMaps.Grass(shown);
         var s = g.Surface;
-        var chain = TerrainLodChain.For(detail, 50, Scaling.X, Scaling.Z, groundDetail);
+        var chain = TerrainLodChain.For(detail, 50, TestMaps.Scaling.X, TestMaps.Scaling.Z, groundDetail);
         var corner = TerrainMesher.Corner(new Cell(cell.X, cell.Y));
         var origin = new Vector3(s.X(corner.X), 0, s.Z(corner.Y));
         var at = new Vector2(origin.X, origin.Z);

@@ -1,7 +1,6 @@
 using Core.Game;
 using Core.Game.Entities;
 using Core.Game.Map;
-using Core.Game.Map.Kernels;
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Transport;
@@ -47,31 +46,12 @@ public sealed class GathererMatchTests(ITestOutputHelper output)
         var map = MatchKit.Map(mapName);
         var world = MatchKit.Build(map, MatchKit.Setup(map) with { GodPlayers = god ? new[] { 0 } : Array.Empty<int>() });
         world.TakeEvents();
-        var village = world.System<VillageSystem>();
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         var type = tribe.Buildings.Select(r => r.Entry!).FirstOrDefault(e => e.Definition is BuildingDef d && d.Production.WorkingMode == mode
             && (name is null || e.Key.Contains(name, StringComparison.OrdinalIgnoreCase)));
         if (type is null) return null;
         var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 12))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0) || !fits(world, def, c)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2)
-            {
-                cell = c;
-                break;
-            }
-        }
-        if (cell.IsNone) return null;
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        var site = village.BuildingAt(cell)!;
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        if (MatchKit.PlaceByCastle(world, type, fits: c => fits(world, def, c)) is not { } site) return null;
         var s = new Session(world, site, type, new List<SimEvent>(), new List<int>(), new List<uint>()) { MapName = mapName };
         Take(s);
         // the gatherers' moments, made while wanted (docs/remake/mod-api.md M5): a harvest, a sowing
@@ -420,10 +400,9 @@ public sealed class GathererMatchTests(ITestOutputHelper output)
         Assert.InRange(reserved, 0, 1);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheNearestPatternVerticesAreSortedByFineDistance()
     {
-        if (!MatchKit.Available) return;
         var world = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var grid = world.System<MapSystem>().Grid;
         Span<Core.Game.Map.Kernels.FinePoint> near = stackalloc Core.Game.Map.Kernels.FinePoint[3];

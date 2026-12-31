@@ -29,6 +29,13 @@ public static class EditorVariations
     public const string Minimap = "MapEditorMinimap";
 
     /// <summary>
+    /// <c>PanelContainer</c>: the ground of a dialog or a tool window, all of it inside the frame. A window is a viewport of its own
+    /// that Godot fills with its grey: the picture of the frame (<c>Window/styles/embedded_border</c>) never shows through it.
+    /// </summary>
+    [ModApi(Since = "0.5")]
+    public const string Window = "MapEditorWindow";
+
+    /// <summary>
     /// <c>Button</c>: an icon of the icon bar; its icon <see cref="MarkedIcon"/> is drawn over it while its mode is active. Drawn flat
     /// in the plain look.
     /// </summary>

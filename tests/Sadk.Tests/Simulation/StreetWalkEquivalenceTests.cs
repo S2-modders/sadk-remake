@@ -1,7 +1,6 @@
 using Core.Game.Net;
 using Core.Game.Settlers;
 using Core.Game.Work;
-using Sadk.Engine;
 using Sadk.Engine.Content;
 using Sadk.Engine.Simulation;
 
@@ -35,10 +34,9 @@ public class StreetWalkEquivalenceTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AForwardingStepSpeedLayerWalksAsTheUnlayeredRuleAndContainsCellIsPathContains()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var plain = MatchKit.Build(map);
         var layered = MatchKit.Build(map, catalog: MatchKit.Catalog(SimulationSource.Of("forward", typeof(ForwardingStepSpeed))));

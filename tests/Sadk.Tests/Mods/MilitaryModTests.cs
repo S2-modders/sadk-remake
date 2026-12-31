@@ -8,7 +8,6 @@ using Core.Game.Rendering.Selection;
 using Core.Game.Sacrifices;
 using Core.Game.Settlers;
 using Core.Game.Village;
-using Sadk.Engine.Assets;
 using Sadk.Engine.Content;
 using Sadk.Engine.Mods;
 using Sadk.Engine.Registry;
@@ -37,19 +36,8 @@ public sealed class MilitaryModTests : IDisposable
     ModSet? Load(string folder, string id)
     {
         if (!MatchKit.Available || MatchKit.Conversion is not { } conversion) return null;
-        var package = Path.Combine(AppContext.BaseDirectory, "testmods", folder);
-        foreach (var f in Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(kit.ModsFolder, id, Path.GetRelativePath(package, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(f, target, true);
-        }
-        var catalog = ModCatalog.Scan(new[] { ModTestKit.CoreGame() }, kit.ModsFolder, Array.Empty<string>());
-        var (order, errors) = LoadOrder.Resolve(catalog, new[] { id });
-        Assert.Empty(errors);
-        var vfs = new VirtualFileSystem();
-        vfs.Mount(new DirectoryLayer("install", Path.Combine(conversion, "data")));
-        return ModSet.Load(new ModHost { Vfs = vfs, AssetLoaders = new AssetLoaders(), Log = kit.Log.Add }, order);
+        kit.Package(folder, id);
+        return kit.OpenOnGame(null, id);
     }
 
     static World Match(ModSet set, string tribe = "bavarians")
@@ -561,27 +549,17 @@ public sealed class MilitaryModTests : IDisposable
         if (sacrifices.CheckCanOrder(temple, def.Id) == 4)
         {
             Assert.True(world.Execute(new StartSacrificeResearch(temple.Id.Value, def.Id), 0).Accepted);
-            Run(world, def.As<SacrificeDef>().ResearchDuration + 50);
+            world.Step(def.As<SacrificeDef>().ResearchDuration + 50);
         }
         Assert.Equal(0, sacrifices.CheckCanOrder(temple, def.Id));
         sacrifices.Order(temple, def.Id);
         foreach (var cost in def.As<SacrificeDef>().Costs) temple.InputStock.AddEntry(cost.Good!.Entry!, cost.Amount);
         Assert.Equal(0, sacrifices.CheckCanStart(temple));
         sacrifices.StartOrdered(temple);
-        Run(world, 1);
+        world.Step(1);
         var strikes = world.System<MilitarySystem>().StrikeRules;
         Assert.Equal(0.5, strikes.SuperiorityOf(0, 3), 6);
         Assert.Equal(StrikeRules.Superiority, strikes.SuperiorityOf(1, 3), 6);
-    }
-
-    static void Run(World world, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            world.BeginTick();
-            world.UpdateSystems();
-            world.TakeEvents();
-        }
     }
 
     /// <summary>

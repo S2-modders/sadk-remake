@@ -177,7 +177,7 @@ public static class EditorStatus
         if (at is not { } p || !c.Map.InMap(p.Cell)) return null;
         var r = c.Map.ResourceAt(p.Cell);
         if (r.Type == -1 || r.Amount == 0) return Locale.Fetch("!core.mapeditor.status.noresource");
-        string amount = r.Amount >= 1000 ? Locale.Fetch("!core.mapeditor.status.unlimited") : r.Amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        string amount = MapDataLayers.AmountName(r.Amount);
         return $"{MapDataLayers.GoodName(c.Registry, r.Type)} × {amount}";
     }
 

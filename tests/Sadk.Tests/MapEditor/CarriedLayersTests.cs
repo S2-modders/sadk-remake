@@ -4,11 +4,9 @@ using Core.Game.Map;
 using Core.MapEditor;
 using Core.MapEditor.Mirror;
 using Core.MapEditor.Shaping;
-using Sadk.Engine;
 using Sadk.Engine.Simulation;
 using Sadk.Tests.Simulation;
 using SimTestTypes;
-using Xunit;
 
 namespace Sadk.Tests.MapEditor;
 
@@ -33,10 +31,9 @@ public sealed class CarriedLayersTests
     /// object layer alone and adds without emptying; with Replace the place holds the source's values alone, also its zeros. Each
     /// paste undone and redone gives the layers back to the byte, and a plane it made is not held after the undo.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACopyBringsTheLayersAndIsUndone()
     {
-        if (!MatchKit.Available) return;
         var world = Open();
         var edit = new MapEditing(world);
         var (heat, scent) = (world.GridLayers.Layer<int>(HeatLayer.Name), world.GridLayers.Layer<ushort>(ScentLayer.Name));
@@ -94,10 +91,9 @@ public sealed class CarriedLayersTests
     /// A write that makes a plane is taken back with it: the layer is not held after the undo, so the world hashes and saves as
     /// before; a write that changes nothing makes none.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void APlaneAnEditMadeGoesWithItsUndo()
     {
-        if (!MatchKit.Available) return;
         var world = Open();
         var edit = new MapEditing(world);
         var scent = world.GridLayers.Layer<ushort>(ScentLayer.Name);
@@ -119,10 +115,9 @@ public sealed class CarriedLayersTests
     /// A layer that holds a direction has it turned with the ground: mirrored from left to right by a flipped copy, turned by 60° by
     /// Rotate's copies; the strength beside it stays.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ADirectionInALayerTurnsWithTheGround()
     {
-        if (!MatchKit.Available) return;
         var world = Open();
         var edit = new MapEditing(world);
         var wind = world.GridLayers.Layer<Wind>(WindLayer.Name);
@@ -145,10 +140,9 @@ public sealed class CarriedLayersTests
     /// A mirror gives every cell of the copy's part the value of its source, zeros too, and a player's plane to the player his start
     /// position becomes; undone, every plane is as it was.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMirrorCarriesTheLayersToThePlayersOfItsCopies()
     {
-        if (!MatchKit.Available) return;
         using var spawnKind = TestScope.With(new SpawnPointEditKind());
         var world = Open();
         var map = world.System<MapSystem>();

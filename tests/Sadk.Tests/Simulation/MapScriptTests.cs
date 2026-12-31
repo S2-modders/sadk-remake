@@ -117,10 +117,9 @@ public sealed class MapScriptTests
         "ui.setXpos", "ui.setYpos", "ui.show",
     };
 
-    [Fact]
+    [MatchFact]
     public void EveryFunctionOfTheOriginalsTablesExists()
     {
-        if (!MatchKit.Available) return;
         Assert.Equal(168, OriginalFunctions.Length);
         var run = new Run(ScriptedWorld("-- no code: the tables only"));
         var lua = run.Script.Lua!;
@@ -132,10 +131,9 @@ public sealed class MapScriptTests
         Assert.Empty(absent);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheCallbacksRunInTheOriginalsOrderWithTheVocabulary()
     {
-        if (!MatchKit.Available) return;
         var log = new List<string>();
         var world = ScriptedWorld("""
             order = "chunk:" .. logic.getTick()
@@ -156,10 +154,9 @@ public sealed class MapScriptTests
         Assert.Empty(run.Script.Reports);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheBindingsKeepTheOriginalsConventions()
     {
-        if (!MatchKit.Available) return;
         var world = ScriptedWorld("""
             function onStarted()
               logic.sd_setValue("f", 2.9) ; logic.sd_setValue("n", -2.9) ; logic.sd_setValue("b", true)
@@ -190,10 +187,9 @@ public sealed class MapScriptTests
         Assert.DoesNotContain(run.Of<MessagePosted>(), m => m.MessageKey == "!New sub quest");
     }
 
-    [Fact]
+    [MatchFact]
     public void GetRandomDrawsOnceFromTheSimulationGenerator()
     {
-        if (!MatchKit.Available) return;
         var plain = new Run(ScriptedWorld("function onLoaded() end"));
         var drawing = new Run(ScriptedWorld("function onLoaded() r = logic.getRandom(9) ; z = logic.getRandom(nil) end"));
         Assert.Equal(plain.World.Random.Draws + 2, drawing.World.Random.Draws);
@@ -202,10 +198,9 @@ public sealed class MapScriptTests
         Assert.Equal(0.0, drawing.Script.Lua.GetGlobal("z"));
     }
 
-    [Fact]
+    [MatchFact]
     public void AnErrorAbortsTheCallbackAtTheStatementAndTheNextTickRunsAgain()
     {
-        if (!MatchKit.Available) return;
         var run = new Run(ScriptedWorld("""
             count = 0
             function onLogicTick(t)
@@ -275,10 +270,9 @@ public sealed class MapScriptTests
     /// <c>ai_enable</c> needs an active player and an inactive computer player, a human slot too; the AttackSystem's limiter is
     /// reported, once, only behind a passed guard.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheAiBindingsDriveTheComputerPlayers()
     {
-        if (!MatchKit.Available) return;
         var run = new Run(ScriptedWorld("""
             function onStarted()
               e0 = logic.ai_isEnabled(0) ; e1 = logic.ai_isEnabled(1) ; e9 = logic.ai_isEnabled(9)
@@ -376,10 +370,9 @@ public sealed class MapScriptTests
     /// (slot 8, a visible main quest at the temple, 76/65), <c>ReachIce</c> (15), <c>EgyptReachPlace</c> (2) and the tutorial's
     /// <c>quests</c> (19).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void C01OpensWithItsIntroThenTheTempleQuest()
     {
-        if (!MatchKit.Available) return;
         var run = new Run(MatchKit.BuildScripted(MatchKit.Map("C01"))) { FinishCinematics = false };
         var quests = run.Script.Quests;
         Assert.Equal(WinConditions.Scenario, run.World.System<VictorySystem>().WinCondition);
@@ -422,10 +415,9 @@ public sealed class MapScriptTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void TheSameCampaignRunGivesTheSameChecksums()
     {
-        if (!MatchKit.Available) return;
         var a = new Run(MatchKit.BuildScripted(MatchKit.Map("C01"))) { HashTicks = true };
         var b = new Run(MatchKit.BuildScripted(MatchKit.Map("C01"))) { HashTicks = true };
         a.Step(1500);
@@ -444,10 +436,9 @@ public sealed class MapScriptTests
     /// a campaign stuck at its next quest (the maintainer's C01 play-test, 2026-11-27: no McDoyle cutscene, no olympic flame
     /// after a quick load).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ACampaignSaveLoadedAsTheGameDoesRunsItsScript()
     {
-        if (!MatchKit.Available) return;
         var (run, loaded) = SavedAndLoaded("C01", 30);
         Assert.True(loaded.World.View<IMapScriptView>()!.HasScript);
         Assert.Equal(run.Script.Quests.All.Select(q => (q.Id, q.Finished)), loaded.Script.Quests.All.Select(q => (q.Id, q.Finished)));
@@ -465,10 +456,9 @@ public sealed class MapScriptTests
     /// finishes and its follow-ups (C01_SQ02, ShowDialog2, the npcs tutorial) begin, with the same checksums.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ALoadedCampaignGoesOnWithItsQuests()
     {
-        if (!MatchKit.Available) return;
         var (run, loaded) = SavedAndLoaded("C01", 2100);
         int fromEvents = run.Events.Count;
         run.HashTicks = loaded.HashTicks = true;
@@ -500,10 +490,9 @@ public sealed class MapScriptTests
         return (run, loaded);
     }
 
-    [Fact]
+    [MatchFact]
     public void TheSaveSectionRoundTripsAndAddsToTheStore()
     {
-        if (!MatchKit.Available) return;
         var run = new Run(MatchKit.BuildScripted(MatchKit.Map("C01")));
         run.Step(30);
         var section = run.Script.CaptureSection();
@@ -519,10 +508,9 @@ public sealed class MapScriptTests
     /// <c>menu.createBuildingWithSettler</c> S 005d9ac0 for a territory building: three soldiers created on the cell and linked to
     /// the garrison, left in state 1 (<c>Settler::ctor</c> S 00656c20 with leaveBuilding 0; nothing in S 005d9ac0 sets a state).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void CreateBuildingWithSettlerLeavesTheSoldiersReady()
     {
-        if (!MatchKit.Available) return;
         var probe = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var cell = probe.System<StreetNetSystem>().FlagsOf(0)[0].Cell;
         for (int i = 0; i < 6; i++) cell = HexGrid.Step(cell, 0);
@@ -541,10 +529,9 @@ public sealed class MapScriptTests
     /// them (the build menu disables a locked type, <c>RebuildBuildingButtons</c> S 00634db0), and the village hands a
     /// building's owner's job locks to its soldier training (S 00569cb0, S 005698a0).
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheScriptsLocksReachTheBuildMenuAndTheTraining()
     {
-        if (!MatchKit.Available) return;
         var world = ScriptedWorld("""
             function onStarted() menu.lockJob(0, good_soldierHalberd0) menu.lockBuilding(0, guardHouseBav) end
             """);
@@ -576,10 +563,9 @@ public sealed class MapScriptTests
     /// <c>logic.map_exchangePatternType</c> S 005b00e0 → S 00674470: the cells set deferred, then one pattern announcement for the
     /// changed cells' rectangle and the construction flags of <see cref="ResourceSystem.PatternFlushRect"/> recomputed at once.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ExchangePatternTypeAnnouncesOnceAndRecomputesTheOriginalsRect()
     {
-        if (!MatchKit.Available) return;
         var probe = MatchKit.Build(MatchKit.Map("MP_2P_steinfjord"));
         var map = probe.System<MapSystem>();
         var centre = probe.System<StreetNetSystem>().FlagsOf(0)[0].Cell;
@@ -617,10 +603,9 @@ public sealed class MapScriptTests
     /// order invalidated, target kind 0; S 00590bf0 kinds 0, no source) and the economy modules (need creation, locksmith with
     /// its need's Unique −1 S 0058d0b0, both arrangements, production control's cursor −1 S 0058b9a0) inactive.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AiDisableResetsTheModulesAsTheOriginal()
     {
-        if (!MatchKit.Available) return;
         var run = new Run(ScriptedWorld("""
             function onLogicTick(t) if t == 40 then logic.ai_disable(1) end end
             """));

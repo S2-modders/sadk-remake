@@ -1,19 +1,13 @@
-using System.Net;
 using System.Text;
 using Core.Game;
 using Core.Game.Chests;
-using Core.Game.Entities;
 using Core.Game.Map;
 using Core.Game.MapScript;
-using Core.Game.Net;
 using Core.Game.Village;
 using Sadk.Engine.Content;
-using Sadk.Engine.Registry;
 using Sadk.Engine.Simulation;
-using Sadk.Formats.Container;
 using Sadk.Session;
-using Sadk.Session.Net;
-using Xunit;
+using static Sadk.Tests.Session.NetKit;
 
 namespace Sadk.Tests.Simulation;
 
@@ -24,79 +18,6 @@ namespace Sadk.Tests.Simulation;
 /// </summary>
 public sealed class ChestMatchTests
 {
-    sealed class Peer(TcpLink link, NetSession session) : IDisposable
-    {
-        public readonly TcpLink Link = link;
-        public readonly NetSession Session = session;
-        public World? World;
-        public SimHost? Host;
-
-        public void Dispose()
-        {
-            Session.Shutdown();
-            Link.Dispose();
-        }
-    }
-
-    static void PumpUntil(IReadOnlyList<Peer> peers, Func<bool> done, int timeoutMs = 5000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline && !done())
-        {
-            foreach (var p in peers) p.Session.Pump();
-            Thread.Sleep(2);
-        }
-        Assert.True(done(), "the TCP session did not reach the expected state in time");
-    }
-
-    static (Peer Host, Peer Client) StartTcpMapMatch(LoadedMap map, MatchSetup setup, Action<World>? beforeFlush = null)
-    {
-        var catalog = MatchKit.Catalog();
-        var identity = NetSession.ContentHash(MatchIdentity.Of(catalog, MatchKit.Registry));
-        var hostLink = TcpLink.Listen(IPAddress.Loopback, 0);
-        var hostOptions = new NetSessionOptions { Name = "host", ContentHash = identity, PingSeconds = null };
-        var clientOptions = new NetSessionOptions { Name = "join", ContentHash = identity, PingSeconds = null };
-        var hostSession = NetSession.Host(hostLink, catalog.Commands, hostOptions, setup, Array.Empty<(string, string)>());
-        var clientLink = TcpLink.Connect("127.0.0.1", hostLink.Port, TimeSpan.FromSeconds(5));
-        var clientSession = NetSession.Join(clientLink, catalog.Commands, clientOptions);
-        var host = new Peer(hostLink, hostSession);
-        var client = new Peer(clientLink, clientSession);
-        var peers = new[] { host, client };
-        PumpUntil(peers, () => client.Session.LocalSlot >= 0 && host.Session.Description.Slots.Count(s => s.IsFilled && s.Kind == SlotKindNet.Human) == 2);
-        Assert.True(host.Session.StartLoading());
-        PumpUntil(peers, () => peers.All(p => p.Session.LoadingRequested));
-        foreach (var p in peers)
-        {
-            p.World = new World(catalog, p.Session.LocalSetup, new WorldInputs(MatchKit.Registry, map.Map) { MatchSettings = p.Session.MatchSettings });
-            beforeFlush?.Invoke(p.World);
-            double interval = p.World.System<VillageSystem>().GameConfig.GameSpeed;
-            p.Host = new SimHost(p.World, p.Session, SimKit.Options(interval) with { LocalPlayer = p.Session.LocalPlayer });
-            p.Session.StateHashes = p.World.ComputeStateHashes;
-            p.Host.Flush();
-        }
-        PumpUntil(peers, () => peers.All(p => p.Session.State == NetSessionState.GameRunning));
-        return (host, client);
-    }
-
-    static void RunTcp(Peer[] peers, int targetTick, int timeoutMs = 15_000)
-    {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline)
-        {
-            bool allDone = true;
-            foreach (var p in peers)
-            {
-                if (p.World!.Tick >= targetTick) continue;
-                allDone = false;
-                p.Host!.Step(1);
-            }
-            if (allDone) return;
-            if (peers.All(p => p.World!.Tick >= targetTick || !string.IsNullOrEmpty(p.Session.Waiting)))
-                Thread.Sleep(1);
-        }
-        Assert.Fail($"TCP peers did not reach tick {targetTick}");
-    }
-
     static uint ChestStateHash(World world) =>
         world.ComputeStateHashes().Single(h => h.Id == "core.game.chests").Hash;
 
@@ -163,11 +84,9 @@ public sealed class ChestMatchTests
     static IReadOnlyList<SimEvent> StepEvents(SimHost host, int ticks) =>
         host.Step(ticks).Records.SelectMany(r => r.Events.ToArray()).ToArray();
 
-    [Fact]
+    [MatchFact]
     public void SeededPlacementIsDeterministicAcrossRunsAndDiffersInChestIdBySeed()
     {
-        if (!MatchKit.Available) return;
-
         foreach (var (mapName, expectedCount) in new[] { ("MP_4P_icicles", 12), ("MP_4P_luscious_green", 8) })
         {
             var map = MatchKit.Map(mapName);
@@ -200,15 +119,14 @@ public sealed class ChestMatchTests
         Assert.Empty(sunWorld.System<ChestSystem>().Chests);
     }
 
-    [Theory]
+    [MatchTheory]
     [InlineData(0x2f6b9e17u)]
     [InlineData(0u)]
     public void NetworkSessionDistributesIdenticalChestsToHostAndJoinerInSync(uint requestedSeed)
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var setup = MatchKit.WithoutComputers(map) with { GameSeed = requestedSeed };
-        var (host, client) = StartTcpMapMatch(map, setup);
+        var (host, client) = StartTcpMapMatch(map, MatchKit.Catalog(), setup);
         using var _h = host;
         using var _c = client;
 
@@ -223,19 +141,18 @@ public sealed class ChestMatchTests
         Assert.Equal(hostChests, clientChests);
         Assert.Equal(ChestStateHash(host.World), ChestStateHash(client.World));
 
-        RunTcp(new[] { host, client }, 100);
+        Run(new[] { host, client }, 100);
         Assert.True(host.Session.InSync && client.Session.InSync, host.Session.ChecksumReport);
         Assert.Equal(host.World.ComputeStateHash(), client.World.ComputeStateHash());
     }
 
-    [Fact]
+    [MatchFact]
     public void OpeningRefereeChestInTcpLockstepKeepsBothPeersInSyncWithoutGivingGoods()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var setup = MatchKit.WithoutComputers(map) with { GameSeed = 0x2f6b9e17u };
         MapPos? sharedCell = null;
-        var (host, client) = StartTcpMapMatch(map, setup, w =>
+        var (host, client) = StartTcpMapMatch(map, MatchKit.Catalog(), setup, opened: w =>
         {
             sharedCell ??= FreeCellInHqTerritory(w).Cell;
             w.System<ChestSystem>().AddChest(Chest.RefereeContent, sharedCell.Value);
@@ -252,7 +169,7 @@ public sealed class ChestMatchTests
         var clientChest = client.World!.System<ChestSystem>().FindAt(sharedCell.Value)!;
 
         int owningTime = host.World.System<ChestSystem>().OwningTime;
-        RunTcp(new[] { host, client }, owningTime + 2, timeoutMs: 30_000);
+        Run(new[] { host, client }, owningTime + 2, stallMs: 30_000);
 
         Assert.True(host.Session.InSync && client.Session.InSync, host.Session.ChecksumReport);
         Assert.Equal(host.World.ComputeStateHash(), client.World.ComputeStateHash());
@@ -262,10 +179,9 @@ public sealed class ChestMatchTests
         Assert.Equal(clientUnitsBefore, clientHq.OutputStock.TotalUnits);
     }
 
-    [Fact]
+    [MatchFact]
     public void TerritoryLossToNeutralResetsProgressWithoutFindingMessagesAndRestartsOnReclaim()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var mapSys = world.System<MapSystem>();
@@ -316,10 +232,9 @@ public sealed class ChestMatchTests
         Assert.Equal(5, hq.OutputStock.GetCount(good));
     }
 
-    [Fact]
+    [MatchFact]
     public void TerritoryTransferBetweenPlayersResetsProgressAndPaysNewOwner()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var mapSys = world.System<MapSystem>();
@@ -354,10 +269,9 @@ public sealed class ChestMatchTests
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void MidOpeningSaveLoadRoundTripMatchesUninterruptedRun()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var (_, hq, cell) = FreeCellInHqTerritory(world);
@@ -396,10 +310,9 @@ public sealed class ChestMatchTests
         Assert.Equal(9, loadedHq.OutputStock.GetCount(good));
     }
 
-    [Fact]
+    [MatchFact]
     public void OpeningChestWithNoHqOrNonHqDepotOrMultipleHqsOrUnfinishedHq()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
 
         // Case A: no HQ (only non-HQ depot + guard house holding territory) -> opens cleanly, goods lost, depot untouched.
@@ -490,10 +403,9 @@ public sealed class ChestMatchTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void AlreadyOpenedChestIsUntouchedByTerritoryLossOrTransfer()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map("MP_2P_steinfjord");
         var world = MatchKit.Build(map, MatchKit.WithoutComputers(map));
         var village = world.System<VillageSystem>();
@@ -536,10 +448,9 @@ public sealed class ChestMatchTests
         Assert.Equal(config.OpenChestDoodad!.Entry, reloaded.System<ChestSystem>().ById(chest.Id)!.Type);
     }
 
-    [Fact]
+    [MatchFact]
     public void MapCreateChestInOnStartedOpensInTerritoryAndPersistsAcrossSaveLoad()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var probe = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var (_, hq, cell) = FreeCellInHqTerritory(probe);
@@ -584,10 +495,9 @@ public sealed class ChestMatchTests
         Assert.Equal(config.OpenChestDoodad!.Entry, Assert.Single(afterOpenWorld.System<ChestSystem>().Chests).Type);
     }
 
-    [Fact]
+    [MatchFact]
     public void MapCreateChestInOnLogicTickAndTopLevelChunk()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var probe = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var (_, hq, cell) = FreeCellInHqTerritory(probe);
@@ -622,10 +532,9 @@ public sealed class ChestMatchTests
         }
     }
 
-    [Fact]
+    [MatchFact]
     public void MapCreateChestEdgeCasesInvalidGoodCellAndZeroOrNegativeAmount()
     {
-        if (!MatchKit.Available) return;
         var loaded = MatchKit.Map("MP_2P_steinfjord");
         var probe = MatchKit.Build(loaded, MatchKit.WithoutComputers(loaded));
         var mapSys = probe.System<MapSystem>();

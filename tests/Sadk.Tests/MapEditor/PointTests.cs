@@ -53,10 +53,9 @@ public sealed class PointTests : IDisposable
     /// Made, moved, renamed and taken away in one edit; a name that is none or taken and a cell outside the map are refused;
     /// undone the list is the one before, redone the one after, in their order.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void PointsAreEditedAndUndone()
     {
-        if (!MatchKit.Available) return;
         var s = WithPoints(("well", new(20, 20)), ("ambush", new(30, 31)), ("gate", new(5, 6)));
         var points = s.World.System<MapPoints>();
         var before = points.All.ToList();
@@ -91,10 +90,9 @@ public sealed class PointTests : IDisposable
     /// The match built from the saved map has the points, and the match loaded from its save has them again from the map's
     /// package; its state goes on alike.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AMatchAndItsSaveHaveThePoints()
     {
-        if (!MatchKit.Available) return;
         using var vfs = Saved(WithPoints(("well", new(20, 20)), ("ambush", new(30, 31))), "points");
         var map = MatchMaps.Load(vfs, MatchKit.Registry, EditorMaps.LogicalPath("points"));
         var world = MatchKit.Build(map);
@@ -113,10 +111,9 @@ public sealed class PointTests : IDisposable
     /// A section written by hand with a name twice, none or a place outside the map: those points are left out, each with a
     /// warning.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ABrokenPointIsLeftOut()
     {
-        if (!MatchKit.Available) return;
         var map = MatchKit.Map(Map);
         static XElement P(string name, int x, int y) => new("Point", new XAttribute("name", name), new XAttribute("x", x), new XAttribute("y", y));
         map.Map.Sections.Put(MapSection.Make(MapPoints.SectionId, "core.game", 1,
@@ -129,10 +126,9 @@ public sealed class PointTests : IDisposable
     /// <summary>
     /// A resize takes the points to their places on the new map and notes the one it cuts off, as Cut says before.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void AResizeMovesThePoints()
     {
-        if (!MatchKit.Available) return;
         var s = WithPoints(("edge", new(1, 1)), ("well", new(20, 20)));
         int w = s.Edit.Map.Width, h = s.Edit.Map.Height;
         var plan = new ResizePlan(w, h, w, h) { OffsetX = -4, OffsetY = -2 };
@@ -147,10 +143,9 @@ public sealed class PointTests : IDisposable
     /// again. A Remake map saved when the editor's file held them opens with them too and writes them as its section; those of the
     /// map's section win over the editor's file.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void TheOriginalFormatKeepsThePointsInTheEditorsFile()
     {
-        if (!MatchKit.Available) return;
         var s = WithPoints(("well", new(20, 20)), ("ambush", new(30, 31)));
         Assert.Null(NamedPointSidecar.ToXml(s));
         s.Format = MapFormat.Original;

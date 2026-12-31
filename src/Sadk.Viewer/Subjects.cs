@@ -107,7 +107,7 @@ public static class Subjects
     /// </summary>
     public static ShaderMaterial DecalMaterial(Texture2D? tex)
     {
-        var d = new ShaderMaterial { Shader = ShaderFiles.Object(new ShaderFiles.ObjectStyle(0, false, Kind: ShaderFiles.ObjectKind.Decal)) };
+        var d = new ShaderMaterial { Shader = ShaderFiles.Decal };
         if (tex is not null) { d.SetShaderParameter("albedo_tex", tex); d.SetShaderParameter("has_tex", true); }
         return d;
     }

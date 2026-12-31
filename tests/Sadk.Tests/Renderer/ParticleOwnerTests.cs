@@ -1,4 +1,3 @@
-using Core.Game.Rendering;
 using Core.Game.Rendering.Characters;
 using Core.Game.Rendering.Particles;
 using Godot;
@@ -193,10 +192,9 @@ public sealed class ParticleOwnerTests
         Assert.Equal((1, 1), (particles.Effects.Count, spawns.Started));
     }
 
-    [Fact]
+    [MatchFact]
     public void EveryShippedAnimalSpawnPointSparkles()
     {
-        if (!MatchKit.Available) return;
         var types = MatchKit.Registry.EntriesById(BaseKinds.SpawnPointType).Select(e => (SpawnPointTypeDef)e.Definition).ToList();
         Assert.Equal(12, types.Count);
         Assert.All(types, t => Assert.Equal("AnimalSpawned", t.ParticleName));

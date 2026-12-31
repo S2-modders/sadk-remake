@@ -1,6 +1,5 @@
 using Core.Game;
 using Core.Game.Map;
-using Core.Game.Net;
 using Core.Game.Sacrifices;
 using Core.Game.Village;
 using Sadk.Engine.Content;
@@ -370,10 +369,9 @@ public sealed class SacrificeTests(ITestOutputHelper output)
     }
 
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void AProductionSpeedSacrificeShortensAWorkshopsCycle()
     {
-        if (!MatchKit.Available) return;
         var plain = WorkshopCycles(false);
         var faster = WorkshopCycles(true);
         if (plain is null || faster is null) return;
@@ -394,31 +392,12 @@ public sealed class SacrificeTests(ITestOutputHelper output)
         var world = MatchKit.Build(map);
         world.TakeEvents();
         var r = new Run(world);
-        var village = r.Village;
-        var net = world.System<StreetNetSystem>();
-        var castle = village.Buildings.First(b => b.Owner == 0);
-        var castleFlag = net.FlagById(castle.EntranceFlag)!;
         var tribe = world.System<PlayerTable>()[0].TribeDef!;
         var type = tribe.Buildings.Select(x => x.Entry!).First(e => e.Definition is BuildingDef { Construction: { ConstructionTime: > 0 } c } d
             && d.Size is 7 or 6 && c.FrameCost.Count > 0 && c.Cost.Count > 0 && d.Production.WorkingMode == BuildingWorkingMode.Producing
             && d.Production.WorkerLimit > 0 && d.Production.Product.Good?.Entry?.Definition is GoodDef { Costs.Count: > 0 });
         var def = (BuildingDef)type.Definition;
-        var queries = (IStreetNetQueries)net;
-        var path = new List<MapPos>();
-        MapPos cell = MapPos.None;
-        foreach (var c in HexGrid.Spiral(castle.Cell, 7))
-        {
-            if (HexGrid.Distance(c, castle.Cell) < 4 || !world.System<MapSystem>().Query.CanPlaceBuildingTypeAt(def, c, 0)) continue;
-            if (queries.PreviewStreet(0, StreetType.Land, new[] { castleFlag.Cell }, HexGrid.Step(c, 1), path) && path.Count >= 2)
-            {
-                cell = c;
-                break;
-            }
-        }
-        if (cell.IsNone) return null;
-        Assert.True(world.Execute(new PlaceBuilding(type.OriginalId!.Value, cell.X, cell.Y), 0).Accepted);
-        var site = village.BuildingAt(cell)!;
-        Assert.NotNull(net.BuildStreet(0, new[] { castleFlag.Cell }.Concat(path).ToList(), StreetType.Land));
+        if (MatchKit.PlaceByCastle(world, type, 7) is not { } site) return null;
         var flame = PlaceFlame(r, 0);
         if (sacrifice)
         {

@@ -185,13 +185,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     MapData? map;
     StreetGfx? gfx;
     // the layer's sources in the order they came (AddSource), each with its connection while a map is shown
-    readonly List<SourceLink> sources = new();
-
-    sealed class SourceLink(IStreetSource source)
-    {
-        public readonly IStreetSource Source = source;
-        public IDisposable? Connection;
-    }
+    readonly SourceLinks<IStreetSource, StreetLayer> sources = new(static (source, layer) => source.Connect(layer));
     // the terrain surface the meshes lie on (MapGeometry.HeightMode when they were built) and the levels they follow
     // (MapGeometry.Lod)
     Terrain.SurfaceMode heightMode;
@@ -257,24 +251,12 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     /// while a map is shown, in the order they came. Disposing the result disconnects the source and takes it away.
     /// </summary>
     [Sadk.Engine.ModApi(Since = "0.4")]
-    public IDisposable AddSource(IStreetSource source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        var link = new SourceLink(source);
-        sources.Add(link);
-        if (map is not null) link.Connection = source.Connect(this);
-        return new Undo(() =>
-        {
-            link.Connection?.Dispose();
-            link.Connection = null;
-            sources.Remove(link);
-        });
-    }
+    public IDisposable AddSource(IStreetSource source) => sources.Add(source, this, shown: map is not null);
 
     /// <summary>
     /// The sources the layer draws from now, in their order.
     /// </summary>
-    public IReadOnlyList<IStreetSource> Sources => sources.ConvertAll(l => l.Source);
+    public IReadOnlyList<IStreetSource> Sources => sources.Sources;
 
     public int Count => streets.Count;
 
@@ -348,8 +330,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
             Shader? shader = null;
             if (path is null) Note($"shaders/fx-map.xml: no blended shader for {gfx.Shader ?? "<Street shader>"}: streets are not drawn");
             else
-                try { shader = rc.Assets.Load<Shader>(path, Sadk.Engine.Assets.AssetKinds.Shader); }
-                catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{path}: {x.Message}"); }
+                shader = rc.Shader(path, Note, "streets are not drawn");
             stripShader = shader;
             if (shader is not null)
             {
@@ -365,8 +346,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
             LoadBuoy(rc, shaderMap);
             WarmLooks(renderer.Warmup, map.Geometry);
         }
-        // a source may add another while it connects: the list is walked by index
-        for (int i = 0; i < sources.Count; i++) sources[i].Connection ??= sources[i].Source.Connect(this);
+        sources.Connect(this);
     }
 
     // the strips, the crossings and the door paths are one shader over one vertex format, the buoy is another: a street laid
@@ -446,19 +426,12 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     {
         var path = gfx?.Shader is { } fx ? shaderMap.Find(fx, "buoy")?.ShaderFor(ObjectPass.Blend) : null;
         if (path is null) { Note("shaders/fx-map.xml: no buoy shader for the street shader: water streets are not drawn"); return; }
-        Shader shader;
-        try { shader = rc.Assets.Load<Shader>(path, Sadk.Engine.Assets.AssetKinds.Shader); }
-        catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{path}: {x.Message}"); return; }
-        if (rc.Texture(gfx!.BuoyTexture) is not { } texture) { Note($"buoy texture {gfx.BuoyTexture ?? "(none)"} missing: water streets are not drawn"); return; }
-        if (rc.Find(BuoyModel, Sadk.Engine.Assets.AssetKinds.Model) is not { } entry) { Note($"{BuoyModel}: not found: water streets are not drawn"); return; }
-        try
-        {
-            if (rc.Assets.Load<object>(entry.Path, Sadk.Engine.Assets.AssetKinds.Model) is Sadk.Presentation.Assets.ModelAsset m
-                && m.Data.Meshes.FirstOrDefault() is { } first && m.Meshes.TryGetValue(first.Name, out var mesh))
-                buoyMesh = mesh;
-            else Note($"{entry.Path}: no mesh: water streets are not drawn");
-        }
-        catch (Sadk.Engine.Assets.AssetLoadException x) { Note($"{entry.Path}: {x.Message}"); return; }
+        const string undrawn = "water streets are not drawn";
+        if (rc.Shader(path, Note, undrawn) is not { } shader) return;
+        if (rc.Texture(gfx!.BuoyTexture) is not { } texture) { Note($"buoy texture {gfx.BuoyTexture ?? "(none)"} missing: {undrawn}"); return; }
+        if (rc.Model(BuoyModel, Note, undrawn) is not { } model) return;
+        if (model.Data.Meshes.FirstOrDefault() is { } first && model.Meshes.TryGetValue(first.Name, out var mesh)) buoyMesh = mesh;
+        else Note($"{BuoyModel}: no mesh: {undrawn}");
         buoyMaterial = new ShaderMaterial { Shader = shader, RenderPriority = PassPriority + 5 };
         buoyMaterial.SetShaderParameter("albedo_tex", texture);
     }
@@ -466,11 +439,7 @@ public sealed class StreetLayer : IMapLayer, IStreetSink, IMapChangeListener, IS
     public void Clear()
     {
         if (fog is not null) fog.Changed -= FogChanged;
-        foreach (var link in sources)
-        {
-            link.Connection?.Dispose();
-            link.Connection = null;
-        }
+        sources.Disconnect();
         // a running lay finishes unseen: its results are not read, and it keeps the arrays it writes to itself
         if (layWork is not null)
         {

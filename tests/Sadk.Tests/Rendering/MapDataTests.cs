@@ -35,17 +35,7 @@ public sealed class MapDataTests
         </Root>
         """;
 
-    static ZipLayer ZipLayerOf(string name, params (string Path, byte[] Bytes)[] files)
-    {
-        var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (path, bytes) in files)
-            {
-                using var s = zip.CreateEntry(path).Open();
-                s.Write(bytes);
-            }
-        return new ZipLayer(name, ms.ToArray());
-    }
+    static ZipLayer ZipLayerOf(string name, params (string Path, byte[] Bytes)[] files) => new(name, ZipBytes(files));
 
     static byte[] ZipBytes(params (string Path, byte[] Bytes)[] files)
     {

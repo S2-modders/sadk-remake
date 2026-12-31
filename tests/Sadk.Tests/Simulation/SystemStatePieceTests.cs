@@ -38,10 +38,9 @@ public sealed class SystemStatePieceTests
     /// The computer players come in a piece per slot and one for their shared state: each is a part of the check of its own, the
     /// state hash names the system once, whole.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void EachPieceIsAPartOfTheCheckInItsTurn()
     {
-        if (!MatchKit.Available) return;
         var world = Ahoi();
         var parts = world.CheckParts.ToList();
         var ai = world.System<ComputerPlayerSystem>();
@@ -64,10 +63,9 @@ public sealed class SystemStatePieceTests
     /// split in four here, whatever this map's size gives them.
     /// </summary>
     [Heavy]
-    [Fact]
+    [MatchFact]
     public void ThePiecesHoldTheWholeState()
     {
-        if (!MatchKit.Available) return;
         var world = Ahoi();
         var host = MatchKit.GameSpeedHost(world);
         var systems = world.Systems.Where(s => s.StatePieces > 1 || s is MapSystem or DoodadSystem or ResourceSystem or MapDirections).ToArray();

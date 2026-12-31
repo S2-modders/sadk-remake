@@ -33,10 +33,9 @@ public sealed class FixedTribeSetupTests
         return map with { Map = EditorWorlds.ExportMap(s.World, s.Opened) };
     }
 
-    [Fact]
+    [MatchFact]
     public void TheFreeGameShowsItAndChangesNothing()
     {
-        if (!MatchKit.Available) return;
         var map = Fixed("egyptians");
         var setup = new FreeGameSetup(MatchKit.Registry);
         setup.SetTribe(0, 1);                                                  // the player's own choice: the Scots
@@ -64,10 +63,9 @@ public sealed class FixedTribeSetupTests
     /// <summary>
     /// A map with tribes of a mod that is loaded with the map only: shown by the name the map notes, and every row may choose them.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ATribeOfTheMapsModIsOfferedByTheNameTheMapNotes()
     {
-        if (!MatchKit.Available) return;
         const int vikings = 0x5f0c21aa, unnamed = 0x5f0c21ab;
         var map = MatchKit.Map(MapName).Map;
         (map.Info.PlayerController[1], map.Info.PlayerController[2]) = (1, 1);
@@ -91,10 +89,9 @@ public sealed class FixedTribeSetupTests
         Assert.Equal((0, setup.TribeOf(0)), (setup.TribeEntry(0), setup.TribeOfRow(0)));
     }
 
-    [Fact]
+    [MatchFact]
     public void ARoomShowsItForTheSlotOnTheStartPosition()
     {
-        if (!MatchKit.Available) return;
         var map = FixedTribes.Of(Fixed("scots").Map);
         Assert.Equal(Tribe("scots"), RoomTribes.Fixed(new SessionSlot { PlayerIndex = 1 }, map));
         Assert.Null(RoomTribes.Fixed(new SessionSlot { PlayerIndex = 0 }, map));
@@ -108,10 +105,9 @@ public sealed class FixedTribeSetupTests
     /// A room's slot keeps its nation's id (<see cref="SessionSlot.Tribe"/>): the dialog's entries are the original's three by
     /// their names (<c>NComm_GetNationIdForTribe</c> S 004538b0), then the registry's other named tribes.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ARoomsTribesAreNationsTheOriginalsThreeFirst()
     {
-        if (!MatchKit.Available) return;
         var entries = RoomTribes.Entries(MatchKit.Registry);
         Assert.Equal(new[] { (RoomTribes.Keys[0], Tribe("bavarians")), (RoomTribes.Keys[1], Tribe("scots")), (RoomTribes.Keys[2], Tribe("egyptians")) },
             entries.Take(3));
@@ -124,10 +120,9 @@ public sealed class FixedTribeSetupTests
     /// A slot list (headless runs, <c>core.game.match?slots=</c>) that names another tribe: the player gets the map's, and the
     /// build says so; one that names the map's, or closes the slot, is not worth a word. Test play names the map's.
     /// </summary>
-    [Fact]
+    [MatchFact]
     public void ASlotListIsToldAboutIt()
     {
-        if (!MatchKit.Available) return;
         var map = Fixed("egyptians");
         (int, string[]) Run(string slots)
         {

@@ -27,7 +27,7 @@ namespace Core.Game.Rendering.Characters;
 /// over that tick; while the figure walks it shrinks by 0.75 units per second and drops to 0 below 0.2
 /// (<see cref="UpdateLogic"/>).</item>
 /// </list>
-/// The feed hands each figure's pose through <see cref="Sample"/> and calls <see cref="Tick"/> with the last record of a frame
+/// The feed hands each figure's pose through <see cref="MotionAndSample"/> and calls <see cref="Tick"/> with the last record of a frame
 /// (after <see cref="CatchUp"/> on the frame's earlier ticks); the layer gets the poses with their lateral offsets.
 /// </summary>
 public sealed class CharacterEvasion
@@ -211,15 +211,10 @@ public sealed class CharacterEvasion
     /// <see cref="CharacterTurn.HexYaw"/> of <c>MapPos::GetHexDirectionTo</c>, the sample's <see cref="MotionSample.Heading"/>;
     /// a step without a direction leaves the target), after what the render logic set in the tick (the original's step
     /// runs after it, <c>CCharacter::UpdateLogic</c> S 006909f0).
-    /// </summary>
-    public void Motion(long id, MotionSample m)
-    {
-        if (walkers.TryGetValue(id, out var w)) TakeMotion(w, in m);
-    }
-
-    /// <summary>
-    /// <see cref="Motion(long, MotionSample)"/> and then <see cref="Sample"/> of the same figure, the way the settler feed hands
-    /// a motion sample over, with one lookup of the figure.
+    /// <para>The feed's pose of the figure for the tick comes with it, in place of
+    /// <see cref="CharacterLayer.Sample(long, int, CharacterPose)"/>: before this tick's <see cref="Tick"/> it is handed over there,
+    /// after it at once with the figure's offset. Its heading is not used: a known figure is drawn at its own yaw
+    /// (<see cref="Face"/>, <see cref="FaceTowards"/>, its steps).</para>
     /// </summary>
     public void MotionAndSample(long id, in MotionSample m, int tick, CharacterPose pose)
     {
@@ -379,21 +374,6 @@ public sealed class CharacterEvasion
     /// is drawn; null for an unknown one.
     /// </summary>
     public Vector3? LogicPosition(long id) => walkers.TryGetValue(id, out var w) ? w.LogicPos : null;
-
-    /// <summary>
-    /// The feed's pose of a figure for the tick, in place of <see cref="CharacterLayer.Sample(long, int, CharacterPose)"/>: before this tick's
-    /// <see cref="Tick"/> it is handed over there, after it at once with the figure's offset. Its heading is not used: a
-    /// known figure is drawn at its own yaw (<see cref="Face"/>, <see cref="FaceTowards"/>, the steps of <see cref="Motion"/>).
-    /// </summary>
-    public void Sample(long id, int tick, CharacterPose pose)
-    {
-        if (!walkers.TryGetValue(id, out var w))
-        {
-            layer.Sample(id, tick, pose);
-            return;
-        }
-        TakeSample(w, tick, pose);
-    }
 
     void TakeSample(Walker w, int tick, CharacterPose pose)
     {
