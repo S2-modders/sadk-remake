@@ -60,8 +60,11 @@ void fragment() {
 	ALBEDO = sadk_lin(mix(t.rgb, owned, player_color_weight));
 	ALPHA = mix(t.a, 1.0, player_color_weight);
 	ALPHA_SCISSOR_THRESHOLD = CHARACTER_ALPHA_REF;
+	// not on Mobile: Godot's 16-bit fwidth (docs/remake/renderer.md §12)
+#if CURRENT_RENDERER != RENDERER_MOBILE
 	ALPHA_ANTIALIASING_EDGE = 0.3;                 // the remake's own: alpha to coverage, as the map objects' cutouts
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+#endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = sadk_fog(VERTEX, CAMERA_VISIBLE_LAYERS);

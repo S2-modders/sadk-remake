@@ -4,7 +4,8 @@ namespace Sadk.Tests.Rendering;
 
 /// <summary>
 /// The shader sources of core.game and the engine as Godot's preprocessor sees them: a shader's text with its includes
-/// expanded and, for one renderer, its <c>#if CURRENT_RENDERER == RENDERER_COMPATIBILITY</c> branches resolved.
+/// expanded and, for one renderer, its <c>#if CURRENT_RENDERER == RENDERER_COMPATIBILITY</c> branches (or those of another
+/// renderer) resolved.
 /// </summary>
 static partial class ShaderSources
 {
@@ -69,20 +70,24 @@ static partial class ShaderSources
     }
 
     /// <summary>
-    /// The expanded text for one renderer (<see cref="Renderers"/>), comments removed: the lines of a
-    /// <c>#if CURRENT_RENDERER == RENDERER_COMPATIBILITY</c> (or <c>!=</c>) block that the renderer does not compile are
-    /// dropped, the directives too. Other preprocessor lines stay as they are.
+    /// The expanded text for one renderer (<see cref="Renderers"/>, or <c>mobile</c>), comments removed: the lines of a
+    /// <c>#if CURRENT_RENDERER == RENDERER_COMPATIBILITY</c> (or <c>!=</c>, or another renderer) block that the renderer does
+    /// not compile are dropped, the directives too. Other preprocessor lines stay as they are.
     /// </summary>
     public static string For(string logical, string renderer)
     {
-        bool compat = renderer == "compatibility";
         var keep = new Stack<(bool Renderer, bool Active)>();
         var lines = new List<string>();
         foreach (var raw in Regex.Replace(Expand(logical), "//[^\n]*", "").Split('\n'))
         {
             var line = raw.Trim();
-            var m = Regex.Match(line, @"^#if\s+CURRENT_RENDERER\s*(==|!=)\s*RENDERER_COMPATIBILITY\s*$");
-            if (m.Success) { keep.Push((true, (m.Groups[1].Value == "==") == compat)); continue; }
+            var m = Regex.Match(line, @"^#if\s+CURRENT_RENDERER\s*(==|!=)\s*RENDERER_(COMPATIBILITY|MOBILE|FORWARD_PLUS)\s*$");
+            if (m.Success)
+            {
+                bool own = m.Groups[2].Value.Equals(renderer, StringComparison.OrdinalIgnoreCase);
+                keep.Push((true, (m.Groups[1].Value == "==") == own));
+                continue;
+            }
             if (line.StartsWith("#if", StringComparison.Ordinal)) { keep.Push((false, true)); lines.Add(raw); continue; }
             if (line == "#else" && keep.Count > 0 && keep.Peek().Renderer) { var k = keep.Pop(); keep.Push((true, !k.Active)); continue; }
             if (line == "#endif" && keep.Count > 0)

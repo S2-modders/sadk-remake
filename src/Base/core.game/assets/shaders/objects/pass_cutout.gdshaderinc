@@ -13,8 +13,12 @@ void fragment() {
 	EMISSION = sadk_lin(haze.rgb) * (1.0 - haze.a);
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = SADK_ALPHA_REF;
+	// Not on Mobile: Godot smooths this edge with a 16-bit fwidth there, which SPIR-V does not allow and which crashed
+	// Intel's Linux driver (docs/remake/renderer.md §12). Either of the two lines switches it on.
+#if CURRENT_RENDERER != RENDERER_MOBILE
 	ALPHA_ANTIALIASING_EDGE = 0.3;                 // the remake's own: the coverage ramp's width
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+#endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, world_pos);

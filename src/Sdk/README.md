@@ -4383,6 +4383,19 @@ are not fogged in the original: give them `render_mode fog_disabled;`. The share
 A `blend_add` or `blend_mix` shader in the 3D scene blends linear light, which is darker and more coloured than the original's
 glows and smoke; use the display pass for those.
 
+A cutout (`ALPHA_SCISSOR_THRESHOLD`) that smooths its edge for MSAA with `ALPHA_ANTIALIASING_EDGE` or `ALPHA_TEXTURE_COORDINATE` must
+not do so on Godot's Mobile renderer: Godot 4.7.2 makes an invalid shader of either there, and the game may crash with it.
+Leave them out for that renderer, as the base game's shaders do:
+
+```glsl
+	ALPHA = t.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#if CURRENT_RENDERER != RENDERER_MOBILE
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+#endif
+```
+
 ### A layer on the finished picture (since 0.4.1)
 
 The original adds and mixes its fire, smoke and fog on the picture's display values. `WorldRenderer.Display` (`DisplayPass`;

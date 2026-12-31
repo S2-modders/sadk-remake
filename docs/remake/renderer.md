@@ -1912,6 +1912,14 @@ original's spheres with two additions, stored in `world/environment.xml` and ble
   the filtered edge pixels (the leaf textures have one-bit alpha); in the viewer the difference is barely visible.
   The switch "Blended foliage (original)" draws them blended, sorted back to front per batch, with the shadow-only
   cutout copies of §7.1.
+- **No smoothed cutout edge on the Mobile renderer** [implemented]: writing `ALPHA_ANTIALIASING_EDGE` or
+  `ALPHA_TEXTURE_COORDINATE` (either is enough) switches on Godot's `compute_alpha_antialiasing_edge`
+  (`scene_forward_aa_inc.glsl`), which on Mobile takes `fwidth` of a 16-bit alpha where the card has 16-bit floats. SPIR-V
+  allows derivatives of 32 bits only (Vulkan's validation layer: "Result type component width must be 32 bits"), and
+  Intel's Linux driver (Mesa 25.0.7) crashed compiling such a shader. Every cutout therefore writes the two under
+  `#if CURRENT_RENDERER != RENDERER_MOBILE` (`CutoutShaderTests`): on Mobile the cutouts are plain alpha-tested, in Godot's
+  opaque pass, and stay hard-edged with MSAA; FXAA smooths them as before. Godot 4.7.2 and its master of 2026-12-31 have
+  the fault; once Godot has fixed it the guard can go.
 - Growth and fades are written into the instance data per tick and interpolated in the shader with `sadk_tick_alpha`
   where the original fades within a tick.
 - **Flags as built** [implemented, sadk-remake 67b91c4]: the owner's colour by the rule `lerp(colour × 1.8, texture,
@@ -2993,7 +3001,7 @@ SSAO, depth of field, TAA, SMAA, FSR and shadow softness have no effect on the C
 
 **Anti-aliasing defaults** (maintainer, 2026-10-25): `RenderSettings.Msaa` is Off and FXAA is on; MSAA is too expensive
 as a default (the integrated graphics target, principle 6). The cutouts' alpha to coverage (§12) only has an effect
-once MSAA is switched on; FXAA is the cheap setting that also smooths their edges.
+once MSAA is switched on, and not on the Mobile renderer (§12); FXAA is the cheap setting that also smooths their edges.
 
 **Graphics presets** [implemented, sadk-remake 2026-10-25; the maintainer, 2026-10-19; one control among the others
 since 2026-11-26]: the preset stands first in the display tab's VIDEO group as the overall quality, a combo box of five presets

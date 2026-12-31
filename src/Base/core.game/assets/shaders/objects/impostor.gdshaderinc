@@ -138,7 +138,10 @@ void fragment() {
 	}
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	// not on Mobile: Godot's 16-bit fwidth (docs/remake/renderer.md §12)
+#if CURRENT_RENDERER != RENDERER_MOBILE
 	ALPHA_ANTIALIASING_EDGE = 0.3;
+#endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = sadk_fog_fow(VERTEX, CAMERA_VISIBLE_LAYERS, world_pos);
