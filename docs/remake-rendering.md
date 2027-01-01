@@ -95,6 +95,15 @@ a band of one pixel is never reached at the right edge where the cursor moves by
 drawn at `UiScale.CursorScale`. Seen at 200 % in a 2560 × 1600 window (Linux, compatibility renderer): the match's
 interface laid out as on 1280 × 800, and a click selects the building under it.
 
+On a Mac the window's pixels are not always the screen's: Godot gives every window the pixels of the sharpest screen that was
+connected at the start (`DisplayServer.ScreenGetMaxScale`; `display_server_macos.mm` of 4.7.2, `display_max_scale`), and macOS halves
+the finished picture on a plain screen. A 2560 × 1440 monitor beside a MacBook's screen is 5120 × 2880 to Godot. The settings count in
+the screen's own pixels, and `WindowPixels.Share` (0.5 there, 1 everywhere else) turns them into the window's: the interface's size and
+its limit, the window's size, the resolutions the options show, and the 3D view's scale (`WorldRenderer.Scaling`). At render scale 1
+the view is drawn at the monitor's pixels, each filling its block of the window's unfiltered (Godot's nearest scaling), so the halved
+picture is the drawn one, without blur and at a quarter of the work. Proven with that geometry on Linux (every block of the 3D view one
+colour); [inferred] on a Mac itself. Godot's `allow_hidpi` stays on: without it the Retina screen is blurred.
+
 ## 3. Rules of the original that are easy to miss
 
 What the viewer had to get right beyond the formulas of the `sim/` documents:

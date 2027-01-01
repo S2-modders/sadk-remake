@@ -730,8 +730,8 @@ public sealed class RenderSettings : SettingsSection
     public Upscaler Upscaler { get; set; } = Upscaler.Bilinear;
 
     /// <summary>
-    /// The 3D view's resolution relative to the window's: below 1 cheaper, above 1 supersampled (downsampled bilinearly
-    /// whatever the upscaler, which only scales up).
+    /// The 3D view's resolution relative to the window's, in the screen's own pixels (<see cref="Settings.WindowPixels"/>): below 1
+    /// cheaper, above 1 supersampled (downsampled bilinearly whatever the upscaler, which only scales up).
     /// </summary>
     [Setting("Scaling", "scale", Min = 0.5, Max = 2, Step = 0.05)]
     public float RenderScale { get; set; } = 1;

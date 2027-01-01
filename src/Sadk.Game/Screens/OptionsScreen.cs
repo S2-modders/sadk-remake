@@ -309,7 +309,7 @@ public sealed partial class OptionsScreen : Control
         screens.AddItem("!engine.window.screen.auto");
         for (int i = 0; i < count; i++)
         {
-            var size = DisplayServer.GetName() == "headless" ? Vector2I.Zero : DisplayServer.ScreenGetSize(i);
+            var size = DisplayServer.GetName() == "headless" ? Vector2I.Zero : WindowSettings.ScreenSize(i);
             screens.AddItem($"{i + 1}: {size.X} × {size.Y}");
             screens.SetItemAutoTranslateMode(i + 1, AutoTranslateModeEnum.Disabled);
         }

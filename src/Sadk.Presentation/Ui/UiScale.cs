@@ -20,15 +20,23 @@ public static class UiScale
     public static float Factor { get; private set; } = 1;
 
     /// <summary>
-    /// The largest scale the window has room for now (<see cref="Limit"/>), where the options' slider ends.
+    /// The largest size the window has room for now, in the screen's own pixels as the setting (<see cref="Limit"/>): where the
+    /// options' slider ends.
     /// </summary>
     public static float Largest { get; private set; } = 1;
 
     /// <summary>
-    /// The screen's backing scale: how many of the window's pixels one of the system's points has (2 on a Retina screen;
+    /// How many of the window's pixels one of the system's points has (<see cref="WindowPixels.PerPoint"/>: 2 on a Retina screen;
     /// 1 on Windows and X11, where a point is a pixel).
     /// </summary>
     public static float ScreenScale { get; private set; } = 1;
+
+    /// <summary>
+    /// How many of the screen's own pixels one of the window's has along each axis (<see cref="WindowPixels.Share"/>): 1, or 0.5 on a
+    /// Mac's plain screen beside a Retina one. The interface is drawn that much larger and the 3D view that much coarser
+    /// (<see cref="Rendering.WorldRenderer"/>), so both come out at the screen's pixels.
+    /// </summary>
+    public static float Share { get; private set; } = 1;
 
     /// <summary>
     /// The cursor's smallest move in the viewport's units, <see cref="ScreenScale"/> ÷ <see cref="Factor"/>: the system moves
@@ -43,7 +51,7 @@ public static class UiScale
     public static float CursorScale => Factor / ScreenScale;
 
     /// <summary>
-    /// After a change of <see cref="Factor"/>, <see cref="Largest"/> or <see cref="ScreenScale"/>.
+    /// After a change of <see cref="Factor"/>, <see cref="Largest"/>, <see cref="ScreenScale"/> or <see cref="Share"/>.
     /// </summary>
     public static event Action? Changed;
 
@@ -120,7 +128,8 @@ public static class UiScale
         size <= 0 ? 0 : Enumerable.Range(1, sizes.Count - 1).MinBy(i => Math.Abs(sizes[i] - size));
 
     /// <summary>
-    /// The scale of a window: the size set in percent, or <paramref name="auto"/> for 0, no larger than its <see cref="Limit"/>.
+    /// The interface's size in a window of <paramref name="window"/> pixels of the screen: the size set in percent, or
+    /// <paramref name="auto"/> for 0, no larger than its <see cref="Limit"/>.
     /// </summary>
     public static float Of(int size, float auto, Vector2I window) => Math.Min(size > 0 ? size / 100f : auto, Limit(window));
 
@@ -128,13 +137,17 @@ public static class UiScale
     {
         bool headless = DisplayServer.GetName() == "headless";
         int screen = headless ? 0 : DisplayServer.WindowGetCurrentScreen();
-        float screenScale = headless ? 1 : Math.Max(1, DisplayServer.ScreenGetScale(screen));
-        float factor = Of(InterfaceSettings.Current.Size, Auto(screen), window.Size);
-        float largest = Limit(window.Size);
-        if (factor == Factor && largest == Largest && screenScale == ScreenScale && Mathf.IsEqualApprox(window.ContentScaleFactor, factor)) return;
+        float screenScale = WindowPixels.PerPoint(screen);
+        float share = WindowPixels.Share(screen);
+        var size = WindowPixels.ToScreen(window.Size, share);
+        float factor = Of(InterfaceSettings.Current.Size, Auto(screen), size) / share;
+        float largest = Limit(size);
+        if (factor == Factor && largest == Largest && screenScale == ScreenScale && share == Share
+            && Mathf.IsEqualApprox(window.ContentScaleFactor, factor)) return;
         Factor = factor;
         Largest = largest;
         ScreenScale = screenScale;
+        Share = share;
         window.ContentScaleFactor = factor;
         Changed?.Invoke();
     }

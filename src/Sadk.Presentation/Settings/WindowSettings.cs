@@ -104,7 +104,8 @@ public sealed class WindowSettings : SettingsSection
     }
 
     /// <summary>
-    /// The window's width in windowed mode (the project's <c>window/size/viewport_width</c>).
+    /// The window's width in windowed mode, in the screen's own pixels (<see cref="WindowPixels"/>; the project's
+    /// <c>window/size/viewport_width</c>).
     /// </summary>
     [Setting("width", Min = 320, Max = 16384)]
     public int Width { get; set; } = 1600;
@@ -201,7 +202,7 @@ public sealed class WindowSettings : SettingsSection
             }
         }
         var area = DisplayServer.ScreenGetUsableRect(screen);
-        var size = new Vector2I(Width, Height);
+        var size = WindowPixels.ToWindow(new Vector2I(Width, Height), WindowPixels.Share(screen));
         // a window that does not fit between the taskbar and the screen's edges (the screen's own size, say) is shown
         // maximized: as large as the screen allows, with its title bar
         bool fits = area.Size.X <= 0 || area.Size.Y <= 0 || (size.X <= area.Size.X && size.Y <= area.Size.Y);
@@ -235,9 +236,12 @@ public sealed class WindowSettings : SettingsSection
     /// <summary>
     /// The screen's own resolution (the size a full screen always has: Godot does not change the screen's mode).
     /// </summary>
-    public static Vector2I ScreenSize(int screen = -1) =>
-        DisplayServer.GetName() == "headless" ? new Vector2I(3840, 2160)
-            : DisplayServer.ScreenGetSize(screen < 0 ? DisplayServer.WindowGetCurrentScreen() : screen);
+    public static Vector2I ScreenSize(int screen = -1)
+    {
+        if (DisplayServer.GetName() == "headless") return new Vector2I(3840, 2160);
+        if (screen < 0) screen = DisplayServer.WindowGetCurrentScreen();
+        return WindowPixels.ToScreen(DisplayServer.ScreenGetSize(screen), WindowPixels.Share(screen));
+    }
 
     /// <summary>
     /// The window sizes the options screen offers on a screen, largest first: the screen's own resolution, the common

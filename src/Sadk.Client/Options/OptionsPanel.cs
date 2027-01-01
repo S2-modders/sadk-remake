@@ -183,7 +183,7 @@ public sealed partial class OptionsPanel : Control
         int count = DisplayServer.GetName() == "headless" ? 1 : DisplayServer.GetScreenCount();
         for (int i = 0; i < count; i++)
         {
-            var size = DisplayServer.GetName() == "headless" ? Vector2I.Zero : DisplayServer.ScreenGetSize(i);
+            var size = DisplayServer.GetName() == "headless" ? Vector2I.Zero : WindowSettings.ScreenSize(i);
             list.Add($"{i + 1}: {size.X}x{size.Y}");
         }
         return list;

@@ -1,7 +1,9 @@
 using Godot;
 using Sadk.Engine;
 using Sadk.Engine.Mods;
+using Sadk.Presentation.Settings;
 using Sadk.Presentation.Simulation;
+using Sadk.Presentation.Ui;
 
 namespace Sadk.Presentation.Rendering;
 
@@ -339,6 +341,7 @@ public partial class WorldRenderer : Node3D
         ClockDriver.Ensure(this);
         Camera.MakeCurrent();
         ApplyViewport();
+        UiScale.Changed += ApplyViewport;
         Environment.ApplySettings();
         // a world shown before the renderer entered the tree: the layers' first uploads (an object layer's batches reach
         // the rendering server only in its Frame) go into the first picture drawn, not the one after it
@@ -380,21 +383,38 @@ public partial class WorldRenderer : Node3D
             _ => Viewport.ScreenSpaceAAEnum.Disabled,
         };
         vp.UseTaa = s.Taa;
-        vp.Scaling3DMode = s.Upscaler switch
+        (vp.Scaling3DMode, vp.Scaling3DScale, vp.TextureMipmapBias) = Scaling(s, UiScale.Share);
+        vp.FsrSharpness = s.FsrSharpness;
+        vp.AnisotropicFilteringLevel = Anisotropy(s);
+    }
+
+    /// <summary>
+    /// How the 3D view is scaled in a window whose pixels have <paramref name="share"/> of the screen's own
+    /// (<see cref="WindowPixels.Share"/>): the render scale counts in the screen's pixels, so a Mac's plain screen beside a Retina one
+    /// is not drawn at four times its pixels. At render scale 1 each drawn pixel fills its block of the window's unfiltered, and
+    /// macOS, which halves the picture, gives it back as it was drawn.
+    /// </summary>
+    public static (Viewport.Scaling3DModeEnum Mode, float Scale, float MipmapBias) Scaling(RenderSettings s, float share)
+    {
+        var mode = s.Upscaler switch
         {
             Upscaler.Fsr => Viewport.Scaling3DModeEnum.Fsr,
             Upscaler.Fsr2 => Viewport.Scaling3DModeEnum.Fsr2,
             _ => Viewport.Scaling3DModeEnum.Bilinear,
         };
-        vp.Scaling3DScale = s.RenderScale;
-        vp.FsrSharpness = s.FsrSharpness;
-        vp.AnisotropicFilteringLevel = Anisotropy(s);
-        vp.TextureMipmapBias = s.MipmapBias;
+        if (share >= 1) return (mode, s.RenderScale, s.MipmapBias);
+        // FSR 2 is an anti-aliasing of its own at render scale 1; the others have nothing to scale there
+        if (Mathf.IsEqualApprox(s.RenderScale, 1) && s.Upscaler != Upscaler.Fsr2) mode = Viewport.Scaling3DModeEnum.Nearest;
+        float scale = s.RenderScale * share;
+        // Godot reads the textures sharper below scale 1 (log2 of it, RendererViewport::_configure_3d_render_buffers): only the
+        // render scale's part of that is meant
+        return (mode, scale, s.MipmapBias + MathF.Log2(Math.Min(s.RenderScale, 1)) - MathF.Log2(Math.Min(scale, 1)));
     }
 
     public override void _ExitTree()
     {
         Settings.Changed -= ApplySettings;
+        UiScale.Changed -= ApplyViewport;
         ClearLayers();
     }
 
