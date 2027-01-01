@@ -86,8 +86,11 @@ if dotnet build "$target" -c "$config" "-m:${SADK_BUILD_NODES:-$nodes}" -v:q -no
   touch -r "$started" "$restored"
   if [ ${#extra[@]} = 0 ]; then touch -r "$started" "$stamp"; fi
   # what no build used for three days leaves the cache
-  cache_dir="${SADK_BUILD_CACHE:-${XDG_DATA_HOME:-$HOME/.local/share}/sadk-build-cache}"
-  if [ -d "$cache_dir" ]; then find "$cache_dir" -name last-used -mtime +2 -printf '%h\0' 2> /dev/null | xargs -0r rm -rf || true; fi
+  if [ "$(uname)" = Darwin ]; then cache_dir=$HOME/Library/Caches; else cache_dir=${XDG_DATA_HOME:-$HOME/.local/share}; fi
+  cache_dir=${SADK_BUILD_CACHE:-$cache_dir/sadk-build-cache}
+  if [ -d "$cache_dir" ]; then
+    find "$cache_dir" -name last-used -mtime +2 -print0 2> /dev/null | while IFS= read -r -d '' used; do rm -rf "${used%/*}"; done || true
+  fi
   echo "build.sh: $what built in $SECONDS s"
 else
   echo "build.sh: $what FAILED after $SECONDS s" >&2

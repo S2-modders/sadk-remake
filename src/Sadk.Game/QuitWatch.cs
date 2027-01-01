@@ -10,9 +10,10 @@ namespace Sadk.Game;
 /// as they come (<see cref="Begin"/>, <see cref="Step"/>); when the process still runs <see cref="Limit"/> after the quit began,
 /// (<c>SADK_QUIT_WATCH</c> seconds, 10 without it), a background thread writes a report to the standard error and to <c>&lt;user data&gt;/logs/quit-hang-&lt;time&gt;.txt</c>:
 /// the step the quit reached, every thread of the process with its state and the call it waits in (Linux: <c>/proc/self/task</c>;
-/// Windows: the thread's wait reason), and the managed stack of every thread where the tool <c>dotnet-stack</c> is found
+/// Windows: the thread's wait reason; macOS: every native stack, by the system's <c>sample</c>, in a file beside the report), and the managed stack of every thread where the tool <c>dotnet-stack</c> is found
 /// (<c>SADK_DOTNET_STACK</c>, the <c>PATH</c> or <c>~/.dotnet/tools</c>). A quit that ends in time writes nothing and is not
-/// touched; a hang stays a hang, with its report (the tool's sampling may hold a quit that is only slow a little longer). A hang
+/// touched; one that was only slow says so at its next step (a Mac's first start compiles the view's shaders, and a quit before the
+/// first picture waits for them); a hang stays a hang, with its report (the tool's sampling may hold a quit that is only slow a little longer). A hang
 /// without a report lies where the managed side no longer runs.
 /// </summary>
 static class QuitWatch
@@ -26,6 +27,7 @@ static class QuitWatch
     static int started;
     static long begun;
     static volatile string step = "";
+    static volatile bool reported;
 
     /// <summary>
     /// The quit begins (the first call counts; later ones are steps): the watch starts.
@@ -49,6 +51,7 @@ static class QuitWatch
     {
         if (Volatile.Read(ref started) == 0) return;
         step = string.Create(CultureInfo.InvariantCulture, $"{what} (at {Stopwatch.GetElapsedTime(begun).TotalMilliseconds:0} ms)");
+        if (reported) Console.Error.WriteLine($"quit: it went on after the report: {step}");
     }
 
     static void Watch()
@@ -62,8 +65,10 @@ static class QuitWatch
             file = Path.Combine(folder, $"quit-hang-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"quit: no folder for the report: {e.Message}"); }
+        reported = true;
         // the step and the threads at once, the managed stacks when the tool has them
         Write(file, Guarded(Report));
+        if (OperatingSystem.IsMacOS() && file is not null) Write(file, Guarded(() => NativeStacks(Path.ChangeExtension(file, ".sample.txt"))));
         Write(file, Guarded(ManagedStacks));
     }
 
@@ -89,6 +94,7 @@ static class QuitWatch
             $"quit: the game has not ended {Stopwatch.GetElapsedTime(begun).TotalSeconds:0.#} s after its quit began; last step: {step}"));
         text.AppendLine("quit: the threads of the process:");
         if (OperatingSystem.IsLinux()) LinuxThreads(text);
+        else if (OperatingSystem.IsMacOS()) text.AppendLine("  (in the native stacks)");   // .NET has no wait reasons and no names there
         else OtherThreads(text);
         return text.ToString();
     }
@@ -137,6 +143,31 @@ static class QuitWatch
             try { wait = t.ThreadState == System.Diagnostics.ThreadState.Wait ? t.WaitReason.ToString() : ""; }
             catch (InvalidOperationException) { wait = ""; }
             text.AppendLine($"  {t.Id,7} state {t.ThreadState} {wait}");
+        }
+    }
+
+    // every thread's native stack over a second, from the tool every macOS has
+    static string NativeStacks(string into)
+    {
+        try
+        {
+            var start = new ProcessStartInfo("/usr/bin/sample", [Environment.ProcessId.ToString(CultureInfo.InvariantCulture), "1", "-file", into])
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            };
+            using var p = Process.Start(start)!;
+            _ = p.StandardOutput.ReadToEndAsync();
+            var errors = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(30_000))
+            {
+                p.Kill();
+                return "quit: sample did not answer in 30 s\n";
+            }
+            return File.Exists(into) ? $"quit: the native stacks: {into}\n" : $"quit: no native stacks: {errors.Result}\n";
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            return $"quit: sample failed: {e.Message}\n";
         }
     }
 

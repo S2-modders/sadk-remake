@@ -20,14 +20,17 @@
        has the same key in every worktree (and a stack trace names /_/src/...). One input is missing from the key of this
        SDK's compiler (10.0.4xx): the analyzer configuration, which holds the properties the source generators read. Its hash
        is part of the cache's folder, and the folder is part of the key. SadkCompileCache=false switches the cache off, a path
-       names another folder. -->
+       names another folder; a path with a space builds without the cache. -->
   <PropertyGroup Condition="'$(SadkFast)' == 'true'">
     <SadkRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)'))</SadkRoot>
     <PathMap>$(SadkRoot)=/_/</PathMap>
+    <!-- on macOS not below "Application Support": the compiler's task splits its features at a space, so the cache lay in
+         ~/Library/Application and without the hash in its key -->
+    <SadkCompileCache Condition="'$(SadkCompileCache)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Caches/sadk-build-cache/</SadkCompileCache>
     <SadkCompileCache Condition="'$(SadkCompileCache)' == ''">$([MSBuild]::NormalizeDirectory('$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData))', 'sadk-build-cache'))</SadkCompileCache>
   </PropertyGroup>
   <Target Name="SadkCompileCache" BeforeTargets="CoreCompile" DependsOnTargets="GenerateMSBuildEditorConfigFile"
-          Condition="'$(SadkFast)' == 'true' and '$(SadkCompileCache)' != 'false'">
+          Condition="'$(SadkFast)' == 'true' and '$(SadkCompileCache)' != 'false' and !$(SadkCompileCache.Contains(' '))">
     <ItemGroup>
       <!-- a worktree below the main checkout also gets the main checkout's .editorconfig, which the worktree's own (root = true)
            makes void -->

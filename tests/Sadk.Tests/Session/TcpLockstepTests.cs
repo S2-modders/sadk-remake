@@ -30,6 +30,14 @@ public sealed class TcpLockstepTests
     static MatchSetup RemoteSetup(LoadedMap map, int remoteSlots) =>
         MatchKit.Setup(map, (i, s) => i > 0 && i <= remoteSlots ? s with { Kind = SlotKind.RemoteHuman } : s);
 
+    // on from a tick until the net tick length is 1 on every peer, 4000 ticks at most: the pings come by the clock, and the host
+    // adapts at the ping after the first answer, while the ticks run as fast as the machine does
+    static void RunUntilAdapted(MatchPeer[] peers, int tick)
+    {
+        for (int target = tick + 80; target <= tick + 4000 && peers.Any(p => p.World!.Session.NetTickLength != 1); target += 80)
+            Run(peers, target, stallMs: 30_000);
+    }
+
     [Fact]
     public void TcpLinkRelaysBidirectionalCommandsAndAdaptsNetTickLength()
     {
@@ -46,8 +54,7 @@ public sealed class TcpLockstepTests
                 Assert.True(p.Host!.Submit(new Note(p == host ? tick : 1000 + tick)).Queued);
             if (tick == 30) Thread.Sleep(70);
         });
-        // the pings come by the clock, the ticks as fast as the machine runs them: on until enough pings were answered
-        for (int target = 200; target <= 4000 && peers.Any(p => p.World!.Session.NetTickLength != 1); target += 80) Run(peers, target);
+        RunUntilAdapted(peers, 120);
 
         Assert.Equal(host.Host!.Log.Checksums, client.Host!.Log.Checksums);
         Assert.Equal(host.World!.ComputeStateHash(), client.World!.ComputeStateHash());
@@ -261,12 +268,13 @@ public sealed class TcpLockstepTests
         var map = MatchKit.Map("MP_4P_icicles");
         var catalog = MatchKit.Catalog();
         var setup = RemoteSetup(map, remoteSlots: 1);
-        var (host, client) = StartTcpMapMatch(map, catalog, setup, pingSeconds: 0.5);
+        var (host, client) = StartTcpMapMatch(map, catalog, setup, pingSeconds: 0.05);
         using var _h = host;
         using var _c = client;
         var peers = new[] { host, client };
 
         Run(peers, 4000, stallMs: 30_000);
+        RunUntilAdapted(peers, 4000);
 
         Assert.True(host.Session.InSync && client.Session.InSync, host.Session.ChecksumReport);
         Assert.Equal(host.World!.ComputeStateHash(), client.World!.ComputeStateHash());

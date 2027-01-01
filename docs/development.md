@@ -291,7 +291,8 @@ says so at once when nothing changed. It differs from the plain build in these p
   ambiguous (CS0419, CS1574, CS1580, CS1734). The CA, SADK and xUnit rules, those four, and SADK1001 (an error) show in the
   plain build only.
 - **A cache of compiled outputs**, by content, for every worktree of the machine (`~/.local/share/sadk-build-cache`, on Windows
-  `%LOCALAPPDATA%\sadk-build-cache`; Roslyn's `use-global-cache`, an experiment of the compiler's). What one worktree has
+  `%LOCALAPPDATA%\sadk-build-cache`, on macOS `~/Library/Caches/sadk-build-cache`; a path with a space in it builds without the
+  cache; Roslyn's `use-global-cache`, an experiment of the compiler's). What one worktree has
   compiled, another one copies: a fresh worktree of a known commit compiles only what differs. Entries no build used for
   three days go; `-- -p:SadkCompileCache=false` builds without it, and deleting the folder is always safe. The sources'
   paths are mapped to `/_/` for it, which a stack trace shows (`/_/src/Sadk.Engine/...`).
@@ -525,9 +526,12 @@ the simulation's state (not hashed, not saved, in no record).
 
 A quit that has not ended 10 s after it began (`SADK_QUIT_WATCH=<seconds>` sets the time) writes a report to the standard
 error and to `<user data>/logs/quit-hang-<time>.txt` (`Sadk.Game.QuitWatch`): the quit's last step, every thread of the process
-with its state and the system call it waits in, and, where `dotnet-stack` is found (`SADK_DOTNET_STACK=<path>`, the `PATH` or
+with its state and the system call it waits in (on macOS every native stack, by the system's `sample`, in
+`quit-hang-<time>.sample.txt` beside it), and, where `dotnet-stack` is found (`SADK_DOTNET_STACK=<path>`, the `PATH` or
 `~/.dotnet/tools`; `dotnet tool install dotnet-stack --tool-path <folder>`), the managed stack of every thread that has one. A
-quit that ends in time writes nothing.
+quit that ends in time writes nothing; one that was only slow says "it went on after the report" at its next step. The first
+start on a Mac is such a case: Metal compiles the view's shaders, and a `--quit` before the first picture waits for them, once (later
+starts find them in the system's cache).
 
 `--map-code=allow|without` answers the question before a map's code runs (`docs/remake/map-editor.md` §6.3) for a run nobody
 watches; the answer is not remembered.
