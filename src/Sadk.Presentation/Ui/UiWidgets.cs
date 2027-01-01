@@ -42,6 +42,13 @@ public sealed class UiBuilder
     /// </summary>
     public Sadk.Engine.Intents.IntentEmitter? Intents { get; init; }
 
+    /// <summary>
+    /// This builder's own widget kinds by their lower-case <c>controltype</c>, asked before the current scope's
+    /// (<see cref="UiWidgetKinds"/>): a screen outside the scope that registers a kind builds it in its layouts all the same (the free
+    /// game's set-up its rows' avatars, which a match registers in its own scope). Null: the scope's and the engine's kinds alone.
+    /// </summary>
+    public IReadOnlyDictionary<string, Func<Control>>? Kinds { get; init; }
+
     bool reportedNoIntents;
 
     /// <summary>
@@ -120,7 +127,7 @@ public sealed class UiBuilder
         // the widgets' tips are shown by the tip host (in place of Godot's tooltips)
         UiTipHost.Ensure();
         kind ??= e.ControlType;
-        Control c = made ?? UiWidgetKinds.Create(kind);
+        Control c = made ?? (kind is not null && Kinds is { } own && own.TryGetValue(kind, out var make) ? make() : UiWidgetKinds.Create(kind));
         ScriptHold.Keep(c);
         c.Name = e.Attr("name") ?? e.Name;
         var r = e.Rect(parentSize, Screen);

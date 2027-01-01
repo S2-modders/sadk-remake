@@ -251,31 +251,29 @@ public sealed class GenerateTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A picture of the grid's size gives each vertex its pixel's gray between the heights of black and white, rounded, with the
-    /// picture's top row on the grid's last row (the map as the minimap shows it); another size is sampled bilinearly with the
-    /// corners on the corners.
+    /// A picture of the grid's size gives each vertex its pixel's gray between the heights of black and white, rounded; another size
+    /// is sampled bilinearly with the corners on the corners.
     /// </summary>
     [Fact]
     public void AHeightmapGivesExactHeights()
     {
         var image = Gray8(5, 3, (x, y) => (x * 51 + y * 100) % 256);
-        Assert.Equal(-1000, Heightmap.HeightAt(image, 0, 2, 5, 3, -1000, 4100));
-        Assert.Equal(-1000 + 51 * 20, Heightmap.HeightAt(image, 1, 2, 5, 3, -1000, 4100));
-        Assert.Equal(-1000 + 204 * 20, Heightmap.HeightAt(image, 4, 2, 5, 3, -1000, 4100));
-        Assert.Equal(-1000 + 200 * 20, Heightmap.HeightAt(image, 0, 0, 5, 3, -1000, 4100));
+        Assert.Equal(-1000, Heightmap.HeightAt(image, 0, 0, 5, 3, -1000, 4100));
+        Assert.Equal(-1000 + 51 * 20, Heightmap.HeightAt(image, 1, 0, 5, 3, -1000, 4100));
+        Assert.Equal(-1000 + 204 * 20, Heightmap.HeightAt(image, 4, 0, 5, 3, -1000, 4100));
         Assert.Equal(4100, Heightmap.HeightAt(Gray8(1, 1, (_, _) => 255), 0, 0, 1, 1, -1000, 4100));
-        Assert.Equal(-1000 + (2 * 51 + 200) % 256 * 20, Heightmap.HeightAt(image, 2, 0, 5, 3, -1000, 4100));
-        // white below black turns the heights over; half steps round away from zero
+        Assert.Equal(-1000 + (2 * 51 + 200) % 256 * 20, Heightmap.HeightAt(image, 2, 2, 5, 3, -1000, 4100));
+        // white below black turns the picture over; half steps round away from zero
         Assert.Equal(1, Heightmap.HeightOf(0.5, 0, 1));
         Assert.Equal(-1, Heightmap.HeightOf(0.5, 0, -1));
         Assert.Equal(300, Heightmap.HeightOf(0.0, 300, -300));
         // any whole heights, not tens
         Assert.Equal(-36509, Heightmap.HeightOf(0.0, -36509, 29026));
         Assert.Equal(29026, Heightmap.HeightOf(1.0, -36509, 29026));
-        // a 2 × 2 picture over a 3 × 3 grid: the corners exact, the middle the mean; its bottom right pixel on vertex (2, 0)
+        // a 2 × 2 picture over a 3 × 3 grid: the corners exact, the middle the mean
         var small = Gray8(2, 2, (x, y) => x == 1 && y == 1 ? 255 : 0);
-        Assert.Equal(0, Heightmap.HeightAt(small, 0, 2, 3, 3, 0, 1000));
-        Assert.Equal(1000, Heightmap.HeightAt(small, 2, 0, 3, 3, 0, 1000));
+        Assert.Equal(0, Heightmap.HeightAt(small, 0, 0, 3, 3, 0, 1000));
+        Assert.Equal(1000, Heightmap.HeightAt(small, 2, 2, 3, 3, 0, 1000));
         Assert.Equal(250, Heightmap.HeightAt(small, 1, 1, 3, 3, 0, 1000));
         Assert.Equal(500, Heightmap.HeightAt(small, 2, 1, 3, 3, 0, 1000));
     }
@@ -304,7 +302,7 @@ public sealed class GenerateTests(ITestOutputHelper output)
         Assert.True(changed > vw * vh / 2, $"{changed} vertices");
         for (int y = 0; y < vh; y += 7)
             for (int x = 0; x < vw; x += 5)
-                Assert.Equal((x * 3 + (vh - 1 - y) * 5) % 256 * 100, map.HeightAt(new FinePos(x, y)));
+                Assert.Equal((x * 3 + y * 5) % 256 * 100, map.HeightAt(new FinePos(x, y)));
         var after = Export(world);
         world.TakeEvents();
 

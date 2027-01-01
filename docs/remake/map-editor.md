@@ -104,7 +104,7 @@ active (the look, below):
 | 💡 | a light bulb | Edit, Logical editor (§3.7) |
 
 A mode's icon stays pressed while the mode is active, and a click on it puts the tool away: no mode is active and a click on
-the map edits nothing until a mode's icon or key chooses one again (a tester, issue #13) [implemented: `EditorContext.ClearMode`];
+the map edits nothing and the tool panel is hidden until a mode's icon or key chooses one again (a tester, issue #13) [implemented: `EditorContext.ClearMode`, `EditorScreen.ShowTool`];
 every icon's tooltip names its entry and key.
 
 **Built from data** (the maintainer, 2026-12-10): the screen's regions are placed by `mapeditor/screen.xml` (an asset of
@@ -314,7 +314,7 @@ a dialog has the keyboard, unless one of its fields takes the key (a text field'
 |---|---|
 | Toolbar | a submenu: where the icon bar stands, horizontal, off, upright in front of the object list or upright behind it (§2), kept for the next session |
 | Status bar, Object list | the screen's bars and the left panel (§2) |
-| Start positions | the players' start positions, each a hexagon of the cells around it, its sides along the rows of cells |
+| Start positions | the players' start positions, each a hexagon one cell out from the start's cell, its sides along the rows of cells (§8: the exact footprint is open) |
 | Ambient sounds | the ambient sound sources and their ranges |
 | Blocked heights | the cells too steep to build or walk on |
 | Resources | the ground resources (ore, coal, stone, gold, water, fish), each in the colour the eye expects of it (the maintainer, 2026-12-10): salt white, coal black, iron ore rust, gold yellow, stone grey, gems teal, water blue, fish a light silver-blue; the colours are data (`colour` on the goods of `mapeditor/objects.xml`, which a mod extends), a mod's good without one gets a colour of its own |
@@ -471,9 +471,9 @@ one image holds]
 Takes a grayscale image and sets every height of the detailed grid from it, in one undoable step:
 
 - **The image** is laid over the map: a pixel per vertex when it is the vertex grid's size, `(4·width + 1) × (4·height
-  + 1)` (map-editor-devtools.md §3.11), and resampled (bilinear) when it is not. It lies as the minimap shows the map:
-  the picture's top row on the map's last row (pixel (x, y) on vertex (x, h − 1 − y)); the original's Infomap puts pixel
-  (x, y) on vertex (x, y), which lays a picture upside down. PNG, 8 or 16 bits per pixel (16 bits
+  + 1)` (map-editor-devtools.md §3.11), and resampled (bilinear) when it is not. Pixel (x, y) is vertex (x, y), as the original's Infomap
+  and the DnG editor lay it: the picture is never turned, and the dialog's preview lies as the picture does (the tester,
+  issue #13, on the DnG editor this one follows). PNG, 8 or 16 bits per pixel (16 bits
   gives smooth slopes without steps); a colour image is read by its luminance.
 - **The heights** of black (`#000000`) and white (`#FFFFFF`) are set by the user, and the gradient between them is made
   automatically: a pixel's gray value `g` (0 to 1) gives `black + g · (white − black)`. The dialog shows the gradient as
@@ -2363,6 +2363,10 @@ there, what DnG-AdK-Mapedit's "water type" is) and the slots' colour palette: th
 
 - **The anchor's snap to the logical grid as a switch of its own** (a tester, issue #13) [TODO]: the Add mode's anchor doodad
   gets a check box "Snap to logical grid" in the tool settings, independent of the other objects' snapping.
+
+- **The start position's exact footprint** (a tester, issue #13) [TODO]: a start position holds the headquarters, four cells
+  (the building's) and the flag's cell; the View overlay and Map data draw one hexagon a cell out from the start's cell
+  (`OverlayMesh.CellArea` with 1; it was 2.5 and 3, too large) until they draw those five cells themselves.
 
 ## 9. Versions
 

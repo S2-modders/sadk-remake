@@ -151,7 +151,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         }
     }
 
-    // the result from above, as the minimap shows it (the last row at the top): the map's vertex grid sampled at the preview's size, water blue, land gray by height
+    // the result laid as the picture is (vertex row y on the preview's row y, so it always matches the heightmap): the map's vertex grid sampled at the preview's size, water blue, land gray by height
     void DrawPreview()
     {
         if (preview is null) return;
@@ -168,7 +168,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         for (int y = 0; y < ph; y++)
             for (int x = 0; x < pw; x++)
             {
-                int vx = pw > 1 ? x * (vw - 1) / (pw - 1) : 0, vy = vh - 1 - (ph > 1 ? y * (vh - 1) / (ph - 1) : 0);
+                int vx = pw > 1 ? x * (vw - 1) / (pw - 1) : 0, vy = ph > 1 ? y * (vh - 1) / (ph - 1) : 0;
                 int h = Heightmap.HeightAt(image, vx, vy, vw, vh, black, white);
                 float t = top > bottom ? (h - bottom) / (float)(top - bottom) : 0.5f;
                 var c = h < level ? new Color(0.1f, 0.25f + 0.4f * t, 0.6f + 0.3f * t) : new Color(0.25f + 0.7f * t, 0.3f + 0.6f * t, 0.2f + 0.7f * t);

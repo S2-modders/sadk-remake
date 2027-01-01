@@ -18465,6 +18465,7 @@ Sadk.Engine.Intents.IntentEmitter? Sadk.Presentation.Ui.UiBuilder.Intents { get;
 Sadk.Presentation.Ui.UiBuilder.ctor(System.Xml.Linq.XDocument? templates, System.Func<System.String, Godot.Texture2D?> texture)
 Sadk.Presentation.Ui.UiTemplates Sadk.Presentation.Ui.UiBuilder.Templates { get; }
 Sadk.Presentation.Ui.UiTipLayout? Sadk.Presentation.Ui.UiBuilder.TipLayout { get; }
+System.Collections.Generic.IReadOnlyDictionary<System.String, System.Func<Godot.Control>>? Sadk.Presentation.Ui.UiBuilder.Kinds { get; init; }
 System.Void Sadk.Presentation.Ui.UiBuilder.Adopt(Godot.Control root)
 System.Void Sadk.Presentation.Ui.UiBuilder.Emit(Sadk.Engine.Intents.Intent intent)
 System.Void Sadk.Presentation.Ui.UiBuilder.FitToChildren(Godot.Control c, Sadk.Presentation.Ui.UiElement e, Godot.Vector2 parentSize)

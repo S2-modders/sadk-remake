@@ -633,6 +633,8 @@ public sealed class EditorScreen : IDisposable
             }
         }
         toolHelp.Text = context.Mode?.Help ?? "";
+        // with no tool chosen (EditorContext.ClearMode) the panel goes; one the user switched off stays off
+        if (regions.TryGetValue(ToolPanelId, out var region) && !hidden.Contains(ToolPanelId)) region.Visible = context.Mode is not null;
     }
 
     // ── Status bar (§2) ──────────────────────────────────────────────────────────────────────────────────────────────

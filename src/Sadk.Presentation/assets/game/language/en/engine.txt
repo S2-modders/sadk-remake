@@ -80,6 +80,15 @@
 !engine.graphics.Characters	Characters
 !engine.graphics.Characters.lod	Figure detail
 !engine.graphics.Characters.lod.tip	The original's meshes at a distance, or Godot's levels of the full mesh at the same triangle counts (they keep faces whole).
+!engine.graphics.Characters.lodScale	Figure detail distance
+!engine.graphics.Characters.lodScale.tip	How far away settlers and animals switch to their simpler models, in percent of the original's distances, which were chosen for a screen of 1024 × 768. By screen height scales them to your resolution.
+!engine.graphics.Characters.lodScale.0	By screen height
+!engine.graphics.Characters.lodScale.100	100 %
+!engine.graphics.Characters.lodScale.150	150 %
+!engine.graphics.Characters.lodScale.200	200 %
+!engine.graphics.Characters.lodScale.250	250 %
+!engine.graphics.Characters.lodScale.300	300 %
+!engine.graphics.Characters.lodScale.400	400 %
 !engine.graphics.Characters.ownPhase	Own walk cycles
 !engine.graphics.Characters.ownPhase.tip	Each figure's looping animation starts when it does; the original moves every figure playing the same loop in step.
 !engine.graphics.Particles	Particles

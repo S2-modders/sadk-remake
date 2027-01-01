@@ -117,4 +117,17 @@ public static class CharacterLod
             while (band < ranges.Length && distanceSquared >= ranges[band] * ranges[band]) band++;
         return Math.Clamp(band, 0, Math.Max(0, levels - 1));
     }
+
+    /// <summary>
+    /// The screen height the original's ranges were chosen for [inferred: a tester, issue #13; the original's menus are laid out
+    /// for 1024 × 768]: at a higher resolution a figure covers more pixels at the same distance, so its coarse meshes show.
+    /// </summary>
+    public const float OriginalScreenHeight = 768;
+
+    /// <summary>
+    /// The factor the ranges are multiplied with (<c>RenderSettings.CharacterLodScale</c>, the remake's own): <paramref name="percent"/>
+    /// of them, or at 0 the screen's height over <see cref="OriginalScreenHeight"/> (never below 1).
+    /// </summary>
+    public static float Scale(int percent, float screenHeight) =>
+        percent > 0 ? percent / 100f : Math.Max(1f, screenHeight / OriginalScreenHeight);
 }

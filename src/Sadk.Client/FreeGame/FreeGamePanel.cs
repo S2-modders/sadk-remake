@@ -15,7 +15,8 @@ namespace Core.Game.Rendering.FreeGame;
 /// player's clicks into its calls (<c>OnButtonClick</c> S 005e8050, <c>OnComboSelectionChanged</c> S 005e8200), each ending
 /// with the row refresh (<c>PlayerRow_Refresh</c> S 005e7830) and the start button rule.
 /// <para>
-/// Left out: the row portraits (<c>avatar</c>, <c>nMenu::Avatar</c>) and the player previews; the player's own name in row 0
+/// The row portraits (<c>avatar</c>, <c>nMenu::Avatar</c>) are drawn when the builder knows the kind (<c>UiBuilder.Kinds</c>, the
+/// free game's overlay gives it, <see cref="Portrait"/>). Left out: the player previews; the player's own name in row 0
 /// (the remake has no profile name yet, so it shows <c>!Player</c> as the original does for an empty one).
 /// </para>
 /// <para>
@@ -64,6 +65,8 @@ public sealed partial class FreeGamePanel : Control
         public UiCombo? Type, Tribe, Difficulty;
         public UiButton? Team, Colour, Hq;
         public Control? Blob;
+        // the row's portrait (avatar, an Avatars.AvatarView where the builder knows the kind)
+        public Avatars.AvatarView? Avatar;
         // the team button's emblems by team + 1 (team0 for none; TeamChildren): null where a team has none
         public Control?[] Teams = Array.Empty<Control?>();
         // the remake's slot column (SlotColumn): the mods' slot settings of the row's slot
@@ -306,6 +309,7 @@ public sealed partial class FreeGamePanel : Control
         row.Colour = container.FindChild("PlayerColor", false, false) as UiButton;
         row.Hq = container.FindChild("PlayerHQ", false, false) as UiButton;
         row.Blob = row.Colour?.FindChild("PlayerColorBlob", false, false) as Control;
+        row.Avatar = container.FindChild("avatar", false, false) as Avatars.AvatarView;
         if (row.Team is not null)
             row.Teams = Enumerable.Range(0, emblems.Count + 1).Select(i => row.Team.FindChild($"team{i}", false, false) as Control).ToArray();
         if (row.Type is not null)
@@ -479,11 +483,35 @@ public sealed partial class FreeGamePanel : Control
         }
         foreach (var b in new[] { row.Team, row.Colour, row.Hq })
             if (b is not null) b.Visible = active;
+        if (row.Avatar is { } avatar)
+        {
+            int entry = setup.TribeEntry(r);
+            var (shown, name) = Portrait(inRange, slot, entry >= 0 && entry < setup.Tribes.Count ? setup.Tribes[entry] : "", avatar.AvatarName);
+            avatar.Visible = shown;
+            avatar.AvatarName = name;
+        }
         if (row.Column is { } columnRow)
         {
             columnRow.Show(active, active, slot.Kind == SlotKind.Computer);
             columnRow.Refresh();
         }
+    }
+
+    /// <summary>
+    /// A row's portrait (<c>PlayerRow_Refresh</c> S 005e7830, S 005e7c28..005e7ca4): hidden when the slot has no tribe (−1) or
+    /// the row is not in range; otherwise shown when the slot is not closed, named <c>&lt;tribe&gt;&lt;n&gt;</c>
+    /// (<c>Avatar::SetNameFromTribe</c> S 0060e9a0, <see cref="Avatars.AvatarNames.FromTribe"/>): n the level + 1 for a computer,
+    /// 3 for a human (the level 2); a closed slot keeps the name <paramref name="current"/> and is hidden.
+    /// </summary>
+    /// <param name="inRange">the row is below the map's start position count</param>
+    /// <param name="slot">the row's slot</param>
+    /// <param name="tribeName">the slot's tribe's name (<c>Bavarian</c>)</param>
+    /// <param name="current">the name the portrait has</param>
+    public static (bool Visible, string Name) Portrait(bool inRange, MatchSlot slot, string tribeName, string current)
+    {
+        if (slot.Tribe < 0 || !inRange) return (false, current);
+        if (slot.Kind == SlotKind.Closed) return (false, current);
+        return (true, Avatars.AvatarNames.FromTribe(tribeName, slot.Kind == SlotKind.Computer ? slot.AiLevel : 2));
     }
 
     /// <summary>

@@ -617,6 +617,15 @@ public sealed class RenderSettings : SettingsSection
     public CharacterLodMode CharacterLod { get; set; } = CharacterLodMode.Original;
 
     /// <summary>
+    /// The distances at which the settlers and the animals (the ox) switch to coarser meshes, in percent of the original's
+    /// (<c>settler_config.xml</c> <c>lod0Range</c> .. <c>lod2Range</c>, the ox's fallback): 100, the default, is the original's,
+    /// chosen for a screen of 1024 × 768 [inferred]; 0 scales them by the screen's height over 768
+    /// (<c>CharacterLod.Scale</c>), so a figure switches at the size on screen it did there. The remake's own (a tester, issue #13).
+    /// </summary>
+    [Setting("Characters", "lodScale", Min = 0, Max = 400, Choices = new[] { 0, 100, 150, 200, 250, 300, 400 })]
+    public int CharacterLodScale { get; set; } = 100;
+
+    /// <summary>
     /// Each character's looping clip runs from its own start (global <c>sadk_anim_own_phase</c>); off, the original's: all
     /// characters playing one looping clip move in phase (its shared pose pool, animation-models.md §3.8).
     /// </summary>
