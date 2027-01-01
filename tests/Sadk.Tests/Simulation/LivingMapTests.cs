@@ -328,6 +328,33 @@ public sealed class LivingMapTests
     }
 
     /// <summary>
+    /// The spawn test keeps the original's count of every animal in the block (S 00538f40) and, when it refuses, falls back to
+    /// fewer than 3 of the point's own types ([original-bug]: the sheep of a farm stopped a cave of deer for good): among five
+    /// sheep the deer point spawns its first, second and third deer, then stops.
+    /// </summary>
+    [Fact]
+    public void ASpawnPointAmongOtherAnimalsStillSpawnsUpToThreeOfItsOwn()
+    {
+        var types = Types();
+        var map = FlatMap();
+        map.Spawns.Add(new Spawn(0x41, 1790, new Cell(12, 12)));   // fires at tick 10, 610, 1210, 1810, ...
+        var world = Flat(types, map);
+        var resources = world.System<ResourceSystem>();
+        var deer = Entry(types, "animal", 0x21);
+        var sheep = Entry(types, "animal", 0x22);
+        var block = new MapPos(12, 12);
+        for (int i = 0; i < 5; i++) resources.SpawnAnimal(sheep, new MapPos(1 + i, 1));
+        Assert.Equal(5, resources.AnimalsInBlock(block));                   // crowded by the original's test
+        world.StepKeeping(11);                                                   // through tick 10
+        Assert.Equal(1, resources.AnimalsInBlock(block, deer));
+        world.StepKeeping(1200);                                                 // through tick 1210
+        Assert.Equal(3, resources.AnimalsInBlock(block, deer));
+        world.StepKeeping(600);                                                  // through tick 1810: three deer, no more
+        Assert.Equal(3, resources.AnimalsInBlock(block, deer));
+        Assert.Equal(8, resources.Animals.Count);
+    }
+
+    /// <summary>
     /// The breeding test of <c>CanStartProduction</c> S 00565bd0: more than 19 animals with their home in the anchor's block stop
     /// it.
     /// </summary>

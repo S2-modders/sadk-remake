@@ -119,7 +119,7 @@ public sealed partial class EditorContext
     public IEditorReach Reach { get; set; } = WholeDisc.Instance;
 
     /// <summary>
-    /// The active mode's id, or null before the first.
+    /// The active mode's id, or null before the first and while no tool is chosen (<see cref="ClearMode"/>).
     /// </summary>
     public string? ModeId { get; internal set; }
 
@@ -158,6 +158,19 @@ public sealed partial class EditorContext
     /// offer it.
     /// </summary>
     public bool SetMode(string id) => setMode(id);
+
+    /// <summary>
+    /// Puts the active tool away: no mode, so a click on the map edits nothing (a click on the active tool's icon; a tester,
+    /// issue #13). A mode's key or icon chooses a tool again.
+    /// </summary>
+    public void ClearMode()
+    {
+        if (ModeId is null && Mode is null) return;
+        Mode?.Dispose();
+        Mode = null;
+        ModeId = null;
+        RaiseModeChanged();
+    }
 
     internal void RaiseModeChanged() => ModeChanged?.Invoke();
 

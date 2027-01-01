@@ -154,7 +154,7 @@ internal sealed class StartsOverlay : IEditorOverlay
         for (int i = 0; i < starts.Count; i++)
         {
             var colour = OverlayMesh.Hashed("player" + i, 0.7f);
-            mesh.Hex(starts[i], colour, 2.5f);
+            mesh.CellArea(starts[i], colour, 2.5f);
             node.AddChild(OverlayMesh.Label(mesh.OnGround(c.Geometry.CellCenter(starts[i])),
                 string.Format(Locale.Fetch("!core.mapeditor.view.start"), i + 1), colour, OverlayMesh.StartLabelSize));
         }

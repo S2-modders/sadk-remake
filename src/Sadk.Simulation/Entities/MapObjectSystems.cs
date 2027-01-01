@@ -95,7 +95,10 @@ public sealed partial class SpawnPointSystem : SimSystem, IEntityProvider
     /// <summary>
     /// <c>NLogic::SpawnAnimal::Spawn</c> S 00538f40: only when the 16 × 16 block of the point holds at most 4 animals by home
     /// (<c>AnimalAreas::IsCrowdedAt</c> S 00542440: crowded above 4, <see cref="AnimalScheduleSection.SpawnBlockLimit"/>; a
-    /// crowded block draws nothing); <b>one draw</b> picks the type
+    /// crowded block draws nothing). [original-bug] S 00538f40: the original counts every animal of the block, so the sheep of a
+    /// farm nearby stop a cave of deer for good; when that test refuses, core.game still lets the point spawn while fewer than
+    /// 3 animals of the types of its list have their home in the block (<see cref="AnimalScheduleSection.SpawnFallbackLimit"/>,
+    /// <see cref="SpawnFallbackAllows"/>). Then <b>one draw</b> picks the type
     /// <c>rnd % count</c> of the point's list, the animal is made at the point's cell in state 6
     /// (<see cref="ResourceSystem.SpawnAnimalWalking"/>, one more draw), and the point is announced
     /// (<see cref="SpawnTriggered"/>).
@@ -103,7 +106,7 @@ public sealed partial class SpawnPointSystem : SimSystem, IEntityProvider
     void SpawnAnimal(SpawnPoint s, SpawnPointTypeDef def)
     {
         var resources = World.System<ResourceSystem>();
-        if (resources.AnimalsInBlock(s.Cell) > resources.Config.Animals.SpawnBlockLimit) return;
+        if (resources.AnimalsInBlock(s.Cell) > resources.Config.Animals.SpawnBlockLimit && !SpawnFallbackAllows(resources, s, def)) return;
         uint rnd = World.Random.Next();
         // the original divides by the list's length with no test; the type's validation requires animals in the list
         if (def.UniqueIds.Count == 0) return;
@@ -111,6 +114,27 @@ public sealed partial class SpawnPointSystem : SimSystem, IEntityProvider
         if (pick.Entry is not { } animal) return;
         resources.SpawnAnimalWalking(animal, s.Cell);
         World.Emit(new SpawnTriggered(s.Id));
+    }
+
+    /// <summary>
+    /// core.game's fallback of the spawn test (<see cref="AnimalScheduleSection.SpawnFallbackLimit"/>; 0: none, the original's
+    /// test alone): true while fewer than that many animals of the types of the point's list (each type once) have their home
+    /// in the point's block. No draw.
+    /// </summary>
+    static bool SpawnFallbackAllows(ResourceSystem resources, SpawnPoint s, SpawnPointTypeDef def)
+    {
+        int limit = resources.Config.Animals.SpawnFallbackLimit;
+        if (limit <= 0) return false;
+        int n = 0;
+        var ids = def.UniqueIds;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            if (ids[i].Entry is not { } type) continue;
+            bool counted = false;
+            for (int j = 0; j < i && !counted; j++) counted = ids[j].Entry?.Id == type.Id;
+            if (!counted) n += resources.AnimalsInBlock(s.Cell, type);
+        }
+        return n < limit;
     }
 
     /// <summary>

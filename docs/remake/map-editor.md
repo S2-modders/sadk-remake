@@ -103,7 +103,9 @@ active (the look, below):
 | ☀️ | a sun | Edit, Environment (§3.3) |
 | 💡 | a light bulb | Edit, Logical editor (§3.7) |
 
-A mode's icon stays pressed while the mode is active; every icon's tooltip names its entry and key.
+A mode's icon stays pressed while the mode is active, and a click on it puts the tool away: no mode is active and a click on
+the map edits nothing until a mode's icon or key chooses one again (a tester, issue #13) [implemented: `EditorContext.ClearMode`];
+every icon's tooltip names its entry and key.
 
 **Built from data** (the maintainer, 2026-12-10): the screen's regions are placed by `mapeditor/screen.xml` (an asset of
 `core.mapeditor`, so a mod overrides it: `<Region id=... dock="top|bottom|left|right|..." width=... height=... top=...>`; a
@@ -312,7 +314,7 @@ a dialog has the keyboard, unless one of its fields takes the key (a text field'
 |---|---|
 | Toolbar | a submenu: where the icon bar stands, horizontal, off, upright in front of the object list or upright behind it (§2), kept for the next session |
 | Status bar, Object list | the screen's bars and the left panel (§2) |
-| Start positions | the players' start positions |
+| Start positions | the players' start positions, each a hexagon of the cells around it, its sides along the rows of cells |
 | Ambient sounds | the ambient sound sources and their ranges |
 | Blocked heights | the cells too steep to build or walk on |
 | Resources | the ground resources (ore, coal, stone, gold, water, fish), each in the colour the eye expects of it (the maintainer, 2026-12-10): salt white, coal black, iron ore rust, gold yellow, stone grey, gems teal, water blue, fish a light silver-blue; the colours are data (`colour` on the goods of `mapeditor/objects.xml`, which a mod extends), a mod's good without one gets a colour of its own |
@@ -469,7 +471,9 @@ one image holds]
 Takes a grayscale image and sets every height of the detailed grid from it, in one undoable step:
 
 - **The image** is laid over the map: a pixel per vertex when it is the vertex grid's size, `(4·width + 1) × (4·height
-  + 1)` (map-editor-devtools.md §3.11), and resampled (bilinear) when it is not. PNG, 8 or 16 bits per pixel (16 bits
+  + 1)` (map-editor-devtools.md §3.11), and resampled (bilinear) when it is not. It lies as the minimap shows the map:
+  the picture's top row on the map's last row (pixel (x, y) on vertex (x, h − 1 − y)); the original's Infomap puts pixel
+  (x, y) on vertex (x, y), which lays a picture upside down. PNG, 8 or 16 bits per pixel (16 bits
   gives smooth slopes without steps); a colour image is read by its luminance.
 - **The heights** of black (`#000000`) and white (`#FFFFFF`) are set by the user, and the gradient between them is made
   automatically: a pixel's gray value `g` (0 to 1) gives `black + g · (white − black)`. The dialog shows the gradient as
@@ -479,7 +483,7 @@ Takes a grayscale image and sets every height of the detailed grid from it, in o
 
 [implemented: `Heightmap`, `HeightmapDialog`: the picture through Godot's file dialog (PNG read by the editor's own reader with
 its 16 bits, every other picture Godot reads as 8 bits), a colour picture's luminance by the Rec. 709 weights, the heights of
-black and white (at first −5000 and 10000, about the shipped maps' 5th and 95th percentile), the bar with the water level,
+black and white (any whole height, at first −5000 and 10000, about the shipped maps' 5th and 95th percentile), the bar with the water level,
 the preview, Where, Collect (vertices going up orange, down blue), presets of kind `heightmap`; tests `GenerateTests`]
 
 The original's "Infomap" tool is the same idea, a height per pixel, with a fixed scale (`(blue − 90) / 255 · 30000` plus
