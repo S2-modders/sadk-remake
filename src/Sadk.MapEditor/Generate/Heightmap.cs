@@ -12,8 +12,10 @@ namespace Core.MapEditor.Generate;
 /// scale); its rules are the draft's:
 /// <list type="bullet">
 /// <item>a pixel per vertex when the picture is the vertex grid's size, <c>(4·width + 1) × (4·height + 1)</c>
-/// (map-editor-devtools.md §3.11: the pixel (x, y) is the vertex (x, y)); otherwise resampled bilinearly with the picture's corner
-/// pixels on the map's corner vertices;</item>
+/// laid as the map is seen from the south, the minimap's way (<c>MinimapPixels.CellY</c>): the picture's top row on the map's
+/// largest row, so pixel (x, y) is vertex (x, h − 1 − y); otherwise resampled bilinearly with the picture's corner pixels on
+/// the map's corner vertices. The original's Infomap reads pixel (x, y) as vertex (x, y) (map-editor-devtools.md §3.11), which
+/// lays a picture upside down (a tester, issue #13);</item>
 /// <item>a pixel's gray value <c>g</c> (0 … 1; a colour pixel by its luminance, <see cref="RasterImage.Gray"/>; 16-bit pictures
 /// keep their 16 bits) gives <c>black + g · (white − black)</c>, rounded to the nearest whole height (halves away from zero);</item>
 /// <item>only the vertices of the dialog's Where (<see cref="EditScope.Vertices"/>) change, all in one edit (one undo step), each
@@ -26,13 +28,14 @@ public static class Heightmap
 {
     /// <summary>
     /// The gray value the picture gives vertex (<paramref name="vx"/>, <paramref name="vy"/>) of a vertex grid of
-    /// <paramref name="vertexWidth"/> × <paramref name="vertexHeight"/>.
+    /// <paramref name="vertexWidth"/> × <paramref name="vertexHeight"/>: the picture's top row on the grid's last row.
     /// </summary>
     public static double GrayAt(RasterImage image, int vx, int vy, int vertexWidth, int vertexHeight)
     {
-        if (image.Width == vertexWidth && image.Height == vertexHeight) return image.Gray(vx, vy);
+        int row = vertexHeight - 1 - vy;
+        if (image.Width == vertexWidth && image.Height == vertexHeight) return image.Gray(vx, row);
         double x = vertexWidth > 1 ? vx * (image.Width - 1.0) / (vertexWidth - 1) : 0;
-        double y = vertexHeight > 1 ? vy * (image.Height - 1.0) / (vertexHeight - 1) : 0;
+        double y = vertexHeight > 1 ? row * (image.Height - 1.0) / (vertexHeight - 1) : 0;
         return image.GrayAt(x, y);
     }
 

@@ -43,17 +43,26 @@ public sealed class OverlayMesh(MapGeometry g)
     /// One flat hexagon over a cell, following the terrain: 19 points (the centre, the corners, the half-way points and the edges'
     /// middles), so it drapes over the cell's four height steps. <paramref name="scale"/> 1 is a cell wide.
     /// </summary>
-    public void Hex(MapPos cell, Color c, float scale = 0.93f)
+    public void Hex(MapPos cell, Color c, float scale = 0.93f) =>
+        Hexagon(g.CellCenter(cell), scale * 4 * g.StepX / MathF.Sqrt(3), 30, c);
+
+    /// <summary>
+    /// The cells around a cell as one hexagon, following the terrain: its corners on the lattice's six directions,
+    /// <paramref name="cells"/> cells out, so its sides run along the rows of cells it covers. A cell's own hexagon
+    /// (<see cref="Hex"/>) has its corners between the directions; scaled up it would lie turned by 30° against the cells.
+    /// </summary>
+    public void CellArea(MapPos cell, Color c, float cells) => Hexagon(g.CellCenter(cell), cells * 4 * g.StepX, 0, c);
+
+    // a hexagon of circumradius r about ctr with its first corner at the angle (degrees), 19 points
+    void Hexagon(Vector3 ctr, float r, float firstCorner, Color c)
     {
-        float r = scale * 4 * g.StepX / MathF.Sqrt(3);
-        var ctr = g.CellCenter(cell);
         int b = pos.Count;
         Vector3 At(float ox, float oz) => new(ctr.X + ox, Ground(ctr.X + ox, ctr.Z + oz), ctr.Z + oz);
         pos.Add(At(0, 0));
         Span<Vector2> corners = stackalloc Vector2[6];
         for (int k = 0; k < 6; k++)
         {
-            float a = Mathf.DegToRad(30 + 60 * k);
+            float a = Mathf.DegToRad(firstCorner + 60 * k);
             corners[k] = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
         }
         for (int k = 0; k < 6; k++) pos.Add(At(corners[k].X, corners[k].Y));

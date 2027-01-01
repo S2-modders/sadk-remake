@@ -8,7 +8,8 @@ namespace Core.MapEditor.Generate;
 
 /// <summary>
 /// Generate, Apply heightmap (<c>core.mapeditor.heightmap</c>; docs/remake/map-editor.md §3.2): the picture (picked with Godot's
-/// file dialog, as Render map's browse button), the heights of black and white, the gradient between them as a bar with its
+/// file dialog, as Render map's browse button), the heights of black and white (any whole height: a step of 1, as a step of 10
+/// rounded a typed height to the nearest ten), the gradient between them as a bar with its
 /// heights and the map's water level on it, a small preview of the result, Where, Collect (the vertices that would go up, orange,
 /// or down, blue) and Apply, one undo step (<see cref="Heightmap"/>). Its presets (kind <c>heightmap</c>) keep the two heights.
 /// </summary>
@@ -69,8 +70,8 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
     {
         var box = new VBoxContainer();
         fileRow = GeneratorRows.FileRow(() => Window, file, ["*.png, *.bmp, *.tga, *.jpg, *.jpeg, *.webp, *.exr, *.dds ; Pictures"], f => File = f);
-        blackBox = DialogRows.Number(-1_000_000, 1_000_000, 10, black, v => Heights = ((int)v, white));
-        whiteBox = DialogRows.Number(-1_000_000, 1_000_000, 10, white, v => Heights = (black, (int)v));
+        blackBox = DialogRows.Number(-1_000_000, 1_000_000, 1, black, v => Heights = ((int)v, white));
+        whiteBox = DialogRows.Number(-1_000_000, 1_000_000, 1, white, v => Heights = (black, (int)v));
         box.AddChild(DialogRows.Grid(("!core.mapeditor.generate.heightmap.file", fileRow), ("!core.mapeditor.generate.heightmap.black", blackBox),
             ("!core.mapeditor.generate.heightmap.white", whiteBox)));
         info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled };
@@ -150,7 +151,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         }
     }
 
-    // the result from above: the map's vertex grid sampled at the preview's size, water blue, land gray by height
+    // the result from above, as the minimap shows it (the last row at the top): the map's vertex grid sampled at the preview's size, water blue, land gray by height
     void DrawPreview()
     {
         if (preview is null) return;
@@ -167,7 +168,7 @@ public sealed class HeightmapDialog(EditorContext context) : EditDialog(context,
         for (int y = 0; y < ph; y++)
             for (int x = 0; x < pw; x++)
             {
-                int vx = pw > 1 ? x * (vw - 1) / (pw - 1) : 0, vy = ph > 1 ? y * (vh - 1) / (ph - 1) : 0;
+                int vx = pw > 1 ? x * (vw - 1) / (pw - 1) : 0, vy = vh - 1 - (ph > 1 ? y * (vh - 1) / (ph - 1) : 0);
                 int h = Heightmap.HeightAt(image, vx, vy, vw, vh, black, white);
                 float t = top > bottom ? (h - bottom) / (float)(top - bottom) : 0.5f;
                 var c = h < level ? new Color(0.1f, 0.25f + 0.4f * t, 0.6f + 0.3f * t) : new Color(0.25f + 0.7f * t, 0.3f + 0.6f * t, 0.2f + 0.7f * t);

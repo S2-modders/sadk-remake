@@ -554,6 +554,13 @@ public sealed class EditorScreen : IDisposable
             var entry = item;
             b.Pressed += () =>
             {
+                // a click on the active tool's icon puts the tool away
+                if (entry.Mode is not null && entry.Mode == context.ModeId)
+                {
+                    context.ClearMode();
+                    Refresh();
+                    return;
+                }
                 if (entry.Emit is null) return;
                 context.Intents.Emit(Intent.Parse(entry.Params is { Length: > 0 } q ? $"{entry.Emit}?{q}" : entry.Emit));
                 Refresh();
