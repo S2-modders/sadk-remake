@@ -16799,6 +16799,7 @@ System.Void Sadk.Engine.Simulation.SaveWriter.Fine(Sadk.Engine.Simulation.FinePo
 System.Void Sadk.Engine.Simulation.SaveWriter.Unique(Sadk.Engine.Simulation.EntityId id)
 System.Void Sadk.Engine.Simulation.SaveWriter.Unique(System.Int64 id)
 const System.Int32 Sadk.Engine.Simulation.SaveWriter.KeyedEntry = 2147483646
+protected override System.UInt32 Sadk.Engine.Simulation.SaveWriter.SingleBits(System.Single v)
 type sealed class Sadk.Engine.Simulation.SavedAttribute : System.Attribute
 Sadk.Engine.Simulation.SavedAttribute.ctor()
 System.String? Sadk.Engine.Simulation.SavedAttribute.Name { get; init; }
@@ -17302,6 +17303,7 @@ System.Void Sadk.Formats.Binary.LittleEndianWriter.UInt64(System.UInt64 v)
 protected Sadk.Formats.Binary.LittleEndianWriter.ctor(System.Int32 capacity)
 protected System.Span<System.Byte> Sadk.Formats.Binary.LittleEndianWriter.Grow(System.Int32 n)
 protected System.Span<System.Byte> Sadk.Formats.Binary.LittleEndianWriter.Rewrite(System.Int32 offset, System.Int32 n)
+protected virtual System.UInt32 Sadk.Formats.Binary.LittleEndianWriter.SingleBits(System.Single v)
 type class Sadk.Formats.Binary.TaggedReader : Sadk.Formats.Binary.LittleEndianReader
 Sadk.Formats.Binary.TaggedReader.ctor(System.Byte[] data)
 Sadk.Formats.Binary.TaggedReader.ctor(System.Byte[] data, System.Int32 offset, System.Int32 count)

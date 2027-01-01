@@ -51,6 +51,8 @@ rounded once to a 24-bit significand, with the double's exponent range, stored a
   24-bit grid and settles a double result that lies exactly on a float midpoint by that sign, so the rounding is the
   single rounding of the exact result. A plain `(float)(a * b)` rounds twice and differs there. Double subnormals are
   returned unchanged; overflow goes to infinity.
+- NaN: `LuaArithmetic.Settle` gives every operation and every function of `math` the x86's NaN (sign set) where the operands are
+  numbers, and passes a NaN operand on; ARM processors make one without the sign, which `tostring` shows.
 - `ScriptOptions.NumberModel` (copied from the defaults like the other options): `Double` by default, as upstream;
   the remake's states choose `Single24`.
 - The VM instructions `ExecAdd`, `ExecSub`, `ExecMul`, `ExecDiv`, `ExecMod`, `ExecPower`, and the

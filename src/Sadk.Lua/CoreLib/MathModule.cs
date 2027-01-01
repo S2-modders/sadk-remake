@@ -22,21 +22,22 @@ namespace MoonSharp.Interpreter.CoreLib
 		private static DynValue exec1(CallbackArguments args, string funcName, Func<double, double> func)
 		{
 			DynValue arg = args.AsType(0, funcName, DataType.Number, false);
-			return DynValue.NewNumber(func(arg.Number));
+			return DynValue.NewNumber(LuaArithmetic.Settle(func(arg.Number), arg.Number));	// Sadk.Lua fork: one NaN on every processor
 		}
 
 		private static DynValue exec2(CallbackArguments args, string funcName, Func<double, double, double> func)
 		{
 			DynValue arg = args.AsType(0, funcName, DataType.Number, false);
 			DynValue arg2 = args.AsType(1, funcName, DataType.Number, false);
-			return DynValue.NewNumber(func(arg.Number, arg2.Number));
+			return DynValue.NewNumber(LuaArithmetic.Settle(func(arg.Number, arg2.Number), arg.Number, arg2.Number));
 		}
 		private static DynValue exec2n(CallbackArguments args, string funcName, double defVal, Func<double, double, double> func)
 		{
 			DynValue arg = args.AsType(0, funcName, DataType.Number, false);
 			DynValue arg2 = args.AsType(1, funcName, DataType.Number, true);
 
-			return DynValue.NewNumber(func(arg.Number, arg2.IsNil() ? defVal : arg2.Number));
+			double second = arg2.IsNil() ? defVal : arg2.Number;
+			return DynValue.NewNumber(LuaArithmetic.Settle(func(arg.Number, second), arg.Number, second));
 		}
 		private static DynValue execaccum(CallbackArguments args, string funcName, Func<double, double, double> func)
 		{
@@ -54,7 +55,7 @@ namespace MoonSharp.Interpreter.CoreLib
 				if (i == 0)
 					accum = arg.Number;
 				else
-					accum = func(accum, arg.Number);
+					accum = LuaArithmetic.Settle(func(accum, arg.Number), accum, arg.Number);
 			}
 
 			return DynValue.NewNumber(accum);
@@ -64,7 +65,8 @@ namespace MoonSharp.Interpreter.CoreLib
 		[MoonSharpModuleMethod]
 		public static DynValue abs(ScriptExecutionContext executionContext, CallbackArguments args)
 		{
-			return exec1(args, "abs", d => Math.Abs(d));
+			// Sadk.Lua fork: not through exec1, a NaN loses its sign too (x87 FABS)
+			return DynValue.NewNumber(Math.Abs(args.AsType(0, "abs", DataType.Number, false).Number));
 		}
 
 		[MoonSharpModuleMethod]
@@ -220,7 +222,8 @@ namespace MoonSharp.Interpreter.CoreLib
 		public static DynValue modf(ScriptExecutionContext executionContext, CallbackArguments args)
 		{
 			DynValue arg = args.AsType(0, "modf", DataType.Number, false);
-			return DynValue.NewTuple(DynValue.NewNumber(Math.Floor(arg.Number)), DynValue.NewNumber(arg.Number - Math.Floor(arg.Number)));
+			double whole = LuaArithmetic.Settle(Math.Floor(arg.Number), arg.Number);
+			return DynValue.NewTuple(DynValue.NewNumber(whole), DynValue.NewNumber(LuaArithmetic.Settle(arg.Number - whole, arg.Number)));
 		}
 
 

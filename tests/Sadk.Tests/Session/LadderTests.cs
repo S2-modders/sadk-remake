@@ -17,7 +17,7 @@ public sealed class LadderTests : IDisposable
     // not run for seconds, longer than a joiner meets
     sealed class FakeLobby : IDisposable
     {
-        readonly UdpClient main = new(new IPEndPoint(IPAddress.Loopback, 0));
+        readonly UdpClient main = Open();
         volatile bool stopping;
         readonly List<UdpClient> relays = new();
         IPEndPoint? host;
@@ -26,6 +26,10 @@ public sealed class LadderTests : IDisposable
         public int Forwarded;
 
         public FakeLobby() => Run(Serve);
+
+        // the timeout lets a loop see that the lobby stops: on macOS closing a UDP socket does not wake a blocked receive, and the
+        // close itself waits for that receive
+        static UdpClient Open() => new(new IPEndPoint(IPAddress.Loopback, 0)) { Client = { ReceiveTimeout = 100 } };
 
         static void Run(Action loop) => new Thread(() => loop()) { IsBackground = true, Name = "fake lobby" }.Start();
 
@@ -40,7 +44,7 @@ public sealed class LadderTests : IDisposable
                     var data = socket.Receive(ref from);
                     return new UdpReceiveResult(data, from!);
                 }
-                catch (SocketException) when (!stopping) { } // an ICMP answer to an earlier send; the socket lives on
+                catch (SocketException) when (!stopping) { } // the timeout, or an ICMP answer to an earlier send; the socket lives on
                 catch (Exception) { return null; }
             }
             return null;
@@ -70,7 +74,7 @@ public sealed class LadderTests : IDisposable
                         string relay = "-", token = "-";
                         if (Relay)
                         {
-                            var socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+                            var socket = Open();
                             lock (relays) relays.Add(socket);
                             token = "t" + relays.Count;
                             relay = socket.Client.LocalEndPoint!.ToString()!;

@@ -123,6 +123,8 @@ The remake reproduces that in the data-stage and match states:
   rounds twice (to double, then to float) and differs where the double result falls exactly on a float midpoint; the
   hook computes the double result together with its exact error term (`Math.FusedMultiplyAdd` for `*` and `/`, the
   two-sum for `+` and `−`) and uses the error's sign to break such ties. Unary minus is exact.
+- **NaN**: an invalid operation (`0/0`, `math.sqrt(-1)`) gives the x86's NaN, sign set, on every processor
+  (`LuaArithmetic.Settle`); ARM's own has no sign, and `tostring` shows it (`-1.#IND` against `1.#QNAN`).
 - **Literals**: decimal → double, as the original's `strtod`; whether `strtod` itself depends on the precision
   control is open (LR notes; a literal used without arithmetic would show it).
 - **At the C boundary**: `Lua_ToInt` truncates toward zero; out of range gives `int.MinValue` (the x86 "integer

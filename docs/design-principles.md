@@ -566,6 +566,9 @@ These apply to all simulation code: the engine's, core.game's and every simulati
 - **Single-precision floats.** Use C# `float` (IEEE single, round to nearest), which matches the original's x87 control
   word; `X87Single` covers the operands where it does not. No `System.Math` or `MathF` trigonometry or powers (own
   implementations); `Sqrt` is exact and allowed.
+- **One NaN.** x86 and ARM make NaNs of different sign. The state hash and the saves write every float NaN as the same bits
+  (`ChecksumWriter.Single`, `SaveWriter.Single`), and a script's arithmetic gives the x86's (lua.md §2.5). Simulation code never
+  reads a NaN's sign or bits, and keeps NaN out of a grid layer of floats, which is hashed as its bytes.
 - **32-bit integers** (`uint`) where the original uses 32-bit arithmetic.
 - **Float-to-int casts saturate.** A C# cast truncates like the original's `_ftol2` for operands in the range; NaN gives
   0 and an operand outside the range the type's limit (.NET 9 and later, on every processor), where `_ftol2` gives

@@ -25,6 +25,25 @@ public sealed class ChecksumRecordTests
         Assert.Equal(new byte[] { 8, 7, 6, 5, 4, 3, 2, 1, 3, 0, 0, 0, 4, 0, 0, 0 }, w.ToArray());
     }
 
+    /// <summary>
+    /// x86 and ARM make NaNs of different sign (design-principles.md §5.4): equal states hash and save alike all the same.
+    /// </summary>
+    [Fact]
+    public void EveryNaNIsHashedAndSavedAsTheSameBits()
+    {
+        float x86 = BitConverter.UInt32BitsToSingle(0xFFC00000), arm = BitConverter.UInt32BitsToSingle(0x7FC00000);
+        ChecksumWriter a = new(), b = new();
+        a.Single(x86);
+        b.Single(arm);
+        Assert.Equal(a.Value, b.Value);
+        foreach (float v in new[] { x86, arm })
+        {
+            var w = new SaveWriter(64);
+            w.Single(v);
+            Assert.Equal(new byte[] { 0, 0, 0xC0, 0xFF }, w.ToArray());
+        }
+    }
+
     [Fact]
     public void TheFileFormKeepsTheTagsAndTheFourByteBool()
     {

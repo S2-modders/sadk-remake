@@ -58,8 +58,16 @@ static class LuaStandardLibraries
         math["pow"] = pow;
         g["__pow"] = pow;
         // `math.mod` = C's fmod, exact (5.2 renamed it fmod); `math.log10` is gone from MoonSharp's 5.2 math
-        math["mod"] = Callback("mod", (ctx, args) => DynValue.NewNumber(CheckNumber(args, 0, "mod") % CheckNumber(args, 1, "mod")));
-        math["log10"] = Callback("log10", (ctx, args) => DynValue.NewNumber(Math.Log10(CheckNumber(args, 0, "log10"))));
+        math["mod"] = Callback("mod", (ctx, args) =>
+        {
+            double a = CheckNumber(args, 0, "mod"), b = CheckNumber(args, 1, "mod");
+            return DynValue.NewNumber(LuaArithmetic.Settle(a % b, a, b));
+        });
+        math["log10"] = Callback("log10", (ctx, args) =>
+        {
+            double a = CheckNumber(args, 0, "log10");
+            return DynValue.NewNumber(LuaArithmetic.Settle(Math.Log10(a), a));
+        });
         math["random"] = Callback("random", (ctx, args) => Random(state, args));
         math["randomseed"] = Callback("randomseed", (ctx, args) =>
         {

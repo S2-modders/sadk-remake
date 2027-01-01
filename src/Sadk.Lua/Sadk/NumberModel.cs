@@ -36,10 +36,31 @@ namespace MoonSharp.Interpreter
 		const long Half = 1L << (DroppedBits - 1);
 		const long Unit = 1L << DroppedBits;
 
+		/// <summary>
+		/// The NaN an invalid operation (<c>0/0</c>, <c>inf - inf</c>, <c>sqrt(-1)</c>) gives on the x87 and on SSE: the quiet NaN
+		/// with its sign set, which the original prints as <c>-1.#IND</c>. An ARM processor gives the one without the sign.
+		/// Written as its bits: <c>double.NaN</c> is whatever its compiler folded.
+		/// </summary>
+		public static readonly double Indefinite = BitConverter.Int64BitsToDouble(unchecked((long)0xFFF8000000000000));
+
+		/// <summary>
+		/// A result with the x86's NaN on every processor: a NaN made from numbers is <see cref="Indefinite"/>, an operand that is
+		/// a NaN already is passed on as it is (the first of two). Anything else is returned unchanged. Scripts see a NaN's sign
+		/// in <c>tostring</c>, and a match may have an ARM and an x86 machine in it.
+		/// </summary>
+		public static double Settle(double result, double a, double b = 0)
+		{
+			if (!double.IsNaN(result))
+				return result;
+			return double.IsNaN(a) ? a : double.IsNaN(b) ? b : Indefinite;
+		}
+
 		public static double Add(double a, double b, NumberModel model)
 		{
 			double s = a + b;
-			if (model == NumberModel.Double || !IsFinite(s))
+			if (!IsFinite(s))
+				return Settle(s, a, b);
+			if (model == NumberModel.Double)
 				return s;
 			// two-sum (Knuth): s + err == a + b exactly
 			double bb = s - a;
@@ -49,13 +70,16 @@ namespace MoonSharp.Interpreter
 
 		public static double Sub(double a, double b, NumberModel model)
 		{
-			return Add(a, -b, model);
+			// a NaN subtrahend keeps its sign, which the negation would flip
+			return double.IsNaN(b) ? Settle(b, a, b) : Add(a, -b, model);
 		}
 
 		public static double Mul(double a, double b, NumberModel model)
 		{
 			double p = a * b;
-			if (model == NumberModel.Double || !IsFinite(p))
+			if (!IsFinite(p))
+				return Settle(p, a, b);
+			if (model == NumberModel.Double)
 				return p;
 			// p + err == a * b exactly (barring underflow of err)
 			double err = Math.FusedMultiplyAdd(a, b, -p);
@@ -65,7 +89,9 @@ namespace MoonSharp.Interpreter
 		public static double Div(double a, double b, NumberModel model)
 		{
 			double q = a / b;
-			if (model == NumberModel.Double || !IsFinite(q) || q == 0)
+			if (!IsFinite(q))
+				return Settle(q, a, b);
+			if (model == NumberModel.Double || q == 0)
 				return q;
 			// r = a - q*b is exact for a correctly rounded q; a/b = q + r/b, so the error has the sign of r/b
 			double r = Math.FusedMultiplyAdd(-q, b, a);
@@ -82,6 +108,8 @@ namespace MoonSharp.Interpreter
 		public static double Mod(double a, double b, NumberModel model)
 		{
 			double m = a % b;
+			if (double.IsNaN(m))
+				return Settle(m, a, b);
 			if (m != 0 && (m < 0) != (b < 0))
 				return Add(m, b, model);
 			return model == NumberModel.Double ? m : Round24(m, 0);
@@ -96,7 +124,9 @@ namespace MoonSharp.Interpreter
 		public static double Pow(double a, double b, NumberModel model)
 		{
 			double p = Math.Pow(a, b);
-			if (model == NumberModel.Double || !IsFinite(p))
+			if (!IsFinite(p))
+				return Settle(p, a, b);
+			if (model == NumberModel.Double)
 				return p;
 			return Round24(p, 0);
 		}

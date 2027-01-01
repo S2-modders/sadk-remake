@@ -107,7 +107,7 @@ public static class LuaValues
             case int i:
                 return DynValue.NewNumber(i);
             case float f:
-                return DynValue.NewNumber(f);
+                return DynValue.NewNumber(LuaResult.Widen(f));
             case long l:
                 return DynValue.NewNumber(l);
             case uint u:

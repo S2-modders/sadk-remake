@@ -97,9 +97,10 @@ public sealed class ChecksumWriter
     public void UInt64(ulong v) => BinaryPrimitives.WriteUInt64LittleEndian(Take(8), v);
 
     /// <summary>
-    /// A float as its raw 4 bytes (the original hashes float state that way, logic-core.md §8).
+    /// A float as its raw 4 bytes (the original hashes float state that way, logic-core.md §8), every NaN as the same one: ARM and
+    /// x86 make different ones.
     /// </summary>
-    public void Single(float v) => UInt32(BitConverter.SingleToUInt32Bits(v));
+    public void Single(float v) => UInt32(StateFloat.Bits(v));
 
     /// <summary>
     /// Every value of a span, each as <see cref="Int32"/> would write it.

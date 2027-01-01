@@ -63,7 +63,12 @@ public abstract class LittleEndianWriter
     /// <summary>
     /// A float as its raw 32 bits.
     /// </summary>
-    public void Single(float v) => UInt32(BitConverter.SingleToUInt32Bits(v));
+    public void Single(float v) => UInt32(SingleBits(v));
+
+    /// <summary>
+    /// The 32 bits <see cref="Single"/> writes: the float's own. A form that compares machines writes every NaN as one.
+    /// </summary>
+    protected virtual uint SingleBits(float v) => BitConverter.SingleToUInt32Bits(v);
 
     /// <summary>
     /// A double as its raw 64 bits.

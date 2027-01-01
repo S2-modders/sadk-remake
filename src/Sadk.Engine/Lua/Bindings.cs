@@ -293,8 +293,11 @@ public readonly struct LuaResult
 
     public static LuaResult None => default;
 
+    // a NaN's sign is the processor's, and a script sees it
+    internal static double Widen(float v) => float.IsNaN(v) ? LuaArithmetic.Indefinite : v;
+
     public static LuaResult Of(int v) => new(Shape.Number, v, null);
-    public static LuaResult Of(float v) => new(Shape.Number, v, null);
+    public static LuaResult Of(float v) => new(Shape.Number, Widen(v), null);
     public static LuaResult Of(double v) => new(Shape.Number, v, null);
     public static LuaResult Of(bool v) => new(Shape.Boolean, v ? 1 : 0, null);
     public static LuaResult Of(string? v) => new(Shape.String, 0, v);
@@ -306,7 +309,7 @@ public readonly struct LuaResult
     {
         var plain = new object?[values.Length];
         for (int i = 0; i < plain.Length; i++)
-            plain[i] = values[i] switch { int n => (double)n, float f => (double)f, var v => v };
+            plain[i] = values[i] switch { int n => (double)n, float f => Widen(f), var v => v };
         return new LuaResult(Shape.Many, 0, plain);
     }
 }

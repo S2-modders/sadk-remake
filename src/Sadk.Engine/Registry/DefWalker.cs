@@ -114,7 +114,7 @@ internal sealed class DefWalker
                 return;
             case float f:
                 s.Tag(3);
-                s.Int32(BitConverter.SingleToInt32Bits(f));
+                s.Int32(unchecked((int)Simulation.StateFloat.Bits(f)));   // the hash machines compare: one NaN
                 return;
             case double d:
                 s.Tag(4);

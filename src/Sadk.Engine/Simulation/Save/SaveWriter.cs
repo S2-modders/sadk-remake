@@ -17,6 +17,11 @@ public sealed class SaveWriter : TaggedWriter
     public SaveWriter(int capacity = 0x10000) : base(capacity) { }
 
     /// <summary>
+    /// A float's raw 32 bits, every NaN as the same one, as the state hash takes it (<see cref="ChecksumWriter.Single"/>).
+    /// </summary>
+    protected override uint SingleBits(float v) => StateFloat.Bits(v);
+
+    /// <summary>
     /// Where the records' tails go (<see cref="RecordTails"/>): set on the logic part's writer of a save; null keeps them inline.
     /// </summary>
     public RecordTails? Tails { get; init; }

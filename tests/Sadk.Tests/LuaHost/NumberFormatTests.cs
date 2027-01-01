@@ -35,9 +35,35 @@ public sealed class NumberFormatTests
     [Fact]
     public void NaNsAreSpelledAsTheMsvcRuntime()
     {
-        double zero = 0;
-        Assert.Equal("-1.#IND", LuaNumberFormat.Format(zero / zero));       // the x86 default NaN has the sign set
+        Assert.Equal("-1.#IND", LuaNumberFormat.Format(BitConverter.Int64BitsToDouble(unchecked((long)0xFFF8000000000000))));
         Assert.Equal("1.#QNAN", LuaNumberFormat.Format(BitConverter.Int64BitsToDouble(0x7FF8000000000000)));
+    }
+
+    /// <summary>
+    /// An invalid operation of a script gives the x86's NaN, sign set, on an ARM processor too; a NaN operand is passed on.
+    /// </summary>
+    [Theory]
+    [InlineData("zero / zero", "-1.#IND")]
+    [InlineData("huge * huge - huge * huge", "-1.#IND")]
+    [InlineData("zero * (1 / zero)", "-1.#IND")]
+    [InlineData("-(zero / zero)", "1.#QNAN")]
+    [InlineData("-(zero / zero) + 1", "1.#QNAN")]
+    [InlineData("1 - -(zero / zero)", "1.#QNAN")]
+    [InlineData("1 - zero / zero", "-1.#IND")]
+    [InlineData("math.abs(zero / zero)", "1.#QNAN")]
+    [InlineData("math.sqrt(-1)", "-1.#IND")]
+    [InlineData("math.sqrt(-(zero / zero))", "1.#QNAN")]
+    [InlineData("math.acos(2)", "-1.#IND")]
+    [InlineData("math.pow(-1, 0.5)", "-1.#IND")]
+    [InlineData("math.mod(1, zero)", "-1.#IND")]
+    [InlineData("math.log10(-1)", "-1.#IND")]
+    public void AScriptsNaNIsTheSameOnEveryProcessor(string expression, string expected)
+    {
+        foreach (var model in new[] { NumberModel.Single24, NumberModel.Double })
+        {
+            using var s = new LuaTestState(LuaProfile.Original, model);
+            Assert.Equal(expected, s.Eval($"local zero, huge = 0, 1e300 return tostring({expression})"));
+        }
     }
 
     [Theory]
