@@ -279,6 +279,26 @@ public sealed class GenerateTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Every picture lies one way, whatever its size: a picture of the vertex grid's size (a world map of 4 · 384 + 1 pixels on a
+    /// 384 × 384 map) and a resampled one (856 × 856 on the same map) both put their pixel (x, y) on vertex (x, y), neither turned
+    /// nor mirrored (a tester, issue #13, 2027-01-02).
+    /// </summary>
+    [Fact]
+    public void AnExactAndAResampledPictureLieTheSameWay()
+    {
+        // white in the picture's top left corner (its first row and column), black elsewhere
+        var exact = Gray8(9, 9, (x, y) => x < 3 && y < 3 ? 255 : 0);
+        var resampled = Gray8(5, 5, (x, y) => x < 2 && y < 2 ? 255 : 0);
+        foreach (var image in new[] { exact, resampled })
+        {
+            Assert.Equal(1000, Heightmap.HeightAt(image, 0, 0, 9, 9, 0, 1000));
+            Assert.Equal(0, Heightmap.HeightAt(image, 8, 0, 9, 9, 0, 1000));
+            Assert.Equal(0, Heightmap.HeightAt(image, 0, 8, 9, 9, 0, 1000));
+            Assert.Equal(0, Heightmap.HeightAt(image, 8, 8, 9, 9, 0, 1000));
+        }
+    }
+
+    /// <summary>
     /// Apply heightmap sets every vertex in Where to its height, and only those; Collect names exactly the vertices that change; the
     /// edit undone gives the map part back to the byte, redone the heights again.
     /// </summary>

@@ -35,6 +35,8 @@ public sealed class FreeGameTests
         Assert.Equal((false, "Egyptian1"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Closed, 7), "Scots", "Egyptian1"));
         Assert.Equal((false, ""), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Computer, -1), "Scots", ""));
         Assert.Equal((false, ""), FreeGamePanel.Portrait(false, new MatchSlot(SlotKind.Computer, 7), "Scots", ""));
+        // a tribe id is a hash: one with the top bit set (the Bavarians' 0xb0d378a3) is a tribe, not "none"
+        Assert.Equal((true, "Bavarian1"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Computer, FreeGameSetup.FallbackTribe), "Bavarian", ""));
     }
 
     static int Tribe(string key) => MatchKit.Registry.Get(BaseKinds.Tribe, key).OriginalId!.Value;

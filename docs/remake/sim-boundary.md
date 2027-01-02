@@ -1288,10 +1288,12 @@ views [known, sources as cited]: the deposit display position (`Deposit::ctor_At
 - **UI**: the set-up's lists and combo boxes are the interpreter's own kinds (`UiCombo` for `comboboxnew`, `UiList` for
   `listbox2`, `UiWidgetKinds.Base`); shapes take borders per side.
 - **Row portraits**: each row's `avatar` (`nMenu::Avatar`) draws the 3D avatar as the in-match settings' rows do, by the
-  original's rule (`PlayerRow_Refresh` S 005e7830): hidden for a slot without a tribe, out of range or closed, else
+  original's rule (`PlayerRow_Refresh` S 005e7830): hidden for a slot without a tribe (the id −1 exactly: tribe ids are hashes,
+  and the Bavarians' and the Egyptians' are negative as an `int`), out of range or closed, else
   `<tribe><n>`, n the computer's level + 1 or 3 for a human (a tester, issue #13) [implemented: `FreeGamePanel.Portrait`; the
   overlay's builder knows the kind, `UiBuilder.Kinds`, since the menu's scope does not register it].
-- **Not built**: the player previews, the picture slider.
+- **Not built**: the player previews, the picture slider; the lobby room's set-up (`lobbySetupGameDialog.xml`) draws no
+  portraits (docs/known-bugs.md).
 
 ### 6.17 The computer player's economy as built [implemented, sadk-remake 8ba0948]
 

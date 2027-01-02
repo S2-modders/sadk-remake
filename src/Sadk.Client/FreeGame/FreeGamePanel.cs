@@ -498,7 +498,8 @@ public sealed partial class FreeGamePanel : Control
     }
 
     /// <summary>
-    /// A row's portrait (<c>PlayerRow_Refresh</c> S 005e7830, S 005e7c28..005e7ca4): hidden when the slot has no tribe (−1) or
+    /// A row's portrait (<c>PlayerRow_Refresh</c> S 005e7830, S 005e7c28..005e7ca4): hidden when the slot has no tribe (the id −1
+    /// exactly: a tribe's id is a hash, and the Bavarians' and the Egyptians' are negative as an <c>int</c>) or
     /// the row is not in range; otherwise shown when the slot is not closed, named <c>&lt;tribe&gt;&lt;n&gt;</c>
     /// (<c>Avatar::SetNameFromTribe</c> S 0060e9a0, <see cref="Avatars.AvatarNames.FromTribe"/>): n the level + 1 for a computer,
     /// 3 for a human (the level 2); a closed slot keeps the name <paramref name="current"/> and is hidden.
@@ -509,7 +510,7 @@ public sealed partial class FreeGamePanel : Control
     /// <param name="current">the name the portrait has</param>
     public static (bool Visible, string Name) Portrait(bool inRange, MatchSlot slot, string tribeName, string current)
     {
-        if (slot.Tribe < 0 || !inRange) return (false, current);
+        if (slot.Tribe == -1 || !inRange) return (false, current);
         if (slot.Kind == SlotKind.Closed) return (false, current);
         return (true, Avatars.AvatarNames.FromTribe(tribeName, slot.Kind == SlotKind.Computer ? slot.AiLevel : 2));
     }
