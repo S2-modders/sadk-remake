@@ -40,7 +40,13 @@ public sealed class FreeGameOverlay : Overlay<FreeGameParams>
     protected override object? Open(FreeGameParams p)
     {
         var rc = new RenderContext(ctx);
-        var ui = new UiBuilder(rc.Document(UiLayout.TemplatesFile), rc.Texture) { Intents = Intents };
+        // the rows' portraits (controltype="avatar"), which the menu's scope does not register (a match does, in its own)
+        var avatars = Avatars.AvatarModels.Of(rc);
+        var ui = new UiBuilder(rc.Document(UiLayout.TemplatesFile), rc.Texture)
+        {
+            Intents = Intents,
+            Kinds = new Dictionary<string, Func<Control>>(StringComparer.Ordinal) { [Avatars.AvatarView.Kind] = () => new Avatars.AvatarView(avatars) },
+        };
         var maps = FreeGameMaps.List(rc.Vfs, Locale.Language, Locale.Current?.BaseLanguage ?? "", Locale.Fetch);
         var emblems = TeamEmblems.Of(rc);
         var setup = new FreeGameSetup(rc.Registry)

@@ -959,6 +959,9 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
         long mid = Stopwatch.GetTimestamp();
         var clock = Clock?.Invoke();
         var eye = renderer.Camera.GlobalPosition;
+        // the LOD ranges scaled for the screen (RenderSettings.CharacterLodScale): the squared distance divided by the factor's square
+        float lodScale = CharacterLod.Scale(renderer.Settings.CharacterLodScale, renderer.GetViewport()?.GetVisibleRect().Size.Y ?? CharacterLod.OriginalScreenHeight);
+        float lodDivisor = 1f / (lodScale * lodScale);
         // the list changes while it is walked (a level change keeps the record drawn; nothing leaves it here)
         for (int i = 0; i < drawn.Count; i++)
         {
@@ -967,7 +970,7 @@ public sealed partial class CharacterLayer : IMapLayer, ICharacterTarget, IChara
             bool moving = clock is { } c0 && r.SampleTick >= c0.Tick && r.Previous != r.Current;
             var pose = moving ? CharacterPose.Lerp(r.Previous, r.Current, clock!.Value.Alpha) : r.Current;
             int levels = look.MeshesFor(refined).Length;
-            int level = CharacterLod.Band((pose.Position - eye).LengthSquared(), look.LodRanges, levels, ForcedLevel);
+            int level = CharacterLod.Band((pose.Position - eye).LengthSquared() * lodDivisor, look.LodRanges, levels, ForcedLevel);
             // inside its building with a work clip (types 4..6) the figure stands at the ground's height under the middle of
             // its posed box, whatever its pose's height (CCharacter::Update S 00690bd0), every frame
             bool insideWork = r.Inside && r.SlotType is >= 4 and <= 6 && r.ClipIndex >= 0;

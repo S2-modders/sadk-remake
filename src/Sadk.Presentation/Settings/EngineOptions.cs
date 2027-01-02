@@ -190,7 +190,7 @@ public static class EngineOptions
             (GraphicsTab, "objects", "!engine.options.group.objects", new[]
             {
                 nameof(RenderSettings.BuildingLod), nameof(RenderSettings.ObjectDetails), nameof(RenderSettings.CharacterLod),
-                nameof(RenderSettings.CharacterOwnPhase), nameof(RenderSettings.MaterialRelief), nameof(RenderSettings.PixelLight),
+                nameof(RenderSettings.CharacterLodScale), nameof(RenderSettings.CharacterOwnPhase), nameof(RenderSettings.MaterialRelief), nameof(RenderSettings.PixelLight),
                 nameof(RenderSettings.BlendedFoliage), nameof(RenderSettings.StreetCrossings),
             }),
             (GraphicsTab, "shadows", "!engine.options.group.shadows", new[]

@@ -252,7 +252,7 @@ public static class MapDataLayers
         {
             var colour = OverlayMesh.Hashed("player" + i);
             var at = Pos(m.Info.StartPositions[i]);
-            mesh.Hex(at, colour, 3);
+            mesh.CellArea(at, colour, 1);
             labels.AddChild(OverlayMesh.Label(mesh.OnGround(c.Geometry.CellCenter(at)), T("!core.mapeditor.view.start", i + 1), colour, OverlayMesh.StartLabelSize));
             legend.Add((colour, T("!core.mapeditor.data.legend.start", i + 1, $"({at.X}, {at.Y})")));
         }

@@ -224,6 +224,23 @@ public sealed class CharacterTests
         Assert.Equal(2, CharacterLod.Band(0, ranges, 3, forced: 3));
     }
 
+    /// <summary>
+    /// The Figure detail distance (RenderSettings.CharacterLodScale, the remake's own): a percentage of the original's ranges, or at 0
+    /// the screen's height over 768, never below 1.
+    /// </summary>
+    [Fact]
+    public void TheLodDistanceScalesByPercentOrByTheScreensHeight()
+    {
+        Assert.Equal(1f, CharacterLod.Scale(100, 2160));
+        Assert.Equal(2.5f, CharacterLod.Scale(250, 768));
+        Assert.Equal(1440f / 768f, CharacterLod.Scale(0, 1440));
+        Assert.Equal(1f, CharacterLod.Scale(0, 600));
+        // scaled by 2, level 1 begins at 60 rather than 30
+        float s = CharacterLod.Scale(200, 768);
+        Assert.Equal(0, CharacterLod.Band(59.9f * 59.9f / (s * s), [30f, 40f, 60f], 4));
+        Assert.Equal(1, CharacterLod.Band(60f * 60f / (s * s), [30f, 40f, 60f], 4));
+    }
+
     // ── palettes (animation-models.md §3.15 part 5) ───────────────────────────────────────────────────────────────────
 
     [Fact]

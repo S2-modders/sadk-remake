@@ -360,12 +360,13 @@ public class BuildingTimingsSection : DefSection
 
 /// <summary>
 /// The animals' shared constants of the executable (map-resources.md §3.10; docs/remake/mod-api.md M1, "defaults as data"),
-/// each field's initial value the original's (but <see cref="AnimalScheduleSection.BreedingFallbackLimit"/>, core.game's own).
+/// each field's initial value the original's (but <see cref="AnimalScheduleSection.BreedingFallbackLimit"/> and
+/// <see cref="AnimalScheduleSection.SpawnFallbackLimit"/>, core.game's own).
 /// </summary>
 [ModApi(Since = "0.4")]
 public class AnimalScheduleSection : DefSection
 {
-    int roamSearchesPerTick = 2, breedingBlockLimit = 0x13, breedingFallbackLimit = 5, spawnBlockLimit = 4;
+    int roamSearchesPerTick = 2, breedingBlockLimit = 0x13, breedingFallbackLimit = 5, spawnBlockLimit = 4, spawnFallbackLimit = 3;
 
     /// <summary>
     /// An animal-breeding building (working mode 10) starts a cycle only while at most this many animals have their home in
@@ -384,9 +385,18 @@ public class AnimalScheduleSection : DefSection
 
     /// <summary>
     /// A spawn point makes an animal only while at most this many animals have their home in its 16 × 16 block
-    /// (<c>AnimalAreas::IsCrowdedAt</c> S 00542440, from <c>SpawnAnimal::Spawn</c> S 00538f40); default 4.
+    /// (<c>AnimalAreas::IsCrowdedAt</c> S 00542440, from <c>SpawnAnimal::Spawn</c> S 00538f40); default 4. When this test
+    /// refuses, <see cref="SpawnFallbackLimit"/> is asked.
     /// </summary>
     public int SpawnBlockLimit { get => spawnBlockLimit; set => Set(ref spawnBlockLimit, value); }
+
+    /// <summary>
+    /// core.game's fallback of the spawn test, not the original's: when <see cref="SpawnBlockLimit"/> refuses, a spawn point
+    /// (a cave) still makes an animal while fewer than this many animals of the types it spawns have their home in its block
+    /// ([original-bug] S 00538f40: the original counts every animal of the block, so the sheep of a farm nearby stop a cave of
+    /// deer for good); default 3, 0 switches the fallback off.
+    /// </summary>
+    public int SpawnFallbackLimit { get => spawnFallbackLimit; set => Set(ref spawnFallbackLimit, value); }
 
     /// <summary>
     /// The roam searches the animals may start in one tick (<c>Animal::Update</c> S 005420c0: a search is started only while
@@ -398,6 +408,7 @@ public class AnimalScheduleSection : DefSection
     {
         if (RoamSearchesPerTick < 0) ctx.Error($"Animals.RoamSearchesPerTick is {RoamSearchesPerTick}: it must be 0 or more");
         if (BreedingFallbackLimit < 0) ctx.Error($"Animals.BreedingFallbackLimit is {BreedingFallbackLimit}: it must be 0 or more");
+        if (SpawnFallbackLimit < 0) ctx.Error($"Animals.SpawnFallbackLimit is {SpawnFallbackLimit}: it must be 0 or more");
     }
 }
 

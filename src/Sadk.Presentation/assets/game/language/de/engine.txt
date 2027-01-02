@@ -80,6 +80,15 @@
 !engine.graphics.Characters	Figuren
 !engine.graphics.Characters.lod	Figurendetails
 !engine.graphics.Characters.lod.tip	Die Modelle des Originals in der Entfernung, oder Godots Stufen des vollen Modells bei gleicher Dreieckszahl (sie lassen Gesichter ganz).
+!engine.graphics.Characters.lodScale	Figuren-Detailabstand
+!engine.graphics.Characters.lodScale.tip	Ab welcher Entfernung Siedler und Tiere zu einfacheren Modellen wechseln, in Prozent der Abstände des Originals, die für einen Bildschirm von 1024 × 768 gewählt sind. Nach Bildschirmhöhe passt sie an deine Auflösung an.
+!engine.graphics.Characters.lodScale.0	Nach Bildschirmhöhe
+!engine.graphics.Characters.lodScale.100	100 %
+!engine.graphics.Characters.lodScale.150	150 %
+!engine.graphics.Characters.lodScale.200	200 %
+!engine.graphics.Characters.lodScale.250	250 %
+!engine.graphics.Characters.lodScale.300	300 %
+!engine.graphics.Characters.lodScale.400	400 %
 !engine.graphics.Characters.ownPhase	Eigene Laufzyklen
 !engine.graphics.Characters.ownPhase.tip	Die wiederholte Animation jeder Figur beginnt, wenn sie beginnt; das Original bewegt alle Figuren mit derselben Schleife im Gleichschritt.
 !engine.graphics.Particles	Partikel

@@ -953,7 +953,10 @@ animals, ships and animated building parts use one skinning path of their own in
   pool, as the original does.
 - **Levels of detail** [the original's rules: [sadk-resurrected docs/sim/animation-models.md](https://github.com/J4n1X/SAdK-Resurrected/blob/master/docs/sim/animation-models.md) §3.14]: faithful,
   the set's `mesh` .. `mesh3` switched at eye distance 30 / 40 / 60 without hysteresis or cross-fade, clamped to the
-  set, the same level in the shadow and mirror passes. The original's levels are automatic vertex-removal decimations
+  set, the same level in the shadow and mirror passes. The Figure detail distance (`<Graphics><Characters lodScale>`, the
+  remake's own; a tester, issue #13) multiplies those ranges, the ox's fallback 30 / 120 / 180 included: 100 % is the
+  original's, chosen for a screen of 1024 × 768 [inferred], 0 scales them by the screen's height over 768 (never below 1)
+  [implemented: `RenderSettings.CharacterLodScale`, `CharacterLod.Scale`]. The original's levels are automatic vertex-removal decimations
   with fixed budgets (heads collapse at LoD3). Refined: Godot's levels generated from LOD0, which compare as good or
   better at the same triangle count (asset browser, "Compare levels of detail", 2026-10-15: at LoD3 the original
   stretches the texture across the merged eyes, Godot keeps nose and both eyes) and index LOD0's own vertices, so one

@@ -23,6 +23,22 @@ public sealed class FreeGameTests
         return setup;
     }
 
+    /// <summary>
+    /// A row's portrait (PlayerRow_Refresh S 005e7830): a computer's is its tribe and level + 1, a human's its tribe and 3; a
+    /// closed slot, one without a tribe and a row out of range show none and keep the name they had.
+    /// </summary>
+    [Fact]
+    public void ARowsPortraitIsItsTribeAndLevel()
+    {
+        Assert.Equal((true, "Scots2"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Computer, 7, AiLevel: 1), "Scots", ""));
+        Assert.Equal((true, "Bavarian3"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.LocalHuman, 7, AiLevel: 0), "Bavarian", ""));
+        Assert.Equal((false, "Egyptian1"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Closed, 7), "Scots", "Egyptian1"));
+        Assert.Equal((false, ""), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Computer, -1), "Scots", ""));
+        Assert.Equal((false, ""), FreeGamePanel.Portrait(false, new MatchSlot(SlotKind.Computer, 7), "Scots", ""));
+        // a tribe id is a hash: one with the top bit set (the Bavarians' 0xb0d378a3) is a tribe, not "none"
+        Assert.Equal((true, "Bavarian1"), FreeGamePanel.Portrait(true, new MatchSlot(SlotKind.Computer, FreeGameSetup.FallbackTribe), "Bavarian", ""));
+    }
+
     static int Tribe(string key) => MatchKit.Registry.Get(BaseKinds.Tribe, key).OriginalId!.Value;
 
     [MatchFact]

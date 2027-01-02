@@ -10432,6 +10432,7 @@ System.String Core.MapEditor.EditorContext.Message { get; }
 System.String? Core.MapEditor.EditorContext.ModeId { get; }
 System.ValueTuple<System.Int32, System.Int32> Core.MapEditor.EditorContext.HeightmapStartHeights { get; set; }
 System.Void Core.MapEditor.EditorContext.BeginEdit(System.String name)
+System.Void Core.MapEditor.EditorContext.ClearMode()
 System.Void Core.MapEditor.EditorContext.Say(System.String message)
 event System.Action<Sadk.Engine.Simulation.GridRect>? Core.MapEditor.EditorContext.MapEdited
 event System.Action<System.Collections.Generic.IReadOnlyList<Sadk.Engine.Simulation.SimEvent>>? Core.MapEditor.EditorContext.Announced
@@ -12630,6 +12631,7 @@ Godot.MeshInstance3D? Core.MapEditor.OverlayMesh.Build()
 Godot.Vector3 Core.MapEditor.OverlayMesh.OnGround(Godot.Vector3 p, System.Single lift = 0.12)
 System.Boolean Core.MapEditor.OverlayMesh.IsEmpty { get; }
 System.Single Core.MapEditor.OverlayMesh.Ground(System.Single x, System.Single z, System.Single lift = 0.12)
+System.Void Core.MapEditor.OverlayMesh.CellArea(Sadk.Engine.Simulation.MapPos cell, Godot.Color c, System.Single cells)
 System.Void Core.MapEditor.OverlayMesh.Dash(Godot.Vector3 a, Godot.Vector3 b, System.Single width, Godot.Color c, System.Single lift = 0.12)
 System.Void Core.MapEditor.OverlayMesh.Hex(Sadk.Engine.Simulation.MapPos cell, Godot.Color c, System.Single scale = 0.93)
 System.Void Core.MapEditor.OverlayMesh.Line(Godot.Vector3 a, Godot.Vector3 b, Godot.Color c)
@@ -13712,6 +13714,7 @@ System.Int32 Sadk.Engine.Content.AnimalScheduleSection.BreedingBlockLimit { get;
 System.Int32 Sadk.Engine.Content.AnimalScheduleSection.BreedingFallbackLimit { get; set; }
 System.Int32 Sadk.Engine.Content.AnimalScheduleSection.RoamSearchesPerTick { get; set; }
 System.Int32 Sadk.Engine.Content.AnimalScheduleSection.SpawnBlockLimit { get; set; }
+System.Int32 Sadk.Engine.Content.AnimalScheduleSection.SpawnFallbackLimit { get; set; }
 type static class Sadk.Engine.Content.BaseKinds
 const System.String Sadk.Engine.Content.BaseKinds.AiProfile = "aiProfile"
 const System.String Sadk.Engine.Content.BaseKinds.Animal = "animal"
@@ -18462,6 +18465,7 @@ Sadk.Engine.Intents.IntentEmitter? Sadk.Presentation.Ui.UiBuilder.Intents { get;
 Sadk.Presentation.Ui.UiBuilder.ctor(System.Xml.Linq.XDocument? templates, System.Func<System.String, Godot.Texture2D?> texture)
 Sadk.Presentation.Ui.UiTemplates Sadk.Presentation.Ui.UiBuilder.Templates { get; }
 Sadk.Presentation.Ui.UiTipLayout? Sadk.Presentation.Ui.UiBuilder.TipLayout { get; }
+System.Collections.Generic.IReadOnlyDictionary<System.String, System.Func<Godot.Control>>? Sadk.Presentation.Ui.UiBuilder.Kinds { get; init; }
 System.Void Sadk.Presentation.Ui.UiBuilder.Adopt(Godot.Control root)
 System.Void Sadk.Presentation.Ui.UiBuilder.Emit(Sadk.Engine.Intents.Intent intent)
 System.Void Sadk.Presentation.Ui.UiBuilder.FitToChildren(Godot.Control c, Sadk.Presentation.Ui.UiElement e, Godot.Vector2 parentSize)

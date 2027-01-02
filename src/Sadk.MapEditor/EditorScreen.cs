@@ -554,6 +554,13 @@ public sealed class EditorScreen : IDisposable
             var entry = item;
             b.Pressed += () =>
             {
+                // a click on the active tool's icon puts the tool away
+                if (entry.Mode is not null && entry.Mode == context.ModeId)
+                {
+                    context.ClearMode();
+                    Refresh();
+                    return;
+                }
                 if (entry.Emit is null) return;
                 context.Intents.Emit(Intent.Parse(entry.Params is { Length: > 0 } q ? $"{entry.Emit}?{q}" : entry.Emit));
                 Refresh();
@@ -626,6 +633,8 @@ public sealed class EditorScreen : IDisposable
             }
         }
         toolHelp.Text = context.Mode?.Help ?? "";
+        // with no tool chosen (EditorContext.ClearMode) the panel goes; one the user switched off stays off
+        if (regions.TryGetValue(ToolPanelId, out var region) && !hidden.Contains(ToolPanelId)) region.Visible = context.Mode is not null;
     }
 
     // ── Status bar (§2) ──────────────────────────────────────────────────────────────────────────────────────────────

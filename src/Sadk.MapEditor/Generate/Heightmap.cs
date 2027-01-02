@@ -12,8 +12,8 @@ namespace Core.MapEditor.Generate;
 /// scale); its rules are the draft's:
 /// <list type="bullet">
 /// <item>a pixel per vertex when the picture is the vertex grid's size, <c>(4·width + 1) × (4·height + 1)</c>
-/// (map-editor-devtools.md §3.11: the pixel (x, y) is the vertex (x, y)); otherwise resampled bilinearly with the picture's corner
-/// pixels on the map's corner vertices;</item>
+/// (map-editor-devtools.md §3.11: the pixel (x, y) is the vertex (x, y), as the original's Infomap and the DnG editor lay it, never
+/// turned); otherwise resampled bilinearly with the picture's corner pixels on the map's corner vertices;</item>
 /// <item>a pixel's gray value <c>g</c> (0 … 1; a colour pixel by its luminance, <see cref="RasterImage.Gray"/>; 16-bit pictures
 /// keep their 16 bits) gives <c>black + g · (white − black)</c>, rounded to the nearest whole height (halves away from zero);</item>
 /// <item>only the vertices of the dialog's Where (<see cref="EditScope.Vertices"/>) change, all in one edit (one undo step), each
